@@ -1,0 +1,7 @@
+# Chapter 12's status ring: turn the knob through the pages, dim and brighten.
+1.0 knob cw 1
+1.5 knob cw 1
+2.0 knob ccw 3
+4.0 press btn1 150
+5.0 knob cw 1
+6.5 press btn1 150

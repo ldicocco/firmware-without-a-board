@@ -1,0 +1,12 @@
+ch12_haptics: on the esp32s31
+pixels: normal, 264 bytes in 4 us
+button: pressed at 996 ms
+motor: Tap played in 30 ms
+pixels: warning, 264 bytes in 4 us
+sampler: alarm raised at 28.11 °C (sampled at 3400 ms)
+pixels: alarm, 264 bytes in 4 us
+motor: AlarmRaised played in 1600 ms
+sampler: alarm cleared at 26.83 °C (sampled at 6300 ms)
+pixels: normal, 264 bytes in 4 us
+motor: AlarmCleared played in 280 ms
+ch12_haptics: done

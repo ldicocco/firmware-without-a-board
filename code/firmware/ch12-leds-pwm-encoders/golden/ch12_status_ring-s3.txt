@@ -1,0 +1,14 @@
+ch12_status_ring: on the esp32s3
+knob: +1 to alarms
+knob: +1 to network
+knob: -1 to alarms
+knob: -1 to readings
+knob: -1 to settings
+status: warning at 27.20 °C (sampled at 3100 ms)
+status: alarm at 28.11 °C (sampled at 3400 ms)
+button: lightness 30 %, backlight duty 6 %
+knob: +1 to readings
+status: normal at 26.83 °C (sampled at 6300 ms)
+button: lightness 100 %, backlight duty 100 %
+ring: 12 frames, page readings, status normal
+ch12_status_ring: done

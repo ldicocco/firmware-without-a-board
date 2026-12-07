@@ -25,9 +25,12 @@ members = [
     "ch10-testing-logic",
     "ch11-spi-dma-display",
     "ch11-spi-dma-display-logic",
+    "ch12-leds-pwm-encoders",
+    "ch12-leds-pwm-encoders-logic",
     "trials/t1-embassy",
     "trials/t2-drivers",
     "trials/t3-displays",
+    "trials/t11-t12-atech14",
 ]
 
 [workspace.package]

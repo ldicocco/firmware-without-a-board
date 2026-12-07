@@ -38,6 +38,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ch12-leds-pwm-encoders-logic"
+version = "0.1.0"
+dependencies = [
+ "ch06-sensor-pipeline-logic",
+]
+
+[[package]]
 name = "embedded-graphics"
 version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -115,6 +122,7 @@ name = "firmware-tests"
 version = "0.1.0"
 dependencies = [
  "ch11-spi-dma-display-logic",
+ "ch12-leds-pwm-encoders-logic",
  "embedded-graphics",
  "sim-harness",
 ]

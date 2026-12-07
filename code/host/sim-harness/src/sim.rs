@@ -75,6 +75,8 @@ trait Emulated {
     fn load_script(&mut self, text: &str) -> Result<(), String>;
     /// What the board's display shows, if it has one.
     fn display(&self) -> Option<Frame>;
+    /// The colors of the board's LED ring or strip, if it has one.
+    fn leds(&self) -> Option<Vec<[u8; 3]>>;
     fn reboots(&self) -> u64;
     /// esp32sim's end-of-run report on the board and the chip's model.
     fn report(&self) -> String;
@@ -142,6 +144,11 @@ where
             height: usize::try_from(height).ok()?,
             pixels,
         })
+    }
+
+    fn leds(&self) -> Option<Vec<[u8; 3]>> {
+        let (colors, _updates) = self.bus.board_ref().leds()?;
+        Some(colors.to_vec())
     }
 
     fn reboots(&self) -> u64 {
@@ -490,6 +497,19 @@ impl Sim {
         self.script(&line)
     }
 
+    /// Turns the board's rotary encoder by `detents` clicks now: clockwise when
+    /// positive, counter-clockwise when negative. Replaces the script's remaining
+    /// actions.
+    pub fn turn_knob(&mut self, detents: i32) -> Result<(), SimError> {
+        let direction = if detents < 0 { "ccw" } else { "cw" };
+        let line = format!(
+            "{:.9} knob {direction} {}",
+            self.now().as_secs_f64(),
+            detents.unsigned_abs()
+        );
+        self.script(&line)
+    }
+
     // ANCHOR: connect
     /// Connects a shared device model to I2C controller `bus` at `address` now, as if
     /// a part were plugged in while the chip runs (Chapter 10).
@@ -556,6 +576,15 @@ impl Sim {
     pub fn frame(&self) -> Result<Frame, SimError> {
         self.machine.display().ok_or(SimError::NoDisplay)
     }
+
+    // ANCHOR: leds
+    /// The colors the board's LED ring or strip shows now, red, green and blue, in
+    /// the board's physical order: on `atech14` the knob's ring, counter-clockwise
+    /// from 12 o'clock; on `mosaico` the motor's indicator, lit while it runs.
+    pub fn leds(&self) -> Result<Vec<[u8; 3]>, SimError> {
+        self.machine.leds().ok_or(SimError::NoLeds)
+    }
+    // ANCHOR_END: leds
 
     /// esp32sim's report on the run so far: among other things the registers the chip's
     /// model refused, where a gap in the model shows first.

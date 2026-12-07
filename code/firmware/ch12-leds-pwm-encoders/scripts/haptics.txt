@@ -1,0 +1,2 @@
+# Chapter 12's haptics: a press of the AI button, before the heater raises the alarm.
+1.0 press ai 100

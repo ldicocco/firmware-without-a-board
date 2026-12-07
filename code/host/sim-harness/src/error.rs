@@ -42,6 +42,8 @@ pub enum SimError {
     },
     /// The board has no display.
     NoDisplay,
+    /// The board has no addressable LEDs.
+    NoLeds,
     /// The console does not hold the golden file's lines in order.
     Golden {
         file: PathBuf,
@@ -99,6 +101,7 @@ impl fmt::Display for SimError {
                 at.as_secs_f64()
             ),
             SimError::NoDisplay => f.write_str("this board has no display"),
+            SimError::NoLeds => f.write_str("this board has no addressable LEDs"),
             SimError::Golden {
                 file,
                 missing,

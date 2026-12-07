@@ -1,0 +1,48 @@
+[package]
+name = "t11-t12-atech14"
+description = "Trials T11 and T12: RMT for WS2812, PCNT for the encoder, and LEDC, on the atech14 board"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "t11_t12_atech14"
+path = "src/bin/t11_t12_atech14.rs"
+test = false
+bench = false
+required-features = ["s3"]
+
+[[bin]]
+name = "t11_rmt_s31"
+path = "src/bin/t11_rmt_s31.rs"
+test = false
+bench = false
+required-features = ["s31"]
+
+[dependencies]
+esp-hal = { workspace = true }
+esp-rtos = { workspace = true }
+esp-bootloader-esp-idf = { workspace = true }
+esp-println = { workspace = true }
+esp-backtrace = { workspace = true }
+embassy-executor = { workspace = true }
+embassy-time = { workspace = true }
+ch12-leds-pwm-encoders-logic = { path = "../../ch12-leds-pwm-encoders-logic" }
+
+[features]
+s3 = [
+    "esp-hal/esp32s3",
+    "esp-rtos/esp32s3",
+    "esp-bootloader-esp-idf/esp32s3",
+    "esp-println/esp32s3",
+    "esp-backtrace/esp32s3",
+]
+s31 = [
+    "esp-hal/esp32s31",
+    "esp-rtos/esp32s31",
+    "esp-bootloader-esp-idf/esp32s31",
+    "esp-println/esp32s31",
+    "esp-backtrace/esp32s31",
+]

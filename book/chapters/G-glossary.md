@@ -57,6 +57,11 @@ S31's RISC-V target does not. (Chapter 1, Appendix A)
 **Chip select (CS).** The SPI line that tells one device on a shared bus that the
 transfer is for it. (Chapter 11)
 
+**CIE 1931 lightness (L\*).** A scale of brightness as people see it, from 0 to 100,
+with a formula for the light each level needs: half the lightness takes about 18 % of
+the power. Dimming along it looks even; dimming in even duty steps does not.
+(Chapter 12)
+
 **CLIC.** The Core-Local Interrupt Controller of the S31's RISC-V cores, with
 interrupt levels and a threshold below which interrupts wait. (Chapter 4)
 
@@ -75,6 +80,9 @@ memory access order (MADCTL) and pixel format (COLMOD). (Chapter 11)
 
 **Debouncing.** Ignoring the rapid bounces a mechanical button makes for a few
 milliseconds after it is pressed, so one press counts once. (Chapter 3)
+
+**Detent.** One click of a rotary encoder's shaft, usually one full quadrature cycle:
+four counts when every edge of both lines is counted. (Chapter 12)
 
 **defmt.** A logging framework that sends compact indexes instead of formatted
 strings and formats them on the host. Smaller and faster than `log`. (Chapter 7)
@@ -101,6 +109,8 @@ S3 drives it with LCD_CAM. (Chapter 14)
 **Driver crate.** A crate that implements a device's protocol over the
 `embedded-hal` traits, so it runs on any chip whose HAL implements them, on a mock,
 and in the emulator. (Chapter 9)
+
+**Duty cycle.** The fraction of each PWM period that the output is high. (Chapter 12)
 
 **Embassy executor.** The part of Embassy that runs async tasks: it polls a task when
 its waker says it can make progress and sleeps the core when no task can. (Chapter 5)
@@ -147,6 +157,10 @@ wrongly, or that it unplugs while the firmware runs. (Chapter 10)
 **Flash XIP (execute in place).** Running code, and reading constants, straight from
 external flash through the cache and the MMU, instead of copying them into RAM first.
 (Chapter 2)
+
+**Flyback diode.** A diode across a motor or relay coil that gives the current a path
+when the switch turns off, so the coil's voltage spike does not reach the transistor
+or the pin. (Chapter 12)
 
 **Framebuffer.** A block of memory that holds one pixel value for every point of the
 screen, or of the part being drawn, as Chapter 11's canvas does for one tile.
@@ -278,11 +292,18 @@ library (`proptest`) generate inputs, then shrink any failing one to a minimal c
 internal SRAM, reached through the cache. It holds framebuffers and large heaps.
 (Chapter 8)
 
+**Pulse code.** One 32-bit word of the RMT's memory: two halves, each a level and a
+length in ticks. A length of zero ends the transmission. (Chapter 12)
+
 **PWM (pulse-width modulation).** A square wave whose duty cycle sets an average
 level: LED brightness, motor speed. (Chapter 12)
 
 **QSPI (quad SPI).** SPI with four data lines instead of one, used by flash, PSRAM
 and AMOLED panels such as the CO5300. (Chapters 11 and 14)
+
+**Quadrature encoder.** A sensor with two switches a quarter cycle apart, so the order
+in which they change gives the direction of rotation. The `atech14` knob is one.
+(Chapter 12)
 
 **Raw mutex.** The lock kind an embassy-sync primitive is built on:
 `CriticalSectionRawMutex` is safe from interrupts and other cores, `NoopRawMutex` only

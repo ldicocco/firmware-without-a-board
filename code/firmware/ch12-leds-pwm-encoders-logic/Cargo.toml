@@ -1,0 +1,20 @@
+[package]
+name = "ch12-leds-pwm-encoders-logic"
+description = "Chapter 12: LED colors, WS2812 bit streams, encoder detents and haptic patterns, tested on the host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# No chip features: this crate builds for the host (`cargo +stable test -p
+# ch12-leds-pwm-encoders-logic`) and for both chips, as a dependency of the firmware.
+[dependencies]
+ch06-sensor-pipeline-logic = { path = "../ch06-sensor-pipeline-logic" }
+
+[dev-dependencies]
+proptest = { workspace = true }
+
+# The emulated tests in code/host build this crate too, inside a workspace whose
+# lints are not this crate's: keep the defaults wherever it builds.
+[lints]

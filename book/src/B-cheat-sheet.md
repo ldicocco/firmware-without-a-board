@@ -642,6 +642,57 @@ let mut display = Builder::new(ILI9341Rgb565, interface)
 - `--tft-png F` saves what the panel shows, `--gram-png F` its memory; the harness's
   `sim.frame()` gives the pixels to a test.
 
+## LEDs, PWM and encoders (Chapter 12, S3)
+
+LEDC, PWM in hardware (`esp_hal::ledc`, **unstable**; not on the S31 in 1.2.3):
+
+```rust,ignore
+let mut ledc = Ledc::new(peripherals.LEDC);
+ledc.set_global_slow_clock(LSGlobalClkSource::APBClk);
+let timer = TIMER.init(ledc.timer::<LowSpeed>(timer::Number::Timer0)); // StaticCell
+timer.configure(timer::config::Config {
+    duty: timer::config::Duty::Duty10Bit,         // frequency × 2^bits ≤ 80 MHz
+    clock_source: timer::LSClockSource::APBClk,
+    frequency: Rate::from_khz(1),
+})?;
+let mut channel = ledc.channel(channel::Number::Channel0, peripherals.GPIO14);
+channel.configure(channel::config::Config { timer, duty_pct: 50, drive_mode: DriveMode::PushPull })?;
+channel.set_duty(25)?;                              // percent
+channel.start_duty_fade(25, 75, 500)?;              // from %, to %, ms: runs in hardware
+```
+
+RMT, timed pulse trains (`esp_hal::rmt`, **unstable**; the S31's has no esp32sim model):
+
+```rust,ignore
+let rmt = Rmt::new(peripherals.RMT, Rate::from_mhz(80))?.into_async();
+let mut tx = rmt.channel0                           // S3: channels 0–3 transmit
+    .configure_tx(&TxChannelConfig::default().with_clk_divider(1)
+        .with_idle_output(true).with_idle_output_level(Level::Low))?
+    .with_pin(peripherals.GPIO8);
+let code = PulseCode::new(Level::High, 32, Level::Low, 68); // a WS2812 zero at 80 MHz
+tx.transmit(&codes).await?;                         // the last code: a zero length, or end_marker()
+```
+
+PCNT, a quadrature encoder (`esp_hal::pcnt`, **unstable**; not on the S31 in 1.2.3):
+
+```rust,ignore
+let unit = Pcnt::new(peripherals.PCNT).unit0;      // i16 counter
+unit.channel0.set_edge_signal(dt.peripheral_input());
+unit.channel0.set_ctrl_signal(clk.peripheral_input());
+unit.channel0.set_ctrl_mode(CtrlMode::Reverse, CtrlMode::Keep);       // (low, high)
+unit.channel0.set_input_mode(EdgeMode::Decrement, EdgeMode::Increment); // (falling, rising)
+// channel1: the signals swapped, input modes (Increment, Decrement)
+unit.set_filter(Some(1023))?;                       // cycles of 80 MHz; not modeled
+unit.clear(); unit.resume();
+let now = unit.value();                             // diff with i16::wrapping_sub
+```
+
+- WS2812: GRB, most significant bit first; a zero is 400 ns high and 850 low, a one
+  800 and 450 (±150 ns); then low for more than 280 µs. Over SPI at 3.2 MHz: `1000`
+  for a zero, `1110` for a one, 12 bytes per LED.
+- `--pwm PIN` prints a pin's frequency and duty at the end of a run; a script's
+  `knob cw N` / `knob ccw N` turns the `atech14` encoder by N detents.
+
 ## The application descriptor
 
 ```rust,ignore
@@ -686,6 +737,7 @@ tmp102.borrow_mut().set_temperature(30.0);
 let at = sim.run_until_console("alarm raised", Duration::from_secs(2))?;
 sim.disconnect_i2c(0, 0x48)?;                       // connect_i2c(0, 0x48, &tmp102)
 sim.run_for(Duration::from_secs(1))?;               // press("btn1", hold), frame(), report()
+sim.turn_knob(-2)?;                                 // leds(): the board's LEDs, [[r, g, b]; n]
 golden::check(&path, &sim.program_lines())?;        // SIM_BLESS=1 rewrites
 ```
 
