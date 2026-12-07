@@ -26,7 +26,7 @@ Usage:
     tools/run_examples.py --chip s31           # one chip
     tools/run_examples.py --screens            # also refresh book/images/screens/
     tools/run_examples.py --bless              # (re)write the golden files
-    tools/run_examples.py --tests              # also `cargo test` the *-logic crates on the host
+    tools/run_examples.py --tests              # also `cargo test` the chip-independent crates on the host
 
 The ESP32-S3's builds need the Xtensa GCC on PATH (`. ~/export-esp-1.98.sh`).
 """
@@ -166,7 +166,9 @@ def emulate(p: Program, chip: str, flash: Path, elf: Path, screens: bool, bless:
                              errors="replace", timeout=600)
     except subprocess.TimeoutExpired:
         return False, "timed out (600 s of wall time)"
-    lines = program_lines(res.stdout + res.stderr)
+    # With --exit-on, esp32sim may stop before the last line's newline arrives, so the
+    # two streams are joined on a line break of their own.
+    lines = program_lines(res.stdout + "\n" + res.stderr)
     if res.returncode != 0:
         return False, f"esp32sim exit {res.returncode}: " + " | ".join(lines[-3:])
     golden = p.golden(chip)
@@ -195,11 +197,13 @@ def check(p: Program, chip: str, screens: bool, bless: bool) -> tuple[bool, str]
 
 
 def host_tests(only: str | None) -> list[tuple[str, bool, str]]:
-    """`cargo test` for the firmware's chip-independent `*-logic` crates, on the host."""
+    """`cargo test` for the firmware's chip-independent crates (those without an `s3`
+    feature, such as the `*-logic` crates and drivers), on the host."""
     results = []
     for crate in members():
-        package = tomllib.loads((crate / "Cargo.toml").read_text())["package"]["name"]
-        if not package.endswith("-logic") or (only and not package.startswith(only)):
+        manifest = tomllib.loads((crate / "Cargo.toml").read_text())
+        package = manifest["package"]["name"]
+        if "s3" in manifest.get("features", {}) or (only and not package.startswith(only)):
             continue
         res = subprocess.run(["cargo", "+stable", "test", "-q", "-p", package],
                              cwd=BOOK.firmware, capture_output=True, text=True)
@@ -214,7 +218,7 @@ def main() -> int:
     ap.add_argument("--chip", choices=list(fw.CHIPS), help="only this chip")
     ap.add_argument("--screens", action="store_true", help="refresh book/images/screens/")
     ap.add_argument("--bless", action="store_true", help="(re)write the golden files")
-    ap.add_argument("--tests", action="store_true", help="also test the *-logic crates on the host")
+    ap.add_argument("--tests", action="store_true", help="also test the chip-independent crates on the host")
     a = ap.parse_args()
 
     progs = [p for p in discover() if not a.only or p.name.startswith(a.only)]

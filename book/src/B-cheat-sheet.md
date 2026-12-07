@@ -519,6 +519,17 @@ i2c.write_read_async(0x48, &[0x00], &mut raw).await?;
   `embedded_hal_async::i2c::I2c` in async mode, which is what driver crates take
   (Chapter 9).
 - `apply_config(&Config)` changes the frequency later.
+- A pin singleton gets the chip's weak internal pull-up; a configured `Flex` pin is left
+  as it is.
+- Errors: `AcknowledgeCheckFailed(Address)` when nobody answers (`Data` when a device
+  refuses a byte), `Timeout`, `ArbitrationLost`. Through `embedded_hal::i2c::Error`,
+  `error.kind()` gives an `ErrorKind` that implements `Display`.
+
+**A driver's shape** (Chapter 9): generic over `I2C: embedded_hal_async::i2c::I2c`;
+addresses and registers as enums with `From<_> for u8`; values in the datasheet's unit;
+`enum Error<E> { Bus(E), ... }` with `impl<E> From<E> for Error<E>` so that `?` wraps
+bus errors, and `Display` and `core::error::Error` for `E: i2c::Error`; `release(self)
+-> I2C` to give the bus back.
 
 ## SPI (`esp_hal::spi::master`)
 

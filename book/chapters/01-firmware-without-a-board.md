@@ -438,6 +438,13 @@ heapless = "0.9.3"
 allocator-api2 = { version = "0.3.1", default-features = false, features = ["alloc"] }
 embedded-hal-async = "1.0.0"
 log = "0.4.29"
+# Sensor drivers (Chapter 9), all async, all on stable Rust.
+embedded-aht20 = { version = "0.3.1", features = ["async"] }
+edrv-bme280 = "0.1.1"
+ina226 = { version = "0.3.0", features = ["async"] }
+bq27220-async = "0.1.0"
+# `sqrtf` and the other math functions that `core` lacks.
+libm = "0.2.16"
 ```
 
 The `features` section is how the crate chooses its chip. Every Espressif crate needs

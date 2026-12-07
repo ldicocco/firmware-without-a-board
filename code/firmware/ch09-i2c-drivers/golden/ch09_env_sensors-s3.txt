@@ -1,0 +1,14 @@
+ch09_env_sensors: on the esp32s3
+tmp102: 25.00 °C (sampled at 500 ms)
+ina226: 5.000 V, 100.0 mA at 500 ms
+bmp280: 25.08 °C, 1006.53 hPa at 511 ms
+aht20: 25.00 °C, 50.0 % humidity at 581 ms
+tmp102: 25.00 °C (sampled at 1000 ms)
+ina226: 5.000 V, 100.0 mA at 1000 ms
+bmp280: 25.08 °C, 1006.53 hPa at 1011 ms
+aht20: 25.00 °C, 50.0 % humidity at 1081 ms
+tmp102: 25.00 °C (sampled at 1500 ms)
+ina226: 5.000 V, 100.0 mA at 1500 ms
+bmp280: 25.08 °C, 1006.53 hPa at 1511 ms
+aht20: 25.00 °C, 50.0 % humidity at 1581 ms
+ch09_env_sensors: done

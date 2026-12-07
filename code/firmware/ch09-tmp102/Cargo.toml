@@ -1,0 +1,13 @@
+[package]
+name = "ch09-tmp102"
+description = "Chapter 9: a driver for the TI TMP102 thermometer, written from its datasheet"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# No chip features: the driver needs only the `embedded-hal-async` traits, so it
+# builds for both chips and for the host (`cargo +stable test -p ch09-tmp102`).
+[dependencies]
+embedded-hal-async = { workspace = true }

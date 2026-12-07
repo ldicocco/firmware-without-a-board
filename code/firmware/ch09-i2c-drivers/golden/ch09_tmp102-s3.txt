@@ -1,0 +1,15 @@
+ch09_tmp102: on the esp32s3
+configuration: Configuration { one_shot: false, fault_queue: One, polarity: ActiveLow, alert_mode: Comparator, shutdown: false, conversion_rate: FourHertz, alert: false, extended: false }
+temperature: 25.0000 °C
+temperature: 25.0000 °C
+temperature: 25.0000 °C
+temperature: 25.0000 °C
+limits 20.0000 °C and 24.0000 °C: alert true
+limits 26.0000 °C and 30.0000 °C: alert false
+limits: 200.0000 °C is outside the range of the TMP102's limits
+extended limits: -40.0000 °C and 200.0000 °C
+one-shot: 25.0000 °C
+after the one-shot: shutdown true, one_shot true
+at 0x49: I²C bus: The device did not acknowledge its address
+at 0x49, as esp-hal reports it: Bus(AcknowledgeCheckFailed(Address))
+ch09_tmp102: done

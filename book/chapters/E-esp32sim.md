@@ -278,6 +278,12 @@ at 0x40 by default, so give the `ina226` another of its addresses (`0:0x41:ina22
 and a `tcs34725` and a `vl6180x` cannot share 0x29 on one bus: put the
 `vl6180x`, which accepts any address, elsewhere.
 
+The I²C models attach to a controller, not to pins: bus 0 is `I2C0` and bus 1 is
+`I2C1`, whichever GPIOs the firmware routes them to. They measure fixed values unless
+the emulator's library changes them: 25 °C on the thermometers, 50 % relative humidity
+on the AHT20, 1006.53 hPa on the BMP280, and a 5 V bus with 10 mV across the shunt on
+the INA226 (Chapter 9). The motion sensors follow `--imu-motion 1`.
+
 > [!NOTE]
 > **Emulator:** the `cardkb2` model has a keyboard FIFO, but its host input is not
 > yet exposed by the CLI, so a script cannot type on it at `50efed94`. Chapter 17
