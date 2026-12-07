@@ -103,26 +103,50 @@ Plan:
 
 ### The harness: `sim-harness`
 
-Plan: a small API, the same for both chips (chip as an enum or a type parameter, decide):
-- `Sim::boot(chip, image, board)`: finds the ROM in `ESP32SIM_ROM_DIR` or `.tools/roms`,
-  as `fw.py` does.
-- `run_for(Duration)`, `run_until_console(text, timeout)`, `console()` and
-  `take_console()`, `script(text)`, `press(pin, ms)`, `frame()` as RGB565 pixels and
-  `save_png(path)`.
-- A hook to change a device model's reading between runs (the TMP102 model has a
-  temperature setter; reaching it after the board hands its devices to the bus needs a
-  shared handle, check how).
-- Golden helpers: compare with `tests/golden/<test>-<chip>.txt`, and rewrite the file
-  when an environment variable asks (name to choose), so a change shows up as a diff in
-  review.
+Written (7 December 2026; plan, Section 15), in `code/host/sim-harness/`. The draft
+below names its real API; the chapter will walk through it.
+
+- `Firmware::build(chip, package, bin)` builds the program and writes its image through
+  `tools/fw.py`, so the toolchain rules live in one place; `Firmware::built` takes an
+  image built earlier.
+- `Sim::boot(&firmware, board)`, or `Sim::builder(&firmware)` with `.board(...)`,
+  `.flash_mb(...)` and `.script(...)`, then `.boot()`. `Board` is `None`, `Named("mosaico")`
+  or `Custom` with `--device` specs, and knows the flash and PSRAM each board needs. The
+  ROM comes from `.tools/roms` or `ESP32SIM_ROM_DIR`, as `fw.py` finds it.
+- `run_for(duration)` and `run_until_console(text, timeout)`, which returns the emulated
+  time of the match and looks only past the previous match, so a test can wait for one
+  line after another. A chip reset reboots through the ROM, as on silicon, and
+  `reboots()` counts it.
+- `script(text)` and `press(pin, hold)` for buttons, the encoder, touch and serial input;
+  `console()`, `program_lines()`, `frame()` (RGB565, with `save_png`) and `report()`.
+- `golden::check(file, lines)`: the lines must appear in order, as in
+  `tools/run_examples.py`, and `SIM_BLESS=1` rewrites the file.
+  `golden::firmware_file(crate, bin, chip)` finds the goldens `run_examples.py` keeps,
+  so the two can be compared: the harness rewrites them byte for byte the same.
+- Not yet: a hook to change a device model's reading between runs (the TMP102 model has
+  a temperature setter; reaching it after the board hands its devices to the bus needs a
+  shared handle). It comes with Chapter 9's tests.
+
+The first tests boot Chapter 1's program and Trial T1's on both chips:
 
 ```rust
-// Illustrative only: the shape of a test, not the harness's final API.
-#[test]
-fn pipeline_raises_an_alarm_s3() -> Result<(), SimError> {
-    let mut sim = Sim::boot(Chip::S3, image("ch06_sensor_pipeline"), Board::None)?;
-    sim.run_until_console("alarm: high", Duration::from_secs(5))?;
-    golden::check("ch06_sensor_pipeline", Chip::S3, sim.console())
+/// Boots `bin` on `chip`, waits for `done`, and checks the run against the program's
+/// golden file. Returns the simulator for further checks.
+fn run_to_done(
+    chip: Chip,
+    crate_dir: &str,
+    package: &str,
+    bin: &str,
+    done: &str,
+) -> Result<Sim, SimError> {
+    let firmware = Firmware::build(chip, package, bin)?;
+    let mut sim = Sim::boot(&firmware, Board::None)?;
+    sim.run_until_console(done, Duration::from_secs(5))?;
+    golden::check(
+        &golden::firmware_file(crate_dir, bin, chip),
+        &sim.program_lines(),
+    )?;
+    Ok(sim)
 }
 ```
 
@@ -181,11 +205,9 @@ console with the emulated golden (timestamps will differ), and keep a short chec
 chapter for what only silicon shows (Chapter 26).
 
 > [!IMPORTANT]
-> **Open questions.** Write `sim-harness` before this chapter (plan, Section 15) and
-> check every library name above against `50efed94`: the machine functions, the
-> `custom` board's constructor, the console fields, and how a test reaches a device
-> model's setter. Decide how logic crates are tested on the host inside a workspace whose
-> other crates need a chip feature. Pin `embedded-hal-mock` and check its async I²C mock.
-> Check whether CI can install `esp-1.98` reliably and how long the emulated tests take
-> on a CI runner. Agree the golden layout and the variable that rewrites goldens with
-> `tools/run_examples.py`, so that the book's runner and the tests share one set.
+> **Open questions.** `sim-harness` is written, and the goldens are shared with
+> `tools/run_examples.py`. Still open: how a test reaches a device model's setter after
+> the board hands its devices to the bus. How logic crates are tested on the host inside
+> a workspace whose other crates need a chip feature. Pin `embedded-hal-mock` and check
+> its async I²C mock. Whether CI can install `esp-1.98` reliably, and how long the
+> emulated tests take on a CI runner (about 30 s for the first five on an M-series Mac).

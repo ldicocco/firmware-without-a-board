@@ -1,0 +1,10 @@
+# The chip rust-analyzer analyzes the firmware for. Every firmware crate needs exactly one
+# chip feature, and a chip's target; the S31 builds with stable Rust, so the editor needs
+# nothing more. For the S3, use `target = "xtensa-esp32s3-none-elf"` and `features =
+# ["s3"]`, and start the editor with the esp-1.98 toolchain (RUSTUP_TOOLCHAIN=esp-1.98).
+[cargo]
+target = "riscv32imafc-unknown-none-elf"
+features = ["s31"]
+
+[check]
+allTargets = false

@@ -1,0 +1,9 @@
+{
+    // rust-analyzer only discovers a Cargo.toml in the workspace root or one directory
+    // below it; this repository keeps the firmware and the host tools in two workspaces
+    // under `code/`. The firmware's chip is set in code/firmware/rust-analyzer.toml.
+    "rust-analyzer.linkedProjects": [
+        "code/host/Cargo.toml",
+        "code/firmware/Cargo.toml"
+    ]
+}

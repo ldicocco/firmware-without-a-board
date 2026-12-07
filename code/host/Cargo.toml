@@ -1,0 +1,33 @@
+# The host workspace: esp32sim as a library, the book's boards, and the emulated tests of
+# the firmware in ../firmware (plan, Section 12). It builds with stable Rust for the
+# computer it runs on; the firmware has its own workspace, since it builds for the chips.
+[workspace]
+resolver = "3"
+members = ["sim-harness"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# ANCHOR: esp32sim
+# esp32sim's crates at the revision the book pins (plan, decision 10): main at 50efed94,
+# 7 December 2026. Both chip crates are renamed, since esp-hal's register crates have the
+# same names (`esp32s3`, `esp32s31`).
+[workspace.dependencies]
+esp-soc = { git = "https://github.com/mikroverk/esp32sim.git", rev = "50efed94549a6abed64fd161f4b1232a82b5ee82" }
+esp32sim-s3 = { package = "esp32s3", git = "https://github.com/mikroverk/esp32sim.git", rev = "50efed94549a6abed64fd161f4b1232a82b5ee82" }
+esp32sim-s31 = { package = "esp32s31", git = "https://github.com/mikroverk/esp32sim.git", rev = "50efed94549a6abed64fd161f4b1232a82b5ee82" }
+# ANCHOR_END: esp32sim
+
+# The emulator is slow without optimization, and tests build in the dev profile: optimize
+# every dependency, and keep our own crates quick to compile.
+[profile.dev.package."*"]
+opt-level = 3
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
