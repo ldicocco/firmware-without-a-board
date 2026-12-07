@@ -71,23 +71,22 @@ pub fn firmware_file(crate_dir: &str, bin: &str, chip: Chip) -> PathBuf {
 }
 
 /// The first line of `wanted` that `lines` lack in that order, if any.
-pub fn first_missing<'w>(
-    lines: &[String],
+pub fn first_missing<'w, L: AsRef<str>>(
+    lines: &[L],
     wanted: impl IntoIterator<Item = &'w str>,
 ) -> Option<&'w str> {
-    let mut lines = lines.iter();
-    wanted.into_iter().find(|w| !lines.any(|line| line == w))
+    let mut lines = lines.iter().map(AsRef::as_ref);
+    wanted.into_iter().find(|w| !lines.any(|line| line == *w))
 }
 
 /// Compares `lines` with the golden file `file`, or writes them to it when `SIM_BLESS`
 /// is set.
-pub fn check(file: &Path, lines: &[String]) -> Result<(), SimError> {
+pub fn check<L: AsRef<str>>(file: &Path, lines: &[L]) -> Result<(), SimError> {
     if env::var_os(BLESS_VAR).is_some_and(|v| !v.is_empty() && v != "0") {
         if let Some(dir) = file.parent() {
             fs::create_dir_all(dir).map_err(SimError::io(dir))?;
         }
-        let mut text = lines.join("\n");
-        text.push('\n');
+        let text: String = lines.iter().flat_map(|l| [l.as_ref(), "\n"]).collect();
         return fs::write(file, text).map_err(SimError::io(file));
     }
     let golden = fs::read_to_string(file).map_err(SimError::io(file))?;
@@ -95,7 +94,13 @@ pub fn check(file: &Path, lines: &[String]) -> Result<(), SimError> {
         Some(missing) => Err(SimError::Golden {
             file: file.to_path_buf(),
             missing: missing.to_owned(),
-            console: tail(&lines.join("\n")),
+            console: tail(
+                &lines
+                    .iter()
+                    .map(AsRef::as_ref)
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            ),
         }),
         None => Ok(()),
     }
@@ -128,7 +133,7 @@ mod tests {
 
     #[test]
     fn golden_lines_must_come_in_order() {
-        let lines: Vec<String> = ["a", "b", "c"].map(String::from).to_vec();
+        let lines = ["a", "b", "c"];
         assert_eq!(first_missing(&lines, ["a", "c"]), None);
         assert_eq!(first_missing(&lines, ["c", "a"]), Some("a"));
         assert_eq!(first_missing(&lines, ["d"]), Some("d"));

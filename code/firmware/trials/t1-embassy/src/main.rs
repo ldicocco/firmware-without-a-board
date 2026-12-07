@@ -34,15 +34,22 @@ async fn ticker(name: &'static str, period: Duration, ticks: u32) {
 
 #[esp_rtos::main]
 async fn main(spawner: Spawner) {
-    let peripherals = esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
+    let peripherals =
+        esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
     esp_alloc::heap_allocator!(size: 32 * 1024);
 
     let timg0 = TimerGroup::new(peripherals.TIMG0);
     esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
     println!("t1: Embassy on the {}", esp_hal::chip!());
 
-    spawner.spawn(ticker("fast", Duration::from_millis(100), 5).unwrap());
-    spawner.spawn(ticker("slow", Duration::from_millis(250), 2).unwrap());
+    let tickers = [
+        ("fast", Duration::from_millis(100), 5),
+        ("slow", Duration::from_millis(250), 2),
+    ];
+    for (name, period, ticks) in tickers {
+        // A task function returns an error when its pool is full; this one holds two.
+        spawner.spawn(ticker(name, period, ticks).expect("the pool holds two tickers"));
+    }
 
     let squares: Vec<u32> = (0..1000).map(|n| n * n).collect();
     println!(

@@ -96,7 +96,7 @@ fn a_run_repeats_exactly() -> Result<(), SimError> {
     let run = || -> Result<(Duration, String), SimError> {
         let mut sim = Sim::boot(&firmware, Board::None)?;
         let at = sim.run_until_console("ch01_hello: done", Duration::from_secs(5))?;
-        Ok((at, sim.console()))
+        Ok((at, sim.console().into_owned()))
     };
     assert_eq!(run()?, run()?);
     Ok(())
@@ -113,7 +113,7 @@ fn boots_on_boards_and_reads_the_display() -> Result<(), SimError> {
     // The S31 on the Mosaico, with 16 MiB of flash: its panel is there, though the
     // program draws nothing on it.
     let s31 = Firmware::build(Chip::S31, "ch01-hello", "ch01_hello")?;
-    let mut sim = Sim::boot(&s31, Board::named("mosaico"))?;
+    let mut sim = Sim::boot(&s31, Board::Mosaico)?;
     sim.run_until_console("ch01_hello: done", Duration::from_secs(5))?;
     let frame = sim.frame()?;
     assert!(
@@ -122,9 +122,7 @@ fn boots_on_boards_and_reads_the_display() -> Result<(), SimError> {
         frame.width,
         frame.height
     );
-    assert_eq!(
-        u32::try_from(frame.pixels.len()).ok(),
-        Some(frame.width * frame.height)
-    );
+    assert_eq!(frame.pixels.len(), frame.width * frame.height);
+    assert_eq!(frame.rows().count(), frame.height);
     Ok(())
 }

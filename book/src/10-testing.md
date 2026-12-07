@@ -110,8 +110,10 @@ below names its real API; the chapter will walk through it.
   `tools/fw.py`, so the toolchain rules live in one place; `Firmware::built` takes an
   image built earlier.
 - `Sim::boot(&firmware, board)`, or `Sim::builder(&firmware)` with `.board(...)`,
-  `.flash_mb(...)` and `.script(...)`, then `.boot()`. `Board` is `None`, `Named("mosaico")`
-  or `Custom` with `--device` specs, and knows the flash and PSRAM each board needs. The
+  `.flash_mb(...)` and `.script(...)`, then `.boot()`. `Board` is an enum of esp32sim's
+  boards (`Board::Mosaico`, `Board::WaveshareLcd4b`, …, parsed from their CLI names
+  with `FromStr`) or `Custom` with `--device` specs; it knows which chip has each board
+  and the flash and PSRAM it needs. The
   ROM comes from `.tools/roms` or `ESP32SIM_ROM_DIR`, as `fw.py` finds it.
 - `run_for(duration)` and `run_until_console(text, timeout)`, which returns the emulated
   time of the match and looks only past the previous match, so a test can wait for one

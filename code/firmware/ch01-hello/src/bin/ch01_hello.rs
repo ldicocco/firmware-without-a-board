@@ -26,7 +26,8 @@ esp_bootloader_esp_idf::esp_app_desc!();
 // ANCHOR: main
 #[esp_hal::main]
 fn main() -> ! {
-    let _peripherals = esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
+    let _peripherals =
+        esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
     println!("Hello from the {}!", esp_hal::chip!());
 
     let delay = Delay::new();

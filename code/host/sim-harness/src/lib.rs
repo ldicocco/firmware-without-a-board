@@ -31,7 +31,7 @@ pub mod golden;
 pub mod paths;
 mod sim;
 
-pub use board::{Board, Memory};
+pub use board::{Board, Memory, UnknownBoard};
 pub use chip::{Chip, UnknownChip};
 pub use error::SimError;
 pub use firmware::Firmware;

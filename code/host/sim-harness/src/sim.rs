@@ -1,5 +1,7 @@
 //! An emulated chip running a firmware image, driven from a test.
 
+use std::borrow::Cow;
+use std::fmt;
 use std::fs;
 use std::path::Path;
 use std::time::Duration;
@@ -8,7 +10,9 @@ use esp_soc::board::{ConfigurableBoard, DeviceSpec};
 use esp_soc::{Machine, Soc, SocBus, Stop};
 
 use crate::error::tail;
-use crate::{Board, Chip, Firmware, SimError, golden, paths};
+use esp32sim_s31::soc::BoardInputs;
+
+use crate::{Board, Chip, Firmware, Memory, SimError, golden, paths};
 
 /// The MAC addresses esp32sim's CLI gives each chip, so a run here and a run of
 /// `tools/fw.py` see the same device.
@@ -41,8 +45,8 @@ trait Emulated {
     /// What USB-Serial-JTAG printed since the last call.
     fn take_console(&mut self) -> Vec<u8>;
     fn load_script(&mut self, text: &str) -> Result<(), String>;
-    /// The display's pixels: width, height and RGB565 pixels, row by row.
-    fn display(&self) -> Option<(u32, u32, Vec<u16>)>;
+    /// What the board's display shows, if it has one.
+    fn display(&self) -> Option<Frame>;
     fn reboots(&self) -> u64;
     /// esp32sim's end-of-run report on the board and the chip's model.
     fn report(&self) -> String;
@@ -84,9 +88,13 @@ impl<S: Soc> Emulated for Machine<S> {
         Machine::load_script(self, text)
     }
 
-    fn display(&self) -> Option<(u32, u32, Vec<u16>)> {
+    fn display(&self) -> Option<Frame> {
         let (width, height, pixels, _) = self.bus.board_ref().display()?;
-        Some((width, height, pixels))
+        Some(Frame {
+            width: usize::try_from(width).ok()?,
+            height: usize::try_from(height).ok()?,
+            pixels,
+        })
     }
 
     fn reboots(&self) -> u64 {
@@ -101,34 +109,33 @@ impl<S: Soc> Emulated for Machine<S> {
 /// A display's contents.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Frame {
-    pub width: u32,
-    pub height: u32,
+    pub width: usize,
+    pub height: usize,
     /// RGB565 pixels, row by row from the top left.
     pub pixels: Vec<u16>,
 }
 
 impl Frame {
     /// The RGB565 pixel at (`x`, `y`), if it is on the display.
-    pub fn pixel(&self, x: u32, y: u32) -> Option<u16> {
-        if x >= self.width || y >= self.height {
-            return None;
-        }
-        let index =
-            usize::try_from(u64::from(y) * u64::from(self.width) + u64::from(x))
-                .ok()?;
-        self.pixels.get(index).copied()
+    pub fn pixel(&self, x: usize, y: usize) -> Option<u16> {
+        (x < self.width && y < self.height)
+            .then(|| self.pixels.get(y * self.width + x).copied())
+            .flatten()
+    }
+
+    /// The rows of pixels, from the top.
+    pub fn rows(&self) -> impl Iterator<Item = &[u16]> {
+        self.pixels.chunks_exact(self.width.max(1))
     }
 
     /// Saves the frame as a PNG at its own size.
     pub fn save_png(&self, path: impl AsRef<Path>) -> Result<(), SimError> {
         let path = path.as_ref();
-        let [width, height] =
-            [self.width, self.height].map(|n| usize::try_from(n).unwrap_or(0));
         esp_soc::png::write_png_rgb565(
             &path.to_string_lossy(),
             &self.pixels,
-            width,
-            height,
+            self.width,
+            self.height,
             1,
         )
         .map_err(SimError::io(path))
@@ -172,57 +179,19 @@ impl SimBuilder<'_> {
     /// reset vector. Nothing runs until [`Sim::run_for`] or [`Sim::run_until_console`].
     pub fn boot(self) -> Result<Sim, SimError> {
         let chip = self.firmware.chip;
-        let mut memory = self.board.memory();
-        if let Some(mb) = self.flash_mb {
-            memory.flash_mb = mb;
+        if !self.board.fits(chip) {
+            return Err(SimError::Setup(format!(
+                "esp32sim has no board {} for the {chip} (Appendix E lists them)",
+                self.board
+            )));
         }
-        let flash_bytes = memory.flash_mb << 20;
+        let memory = Memory {
+            flash_mb: self.flash_mb.unwrap_or(self.board.memory().flash_mb),
+            ..self.board.memory()
+        };
         let mut machine: Box<dyn Emulated> = match chip {
-            Chip::S3 => {
-                let mut m = esp32sim_s3::machine(MAC_S3);
-                m.bus.board = match &self.board {
-                    Board::Custom(specs) => {
-                        custom_board(specs, esp32sim_s3::S3::CPU_HZ)?
-                    }
-                    board => esp32sim_s3::board::make_board(board.name())
-                        .ok_or_else(|| unknown_board(chip, board))?,
-                };
-                m.bus.attach_board_devices();
-                m.bus.set_flash_size(flash_bytes);
-                if let Some(mb) = memory.psram_mb {
-                    m.bus.set_psram_size(mb << 20).map_err(SimError::Setup)?;
-                }
-                load(&mut m, self.firmware, self.script.as_deref())?;
-                Box::new(m)
-            }
-            Chip::S31 => {
-                let mut m = esp32sim_s31::machine(MAC_S31, flash_bytes);
-                m.bus.set_flash_size(flash_bytes);
-                // Without board inputs the flash clock has no source, and the
-                // bootloader stops at once: the Mosaico's own flash part, else a
-                // devkit's.
-                let inputs = if self.board.is_mosaico() {
-                    esp32sim_s31::soc::BoardInputs::mosaico_gd25q128()
-                } else {
-                    esp32sim_s31::soc::BoardInputs::devkit_sized(flash_bytes)
-                        .ok_or_else(|| {
-                            SimError::Setup(format!(
-                                "{} MiB of flash: the S31 takes 1, 2, 4, 8 or 16",
-                                memory.flash_mb
-                            ))
-                        })?
-                };
-                m.bus.set_board_inputs(inputs).map_err(SimError::Setup)?;
-                m.bus.board = match &self.board {
-                    Board::Custom(specs) => custom_board(specs, esp32sim_s31::CPU_HZ)?,
-                    board => esp32sim_s31::board::make_board(board.name())
-                        .ok_or_else(|| unknown_board(chip, board))?,
-                };
-                m.bus.attach_board_devices();
-                m.bus.set_strap(STRAP_FLASH_BOOT);
-                load(&mut m, self.firmware, self.script.as_deref())?;
-                Box::new(m)
-            }
+            Chip::S3 => Box::new(self.machine_s3(memory)?),
+            Chip::S31 => Box::new(self.machine_s31(memory)?),
         };
         // Whatever the ROM printed before the first instruction (nothing, normally).
         let console = machine.take_console();
@@ -233,13 +202,61 @@ impl SimBuilder<'_> {
             cursor: 0,
         })
     }
+
+    fn machine_s3(&self, memory: Memory) -> Result<esp32sim_s3::Machine, SimError> {
+        let mut m = esp32sim_s3::machine(MAC_S3);
+        m.bus.board = board_model::<esp32sim_s3::S3>(
+            &self.board,
+            esp32sim_s3::board::make_board,
+        )?;
+        m.bus.attach_board_devices();
+        m.bus.set_flash_size(memory.flash_mb << 20);
+        if let Some(mb) = memory.psram_mb {
+            m.bus.set_psram_size(mb << 20).map_err(SimError::Setup)?;
+        }
+        load(&mut m, self.firmware, self.script.as_deref())?;
+        Ok(m)
+    }
+
+    fn machine_s31(&self, memory: Memory) -> Result<esp32sim_s31::Machine, SimError> {
+        let flash_bytes = memory.flash_mb << 20;
+        let mut m = esp32sim_s31::machine(MAC_S31, flash_bytes);
+        m.bus.set_flash_size(flash_bytes);
+        // Without board inputs the flash clock has no source, and the bootloader stops
+        // at once: the Mosaico's own flash part, else a devkit's.
+        let inputs = match self.board {
+            Board::Mosaico => BoardInputs::mosaico_gd25q128(),
+            _ => BoardInputs::devkit_sized(flash_bytes).ok_or_else(|| {
+                SimError::Setup(format!(
+                    "{} MiB of flash: the S31 takes 1, 2, 4, 8 or 16",
+                    memory.flash_mb
+                ))
+            })?,
+        };
+        m.bus.set_board_inputs(inputs).map_err(SimError::Setup)?;
+        m.bus.board = board_model::<esp32sim_s31::S31>(
+            &self.board,
+            esp32sim_s31::board::make_board,
+        )?;
+        m.bus.attach_board_devices();
+        m.bus.set_strap(STRAP_FLASH_BOOT);
+        load(&mut m, self.firmware, self.script.as_deref())?;
+        Ok(m)
+    }
 }
 
-fn unknown_board(chip: Chip, board: &Board) -> SimError {
-    SimError::Setup(format!(
-        "the {chip} has no board {:?} (Appendix E lists them)",
-        board.name()
-    ))
+/// esp32sim's model of `board` for the chip `S`: the `custom` board from its devices,
+/// the others from the chip's own `make_board`.
+fn board_model<S: Soc>(
+    board: &Board,
+    make_board: fn(&str) -> Option<esp_soc::Board>,
+) -> Result<esp_soc::Board, SimError> {
+    match board {
+        Board::Custom(specs) => custom_board(specs, S::CPU_HZ),
+        board => make_board(board.name()).ok_or_else(|| {
+            SimError::Setup(format!("esp32sim has no board {board} for this chip"))
+        }),
+    }
 }
 
 fn custom_board(specs: &[String], clock_hz: u64) -> Result<esp_soc::Board, SimError> {
@@ -289,6 +306,17 @@ pub struct Sim {
     cursor: usize,
 }
 
+impl fmt::Debug for Sim {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Sim")
+            .field("chip", &self.chip)
+            .field("now", &self.now())
+            .field("reboots", &self.reboots())
+            .field("console_bytes", &self.console.len())
+            .finish_non_exhaustive()
+    }
+}
+
 impl Sim {
     /// Boots `firmware` with `board` around the chip.
     pub fn boot(firmware: &Firmware, board: Board) -> Result<Self, SimError> {
@@ -296,6 +324,7 @@ impl Sim {
     }
 
     /// Boots `firmware` with more choices than [`Sim::boot`] offers.
+    #[must_use]
     pub fn builder(firmware: &Firmware) -> SimBuilder<'_> {
         SimBuilder {
             firmware,
@@ -340,17 +369,13 @@ impl Sim {
             return Ok(self.now());
         }
         let target = self.machine.cycles().saturating_add(self.cycles(timeout));
+        let mut out_of_time = false;
         loop {
             if let Some(end) = self.find(text.as_bytes()) {
                 self.cursor = end;
                 return Ok(self.now());
             }
-            if self.run_to(target, Some(text.as_bytes()))? != Ended::Printed {
-                // Once more: the text may have come with the last bytes of the run.
-                if let Some(end) = self.find(text.as_bytes()) {
-                    self.cursor = end;
-                    return Ok(self.now());
-                }
+            if out_of_time {
                 return Err(SimError::NotPrinted {
                     chip: self.chip,
                     text: text.to_owned(),
@@ -358,6 +383,8 @@ impl Sim {
                     console: tail(&self.console()),
                 });
             }
+            // A match on UART0 also stops the run; the loop then looks again on USB.
+            out_of_time = self.run_to(target, Some(text.as_bytes()))? != Ended::Printed;
         }
     }
 
@@ -384,8 +411,8 @@ impl Sim {
 
     /// Everything USB-Serial-JTAG printed since power-on: the ROM's and the
     /// bootloader's lines, then the program's.
-    pub fn console(&self) -> String {
-        String::from_utf8_lossy(&self.console).into_owned()
+    pub fn console(&self) -> Cow<'_, str> {
+        String::from_utf8_lossy(&self.console)
     }
 
     /// The program's own console lines, without those of the ROM and the bootloader:
@@ -398,13 +425,7 @@ impl Sim {
 
     /// What the board's display shows now.
     pub fn frame(&self) -> Result<Frame, SimError> {
-        let (width, height, pixels) =
-            self.machine.display().ok_or(SimError::NoDisplay)?;
-        Ok(Frame {
-            width,
-            height,
-            pixels,
-        })
+        self.machine.display().ok_or(SimError::NoDisplay)
     }
 
     /// esp32sim's report on the run so far: among other things the registers the chip's

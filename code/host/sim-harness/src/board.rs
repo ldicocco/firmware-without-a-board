@@ -1,16 +1,30 @@
 //! The board around the chip: none, one of esp32sim's, or `custom` with devices on its
 //! buses.
 
-/// What is wired to the chip.
+use std::fmt;
+use std::str::FromStr;
+
+use crate::Chip;
+
+/// What is wired to the chip: esp32sim's boards at the pinned revision (Appendix E).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Board {
     /// A bare chip with its flash: the console and nothing else (`--board none`).
     #[default]
     None,
-    /// One of esp32sim's boards by its CLI name: `atech14`, `waveshare-lcd4b`,
-    /// `waveshare-amoled18-v2`, `waveshare-cam`, `stopwatch` on the S3; `mosaico` on
-    /// the S31 (Appendix E).
-    Named(String),
+    /// The S3's ATECH14 kit: buttons, an encoder, WS2812 LEDs, a buzzer.
+    Atech14,
+    /// The S3's Waveshare 4-inch board: a 480×480 RGB panel with touch.
+    WaveshareLcd4b,
+    /// The S3's Waveshare 1.8-inch AMOLED board, version 2, with an IMU.
+    WaveshareAmoled18V2,
+    /// The S3's Waveshare camera board.
+    WaveshareCam,
+    /// The S3's M5Stack StopWatch.
+    StopWatch,
+    /// The S31's ESP-Mosaico: a QSPI panel with touch, IMU, magnetometer and battery
+    /// gauge.
+    Mosaico,
     /// esp32sim's `custom` board with these devices, each in `--device` syntax, such as
     /// `0:0x48:tmp102` (I²C bus 0, address 0x48). The CLI offers it on the S3; on the
     /// S31 it is built through the library only (plan, trial T2).
@@ -27,10 +41,16 @@ pub struct Memory {
 }
 
 impl Board {
-    /// esp32sim's board called `name`.
-    pub fn named(name: impl Into<String>) -> Self {
-        Board::Named(name.into())
-    }
+    /// The boards that have a name of their own, for parsing.
+    const NAMED: [Board; 7] = [
+        Board::None,
+        Board::Atech14,
+        Board::WaveshareLcd4b,
+        Board::WaveshareAmoled18V2,
+        Board::WaveshareCam,
+        Board::StopWatch,
+        Board::Mosaico,
+    ];
 
     /// The `custom` board with `devices` in `--device` syntax.
     pub fn custom<I, D>(devices: I) -> Self
@@ -42,11 +62,29 @@ impl Board {
     }
 
     /// The name esp32sim knows the board by.
-    pub fn name(&self) -> &str {
+    pub const fn name(&self) -> &'static str {
         match self {
             Board::None => "none",
-            Board::Named(name) => name,
+            Board::Atech14 => "atech14",
+            Board::WaveshareLcd4b => "waveshare-lcd4b",
+            Board::WaveshareAmoled18V2 => "waveshare-amoled18-v2",
+            Board::WaveshareCam => "waveshare-cam",
+            Board::StopWatch => "stopwatch",
+            Board::Mosaico => "mosaico",
             Board::Custom(_) => "custom",
+        }
+    }
+
+    /// Whether esp32sim has this board for `chip`.
+    pub const fn fits(&self, chip: Chip) -> bool {
+        match self {
+            Board::None | Board::Custom(_) => true,
+            Board::Mosaico => matches!(chip, Chip::S31),
+            Board::Atech14
+            | Board::WaveshareLcd4b
+            | Board::WaveshareAmoled18V2
+            | Board::WaveshareCam
+            | Board::StopWatch => matches!(chip, Chip::S3),
         }
     }
 
@@ -54,33 +92,65 @@ impl Board {
     /// save-image --merge` writes, unless the board has more (esp32sim's
     /// `docs/boards.md`: the Waveshare boards and the StopWatch need 16 MiB of flash
     /// and 8 MiB of PSRAM, and the Mosaico has 16 MiB of flash).
-    pub fn memory(&self) -> Memory {
-        match self.name() {
-            "waveshare-lcd4b"
-            | "lcd4b"
-            | "waveshare-amoled18-v2"
-            | "amoled18-v2"
-            | "waveshare-cam"
-            | "waveshare"
-            | "stopwatch"
-            | "m5stack-stopwatch" => Memory {
+    pub const fn memory(&self) -> Memory {
+        match self {
+            Board::WaveshareLcd4b
+            | Board::WaveshareAmoled18V2
+            | Board::WaveshareCam
+            | Board::StopWatch => Memory {
                 flash_mb: 16,
                 psram_mb: Some(8),
             },
-            "mosaico" | "esp-mosaico" => Memory {
+            Board::Mosaico => Memory {
                 flash_mb: 16,
                 psram_mb: None,
             },
-            _ => Memory {
+            Board::None | Board::Atech14 | Board::Custom(_) => Memory {
                 flash_mb: 4,
                 psram_mb: None,
             },
         }
     }
+}
 
-    /// Whether this is the Mosaico, whose flash part the S31 is told about.
-    pub(crate) fn is_mosaico(&self) -> bool {
-        matches!(self.name(), "mosaico" | "esp-mosaico")
+impl fmt::Display for Board {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+/// The text names no board of esp32sim's (or names `custom`, which needs its devices:
+/// [`Board::custom`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnknownBoard(pub String);
+
+impl fmt::Display for UnknownBoard {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "unknown board {:?} (Appendix E lists them)", self.0)
+    }
+}
+
+impl std::error::Error for UnknownBoard {}
+
+impl FromStr for Board {
+    type Err = UnknownBoard;
+
+    /// Parses a board's name as esp32sim's `--board` takes it, aliases included.
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let name = match s {
+            "bare" => "none",
+            "atech" => "atech14",
+            "lcd4b" => "waveshare-lcd4b",
+            "amoled18-v2" => "waveshare-amoled18-v2",
+            "waveshare" => "waveshare-cam",
+            "m5stack-stopwatch" => "stopwatch",
+            "esp-mosaico" => "mosaico",
+            other => other,
+        };
+        Board::NAMED
+            .into_iter()
+            .find(|board| board.name() == name)
+            .ok_or_else(|| UnknownBoard(s.to_owned()))
     }
 }
 
@@ -89,10 +159,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn memory_follows_the_board() {
+    fn names_round_trip() {
+        for board in Board::NAMED {
+            assert_eq!(board.name().parse(), Ok(board.clone()));
+        }
+        assert_eq!("esp-mosaico".parse(), Ok(Board::Mosaico));
+        assert!("custom".parse::<Board>().is_err());
+    }
+
+    #[test]
+    fn memory_and_chip_follow_the_board() {
         assert_eq!(Board::None.memory().flash_mb, 4);
-        assert_eq!(Board::named("mosaico").memory().flash_mb, 16);
-        assert_eq!(Board::named("waveshare-lcd4b").memory().psram_mb, Some(8));
-        assert_eq!(Board::custom(["0:0x48:tmp102"]).name(), "custom");
+        assert_eq!(Board::Mosaico.memory().flash_mb, 16);
+        assert_eq!(Board::WaveshareLcd4b.memory().psram_mb, Some(8));
+        assert!(Board::Mosaico.fits(Chip::S31) && !Board::Mosaico.fits(Chip::S3));
+        assert!(Board::custom(["0:0x48:tmp102"]).fits(Chip::S3));
     }
 }
