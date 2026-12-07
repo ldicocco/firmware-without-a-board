@@ -4,6 +4,7 @@
     tools/fw.py s3|s31 build -p CRATE --bin BIN [--debug]
     tools/fw.py s3|s31 image -p CRATE --bin BIN [--debug]
     tools/fw.py s3|s31 run   -p CRATE --bin BIN [--debug] [-- ESP32SIM ARGS...]
+    tools/fw.py s3|s31 parts -p CRATE --bin BIN [--debug]
 
 The chip decides the toolchain, the target and the crate feature (Trial T1, 7 December 2026):
 
@@ -16,6 +17,8 @@ firmware that faults at start-up in esp32sim.
 
 `image` writes a merged flash image (bootloader, partition table, app) with espflash, which
 must be 4.5.0 or newer for the S31; `run` boots it in esp32sim from the chip's mask ROM.
+`parts` cuts the merged image into the three files esp32sim's browser page takes
+(bootloader.bin, partition-table.bin, app.bin), in a folder beside the image.
 Tools are found in `.tools/` first (`.tools/bin/espflash`, `.tools/roms/`), then through
 ESPFLASH, ESP32SIM and ESP32SIM_ROM_DIR, then on PATH. Extra arguments after `--` go to
 esp32sim, for example `-- --board atech14 --exit-on "done" --max-seconds 5`.
@@ -39,6 +42,7 @@ CHIPS = {
         "extra": ["-Zbuild-std=core,alloc"],
         "espflash_chip": "esp32s3",
         "rom": "esp32s3_rev0_rom.elf",
+        "bootloader_offset": 0x0,
     },
     "s31": {
         "toolchain": "stable",
@@ -46,6 +50,7 @@ CHIPS = {
         "extra": [],
         "espflash_chip": "esp32s31",
         "rom": "esp32s31_rev0_rom.elf",
+        "bootloader_offset": 0x2000,
     },
 }
 
@@ -102,6 +107,41 @@ def image(chip: str, elf: Path) -> Path:
     return out
 
 
+PARTITION_TABLE = (0x8000, 0xC00)
+APP_OFFSET = 0x10000
+
+
+def esp_image_len(data: bytes, start: int) -> int:
+    """The length of the ESP image at `start`: its 24-byte header, its segments (each an
+    8-byte header and its data), the checksum byte that ends a 16-byte block, and the
+    SHA-256 digest when the header says one is appended."""
+    if data[start] != 0xE9:
+        sys.exit(f"fw.py: no ESP image at {start:#x} (magic {data[start]:#04x})")
+    pos = start + 24
+    for _ in range(data[start + 1]):
+        pos += 8 + int.from_bytes(data[pos + 4 : pos + 8], "little")
+    pos += 16 - (pos - start) % 16          # padding, then the checksum byte
+    if data[start + 23] == 1:
+        pos += 32
+    return pos - start
+
+
+def parts(chip: str, flash: Path) -> Path:
+    data = flash.read_bytes()
+    out = flash.with_suffix("")
+    out.mkdir(exist_ok=True)
+    boot = CHIPS[chip]["bootloader_offset"]
+    pt_offset, pt_len = PARTITION_TABLE
+    for name, start, length in [
+        ("bootloader.bin", boot, esp_image_len(data, boot)),
+        ("partition-table.bin", pt_offset, pt_len),
+        ("app.bin", APP_OFFSET, esp_image_len(data, APP_OFFSET)),
+    ]:
+        (out / name).write_bytes(data[start : start + length])
+        print(f"{out / name}: {length} bytes from {start:#x}", file=sys.stderr)
+    return out
+
+
 def board_defaults(extra: list[str]) -> list[str]:
     """The flags `extra` leaves to us: `--board none` without a board, and 4 MiB of
     flash (the size `espflash save-image --merge` writes) unless `extra` gives a size or
@@ -127,7 +167,7 @@ def emulate(chip: str, flash: Path, elf: Path, extra: list[str]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("chip", choices=CHIPS)
-    parser.add_argument("action", choices=["build", "image", "run"])
+    parser.add_argument("action", choices=["build", "image", "run", "parts"])
     parser.add_argument("-p", "--package", required=True)
     parser.add_argument("--bin", required=True)
     parser.add_argument("--debug", action="store_true", help="dev profile instead of release")
@@ -142,6 +182,8 @@ def main() -> None:
     flash = image(args.chip, elf)
     if args.action == "run":
         emulate(args.chip, flash, elf, extra)
+    elif args.action == "parts":
+        parts(args.chip, flash)
 
 
 if __name__ == "__main__":
