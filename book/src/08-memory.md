@@ -1,15 +1,5 @@
 # Memory Without an Operating System
 
-> [!NOTE]
-> **Sketch, 7 December 2026.** Part II, first chapter. Builds on Chapter 2 (memory maps,
-> the linker script, `.bss` and `.data`, the main stack), Chapter 5 (task pools, `'static`
-> arguments) and Chapter 6 (channels with fixed capacities). Chips: S3 yes; S31 yes on the
-> Mosaico's in-package PSRAM, to confirm in T2. Boards: any S3 board (PSRAM from
-> `--psram-mb`, 2 MiB by default), `mosaico` (16 MiB of PSRAM in package). Crates:
-> `esp-alloc` 0.11.0, `static_cell` 2.1.1, `heapless` 0.9.3, `esp-hal` 1.2.3 (`psram`,
-> `#[ram]`), `allocator-api2` 0.3 (through esp-alloc). Trials: T1 (a heap on both chips), T2
-> (PSRAM on the S31). Plan: Sections 7, 11 (Chapter 8) and decision 6.
-
 On a desktop, memory is something you rarely decide about. The operating system gives
 each process a large virtual address space, the allocator asks it for more when it runs
 out, and a `Vec` grows until the machine swaps. On a microcontroller you have a few
@@ -22,154 +12,986 @@ collections unless there is a reason to put it on a heap, and every heap the boo
 comes with a sentence saying why. You have used the static side already: Embassy's task
 pools, channels with a capacity in their type, a `StaticCell` here and there. This
 chapter explains them properly, and then adds the heap: an allocator in internal RAM, a
-second region in PSRAM, and the `alloc` collections and trait objects you know from
-desktop Rust.
+second region in PSRAM, and the `alloc` collections you know from desktop Rust.
 
-The chapter's example builds one thing, a history of sensor readings for the Lab
-Monitor's charts, three ways, and measures what each costs. A second example moves large
-buffers to PSRAM, which is where Chapter 14's framebuffers will live.
+The chapter's main example builds one thing, a history of sensor readings for the Lab
+Monitor's charts, three ways, and measures what each costs. A second program fragments
+a small heap on purpose and then runs it out, and a third moves large buffers to PSRAM,
+where Chapter 14's framebuffers will live.
 
 **In this chapter you will learn:**
-- where stacks, statics, task pools and the heap live on the S3 and the S31, and what
-  each costs
+
+- where statics, the stack, task futures and the heap live on the S3 and the S31, and
+  how to find out what each costs
 - how `static_cell` gives you `'static` values without `unsafe`, and how `heapless`
   collections work with a capacity in their type
-- how to place code and data in RAM or keep it in flash with `#[ram]` and its options
-- how to add a heap with `esp_alloc::heap_allocator!` and a PSRAM region with
-  `psram_allocator!`, and read `HEAP.stats()`
+- how to place code and data in internal RAM, low-power RAM or the bootloader's
+  reclaimed RAM with `#[ram]`
+- how to add a heap with `esp_alloc::heap_allocator!`, read its statistics and choose
+  its algorithm
 - how fragmentation and failed allocations behave, and how to handle them
-- what DMA-capable memory is, and why PSRAM is slower and sits behind a cache
+- how to add PSRAM as a second heap region, choose a region per allocation, and why
+  PSRAM is slower
+- what makes a buffer fit for DMA
 
 ## Where memory goes
 
-Plan:
-- A recap of Chapter 2's maps, with sizes: internal SRAM, the main stack, `.data`,
-  `.bss`, and flash through the cache. The S31's HP SRAM at `0x2f00_0000` and PSRAM at
-  `0x5000_0000`; the S3's octal PSRAM mapped from `0x3c00_0000` (esp-hal's metadata,
-  `psram_extmem_origin`).
-- Task pools: since embassy-executor 0.8 each task's future lives in a static pool, so a
-  large future (a big local buffer held across an `await`) shows up in `.bss`. How to
-  find the largest ones in the ELF (check the tool for both toolchains).
-- Stack overflow: what happens when the main stack runs into `.bss` (check esp-hal 1.2.3's
-  stack guard options), and how to size it.
+Chapter 2 drew the two memory maps and found where the linker puts code, statics and
+the main stack. A running firmware has a few more places, and this chapter uses all of
+them:
+
+| Place | What lives there | Decided |
+| --- | --- | --- |
+| Flash, through the cache | code, `const` data, immutable statics | when the program is linked |
+| `.data` and `.bss` | statics that can change, task pools | when the program is linked |
+| The main stack | locals of the functions running now, interrupt handlers' frames | as the program runs, within a size fixed at link time |
+| A heap | whatever `Box`, `Vec` and friends allocate | as the program runs, within regions given at start-up |
+| PSRAM | large buffers, through a heap region or by hand | at start-up |
+
+A desktop program has the same places, but the operating system hides their limits:
+the stack grows on demand up to megabytes, and the heap grows until the machine runs
+out. Here the limits are hard and small, and the program knows them before it runs.
+
+### `ch08_static_vs_heap`
+
+To see where things land, this chapter's crate, `ch08-memory`, has a small library
+shared by its three programs. Its `MemoryMap` names the region an address belongs to,
+from esp-hal's linker scripts and from symbols the scripts define at the edges of
+`.data`, `.bss` and the stack, as `ch02_memory_map` did:
+
+```rust
+{{#include ../../code/firmware/ch08-memory/src/lib.rs:region_of}}
+```
+
+The first program, `ch08_static_vs_heap`, starts by printing three places: a local in
+its `async fn main`, a local in an ordinary function that `main` calls, and a table of
+calibration offsets declared as an immutable `static`:
+
+```rust
+{{#include ../../code/firmware/ch08-memory/src/bin/ch08_static_vs_heap.rs:on_the_stack}}
+```
+
+```rust
+{{#include ../../code/firmware/ch08-memory/src/bin/ch08_static_vs_heap.rs:places}}
+```
+
+Run it on the S3:
+
+```sh
+tools/fw.py s3 run -p ch08-memory --bin ch08_static_vs_heap -- --max-seconds 5
+```
+
+The first lines (emulated, esp32sim at revision `50efed94`, the S3 image built with
+`esp-1.98`, as every run in this chapter):
+
+```text
+{{#include ../../code/firmware/ch08-memory/golden/ch08_static_vs_heap-s3.txt:1:4}}
+```
+
+The offsets are in flash, as Chapter 2 led you to expect: an immutable static without
+interior mutability is read-only data, and costs no RAM. The local in the plain
+function is on the main stack, near its top. But the local in `main` is not on the
+stack at all. It is among the statics.
+
+### A future is a value, and a task's future is a static
+
+Chapter 5 explained that an `async fn` compiles to a state machine: a value that holds
+everything the function needs between one `.await` and the next. Locals that live
+across an `.await` become fields of that value, the future. Embassy keeps every task's
+future in a static pool with room for `pool_size` instances, so the room exists before
+the task is spawned, and the future never moves once it is there. `#[esp_rtos::main]` makes `main` a task too.
+
+So the local in `main` is a field of `main`'s future, inside `main`'s pool, inside
+`.bss`. The compiler kept it in the future because its scope runs to the end of `main`,
+across every `.await` that follows. A local of a plain function is different: the
+function runs to completion within one poll, so its frame lives on the stack of
+whoever polls the task, which for esp-rtos's executor is the main stack.
+
+The same holds for any buffer a task keeps across an `.await`. The program's last part
+spawns a task that samples a burst of 256 readings, 1 ms apart, into a local array:
+
+```rust
+{{#include ../../code/firmware/ch08-memory/src/bin/ch08_static_vs_heap.rs:burst}}
+```
+
+```text
+{{#include ../../code/firmware/ch08-memory/golden/ch08_static_vs_heap-s3.txt:23:24}}
+```
+
+The 2 KiB array is in the statics. That is good news and bad news. Good, because a
+task cannot overflow the stack with the buffers it holds, and their memory is counted
+at link time. Bad, because a big buffer in a task you spawn once still costs its bytes
+for the whole life of the program, whether the task runs or not, and the cost is hidden
+inside a type the compiler generated.
+
+### Finding the cost in the ELF
+
+The linker knows the size of every static, task pools included, and `nm` prints them.
+The `xtensa-esp32s3-elf-nm` that espup installed reads the S31's ELF too, since symbol
+tables do not depend on the instruction set. `-S` adds sizes, `--size-sort` sorts by
+them, and `-C` demangles Rust's names:
+
+```sh
+xtensa-esp32s3-elf-nm -C -S --size-sort \
+    code/firmware/target/esp-1.98/xtensa-esp32s3-none-elf/release/ch08_static_vs_heap \
+    | grep -i ' [bd] ' | tail -6
+```
+
+```text
+3fc8bf38 000000f8 b ch08_static_vs_heap::__main::__embassy_main::POOL
+3fc8ab70 00000114 d esp_hal::soc::implementation::clocks::CLOCK_TREE
+3fc8b4a0 0000020c b ch08_static_vs_heap::HISTORY
+3fc8af48 00000558 d esp_rtos::scheduler::SCHEDULER
+3fc8b6b8 00000880 b ch08_static_vs_heap::burst::POOL
+3fcdb700 00010000 b ch08_static_vs_heap::__main::____embassy_main_task::____embassy_main_task_inner_function::{closure#0}::HEAP
+```
+
+The letter is the symbol's section: `b` for `.bss`, `d` for `.data`. The task pool
+`burst::POOL` takes `0x880`, 2,176 bytes: the 2,048 of the array and 128 more for the
+task's header, its arguments and the rest of its state. `main`'s pool takes 248 bytes.
+`HISTORY`, which the next section explains, takes 524. The largest symbol of all is the
+heap this chapter adds, 64 KiB, and its address, `0x3fcd_b700`, is past the end of the
+main RAM. More on that soon. Run the same command on the S31's ELF (in
+`target/stable/riscv32imafc-unknown-none-elf/release/`) and the sizes of the pools
+match to the byte: the futures hold the same data on both chips.
+
+Make `nm` a habit after adding a task or a static. Exercise 1 makes the burst four times
+larger and watches both the pool and the stack respond.
+
+### The stack takes what is left
+
+Chapter 2 showed that the main stack is whatever remains of the main RAM after `.data`
+and `.bss`. Every byte a pool or a static takes comes off the stack. In
+`ch08_static_vs_heap` the stack still has 325,228 bytes on the S3, but nothing warns
+you as it shrinks, until the link fails below esp-hal's floor of 8 KiB
+(`ESP_HAL_CONFIG_ENSURE_MAIN_STACK_MINIMUM`).
+
+The stack is shared. It holds `main`'s frames, the frames of whatever a task calls while
+it is polled, and the frames of every interrupt handler that interrupts them. A task's
+future is static, but a deep chain of plain function calls inside a task, or a large
+local in one of them, still uses the main stack.
+
+> [!NOTE]
+> **Emulator:** As Chapter 2 explained, esp32sim at `50efed94` models neither chip's
+> stack guard. A stack that overflows into `.bss` in the emulator corrupts statics
+> silently, and task pools are statics. If a task's state changes for no reason, think
+> of the stack before you think of the task.
 
 ## Static allocation
 
-Plan:
-- `static_cell::StaticCell::init` (and `init_with`, `uninit`) returns `&'static mut T`
-  once, and panics on a second call; `ConstStaticCell::take` for values known at compile
-  time. Why this replaces `static mut` and `unsafe`. The `make_static!` macro needs the
-  crate's `nightly` feature, so the book does not use it.
-- `heapless` 0.9.3: `Vec<T, N>`, `String<N>`, `Deque<T, N>`, `HistoryBuf<T, N>` (the
-  ring buffer the Lab Monitor's history needs), and `spsc::Queue` for a single producer
-  and consumer. `push` returns the value back in an `Err` when full: the capacity is a
-  decision your code makes visible.
-- `const` buffers and tables in flash: a `const` or immutable `static` stays in `.rodata`,
-  read through the flash cache.
+Static allocation means the memory for a value is reserved when the program is linked.
+It cannot fail at run time, it is counted by the linker, and it never fragments. Its
+costs are that the size is fixed, and that the memory is taken whether it is used or
+not. For most of what a firmware holds, its drivers, channels, tasks and the buffers
+they work with, that is exactly right.
+
+### `StaticCell`: `'static` without `unsafe`
+
+Many things in Embassy want a `&'static` or `&'static mut` reference: a task's
+arguments, a network stack's resources, a channel shared by tasks. A `static` gives you
+`&'static`, but only to an immutable value or one with interior mutability. For
+`&'static mut`, the old answer was `static mut` and `unsafe`, which Rust 2024 makes an
+error to reference (Chapter 2).
+
+`static_cell` solves it with a cell that hands out its contents once:
+
+- **`StaticCell<T>`** starts empty. `init(value)` moves a value in and returns
+  `&'static mut T`; a second call panics. `try_init` returns `None` instead,
+  `init_with(f)` calls a closure to build the value, and `uninit()` hands you the
+  empty cell to fill yourself.
+- **`ConstStaticCell<T>`** starts full, with a value built at compile time. `take()`
+  returns `&'static mut T` once, and panics on a second call.
+
+The second fits values whose constructor is a `const fn`, and it has a property that
+matters for large values. `StaticCell::init(value)` builds `value` first, wherever the
+caller's locals live, and then moves it into the static: for a 2 KiB buffer that is a
+2 KiB temporary on the stack, or in a future. `ConstStaticCell`'s value is in `.bss` or
+`.data` from the start, and `take` only hands out a reference.
+
+The check that a cell is handed out once happens at run time, with a flag in the
+cell. That is the small price of being safe without `unsafe`. The crate also has a
+`make_static!` macro that does both steps in one line, but it needs its `nightly`
+feature, so the book does not use it.
+
+### `heapless`: collections with a capacity in their type
+
+`heapless` 0.9 offers the collections you know, with their capacity as a const generic
+and their storage inline:
+
+| Type | Like | When full |
+| --- | --- | --- |
+| `Vec<T, N>` | `Vec<T>` | `push` returns `Err(value)` |
+| `String<N>` | `String` | `push_str` returns `Err(CapacityError)`, `write!` an error |
+| `Deque<T, N>` | `VecDeque<T>` | `push_back` returns `Err(value)` |
+| `HistoryBuf<T, N>` | a ring of the newest N values | `write` overwrites the oldest |
+| `spsc::Queue<T, N>` | a queue between one producer and one consumer | `enqueue` returns `Err(value)` |
+
+A `heapless::Vec<T, N>` takes room for `N` values plus a length, wherever you put it: in
+a static, a local, a task's future, or a field. Nothing is allocated, so nothing can
+fail to be allocated. What can fail is the push, and the type makes you say what then.
+`ch08_static_vs_heap` keeps the first four temperature spikes it finds:
+
+```rust
+{{#include ../../code/firmware/ch08-memory/src/bin/ch08_static_vs_heap.rs:spikes}}
+```
+
+```text
+{{#include ../../code/firmware/ch08-memory/golden/ch08_static_vs_heap-s3.txt:21}}
+```
+
+`push` gives the value back in its `Err`, so you could log it, replace the oldest
+spike, or count it as here. Compare the desktop `Vec::push`, which cannot fail and
+returns nothing: its failure mode is that the whole program aborts when the allocator
+runs out, at a time you do not choose. A capacity in the type turns "how many can
+there be?" into a question you answer while writing the code.
+
+`HistoryBuf` is the collection the Lab Monitor's history needs. It is a ring buffer:
+`write` puts a value at the next slot and, once all `N` slots are full, overwrites the
+oldest. `oldest_ordered()` iterates from the oldest to the newest, and `recent()` gives
+the newest. Here it is in a static:
+
+```rust
+{{#include ../../code/firmware/ch08-memory/src/bin/ch08_static_vs_heap.rs:static_history}}
+```
+
+`HistoryBuf::new` is a `const fn`, so the buffer can be a `ConstStaticCell`'s value, and
+`HISTORY.take()` in `main` gives a `&'static mut` to it without a temporary copy. That
+is the 524-byte symbol `nm` listed: 64 readings of 8 bytes, the ring's position and fill
+state, and the cell's flag.
+
+### `const` and immutable statics
+
+The calibration offsets are an immutable `static` of plain integers, and they stayed
+in flash. A `const` would too, with one difference: a `const` has no address of its
+own; it is copied into every place that uses it, while a `static` has exactly one
+address. For a large table used in several places, prefer a `static`, so that it exists
+once.
+
+A `static` with interior mutability (an atomic, a `Mutex`, a `Cell`, a channel) must be
+in RAM, since it changes. So must a `static` whose value the compiler cannot place in
+read-only memory for another reason. Chapter 2's Exercise 2 showed a stranger case,
+where esp-hal moves some small constants to RAM for speed. When in doubt, print the
+address, or ask `nm`.
 
 ## Placing code and data with `#[ram]`
 
-Plan:
-- `#[esp_hal::ram]` on a function puts it in internal RAM, for code that must run while
-  flash is busy or must be fast (interrupt handlers).
-- On statics: `#[ram(unstable(rtc_fast))]` (RTC fast memory), `persistent` (kept across
-  resets, used by Chapter 23's crash record), `zeroed`, and `reclaimed` (the RAM the
-  ESP-IDF bootloader used, free once the application runs). The `unstable` options need
-  esp-hal's `unstable` feature, which the book enables.
-- **Emulator:** whether `persistent` contents survive a reset in esp32sim is Chapter 23's
-  question (T8); here it only appears.
+The linker decides where things go by section, and esp-hal's `#[ram]` attribute (from
+its procedural macros) changes the section of a function or a static. Chapter 2 put a
+function in RAM with it. The attribute has more options than that.
+
+### Functions in RAM
+
+`#[esp_hal::ram]` on a function puts it in `.rwtext`, in internal RAM, and marks it
+`#[inline(never)]` so that it stays there. Code in flash runs through the instruction
+cache, which is fast when it hits and slow when it misses. Code in RAM always runs at
+full speed, and it keeps running while the flash cannot be read, which happens while
+the firmware writes to flash (Chapter 21). Interrupt handlers that must react quickly,
+and code that runs during flash writes, belong in RAM. Everything else belongs in
+flash, because internal RAM is the scarcer of the two: every function you move there
+comes off the stack.
+
+### Statics in other RAM
+
+On a static, `#[ram]` takes options. Those esp-hal still considers unstable must be
+wrapped in `unstable(...)` (the book enables esp-hal's `unstable` feature):
+
+| Attribute | Section | What it is for |
+| --- | --- | --- |
+| `#[ram(unstable(rtc_fast))]` | `.rtc_fast.data` | RTC fast RAM (S3) or LP SRAM (S31), which stays powered in deep sleep |
+| `#[ram(unstable(rtc_slow))]` | `.rtc_slow.data` | RTC slow RAM; the S3 has it, the S31 does not |
+| `#[ram(unstable(rtc_fast, persistent))]` | `.rtc_fast.persistent` | zeroed at the first boot only, then kept across resets |
+| `#[ram(unstable(rtc_fast, zeroed))]` | `.rtc_fast.bss` | zeroed at start-up, whatever the initializer says |
+| `#[ram(reclaimed)]` | `.dram2_uninit` | internal RAM the bootloader used, for uninitialized data |
+
+`persistent` needs a type that any bit pattern is valid for, and `zeroed` one for which
+zero is (esp-hal checks with `bytemuck`'s traits at compile time). Chapter 23 uses
+`persistent` for a crash record that survives the reset, and asks there whether the
+emulator keeps such memory across a reset.
+
+### The bootloader's RAM
+
+Chapter 2 found that esp-hal's linker scripts end the application's main RAM where the
+bootloader's loader starts, and leave the rest, `dram2_seg`, for later. The ranges come
+from `ld/esp32s3/memory.x` and `ld/esp32s31/memory.x`:
+
+| | ESP32-S3 | ESP32-S31 |
+| --- | --- | --- |
+| Main RAM (statics, stack) | `0x3fc8_8000`–`0x3fcd_b700`, 333.75 KiB | `0x2f00_0000`–`0x2f06_cfb0`, 435.9 KiB |
+| Reclaimed RAM (`dram2_seg`) | `0x3fcd_b700`–`0x3fce_d710`, 72 KiB | `0x2f06_cfb0`–`0x2f07_cfb0`, 64 KiB |
+
+(The S3's main RAM also holds the data-bus mirror of the RAM code, as Chapter 2
+explained.)
+
+While the bootloader runs, its loader sits in that RAM and copies your image, so the
+image cannot carry anything to put there: it would overwrite the code doing the
+copying. Once your program starts, the bootloader is gone and the RAM is free. That is
+why `#[ram(reclaimed)]` accepts only data that needs no initial value, such as a
+`MaybeUninit` buffer, and why it is the ideal place for a heap: 64 or 72 KiB that cost
+the main stack nothing.
 
 ## A heap with esp-alloc
 
-Draft: A heap is a region of memory and an allocator that hands out pieces of it. On a
-desktop the region grows; here you give it a fixed size when the program starts.
-`esp_alloc::heap_allocator!(size: 32 * 1024)` reserves 32 KiB in internal RAM as a
-`static` and adds it to esp-alloc's global allocator, `esp_alloc::HEAP`. From then on,
-`extern crate alloc` gives you `Box`, `Vec`, `String`, `Rc` and `Box<dyn Trait>` as on a
-desktop. Trial T1 did exactly this on both chips: a 32 KiB heap, a `Vec` of 1000 `u32`
-values, and `HEAP.stats()` printed through its `Display` implementation.
+A heap is a region of memory and an allocator that hands out pieces of it and takes
+them back. Rust's `alloc` crate provides `Box`, `Vec`, `String`, `Rc`, `Arc`,
+`BTreeMap` and the rest, and leaves the allocator to you: a `no_std` program that uses
+them must register exactly one `#[global_allocator]`. `esp-alloc` is that allocator for
+the ESP32 family. Its static `esp_alloc::HEAP` is registered as the global allocator by
+its default feature `global-allocator`, and starts with no memory at all.
 
-Plan:
-- The macro's form `heap_allocator!(#[ram(reclaimed)] size: N)` puts the heap in the
-  bootloader's reclaimed RAM, which is otherwise unused.
-- Statistics: `HEAP.stats()` (`HeapStats`: size, current usage, per-region stats; with
-  the `internal-heap-stats` feature also the peak and the totals), `HEAP.used()`,
-  `HEAP.free()`.
-- The algorithm: esp-alloc 0.11 offers LLFF (the default, a linked-list first fit) and
-  TLSF (bounded time, more overhead), chosen through esp-config
-  (`ESP_ALLOC_CONFIG_HEAP_ALGORITHM`, check the name).
-- Why the book allocates where it does (plan, Section 7's table): esp-radio needs a
-  heap, LVGL's widget tree is dynamic, framebuffers are too large for internal RAM,
-  `serde_json` is compared with `serde-json-core`. Drivers, channels and tasks never
-  allocate.
+You give it memory in regions. The macro `heap_allocator!` declares a static buffer and
+adds it as a region. Its expansion is short enough to read:
+
+```rust,ignore
+// Illustrative: what `esp_alloc::heap_allocator!(size: 32 * 1024)` expands to.
+static mut HEAP: core::mem::MaybeUninit<[u8; 32 * 1024]> =
+    core::mem::MaybeUninit::uninit();
+unsafe {
+    esp_alloc::HEAP.add_region(esp_alloc::HeapRegion::new(
+        HEAP.as_mut_ptr() as *mut u8,
+        32 * 1024,
+        esp_alloc::MemoryCapability::Internal.into(),
+    ));
+}
+```
+
+The buffer is an ordinary static in `.bss`, so a heap made this way takes its bytes
+from the main stack, as any static does. Attributes written before `size:` go on that
+static, which is how this chapter's programs put their heap in reclaimed RAM:
+
+```rust
+{{#include ../../code/firmware/ch08-memory/src/bin/ch08_static_vs_heap.rs:heap}}
+```
+
+`ram` must be in scope for the attribute (`use esp_hal::ram;`). This is the 64 KiB
+symbol `nm` showed at `0x3fcd_b700`, outside the main RAM. And a crate that allocates
+says so with `extern crate alloc;` at its top, which makes `alloc`'s types available in
+a `no_std` crate.
+
+### Regions and capabilities
+
+`EspHeap` holds up to three regions. Each region has *capabilities*, a set of
+`MemoryCapability` values: `Internal` for internal RAM, `External` for PSRAM. When an
+allocation asks for capabilities, `EspHeap` walks its regions in the order they were
+added and uses the first one that has them and has room. A plain `Box::new` asks for
+none, so it takes the first region with room. The PSRAM section of this chapter makes
+use of that order.
+
+### Statistics
+
+`HEAP.used()` and `HEAP.free()` return byte counts, and `HEAP.stats()` returns a
+`HeapStats` with the total size, the current usage and one `RegionStats` per region.
+`HeapStats` implements `Display`, which prints all of that with a bar per region. With
+esp-alloc's feature `internal-heap-stats`, it also tracks the peak usage and the totals
+allocated and freed, at the cost of a little work on every allocation. This chapter's
+crate turns it on:
+
+```toml
+{{#include ../../code/firmware/ch08-memory/Cargo.toml:alloc_deps}}
+```
+
+(`allocator-api2` comes into play with PSRAM, later in this chapter.)
+
+### Two algorithms
+
+esp-alloc 0.11 has two allocators inside, chosen when esp-alloc is built through its
+configuration option `heap_algorithm`, which you set with the environment variable
+`ESP_ALLOC_CONFIG_HEAP_ALGORITHM`:
+
+- **`LLFF`**, the default: `linked_list_allocator`'s *linked list, first fit*. Free
+  blocks form a list, and an allocation takes the first block large enough. It is
+  small and simple, and how long an allocation takes depends on how many free blocks
+  it has to walk past.
+- **`TLSF`**, from the `rlsf` crate: *two-level segregated fit*. Free blocks are kept
+  in size classes, so finding one takes bounded time whatever the heap's state, which
+  matters for real-time code. It costs a header per block and some bookkeeping.
+
+The value is checked when esp-alloc builds. A misspelled one stops the build:
+
+```text
+Validation error for crate esp-alloc, option heap_algorithm: Expected one of ["LLFF", "TLSF"], found 'BOGUS'
+```
+
+To set it for good, put it in the `[env]` table of `.cargo/config.toml`, where the
+book's workspace already sets `ESP_LOG`. Exercise 3 compares the two.
+
+## One history, three ways
+
+Now the main experiment. The Lab Monitor's chart shows the last few seconds of
+readings, and the history behind it could be built in several ways. `ch08_static_vs_heap`
+feeds the same minute of readings, one every 100 ms from Chapter 6's simulated sensor,
+into three histories:
+
+1. **A `HistoryBuf` in a static**, `HISTORY` above: 64 readings, decided when the code
+   was written.
+2. **A `Vec` that keeps everything**, the way a desktop program might.
+3. **A `VecDeque` sized at start-up** from a configuration, as if from the Lab
+   Monitor's settings, and kept at that size.
+
+The configuration is a value of the chapter's logic crate, `ch08-memory-logic`:
+
+```rust
+{{#include ../../code/firmware/ch08-memory-logic/src/lib.rs:config}}
+```
+
+The window and the period give the number of readings, and the budget is checked
+before anything is allocated. A setting read from flash can be anything, and a
+configuration that asks for a megabyte of history should fail here, with an error that
+says so, not later in the allocator. The chart's configuration asks for 6.4 s at 100 ms
+in at most 1 KiB:
+
+```rust
+{{#include ../../code/firmware/ch08-memory/src/bin/ch08_static_vs_heap.rs:chart}}
+```
+
+The three histories, created:
+
+```rust
+{{#include ../../code/firmware/ch08-memory/src/bin/ch08_static_vs_heap.rs:three_ways}}
+```
+
+`VecDeque::with_capacity` allocates room for exactly `capacity` readings now, once.
+Then each reading goes into all three:
+
+```rust
+{{#include ../../code/firmware/ch08-memory/src/bin/ch08_static_vs_heap.rs:feed}}
+```
+
+The window pops its oldest reading before it pushes when it is full, so its length
+never exceeds its capacity and it never reallocates. The `Vec` is left to do what a
+`Vec` does, and the program prints a line whenever its capacity changes:
+
+```text
+{{#include ../../code/firmware/ch08-memory/golden/ch08_static_vs_heap-s3.txt:5:13}}
+```
+
+The heap figures include the window's 512 bytes. The `Vec` started with room for 4
+readings, then doubled each time it filled: 8, 16, and up to 1,024 readings, nine
+allocations in all, ending with 8 KiB for 600 readings. Each growth allocates a new
+buffer, moves the readings, and frees the old one. For a moment both buffers exist,
+which the report below shows as the peak.
+
+### The report
+
+Each history is summarized with a type from the logic crate, which takes any collection
+that lends out readings:
+
+```rust
+{{#include ../../code/firmware/ch08-memory-logic/src/lib.rs:summary}}
+```
+
+and the program prints where each history's readings are, how many bytes they take,
+and what they hold:
+
+```rust
+{{#include ../../code/firmware/ch08-memory/src/bin/ch08_static_vs_heap.rs:report}}
+```
+
+```text
+{{#include ../../code/firmware/ch08-memory/golden/ch08_static_vs_heap-s3.txt:14:20}}
+```
+
+The static and the window hold the same 64 readings and agree to the hundredth of a
+degree. The `Vec` holds the whole minute, including the heater's peak of 30.27 °C, which
+Chapter 6's profile reaches in its first ten seconds. Side by side:
+
+| | `HistoryBuf` in a static | growing `Vec` | `VecDeque` window |
+| --- | --- | --- | --- |
+| Lives in | `.bss` | the heap | the heap |
+| Size decided | when the code is written | never: it grows | at start-up, from settings |
+| Costs | 520 bytes, always | 8,192 bytes now, and rising | 512 bytes |
+| Allocations | none | 9 so far, each a copy | 1 |
+| When full | overwrites the oldest | allocates twice the room | the code drops the oldest |
+| How it fails | it cannot | the allocator runs out, hours later | at start-up, if the heap is too small |
+
+Read the last row twice. The `Vec` is the only one of the three whose failure depends
+on how long the device has been running. A Lab Monitor that keeps every reading at
+10 Hz needs another 8 KiB every 100 seconds, and the 64 KiB heap here runs out after
+4,096 readings, under seven minutes: growing past them needs a 64 KiB buffer while the
+old 32 KiB one still exists. On a desktop that would be a slow leak; on the chip it is a panic at
+an unpredictable moment. The peak line adds a second lesson: the heap needed 12,800
+bytes at one point to hold 8,704, because the old 4 KiB buffer and the new 8 KiB one
+existed together during the last growth. A heap must be sized for its peaks, not its
+averages.
+
+The last lines show the heap shrinking when the `Vec` is dropped, and the static
+staying, as statics do:
+
+```text
+{{#include ../../code/firmware/ch08-memory/golden/ch08_static_vs_heap-s3.txt:22}}
+```
+
+The S31 prints the same lines with its own addresses: the same capacities, the same
+heap figures, the same summaries. Allocation is chip-independent logic too.
+
+### Testing the logic on the host
+
+`HistoryConfig` and `Summary` know nothing about chips or allocators, so their tests
+run on your computer:
+
+```sh
+cd code/firmware && cargo +stable test -p ch08-memory-logic
+```
+
+```text
+running 6 tests
+test tests::a_window_holds_one_reading_per_period ... ok
+test tests::a_zero_period_is_refused ... ok
+test tests::a_history_over_its_budget_is_refused ... ok
+test tests::the_mean_rounds_toward_zero ... ok
+test tests::a_summary_does_not_care_where_the_readings_live ... ok
+test tests::an_empty_history_has_no_summary ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+```
+
+One of them summarizes a slice, a `Vec` and a `VecDeque` holding the same readings and
+expects one answer: the same property the firmware relies on when it summarizes a
+static ring and two heap collections. Chapter 10 builds on these tests.
+
+### When the book allocates
+
+The book's rule, from its plan, is that drivers, channels and tasks never allocate:
+their sizes are known, and static memory cannot fail. A heap appears where something
+really varies in size, or where a crate needs one:
+
+| Where | Why a heap |
+| --- | --- |
+| Wi-Fi and BLE (Chapters 18–20) | esp-radio's drivers require one |
+| LVGL (Chapters 16–17) | its widget tree is built and changed at run time |
+| Large panels (Chapter 14) | a framebuffer is too large for internal RAM, so it goes to PSRAM |
+| JSON (Chapter 19) | `serde_json` with `alloc`, compared with `serde-json-core` without it |
+
+Each of those chapters says why its heap is there and how large it is.
 
 ## Fragmentation and failed allocation
 
-Plan:
-- A demonstration: allocate and free buffers of mixed sizes until a request fails while
-  `free()` still reports enough bytes in total. Show the stats before and after.
-- What a failed allocation does: Rust's default `handle_alloc_error` aborts, which on the
-  chip means a panic and a reset. `Vec::try_reserve` and friends report failure instead,
-  for the places where running out is an expected condition.
-- Strategies: allocate at start-up and keep, pools of fixed-size blocks, separate
-  regions for separate lifetimes.
+A heap can fail in two ways. It can be full. Or it can have enough free bytes in total,
+but no single free block large enough for the request: it is *fragmented*. The second
+is the one that surprises desktop programmers, because a desktop's virtual memory and
+large heaps make it rare. A small heap that lives for months makes it likely.
+
+### `ch08_fragmentation`
+
+The second program makes a deliberately small heap, 8 KiB, and fragments it. It
+allocates with a helper that reports failure as a value instead of aborting:
+
+```rust
+{{#include ../../code/firmware/ch08-memory/src/bin/ch08_fragmentation.rs:try_block}}
+```
+
+`try_reserve_exact` asks the allocator for room and returns a `TryReserveError` if it
+gets none, where `Vec::with_capacity` would abort. The program fills the heap with
+512-byte blocks, keeping them in a `heapless::Vec` so that the list itself is not on
+the heap:
+
+```rust
+{{#include ../../code/firmware/ch08-memory/src/bin/ch08_fragmentation.rs:fill}}
+```
+
+then frees every other block and asks for 1 KiB:
+
+```rust
+{{#include ../../code/firmware/ch08-memory/src/bin/ch08_fragmentation.rs:holes}}
+```
+
+then frees the rest and asks again:
+
+```rust
+{{#include ../../code/firmware/ch08-memory/src/bin/ch08_fragmentation.rs:coalesce}}
+```
+
+On the S3:
+
+```sh
+tools/fw.py s3 run -p ch08-memory --bin ch08_fragmentation -- --max-seconds 1
+```
+
+```text
+{{#include ../../code/firmware/ch08-memory/golden/ch08_fragmentation-s3.txt:1:7}}
+```
+
+Sixteen blocks fill the 8 KiB exactly: the LLFF allocator keeps its bookkeeping inside
+the free blocks themselves, so an allocated block costs only its own bytes. After every
+other block is freed, half the heap is free, 4,096 bytes, yet a request for 1,024 fails,
+because the free space is eight holes of 512 bytes with a live block between each two.
+Once the live blocks are gone, the allocator merges neighboring holes back into one
+free block, and the request succeeds. The allocator cannot move live blocks to make
+room: Rust's references point at them, and nothing could update those.
+
+On a device, the pattern that fragments a heap is mixing lifetimes: short-lived
+allocations between long-lived ones. A buffer that lives for a second, allocated
+between two that live forever, leaves a hole the size of the buffer when it goes, and
+only a request that fits the hole can use it. The strategies follow from that:
+
+- **Allocate what lives forever at start-up, first**, and keep it. Exercise 5 does this
+  for the 1 KiB buffer.
+- **Use fixed-size blocks** for things that come and go. Blocks of one size never leave
+  a hole another block cannot use. `heapless` has a `pool` module for this, and a
+  `heapless::Vec` of buffers, as in `ch08_fragmentation`, is a pool you write yourself.
+- **Separate lifetimes into separate regions**, or give a crate that allocates a lot
+  a heap of its own, so that its churn cannot fragment the memory of the rest.
+- **Check budgets before allocating**, as `HistoryConfig` does, so that a request that
+  can never fit fails at once with a message.
+
+### What a failed allocation does
+
+The program's last step asks for 16 KiB, twice the heap, the ordinary way:
+
+```rust
+{{#include ../../code/firmware/ch08-memory/src/bin/ch08_fragmentation.rs:abort}}
+```
+
+```text
+{{#include ../../code/firmware/ch08-memory/golden/ch08_fragmentation-s3.txt:8:}}
+```
+
+When an infallible allocation fails, `alloc` calls its *allocation error handler*. In a
+`no_std` program the default handler panics with the message above, and the panic
+location points into `alloc`'s source (`alloc/src/alloc.rs`). On a desktop, the same
+failure aborts the process with a similar message. On the chip, the panic handler
+prints the backtrace and stops, as in Chapter 2, and the device does nothing more until
+it is reset. Chapter 23 shows how to reset and record why.
+
+Fallible allocation is spread over the collections' methods: `try_reserve` and
+`try_reserve_exact` on `Vec`, `VecDeque` and `String`, and the like. `Box::try_new`
+and its relatives are still unstable in Rust 1.100, so to box a value fallibly, reserve
+a `Vec` and convert it, as `try_buffer` does. Use the fallible
+forms where running out is an expected condition, such as a request from the network
+whose size you do not control. Where running out means a bug in your sizing, the panic
+is the right answer, and a test that finds it before the device does is better still.
+
+`black_box` in the snippet is there because of something the S31's build did in the
+book's first version of this program, without it. The `Vec` was created and its
+capacity printed, but nothing was ever written to it, and LLVM is allowed to remove an
+allocation whose memory is never used, and to assume it succeeded. The S31's build did
+exactly that: it printed "not reached: 16384 bytes" from an 8 KiB heap. The S3's build
+kept the allocation and panicked. Benchmarks and experiments with allocations need
+`black_box` or real use of the memory, or the optimizer measures nothing.
 
 ## PSRAM
 
-Plan:
-- The S3's PSRAM on a module (octal on the WROOM-2 parts), `--psram-mb` in the emulator
-  (default 2 MiB; 8 on `stopwatch`). The Mosaico's 16 MiB in package (**S31**).
-- `esp_alloc::psram_allocator!(peripherals.PSRAM, esp_hal::psram)` initializes PSRAM
-  through esp-hal and adds it as a region with `MemoryCapability::External`.
-- Choosing per allocation: `ExternalMemory` and `InternalMemory` implement
-  `allocator_api2`'s `Allocator`, so `Vec::new_in(esp_alloc::ExternalMemory)` puts one
-  buffer in PSRAM while the global allocator prefers internal RAM (check the order in
-  which `EspHeap` tries regions).
-- A hazard esp-alloc documents: on the S3, atomic instructions do not work correctly on
-  PSRAM, so nothing containing an atomic may be allocated there (`Arc`, channels).
-- PSRAM sits behind the cache: sequential access is fast, random access misses.
-- **Emulator:** esp32sim models PSRAM and the cache functionally, without cache-line
-  timing. Emulated time therefore shows PSRAM as fast as internal RAM. The S3 build has
-  provisional `--approximate-cache` and `--approximate-memory` flags (in the CLI's source,
-  not in `docs/cli.md`, and not calibrated against silicon); the chapter measures on a
-  board or says plainly that the emulator cannot.
+Internal RAM is fast and small. PSRAM, pseudo-static RAM, is the opposite: several
+megabytes of DRAM with its refresh handled inside the chip, connected over a serial
+memory bus, and mapped into the address space through the same MMU and cache as the
+flash. The S3's modules carry it as a separate chip, often octal (eight data lines);
+the ESP-Mosaico's S31 has 16 MiB in the package. To the CPU it looks like ordinary
+memory at a fixed address. Every access goes through the data cache: a hit costs the
+same as internal RAM, a miss fetches a whole cache line over the bus.
+
+That makes PSRAM the place for large buffers that are read and written in order:
+framebuffers, audio buffers, images, a log that is appended to. It is the wrong place
+for small, hot data scattered over memory, where most accesses would miss.
+
+> [!NOTE]
+> **S31:** Everything in this chapter runs on both chips, PSRAM included: esp-hal
+> 1.2.3's S31 PSRAM driver works in esp32sim on `--board mosaico`, the only S31 board
+> with PSRAM. This was the PSRAM part of the book's Trial T2.
+
+### `ch08_psram`
+
+The third program adds PSRAM to the heap as a second region. The size comes from a
+constant per chip, the only board-specific line of the program:
+
+```rust
+{{#include ../../code/firmware/ch08-memory/src/bin/ch08_psram.rs:psram_size}}
+```
+
+Then the regions, internal first:
+
+```rust
+{{#include ../../code/firmware/ch08-memory/src/bin/ch08_psram.rs:regions}}
+```
+
+`Psram::new` takes the `PSRAM` peripheral, which makes it a singleton like every other
+driver (Chapter 3). It configures the memory controller and the PSRAM chip, maps the
+PSRAM into the address space, and records the range, which `raw_parts` returns. With
+`AutoDetect` it first reads the chip's size from its mode register MR2. The macro form
+`psram_allocator!(&psram)` adds that range to `HEAP` as a region with the `External`
+capability. (The other form, `psram_allocator!(peripherals.PSRAM, esp_hal::psram)`,
+creates the driver with the default configuration and does the same.)
+
+Run it with 8 MiB of PSRAM on the S3, like an S3 module with "R8" in its name:
+
+```sh
+tools/fw.py s3 run -p ch08-memory --bin ch08_psram -- --psram-mb 8 --max-seconds 5
+```
+
+```text
+{{#include ../../code/firmware/ch08-memory/golden/ch08_psram-s3.txt:1:11}}
+```
+
+and on the ESP-Mosaico:
+
+```sh
+tools/fw.py s31 run -p ch08-memory --bin ch08_psram -- --board mosaico --max-seconds 5
+```
+
+```text
+{{#include ../../code/firmware/ch08-memory/golden/ch08_psram-s31.txt:1:2}}
+```
+
+On the S31 the PSRAM starts at `0x5000_0000`, its own window, as Chapter 2's map
+showed. On the S3 it starts at `0x3c02_0000`, inside the data window where `.rodata`
+lives: esp-hal maps PSRAM's pages after the pages the flash already uses, two of 64 KiB
+here. You cannot tell flash from PSRAM by the window on the S3, which is why
+`MemoryMap` takes PSRAM's range from the driver and checks it first.
+
+> [!NOTE]
+> **Emulator:** esp-hal sizes PSRAM from MR2, and esp32sim answers MR2 with the size
+> it emulates on the S3 when `--psram-mb` is 4, 8, 16, 32 or 64. Its default, 2 MiB,
+> has no MR2 code, so esp-hal sees the register's reset value, 8 MiB, and maps 8 MiB
+> of which 2 exist: in the book's check, a 3 MiB allocation ended in a
+> `StoreProhibited` exception. Pass `--psram-mb 8`. With 32, esp-hal 1.2.3 panics in
+> its mapping code (`cache_dbus_mmu_set failed`): the S3's 32 MiB data window cannot
+> hold 32 MiB of PSRAM next to the flash's pages. On the S31, esp32sim refuses the accesses through which esp-hal talks to
+> the PSRAM chip's mode registers (`MEMSPI3`, at `0x2050_3000`): seven with
+> `AutoDetect`, six with a size given, and the end-of-run report lists them. The PSRAM
+> works regardless, but the size read from MR2 is 8 MiB, so the program names the
+> Mosaico's 16 MiB. Without `--board mosaico` the emulated S31 has no PSRAM, and the
+> first store to `0x5000_0000` faults.
+
+### Choosing a region per allocation
+
+A framebuffer belongs in PSRAM whatever else is in the heap, so `ch08_psram` asks for
+PSRAM by name:
+
+```rust
+{{#include ../../code/firmware/ch08-memory/src/bin/ch08_psram.rs:frame}}
+```
+
+`ExternalMemory` is a zero-sized allocator from esp-alloc that allocates in `HEAP`'s
+regions with the `External` capability only. `InternalMemory` and `AnyMemory` do the
+same for internal RAM and for any region. To hand an allocator to a collection, Rust
+has the `Allocator` trait and `Vec::new_in`, but they are unstable. The crate
+`allocator-api2` provides the same trait and its own `Vec` and `Box` that take an
+allocator, on stable Rust, and esp-alloc implements its trait. The catch is that
+`allocator_api2::vec::Vec` is a different type from `alloc::vec::Vec`: a function that
+takes `&Vec<u16>` will not accept it. Pass slices (`frame.as_slice()`) and the
+difference rarely shows.
+
+For everything else, the global allocator decides:
+
+```rust
+{{#include ../../code/firmware/ch08-memory/src/bin/ch08_psram.rs:global}}
+```
+
+```text
+{{#include ../../code/firmware/ch08-memory/golden/ch08_psram-s3.txt:12:14}}
+```
+
+The frame filled 450 KiB of PSRAM. The small `Box` went to the internal region, the
+first added, and the 96 KiB `Vec`, too large for the 64 KiB internal region, went on to
+PSRAM by itself, right after the frame. That fallback is convenient and dangerous at
+the same time. Convenient, because a large allocation works without changes to the
+code. Dangerous, because a hot data structure can end up in slow memory without anyone
+deciding it, once the internal region happens to be full. Exercise 4 adds the regions
+in the other order and watches every allocation go to PSRAM.
+
+> [!IMPORTANT]
+> On the ESP32, ESP32-S2 and ESP32-S3, atomic instructions do not work correctly on
+> memory in PSRAM, as esp-alloc's documentation warns. Nothing that contains an atomic
+> may be allocated there: no `Arc`, no `AtomicU32`, no type with an atomic field. With
+> PSRAM in the global allocator, an `Arc` can land in PSRAM through the fallback
+> above. Keep such values static, or allocate them with `InternalMemory`.
+
+### Why PSRAM is slower
+
+The program times the same work, writing 32 KiB and reading it back, on a buffer in
+internal RAM and one in PSRAM:
+
+```rust
+{{#include ../../code/firmware/ch08-memory/src/bin/ch08_psram.rs:timing}}
+```
+
+```text
+{{#include ../../code/firmware/ch08-memory/golden/ch08_psram-s3.txt:17:18}}
+```
+
+The two numbers are equal, and on a board they would not be. A cache miss on PSRAM
+reads a whole line over a serial bus, at a fraction of the CPU's speed. Sequential
+access, as here, misses once per line and then hits for the rest of it; random access
+misses far more often; and writes must be written back to PSRAM when their lines leave
+the cache. How much slower PSRAM is depends on the access pattern, the bus width and
+clock, and the cache's size, so the book does not quote a figure it has not measured.
+Measure on your board, with this program.
+
+> [!NOTE]
+> **Emulator:** esp32sim models the caches functionally: the MMU maps pages and PSRAM
+> holds its data. It does not model cache lines or
+> their timing (its `docs/esp32s31.md` says so for the S31: "functional caches, no
+> cache-line timing"), so emulated time charges an instruction the same whether its
+> data is in internal RAM or in PSRAM. Use the emulator to check where buffers are and
+> that they hold the right data; use a board for anything about speed.
+
+The S31 ran the same code in 282 µs on both buffers, against 512 µs on the S3. Do not
+read a chip comparison into that either: emulated time counts instructions at each
+chip's clock, 320 MHz and 240 MHz, and the two compilers produced different loops.
 
 ## DMA-capable memory
 
-Plan:
-- DMA engines reach only some memory: internal SRAM, and on the S3 also PSRAM (esp-hal's
-  `dma_can_access_psram`), with alignment rules. esp-alloc offers
-  `DmaCompatibleInternalMemory` and `DmaCompatibleExternalMemory` allocators.
-- A preview of Chapter 11's DMA buffers and Chapter 14's framebuffers.
+DMA, direct memory access, lets a peripheral move data to or from memory while the CPU
+does something else: an SPI controller streaming a framebuffer to a display, an I²S
+controller filling an audio buffer. Chapter 11 sets up the first DMA transfer. The
+memory side is worth knowing now, because it constrains where buffers can live.
 
-## The examples
+A DMA engine does not go through the CPU's cache, and it cannot reach every address.
+Internal RAM is always reachable. PSRAM is reachable on both of the book's chips
+(esp-hal's chip metadata says so with `dma_can_access_psram`), with extra rules: a DMA
+transfer reads and writes PSRAM directly, while the CPU may hold some of the same bytes
+in its cache. Before a DMA engine reads a buffer, the CPU's cached writes must reach
+PSRAM, and after a DMA engine writes one, the CPU's cached copy must be discarded. The
+cache does both in whole lines. If a line held part of your buffer and part of
+something else, discarding it would also throw away the CPU's latest writes to the
+something else. So a DMA buffer in PSRAM must start and end on cache-line boundaries.
 
-Plan:
-- `ch08_static_vs_heap` (S3, S31): one history of readings built three ways: a
-  `heapless::HistoryBuf` in a static, a `Vec` on the internal heap, and a
-  `Box<[T]>` sized at start-up from configuration. For each: where it lives, its `.bss`
-  or heap cost (from the ELF and from `HEAP.stats()`), and what happens when it is full.
-- `ch08_psram` (S3 with `--psram-mb`, S31 on `mosaico`): large buffers in PSRAM, among
-  them one the size of a 480 × 480 RGB565 frame (450 KiB), filled and checked; heap
-  statistics per region; timing only with the caveat above.
+esp-alloc has two allocators that take care of this:
 
-## The Lab Monitor
+```rust
+{{#include ../../code/firmware/ch08-memory/src/bin/ch08_psram.rs:dma}}
+```
 
-Plan: the history buffer that Chapter 17's charts draw, and the Lab Monitor's memory
-budget as a table: internal RAM for stacks, tasks and drivers; the heap for the radio and
-LVGL; PSRAM for framebuffers.
+```text
+{{#include ../../code/firmware/ch08-memory/golden/ch08_psram-s31.txt:15:16}}
+```
+
+Both asked for 1,000 bytes. `DmaCompatibleExternalMemory` rounds the alignment and the
+size up to 64 bytes on the S3 and the S31, the largest cache line it assumes for them,
+so the buffer took 1,024 bytes and starts on a 64-byte boundary. Internal RAM is not
+behind a cache on either chip, so `DmaCompatibleInternalMemory` only needs 4-byte
+alignment: on the S31 its buffer starts 48 bytes past a 64-byte boundary, and takes the
+1,000 bytes asked for. (On the S3 it happened to start on one.) Static buffers for DMA
+are covered in Chapter 11, where esp-hal's own buffer types and macros take care of
+the same rules.
+
+## Putting it together: the Lab Monitor's memory budget
+
+The Lab Monitor will hold sensors, a display, a network stack and a user interface.
+This chapter gives it a budget to fill, with the numbers measured above:
+
+| Memory | ESP32-S3 | ESP32-S31 (Mosaico) | Holds |
+| --- | --- | --- | --- |
+| Main RAM | 333.75 KiB | 435.9 KiB | statics, task pools, driver state, and the stack: whatever is left |
+| Reclaimed RAM | 72 KiB | 64 KiB | the internal heap: radio and LVGL objects, small buffers |
+| PSRAM | 8 MiB (module dependent) | 16 MiB | framebuffers (450 KiB each at 480 × 480), large histories, images |
+| Flash | 4 MiB in the book's images | 4 MiB in the book's images | code, constant tables, fonts, settings (Chapter 21) |
+
+and a policy for each piece:
+
+- **The history** behind a chart is a `HistoryBuf` in a static when its length is fixed
+  by the design, or a `VecDeque` allocated once at start-up when it comes from
+  settings, checked against a budget first. Never a `Vec` that keeps everything.
+- **Tasks** keep their buffers in their futures, so the buffers are counted in `.bss`;
+  `nm` shows what each pool costs.
+- **The internal heap** goes in the reclaimed RAM, sized for its peak, and allocations
+  that must stay internal (anything with an atomic, on the S3) ask for
+  `InternalMemory`.
+- **Framebuffers** go to PSRAM by name, with `DmaCompatibleExternalMemory` when a
+  display's DMA reads them.
+- **Fallible allocation** where sizes come from outside; panics where they come from
+  the code.
+
+Chapters 11, 14 and 16 to 18 fill in this table, each with a sentence on why it
+allocates.
 
 ## On a board
 
-Plan: check the module's PSRAM size and type and match `--psram-mb` to it. Measure
-sequential and random PSRAM access against internal RAM; this is the measurement the
-emulator cannot make.
+Check what your board has before you size anything. Espressif's S3 modules carry it in
+their names: an ESP32-S3-WROOM-1-N16R8 has 16 MB of flash and 8 MB of PSRAM. Run
+`ch08_psram` with `AutoDetect` and compare the size it prints with the module's
+datasheet. The S3's octal PSRAM uses GPIO 35, 36 and 37, so those pins are not free on
+such a module; the board's schematic shows which pins the PSRAM takes.
 
-> [!IMPORTANT]
-> **Open questions.** T2: does esp-hal 1.2.3's `Psram::new` run on the emulated S31 with
-> the Mosaico's PSRAM, and at which address does `raw_parts` put it? Check the
-> esp-config name of esp-alloc's heap algorithm, the order in which `EspHeap` picks
-> regions, and esp-hal 1.2.3's stack-guard options. Find a
-> way to list task pool sizes from the ELF on both toolchains. Decide whether to show the
-> provisional `--approximate-*` flags at all; if so, label every number from them as
-> uncalibrated. Never quote T1's `HEAP.stats()` output without rerunning it.
+Then measure what the emulator cannot: run `ch08_psram` and compare the two timing
+lines. Change `time_fill` to visit the words in a scattered order (a step of 1,031
+words modulo the length, say), and compare again. The gap between sequential and
+scattered access in PSRAM is the cache at work, and it tells you which of your buffers
+can live in PSRAM without hurting.
+
+Finally, a board has the stack guard that esp32sim lacks. If you shrink the stack in
+Exercise 1 far enough to overflow it, a board panics with a message about the stack
+guard where the emulator corrupts memory silently.
+
+## Common pitfalls
+
+- **A large local in a task.** It lives in the task's static pool for the whole run,
+  even when the task is idle. Check the pool's size with `nm`.
+- **A heap in `.bss` by accident.** `heap_allocator!(size: N)` without
+  `#[ram(reclaimed)]` takes N bytes from the main stack.
+- **`StaticCell::init` with a large value.** The value is built before it is moved into
+  the static, on the stack or in a future. Use `ConstStaticCell` for values a `const fn`
+  can build.
+- **A `Vec` that only grows.** It works in a test and fails after hours. Bound every
+  collection, by its type or by your code.
+- **Sizing a heap for the average.** Growth copies need the old and the new buffer at
+  once; the peak is what must fit.
+- **Freed bytes that cannot be used.** Mixed lifetimes fragment a heap. Allocate the
+  long-lived things first.
+- **An allocation the optimizer removed.** An experiment that never touches the memory
+  it allocates may measure nothing. Use `black_box`.
+- **Atomics in PSRAM on the S3.** An `Arc` or a channel allocated there misbehaves. Keep
+  them internal.
+- **Trusting emulated time for memory speed.** esp32sim has no cache timing; PSRAM looks
+  as fast as internal RAM.
+- **`--psram-mb` left at its default on the S3.** esp-hal maps 8 MiB of the emulated
+  2 MiB. Pass a size MR2 can express: 4, 8 or 16.
+
+## Summary
+
+- A firmware's memory has a few places: flash for code and immutable data, `.data` and
+  `.bss` for statics and task pools, the main stack, heap regions, and PSRAM. All their
+  sizes are known before the program runs.
+- A task's future, with every local it keeps across an `.await`, lives in a static
+  pool. Plain function calls use the main stack, which is whatever `.bss` leaves.
+  `nm -C -S --size-sort` shows what each costs.
+- `StaticCell` and `ConstStaticCell` hand out `&'static mut` once, without `unsafe`.
+  `heapless` collections carry their capacity in their type, and their failure to push
+  is a value you handle.
+- `#[ram]` places functions in RAM and statics in low-power RAM, persistent or zeroed
+  memory, or the bootloader's reclaimed RAM, 72 KiB on the S3 and 64 KiB on the S31.
+- `esp_alloc::heap_allocator!` adds a region to the global allocator `HEAP`;
+  `HEAP.stats()` reports usage, and its peak with `internal-heap-stats`. The algorithm
+  is LLFF or TLSF, chosen with `ESP_ALLOC_CONFIG_HEAP_ALGORITHM`.
+- Heaps fragment when lifetimes mix. Fallible methods such as `try_reserve_exact`
+  report failure; infallible allocation panics through the allocation error handler.
+- `Psram::new` maps PSRAM, `psram_allocator!` adds it as an `External` region, and
+  `ExternalMemory`, `InternalMemory` and the DMA-compatible allocators choose a region
+  per allocation through `allocator-api2`. The global allocator tries regions in the
+  order they were added.
+- PSRAM is slower behind its cache, and atomics fail in it on the S3. esp32sim models
+  where data is, not how long it takes to get there.
+
+## Exercises
+
+1. **A bigger burst.** Change `BURST` in `ch08_static_vs_heap` from 256 to 1,024. Before
+   you build, predict the new size of `burst::POOL` and how much smaller the main stack
+   gets. Then check both with `nm` (the stack is the distance between the symbols
+   `_stack_end` and `_stack_start`).
+   *Hint:* the pool held the array plus 128 bytes; the stack loses what `.bss` gains.
+
+2. **A chart over budget.** Set `CHART`'s `window_ms` to 60,000 and run the program.
+   What does it print? Then change `main` so that a configuration over budget falls
+   back to the largest window that fits, with a line saying so, instead of panicking.
+   Run `nm` on the panicking build first: where did the `burst` task go?
+   *Hint:* the budget divided by `size_of::<Reading>()` is the largest capacity. And
+   `CHART` is a `const`, so the compiler can evaluate `capacity` while building, see
+   that it always fails, and drop everything after the panic.
+
+3. **The other algorithm.** Run `ch08_fragmentation` with
+   `ESP_ALLOC_CONFIG_HEAP_ALGORITHM=TLSF` set in your shell (esp-alloc rebuilds). How
+   many blocks fit now, how many bytes does each take, and how large is the heap as
+   `HEAP.stats()` reports it? Does fragmentation still stop the 1 KiB request?
+   *Hint:* divide the bytes used after filling by the number of blocks; TLSF keeps a
+   header with every block, where LLFF keeps its records inside the free blocks.
+
+4. **Regions in the other order.** In `ch08_psram`, move the `heap_allocator!` line
+   after `psram_allocator!` and run the program. Where do the small `Box`, the large
+   `Vec` and the two DMA buffers go now? Which of them still land in internal RAM, and
+   why?
+   *Hint:* `EspHeap` walks its regions in the order they were added; only allocators
+   that ask for a capability skip a region.
+
+5. **Long-lived first.** Change `ch08_fragmentation` so that it allocates the 1 KiB
+   buffer before it fills the heap with blocks, and keeps it. Predict how many blocks
+   fit, and what the heap's figures will be after every other block is freed. Run it.
+   *Hint:* 8 KiB minus 1 KiB is fourteen blocks of 512 bytes; the 1 KiB request no
+   longer has to come from the holes.

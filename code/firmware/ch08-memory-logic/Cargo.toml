@@ -1,0 +1,13 @@
+[package]
+name = "ch08-memory-logic"
+description = "Chapter 8: sizing and summarizing a history of readings, tested on the host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# No chip features: this crate builds for the host (`cargo +stable test -p
+# ch08-memory-logic`) and for both chips, as a dependency of the firmware.
+[dependencies]
+ch06-sensor-pipeline-logic = { path = "../ch06-sensor-pipeline-logic" }

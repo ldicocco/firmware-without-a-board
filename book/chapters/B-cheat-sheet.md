@@ -74,6 +74,7 @@ embassy-embedded-hal = "0.6.0"
 critical-section = "1.2.0"
 static_cell = "2.1.1"
 heapless = "0.9.3"
+allocator-api2 = { version = "0.3.1", default-features = false, features = ["alloc"] }
 embedded-hal-async = "1.0.0"
 log = "0.4.29"
 ```
@@ -477,8 +478,12 @@ println!("{}", esp_alloc::HEAP.stats());
   PSRAM only and `InternalMemory` from internal RAM only. 0.11 adds
   `DmaCompatibleInternalMemory` and `DmaCompatibleExternalMemory`, which align for DMA.
 - PSRAM is configured at run time through `esp_hal::psram::PsramConfig` (**unstable**); on the S3 its
-  default mode tries octal PSRAM, then quad. In the emulator the S3's PSRAM size comes
-  from `--psram-mb`.
+  default mode tries octal PSRAM, then quad. `size: PsramSize::AutoDetect` reads the
+  size from the PSRAM chip's MR2; `PsramSize::Size(n)` names it. In the emulator the
+  S3's PSRAM size comes from `--psram-mb`: pass 4, 8 or 16, since the default 2 MiB is
+  detected as 8 (Chapter 8).
+- Regions are tried in the order they were added, so add the internal heap before
+  PSRAM. `ESP_ALLOC_CONFIG_HEAP_ALGORITHM` chooses `LLFF` (default) or `TLSF`.
 
 > [!IMPORTANT]
 > On the S3, atomic instructions do not work correctly on PSRAM (esp-alloc's own
@@ -486,8 +491,10 @@ println!("{}", esp_alloc::HEAP.stats());
 > PSRAM region.
 
 > [!NOTE]
-> **S31:** the Mosaico's PSRAM is in the package. Whether `psram_allocator!` runs on the
-> emulated S31 is Trial T2 (plan, Section 14).
+> **S31:** the Mosaico's 16 MiB of PSRAM are in the package, mapped at `0x5000_0000`.
+> `psram_allocator!` runs on the emulated S31 with `--board mosaico`; name the size
+> (`PsramSize::Size(16 * 1024 * 1024)`), since esp32sim's MR2 reads as 8 MiB there
+> (Chapter 8).
 
 ## Console and logging
 

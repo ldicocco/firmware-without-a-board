@@ -209,6 +209,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "ch08-memory"
+version = "0.1.0"
+dependencies = [
+ "allocator-api2",
+ "ch06-sensor-pipeline-logic",
+ "ch08-memory-logic",
+ "embassy-executor",
+ "embassy-time",
+ "esp-alloc",
+ "esp-backtrace",
+ "esp-bootloader-esp-idf",
+ "esp-hal",
+ "esp-println",
+ "esp-rtos",
+ "heapless 0.9.4",
+ "static_cell",
+]
+
+[[package]]
+name = "ch08-memory-logic"
+version = "0.1.0"
+dependencies = [
+ "ch06-sensor-pipeline-logic",
+]
+
+[[package]]
 name = "const-default"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

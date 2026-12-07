@@ -435,6 +435,7 @@ embassy-embedded-hal = "0.6.0"
 critical-section = "1.2.0"
 static_cell = "2.1.1"
 heapless = "0.9.3"
+allocator-api2 = { version = "0.3.1", default-features = false, features = ["alloc"] }
 embedded-hal-async = "1.0.0"
 log = "0.4.29"
 ```

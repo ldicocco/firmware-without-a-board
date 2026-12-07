@@ -1,0 +1,10 @@
+ch08_fragmentation: on the esp32s31
+filled: 16 blocks of 512 bytes
+filled: 8192 bytes used, 0 free
+every other block freed: 4096 bytes used, 4096 free
+1024 bytes: memory allocation failed because the memory allocator returned an error
+all blocks freed: 0 bytes used, 8192 free
+1024 bytes: allocated, 1024 bytes used
+asking for 16384 bytes without try_reserve
+====================== PANIC ======================
+memory allocation of 16384 bytes failed
