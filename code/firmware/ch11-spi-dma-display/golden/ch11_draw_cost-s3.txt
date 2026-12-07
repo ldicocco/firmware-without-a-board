@@ -1,0 +1,5 @@
+init: 16 transactions, 11 bytes, 2 us of data at 40 MHz
+clear: 44 transactions, 153611 bytes, 30722 us of data at 40 MHz
+direct: 2289 transactions, 66194 bytes, 13238 us of data at 40 MHz
+canvas: 14 transactions, 30811 bytes, 6162 us of data at 40 MHz
+ch11_draw_cost: done

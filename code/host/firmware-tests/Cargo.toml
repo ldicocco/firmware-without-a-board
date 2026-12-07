@@ -9,5 +9,11 @@ publish.workspace = true
 [dependencies]
 sim-harness = { path = "../sim-harness" }
 
+# The firmware's chip-independent crates build for the host too: a test checks the
+# screen against the same layout and colors the firmware draws with.
+[dev-dependencies]
+ch11-spi-dma-display-logic = { path = "../../firmware/ch11-spi-dma-display-logic" }
+embedded-graphics = "0.8.2"
+
 [lints]
 workspace = true

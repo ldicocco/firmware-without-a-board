@@ -1,0 +1,63 @@
+[package]
+name = "ch11-spi-dma-display"
+description = "Chapter 11: SPI, DMA and the Lab Monitor's first screen"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# The panel drivers, one per chip, shared by the programs below.
+[lib]
+test = false
+bench = false
+
+[[bin]]
+name = "ch11_first_screen"
+path = "src/bin/ch11_first_screen.rs"
+test = false
+bench = false
+
+[[bin]]
+name = "ch11_draw_cost"
+path = "src/bin/ch11_draw_cost.rs"
+test = false
+bench = false
+# Draws through `mipidsi`'s driver directly, which only the S3's panel has.
+required-features = ["s3"]
+
+[dependencies]
+esp-hal = { workspace = true }
+esp-rtos = { workspace = true }
+esp-bootloader-esp-idf = { workspace = true }
+esp-println = { workspace = true }
+esp-backtrace = { workspace = true }
+embassy-executor = { workspace = true }
+embassy-time = { workspace = true }
+embassy-sync = { workspace = true }
+embedded-graphics = { workspace = true }
+static_cell = { workspace = true }
+ch06-sensor-pipeline-logic = { path = "../ch06-sensor-pipeline-logic" }
+ch11-spi-dma-display-logic = { path = "../ch11-spi-dma-display-logic" }
+# The ILI9341 on the S3 only: the CO5300 has a driver of its own in `src/co5300.rs`.
+mipidsi = { workspace = true, optional = true }
+embedded-hal-bus = { workspace = true, optional = true }
+
+# The chip: exactly one.
+[features]
+s3 = [
+    "esp-hal/esp32s3",
+    "esp-rtos/esp32s3",
+    "esp-bootloader-esp-idf/esp32s3",
+    "esp-println/esp32s3",
+    "esp-backtrace/esp32s3",
+    "dep:mipidsi",
+    "dep:embedded-hal-bus",
+]
+s31 = [
+    "esp-hal/esp32s31",
+    "esp-rtos/esp32s31",
+    "esp-bootloader-esp-idf/esp32s31",
+    "esp-println/esp32s31",
+    "esp-backtrace/esp32s31",
+]

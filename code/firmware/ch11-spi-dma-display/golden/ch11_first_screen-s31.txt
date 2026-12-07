@@ -1,0 +1,6 @@
+ch11_first_screen: on the esp32s31, a 480 × 480 panel
+display: cleared, title drawn, 23 transactions, 478509 bytes
+sampler: alarm raised at 28.11 °C (sampled at 3400 ms)
+display: redrawn temperature 44, highest 37, alarm 2: 249 transactions, 2558060 bytes
+display: showing 29.97 °C (sampled at 4400 ms), alarm true
+ch11_first_screen: done

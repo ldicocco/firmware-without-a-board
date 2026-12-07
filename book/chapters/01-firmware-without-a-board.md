@@ -445,6 +445,11 @@ ina226 = { version = "0.3.0", features = ["async"] }
 bq27220-async = "0.1.0"
 # `sqrtf` and the other math functions that `core` lacks.
 libm = "0.2.16"
+# Displays (Chapter 11): a panel driver, drawing, and an SPI device for one bus.
+mipidsi = "0.10.0"
+embedded-graphics = "0.8.2"
+embedded-hal = "1.0.0"
+embedded-hal-bus = "0.3.0"
 ```
 
 The `features` section is how the crate chooses its chip. Every Espressif crate needs

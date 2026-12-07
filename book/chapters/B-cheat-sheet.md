@@ -94,6 +94,11 @@ ina226 = { version = "0.3.0", features = ["async"] }
 bq27220-async = "0.1.0"
 # `sqrtf` and the other math functions that `core` lacks.
 libm = "0.2.16"
+# Displays (Chapter 11): a panel driver, drawing, and an SPI device for one bus.
+mipidsi = "0.10.0"
+embedded-graphics = "0.8.2"
+embedded-hal = "1.0.0"
+embedded-hal-bus = "0.3.0"
 ```
 
 Every Espressif crate needs to know the chip, through a Cargo feature named after it
@@ -589,11 +594,13 @@ let spi = Spi::new(
   `transfer_in_place_async` and `flush_async`. The driver implements `SpiBus` from
   `embedded-hal` and `embedded-hal-async`.
 - A device with its own chip-select pin goes through `SpiDevice`: embassy-embedded-hal's
-  shared-bus `SpiDevice`, or `ExclusiveDevice` from embedded-hal-bus for a bus with one
-  device.
+  shared-bus `SpiDevice`, or `ExclusiveDevice::new(bus, cs, delay)` from
+  embedded-hal-bus 0.3 for a bus with one device. Give CS to the wrapper or to the
+  controller (`with_cs`), not both.
 - Quad SPI (Chapters 11 and 14, **unstable**): `with_sio0` to `with_sio3`, and
   `half_duplex_write(DataMode, Command, Address, dummy, &[u8])` with
-  `DataMode::Single`, `Dual` or `Quad`.
+  `DataMode::Single`, `Dual` or `Quad`, `Command::_8Bit(code, mode)` and
+  `Address::_24Bit(value, mode)`.
 
 ## DMA (`esp_hal::dma`, **unstable**)
 
@@ -622,18 +629,50 @@ spi.write_async(&frame).await?;
 | `DmaTxBuf::new(descriptors, buffer)` | `Result<DmaTxBuf, DmaBufError>` | `fill`, `as_mut_slice`, `set_length` |
 | `Spi::with_dma(channel)` | `SpiDma` | `with_buffers(rx, tx)` for the slice API |
 | `SpiDma` async | `write_async`, `read_async`, `transfer_async`, `half_duplex_write_async` | after `into_async()` |
+| `spi.half_duplex_write_buffer(mode, cmd, addr, dummy, len, buf)` | `Result<SpiDmaTransfer, (Error, SpiDma, Buf)>` | takes the driver and the buffer by value |
+| `transfer.wait()`, `transfer.wait_for_done().await` | `(SpiDma, Buf)`, `()` | the pair comes back; async waits for the interrupt |
 
 - One descriptor covers at most 4,095 bytes, so a large buffer needs a chain; the macros
   compute how many.
 - esp-hal notes that copy buffers (`with_buffers`) larger than 32,736 bytes are wasted,
   because no single DMA transfer of the SPI driver is longer.
 - Buffers outside DMA-capable memory, or misaligned ones, are copied through the driver's
-  buffers. PSRAM framebuffers need care (Chapter 14).
+  buffers. PSRAM framebuffers need care (Chapter 14). A slice from flash (a constant)
+  with no copy buffers fails with `DmaError(BufferTooSmall)`; the slice
+  `half_duplex_write` copies always, and fails with `Overflow` past its copy buffer.
 
 > [!NOTE]
 > **S31:** SPI's DMA engine is the AXI GDMA, so the channel is `DMA_AXI_CH0`, not
-> `DMA_CH0`. Keep the channel in the board-support code, next to the pins. Whether SPI
-> with DMA runs on the emulated S31 is Trial T3.
+> `DMA_CH0`. Keep the channel in the board-support code, next to the pins. SPI2 in
+> quad mode with DMA runs on the emulated S31 (Trial T3, Chapter 11).
+
+## Displays (Chapter 11)
+
+```rust
+use embedded_hal_bus::spi::ExclusiveDevice;
+use mipidsi::{Builder, interface::SpiInterface, models::ILI9341Rgb565, options::ColorOrder};
+
+let device = ExclusiveDevice::new(spi, cs, Delay::new())?;
+let interface = SpiInterface::new(device, dc, &mut buffer); // buffer: &mut [u8]
+let mut display = Builder::new(ILI9341Rgb565, interface)
+    .color_order(ColorOrder::Bgr)
+    .init(&mut Delay::new())?;
+```
+
+| Item | Crate | Note |
+| --- | --- | --- |
+| `Builder::new(model, interface)` | mipidsi 0.10.0 | `.orientation(Orientation::new().rotate(Rotation::Deg90))`, `.color_order`, `.init(&mut delay)`; blocking |
+| `DrawTarget` | embedded-graphics 0.8.2 | `draw_iter`; override `fill_contiguous`, `fill_solid` |
+| `Drawable` | embedded-graphics | `fn draw<D: DrawTarget<Color = Self::Color>>(&self, &mut D)` |
+| `mono_font::iso_8859_1::FONT_10X20` | embedded-graphics | has `°`; the `ascii` fonts do not |
+| `target.translated(offset)` | embedded-graphics (`DrawTargetExt`) | draw at (0, 0), land at `offset` |
+| `Rgb565` | embedded-graphics | `into_storage().to_be_bytes()` for the wire |
+
+- DCS: SLPOUT 0x11, DISPON 0x29, CASET 0x2A, RASET 0x2B, RAMWR 0x2C, MADCTL 0x36,
+  COLMOD 0x3A (0x55 = 16 bits), RAMWRC 0x3C. The CO5300 over QSPI: 0x02 then the
+  command in the address's middle byte for registers, 0x32 for pixels on four lines.
+- `--tft-png F` saves what the panel shows, `--gram-png F` its memory; the harness's
+  `sim.frame()` gives the pixels to a test.
 
 ## The application descriptor
 

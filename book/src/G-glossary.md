@@ -65,6 +65,14 @@ it touches: interrupts are masked, and on two cores a lock is taken as well. The
 `critical-section` crate provides it, and its `Mutex` wraps data that only a critical
 section may reach. (Chapter 4)
 
+**D/C (data/command).** A display's extra pin beside SPI's: low, the byte is a
+command; high, a parameter or a pixel. QSPI panels such as the CO5300 have none and
+put the command in the transaction's address phase instead. (Chapter 11)
+
+**DCS (Display Command Set).** MIPI's set of commands shared by most small panel
+controllers: sleep out, display on, the window (CASET, RASET), memory write (RAMWR),
+memory access order (MADCTL) and pixel format (COLMOD). (Chapter 11)
+
 **Debouncing.** Ignoring the rapid bounces a mechanical button makes for a few
 milliseconds after it is pressed, so one press counts once. (Chapter 3)
 
@@ -141,7 +149,8 @@ external flash through the cache and the MMU, instead of copying them into RAM f
 (Chapter 2)
 
 **Framebuffer.** A block of memory that holds one pixel value for every point of the
-screen. (Chapter 14)
+screen, or of the part being drawn, as Chapter 11's canvas does for one tile.
+(Chapters 11 and 14)
 
 **Future.** A Rust value that represents work not finished yet. An executor calls its
 `poll` method until it returns a result. (Chapter 5)
@@ -152,6 +161,9 @@ characteristics that a client can read, write and subscribe to. (Chapter 20)
 **GDMA.** The S3's and S31's general DMA controller, shared by peripherals such as
 SPI, I²S and LCD_CAM through channels. (Chapter 11)
 
+**GRAM.** A display controller's own frame memory, which holds the picture and shows
+it until it is overwritten, so a program need send only what changed. (Chapter 11)
+
 **Golden file.** The lines a run must print, stored in the repository. A run matches
 when every line of the file appears in its output in the same order; `SIM_BLESS=1` or
 `--bless` rewrites the file from a run. (Chapter 10)
@@ -159,6 +171,10 @@ when every line of the file appears in its output in the same order; `SIM_BLESS=
 **GPIO matrix and IO_MUX.** The switches that connect peripheral signals to pins: the
 IO_MUX gives each pin a few direct functions, and the GPIO matrix routes almost any
 signal to almost any pin. (Chapter 3)
+
+**Half duplex.** A transfer in which data flows one way at a time. esp-hal's
+half-duplex SPI methods send a command, an address, dummy clocks and data, each on one,
+two or four lines. (Chapter 11)
 
 **HAL (hardware abstraction layer).** A library that turns a chip's registers into
 types and functions, so programs use drivers instead of addresses. (Chapter 1)
@@ -203,6 +219,9 @@ the chip and tested on the host. (Chapter 10)
 
 **LVGL.** A C library for embedded user interfaces: a widget tree, styles, layouts,
 input devices and a renderer that draws only what changed. (Chapter 16)
+
+**MADCTL.** The DCS command that sets a panel's memory access order: rotation,
+mirroring, and whether the glass takes red or blue first. (Chapter 11)
 
 **Mask ROM.** The code fixed in a chip at manufacture, the first thing that runs
 after reset. It loads the second-stage bootloader and offers library routines.
@@ -276,7 +295,7 @@ register address write and the following read form one transaction. (Chapter 9)
 which the chip records and the firmware reads at start-up. (Chapter 23)
 
 **RGB565.** A pixel format with 5 bits of red, 6 of green and 5 of blue, two bytes
-per pixel. (Chapter 14)
+per pixel, sent to SPI panels high byte first. (Chapters 11 and 14)
 
 **RMT (remote control transceiver).** A peripheral that sends and receives precisely
 timed pulse trains, used for WS2812 LEDs. (Chapter 12)
@@ -289,6 +308,10 @@ timed pulse trains, used for WS2812 LEDs. (Chapter 12)
 
 **SPI.** A synchronous serial bus with a clock, data out, data in and a chip select
 per device, faster than I²C. (Chapter 11)
+
+**`SpiBus` and `SpiDevice`.** `embedded-hal`'s two SPI traits: the bus is the clock
+and data lines, the device is one device on a bus, whose `transaction` asserts its
+chip select around a list of operations. Drivers take an `SpiDevice`. (Chapter 11)
 
 **`static_cell`.** A crate whose `StaticCell` gives a value a `'static` lifetime,
 initialized once at run time, without `unsafe` in your code. (Chapter 5)
@@ -325,6 +348,9 @@ DNS, SNTP and NAT to the host's network. (Chapter 18)
 **Waker.** The handle a future gives to whatever will make it ready, such as an
 interrupt handler, which calls it to tell the executor to poll the task again.
 (Chapter 5)
+
+**Window (display).** The rectangle of a panel's memory that the next memory write
+fills, set with CASET and RASET. (Chapter 11)
 
 **Watchdog.** A timer that resets the chip unless the firmware feeds it in time, so
 a stuck program recovers. (Chapter 23)
