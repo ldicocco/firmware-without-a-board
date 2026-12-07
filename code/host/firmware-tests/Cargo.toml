@@ -1,0 +1,13 @@
+[package]
+name = "firmware-tests"
+description = "The emulated tests of the book's firmware: each chapter's programs booted in esp32sim from #[test]s."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sim-harness = { path = "../sim-harness" }
+
+[lints]
+workspace = true

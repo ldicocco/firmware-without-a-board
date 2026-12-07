@@ -9,10 +9,12 @@ use std::time::Duration;
 use esp_soc::board::{ConfigurableBoard, DeviceSpec};
 use esp_soc::{Machine, Soc, SocBus, Stop};
 
-use crate::error::tail;
+use esp32sim_s3::i2c::{I2c, I2cDevice};
 use esp32sim_s31::soc::BoardInputs;
 
-use crate::{Board, Chip, Firmware, Memory, SimError, golden, paths};
+use crate::device::{Connected, OnBus};
+use crate::error::tail;
+use crate::{Board, Chip, Firmware, Memory, SharedDevice, SimError, golden, paths};
 
 /// The MAC addresses esp32sim's CLI gives each chip, so a run here and a run of
 /// `tools/fw.py` see the same device.
@@ -32,6 +34,25 @@ enum Ended {
     Printed,
     /// A script's `stop` ended the run.
     ScriptStop,
+    /// The chip was reset and rebooted through the mask ROM; the run is not over.
+    Reset,
+}
+
+/// The chip's I²C controllers, which the two chips' buses keep in different places.
+trait I2cControllers {
+    fn i2c(&mut self, bus: u8) -> Option<&mut I2c>;
+}
+
+impl I2cControllers for esp32sim_s3::bus::SocBus {
+    fn i2c(&mut self, bus: u8) -> Option<&mut I2c> {
+        self.periph.i2c.get_mut(usize::from(bus))
+    }
+}
+
+impl I2cControllers for esp32sim_s31::soc::SocBus {
+    fn i2c(&mut self, bus: u8) -> Option<&mut I2c> {
+        self.inner.i2c.get_mut(usize::from(bus))
+    }
 }
 
 /// What [`Sim`] needs of esp32sim's machine, the same for both chips: `Machine<S3>` and
@@ -40,8 +61,15 @@ trait Emulated {
     fn cycles(&self) -> u64;
     fn cpu_hz(&self) -> u64;
     /// Runs until cycle `target`, or until the console prints `stop_on`. A chip reset
-    /// reboots through the mask ROM, as on silicon, and the run goes on.
+    /// reboots through the mask ROM, as on silicon, and ends the call with
+    /// [`Ended::Reset`], so the caller can reconnect its devices and go on.
     fn run_to(&mut self, target: u64, stop_on: Option<&[u8]>) -> Result<Ended, Stop>;
+    /// Connects `device` to I2C controller `bus` at `address`, replacing a device of
+    /// the board's there. `false` if the chip has no such controller.
+    fn connect_i2c(&mut self, bus: u8, address: u8, device: Box<dyn I2cDevice>)
+    -> bool;
+    /// Removes the device at `address` from controller `bus`, if there is one.
+    fn disconnect_i2c(&mut self, bus: u8, address: u8) -> bool;
     /// What USB-Serial-JTAG printed since the last call.
     fn take_console(&mut self) -> Vec<u8>;
     fn load_script(&mut self, text: &str) -> Result<(), String>;
@@ -52,7 +80,10 @@ trait Emulated {
     fn report(&self) -> String;
 }
 
-impl<S: Soc> Emulated for Machine<S> {
+impl<S: Soc> Emulated for Machine<S>
+where
+    S::Bus: I2cControllers,
+{
     fn cycles(&self) -> u64 {
         self.bus.cycles()
     }
@@ -64,20 +95,36 @@ impl<S: Soc> Emulated for Machine<S> {
     fn run_to(&mut self, target: u64, stop_on: Option<&[u8]>) -> Result<Ended, Stop> {
         self.host.exit_on = stop_on.map(<[u8]>::to_vec);
         self.host.ended = None;
-        loop {
-            self.max_cycles = target;
-            match self.run(u64::MAX) {
-                Stop::SwReset => {
-                    self.reboot();
-                }
-                Stop::Halted if self.host.ended.is_some() => return Ok(Ended::Printed),
-                Stop::Halted if self.bus.cycles() >= target => {
-                    return Ok(Ended::Reached);
-                }
-                Stop::Halted => return Ok(Ended::ScriptStop),
-                other => return Err(other),
+        self.max_cycles = target;
+        match self.run(u64::MAX) {
+            Stop::SwReset => {
+                self.reboot();
+                Ok(Ended::Reset)
             }
+            Stop::Halted if self.host.ended.is_some() => Ok(Ended::Printed),
+            Stop::Halted if self.bus.cycles() >= target => Ok(Ended::Reached),
+            Stop::Halted => Ok(Ended::ScriptStop),
+            other => Err(other),
         }
+    }
+
+    fn connect_i2c(
+        &mut self,
+        bus: u8,
+        address: u8,
+        device: Box<dyn I2cDevice>,
+    ) -> bool {
+        self.bus
+            .i2c(bus)
+            .map(|controller| controller.attach(address, device))
+            .is_some()
+    }
+
+    fn disconnect_i2c(&mut self, bus: u8, address: u8) -> bool {
+        self.bus
+            .i2c(bus)
+            .and_then(|controller| controller.detach(address))
+            .is_some()
     }
 
     fn take_console(&mut self) -> Vec<u8> {
@@ -149,6 +196,7 @@ pub struct SimBuilder<'a> {
     board: Board,
     flash_mb: Option<usize>,
     script: Option<String>,
+    devices: Vec<Connected>,
 }
 
 impl SimBuilder<'_> {
@@ -175,6 +223,25 @@ impl SimBuilder<'_> {
         self
     }
 
+    /// Connects a device model the test keeps a handle to: to I2C controller `bus`
+    /// (0 or 1) at the 7-bit `address`, as `--device BUS:ADDR:MODEL` does, but with a
+    /// model the test can change while the chip runs. It replaces a device of the
+    /// board's at that address.
+    #[must_use]
+    pub fn i2c_device<D: I2cDevice + 'static>(
+        mut self,
+        bus: u8,
+        address: u8,
+        device: &SharedDevice<D>,
+    ) -> Self {
+        self.devices.push(Connected {
+            bus,
+            address,
+            device: device.on_bus(),
+        });
+        self
+    }
+
     /// Powers the chip on: mask ROM, image in flash, board attached, reset to the ROM's
     /// reset vector. Nothing runs until [`Sim::run_for`] or [`Sim::run_until_console`].
     pub fn boot(self) -> Result<Sim, SimError> {
@@ -195,12 +262,22 @@ impl SimBuilder<'_> {
         };
         // Whatever the ROM printed before the first instruction (nothing, normally).
         let console = machine.take_console();
-        Ok(Sim {
+        let mut sim = Sim {
             chip,
             machine,
             console,
             cursor: 0,
-        })
+            devices: Vec::new(),
+        };
+        for Connected {
+            bus,
+            address,
+            device,
+        } in self.devices
+        {
+            sim.connect(bus, address, device)?;
+        }
+        Ok(sim)
     }
 
     fn machine_s3(&self, memory: Memory) -> Result<esp32sim_s3::Machine, SimError> {
@@ -304,6 +381,8 @@ pub struct Sim {
     console: Vec<u8>,
     /// Where [`Sim::run_until_console`] looks from: just past its last match.
     cursor: usize,
+    /// The test's own device models on the I²C buses, connected again after a reset.
+    devices: Vec<Connected>,
 }
 
 impl fmt::Debug for Sim {
@@ -313,6 +392,7 @@ impl fmt::Debug for Sim {
             .field("now", &self.now())
             .field("reboots", &self.reboots())
             .field("console_bytes", &self.console.len())
+            .field("devices", &self.devices)
             .finish_non_exhaustive()
     }
 }
@@ -331,6 +411,7 @@ impl Sim {
             board: Board::None,
             flash_mb: None,
             script: None,
+            devices: Vec::new(),
         }
     }
 
@@ -380,7 +461,7 @@ impl Sim {
                     chip: self.chip,
                     text: text.to_owned(),
                     at: self.now(),
-                    console: tail(&self.console()),
+                    console: self.last_lines(),
                 });
             }
             // A match on UART0 also stops the run; the loop then looks again on USB.
@@ -409,6 +490,54 @@ impl Sim {
         self.script(&line)
     }
 
+    // ANCHOR: connect
+    /// Connects a shared device model to I2C controller `bus` at `address` now, as if
+    /// a part were plugged in while the chip runs (Chapter 10).
+    pub fn connect_i2c<D: I2cDevice + 'static>(
+        &mut self,
+        bus: u8,
+        address: u8,
+        device: &SharedDevice<D>,
+    ) -> Result<(), SimError> {
+        self.connect(bus, address, device.on_bus())
+    }
+
+    /// Removes the device at `address` from controller `bus` now, as if it were
+    /// unplugged: from then on, nothing answers there.
+    pub fn disconnect_i2c(&mut self, bus: u8, address: u8) -> Result<(), SimError> {
+        self.devices
+            .retain(|connected| (connected.bus, connected.address) != (bus, address));
+        if self.machine.disconnect_i2c(bus, address) {
+            Ok(())
+        } else {
+            Err(SimError::Setup(format!(
+                "no device at {address:#04x} on I2C{bus} of the {}",
+                self.chip
+            )))
+        }
+    }
+    // ANCHOR_END: connect
+
+    fn connect(&mut self, bus: u8, address: u8, device: OnBus) -> Result<(), SimError> {
+        if !self
+            .machine
+            .connect_i2c(bus, address, Box::new(device.clone()))
+        {
+            return Err(SimError::Setup(format!(
+                "the {} has no I2C{bus}",
+                self.chip
+            )));
+        }
+        self.devices
+            .retain(|c| (c.bus, c.address) != (bus, address));
+        self.devices.push(Connected {
+            bus,
+            address,
+            device,
+        });
+        Ok(())
+    }
+
     /// Everything USB-Serial-JTAG printed since power-on: the ROM's and the
     /// bootloader's lines, then the program's.
     pub fn console(&self) -> Cow<'_, str> {
@@ -434,6 +563,17 @@ impl Sim {
         self.machine.report()
     }
 
+    /// The end of the console for an error: the program's last lines, or the ROM's
+    /// and the bootloader's while the program has printed nothing.
+    fn last_lines(&self) -> String {
+        let lines = self.program_lines();
+        if lines.is_empty() {
+            tail(&self.console())
+        } else {
+            tail(&lines.join("\n"))
+        }
+    }
+
     fn cycles(&self, duration: Duration) -> u64 {
         let cycles =
             duration.as_nanos() * u128::from(self.machine.cpu_hz()) / 1_000_000_000;
@@ -453,13 +593,36 @@ impl Sim {
         target: u64,
         stop_on: Option<&[u8]>,
     ) -> Result<Ended, SimError> {
-        let ended = self.machine.run_to(target, stop_on);
-        self.console.extend(self.machine.take_console());
-        ended.map_err(|stop| SimError::Stopped {
-            chip: self.chip,
-            at: self.now(),
-            reason: format!("{stop:?}"),
-            console: tail(&self.console()),
-        })
+        loop {
+            let ended = self.machine.run_to(target, stop_on);
+            self.console.extend(self.machine.take_console());
+            match ended {
+                // A reset gives the chip new controllers, and the board its own
+                // devices again: put the test's models back where they were.
+                Ok(Ended::Reset) => {
+                    for Connected {
+                        bus,
+                        address,
+                        device,
+                    } in &self.devices
+                    {
+                        self.machine.connect_i2c(
+                            *bus,
+                            *address,
+                            Box::new(device.clone()),
+                        );
+                    }
+                }
+                Ok(ended) => return Ok(ended),
+                Err(stop) => {
+                    return Err(SimError::Stopped {
+                        chip: self.chip,
+                        at: self.now(),
+                        reason: format!("{stop:?}"),
+                        console: self.last_lines(),
+                    });
+                }
+            }
+        }
     }
 }

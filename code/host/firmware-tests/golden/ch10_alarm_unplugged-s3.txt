@@ -1,0 +1,5 @@
+ch10_alarm: on the esp32s3, alarm above 28.00 °C, cleared below 27.00 °C
+reading: 25.00 °C (sampled at 2000 ms)
+sensor lost at 2750 ms: I²C bus: The device did not acknowledge its address
+sensor back: 25.00 °C (sampled at 4000 ms)
+reading: 25.00 °C (sampled at 4000 ms)

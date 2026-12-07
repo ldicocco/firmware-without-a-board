@@ -317,13 +317,15 @@ away, and it is the reference for Chapters 16 and 17 on the S31.
 esp32sim is also a Rust library: the CLI is a thin program over these crates, and the
 book's host workspace uses them for tests (Chapter 10) and board models (Chapter 24).
 They are not on crates.io; the host workspace takes them from git at the pinned
-revision.
+revision, and the book's harness, `sim-harness`, wraps them for tests: booting an
+image, running in emulated time, waiting for console lines, and connecting device
+models from `esp_soc::devices` that a test holds and changes (Chapter 10).
 
 | Crate | What it is | Used in |
 | --- | --- | --- |
 | `emu-core` | what every emulated CPU shares: the bus contract, the `Core` trait, traps, clocks | indirectly |
 | `esp-soc` | the machine around a chip: scheduler, device time, console capture, scripts, image loading, the `BoardModel` trait, the web server | 10, 24 |
-| `esp-periph` | register-level models of the peripheral IP the chips share (UART, timers, GPIO, I²C, GP-SPI, LEDC, PCNT, RMT, I²S, …) | 24 |
+| `esp-periph` | register-level models of the peripheral IP the chips share (UART, timers, GPIO, I²C, GP-SPI, LEDC, PCNT, RMT, I²S, …), and the `I2cDevice` trait of device models | 10, 24 |
 | `xtensa-lx7` | the S3's CPU core | indirectly |
 | `riscv-rv32` | the RISC-V cores of the C3, C6, P4 and S31 | indirectly |
 | `esp32s3` | the S3: memory map, cache MMU, peripherals, its boards | 10, 24 |

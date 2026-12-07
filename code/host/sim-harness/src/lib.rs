@@ -25,6 +25,7 @@
 
 mod board;
 mod chip;
+mod device;
 mod error;
 mod firmware;
 pub mod golden;
@@ -33,6 +34,12 @@ mod sim;
 
 pub use board::{Board, Memory, UnknownBoard};
 pub use chip::{Chip, UnknownChip};
+pub use device::SharedDevice;
 pub use error::SimError;
+/// esp32sim's device models (`PointerThermometer` for the TMP102, `Aht20`, `Bmp280`
+/// and others), to give a test its own with [`SharedDevice`].
+pub use esp_soc::devices;
+/// The trait every I²C device model implements, for models a test writes itself.
+pub use esp32sim_s3::i2c::I2cDevice;
 pub use firmware::Firmware;
 pub use sim::{Frame, Sim, SimBuilder};

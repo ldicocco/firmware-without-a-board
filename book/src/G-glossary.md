@@ -132,6 +132,10 @@ with `esp_rtos::start` or `#[esp_rtos::main]`. Formerly part of esp-hal-embassy.
 **Executor.** The loop that runs futures: it polls those that are ready and waits for
 a wake-up when none is. (Chapter 5)
 
+**Fault injection.** Testing how a program handles a failure by causing it on
+purpose: in the book, device models a test writes that miss their address or answer
+wrongly, or that it unplugs while the firmware runs. (Chapter 10)
+
 **Flash XIP (execute in place).** Running code, and reading constants, straight from
 external flash through the cache and the MMU, instead of copying them into RAM first.
 (Chapter 2)
@@ -148,8 +152,9 @@ characteristics that a client can read, write and subscribe to. (Chapter 20)
 **GDMA.** The S3's and S31's general DMA controller, shared by peripherals such as
 SPI, I²S and LCD_CAM through channels. (Chapter 11)
 
-**Golden file.** A stored copy of a program's expected output. A test compares each
-new run with it and fails on any difference. (Chapter 10)
+**Golden file.** The lines a run must print, stored in the repository. A run matches
+when every line of the file appears in its output in the same order; `SIM_BLESS=1` or
+`--bless` rewrites the file from a run. (Chapter 10)
 
 **GPIO matrix and IO_MUX.** The switches that connect peripheral signals to pins: the
 IO_MUX gives each pin a few direct functions, and the GPIO matrix routes almost any
@@ -209,6 +214,10 @@ dead time and synchronization. (Chapter 12)
 **MMU (memory management unit).** Here, the table that maps pages of external flash
 and PSRAM into the chip's address space behind the cache. (Chapter 2)
 
+**Mock.** A stand-in for a bus or a device that implements the same trait, checks
+every call against a list of expected transactions, and answers as the list says.
+`embedded-hal-mock` provides them. (Chapter 10)
+
 **Mutex (async).** embassy-sync's `Mutex`, which a task can hold across `.await`
 points and wait for without blocking the executor. (Chapter 6)
 
@@ -241,6 +250,10 @@ esp-dl. (Appendix D)
 **Preemption.** Interrupting a running task to run a more urgent one. Embassy's
 ordinary executor is cooperative and does not preempt; interrupt executors do.
 (Chapter 22)
+
+**Property test.** A test that states what must hold for every input and lets a
+library (`proptest`) generate inputs, then shrink any failing one to a minimal case.
+(Chapter 10)
 
 **PSRAM.** External RAM on the module or in the chip's package, larger and slower than
 internal SRAM, reached through the cache. It holds framebuffers and large heaps.

@@ -47,6 +47,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "firmware-tests"
+version = "0.1.0"
+dependencies = [
+ "sim-harness",
+]
+
+[[package]]
 name = "riscv-rv32"
 version = "0.4.0"
 source = "git+https://github.com/mikroverk/esp32sim.git?rev=50efed94549a6abed64fd161f4b1232a82b5ee82#50efed94549a6abed64fd161f4b1232a82b5ee82"

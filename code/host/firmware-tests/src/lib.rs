@@ -1,0 +1,36 @@
+//! The emulated tests of the book's firmware (*Firmware Without a Board*, Chapter 10).
+//! Each file in `tests/` boots one chapter's programs in esp32sim through
+//! `sim-harness`, drives them, and checks what they print. This library holds what
+//! the files share.
+//!
+//! `cargo test -p firmware-tests` builds every program it needs first, through
+//! `tools/fw.py`; the S3's builds need the Xtensa GCC on PATH (`.
+//! ~/export-esp-1.98.sh`).
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use sim_harness::devices::PointerThermometer;
+use sim_harness::{Chip, SharedDevice};
+
+/// Generous room for a line that is due: a test that waits too long only fails late,
+/// and the emulated time costs little when nothing happens.
+pub const SOON: Duration = Duration::from_secs(2);
+
+/// The golden file of a scenario of these tests, in `firmware-tests/golden/`, one
+/// per chip. (A program's own run, without a test driving it, has its golden file
+/// beside the program, where `tools/run_examples.py` checks it.)
+pub fn golden_file(scenario: &str, chip: Chip) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("golden")
+        .join(format!("{scenario}-{chip}.txt"))
+}
+
+/// A TMP102 for the test to hold, measuring 25 °C as the part does on a bench.
+pub fn tmp102() -> SharedDevice<PointerThermometer> {
+    SharedDevice::new(PointerThermometer::tmp102())
+}
+
+/// The I²C bus and address of the book's TMP102: I2C0, ADD0 to ground.
+pub const TMP102_BUS: u8 = 0;
+pub const TMP102_ADDRESS: u8 = 0x48;

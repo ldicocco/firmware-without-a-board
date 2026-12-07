@@ -11,3 +11,7 @@ publish.workspace = true
 # ch06-sensor-pipeline-logic`) and for both chips, as a dependency of the firmware.
 [dependencies]
 heapless = { workspace = true }
+
+# Property tests on the host (Chapter 10).
+[dev-dependencies]
+proptest = { workspace = true }

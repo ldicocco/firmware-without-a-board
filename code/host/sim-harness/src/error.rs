@@ -12,7 +12,10 @@ const TAIL_LINES: usize = 12;
 
 /// An error of the harness. Those that happen during a run carry the end of the
 /// console, which is where the reason usually is.
-#[derive(Debug)]
+///
+/// Its `Debug` shows the same text as its `Display`: a `#[test]` that returns
+/// `Result<(), SimError>` prints a failure with `Debug`, and the message is the part
+/// worth reading.
 pub enum SimError {
     /// A file could not be read or written.
     Io { path: PathBuf, source: io::Error },
@@ -107,6 +110,12 @@ impl fmt::Display for SimError {
                 file.display()
             ),
         }
+    }
+}
+
+impl fmt::Debug for SimError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, f)
     }
 }
 

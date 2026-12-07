@@ -196,6 +196,12 @@ publish.workspace = true
 # builds for both chips and for the host (`cargo +stable test -p ch09-tmp102`).
 [dependencies]
 embedded-hal-async = { workspace = true }
+
+# Host tests: a mock bus and delay, and `block_on` to run async tests without an
+# executor of their own (Chapter 10).
+[dev-dependencies]
+embedded-hal-mock = { workspace = true }
+embassy-futures = { workspace = true }
 ```
 
 No chip features and no esp-hal: the crate builds for both chips and for the host, and

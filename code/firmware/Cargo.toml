@@ -21,6 +21,8 @@ members = [
     "ch08-memory-logic",
     "ch09-i2c-drivers",
     "ch09-tmp102",
+    "ch10-testing",
+    "ch10-testing-logic",
     "trials/t1-embassy",
     "trials/t2-drivers",
 ]
@@ -62,6 +64,15 @@ bq27220-async = "0.1.0"
 # `sqrtf` and the other math functions that `core` lacks.
 libm = "0.2.16"
 # ANCHOR_END: versions
+# ANCHOR: test_versions
+# For host tests only (Chapter 10): mocks of the embedded-hal traits, async
+# ones included, and property tests. Dev-dependencies are never built for a chip.
+embedded-hal-mock = { version = "0.11.1", default-features = false, features = [
+    "eh1",
+    "embedded-hal-async",
+] }
+proptest = "1.12.0"
+# ANCHOR_END: test_versions
 
 # A microcontroller has no room for an unoptimized build: optimize for size
 # in both profiles.

@@ -26,7 +26,8 @@ Usage:
     tools/run_examples.py --chip s31           # one chip
     tools/run_examples.py --screens            # also refresh book/images/screens/
     tools/run_examples.py --bless              # (re)write the golden files
-    tools/run_examples.py --tests              # also `cargo test` the chip-independent crates on the host
+    tools/run_examples.py --tests              # also the host tests: the chip-independent crates,
+                                               # then code/host (the harness and the emulated tests)
 
 The ESP32-S3's builds need the Xtensa GCC on PATH (`. ~/export-esp-1.98.sh`).
 """
@@ -207,9 +208,24 @@ def host_tests(only: str | None) -> list[tuple[str, bool, str]]:
             continue
         res = subprocess.run(["cargo", "+stable", "test", "-q", "-p", package],
                              cwd=BOOK.firmware, capture_output=True, text=True)
-        summary = [ln for ln in (res.stdout + res.stderr).splitlines() if ln.startswith("test result")]
-        results.append((package, res.returncode == 0, " / ".join(summary)[:140]))
+        results.append((package, res.returncode == 0, summarize(res)))
+    if not only:
+        # The host workspace: the harness's own tests and every chapter's emulated
+        # tests (Chapter 10), which build the firmware they boot.
+        res = subprocess.run(["cargo", "+stable", "test", "-q", "--workspace"],
+                             cwd=BOOK.host, capture_output=True, text=True)
+        results.append(("code/host", res.returncode == 0, summarize(res)))
     return results
+
+
+def summarize(res: subprocess.CompletedProcess) -> str:
+    """How many tests passed and failed, over all of a `cargo test`'s test binaries."""
+    passed = failed = 0
+    for ln in (res.stdout + res.stderr).splitlines():
+        if m := re.match(r"test result: \w+\. (\d+) passed; (\d+) failed", ln):
+            passed += int(m[1])
+            failed += int(m[2])
+    return f"{passed} passed, {failed} failed"
 
 
 def main() -> int:
@@ -218,7 +234,8 @@ def main() -> int:
     ap.add_argument("--chip", choices=list(fw.CHIPS), help="only this chip")
     ap.add_argument("--screens", action="store_true", help="refresh book/images/screens/")
     ap.add_argument("--bless", action="store_true", help="(re)write the golden files")
-    ap.add_argument("--tests", action="store_true", help="also test the chip-independent crates on the host")
+    ap.add_argument("--tests", action="store_true",
+                    help="also the host tests: chip-independent crates, then code/host")
     a = ap.parse_args()
 
     progs = [p for p in discover() if not a.only or p.name.startswith(a.only)]

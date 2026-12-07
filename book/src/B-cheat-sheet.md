@@ -45,6 +45,16 @@ own target directory, `code/firmware/target/esp-1.98` or `code/firmware/target/s
 A chapter's crate is `chNN-<slug>` and its programs are `chNN_<name>`; the names are in
 each chapter's examples.
 
+Every check at once: each program on its chips against its golden file, then the host
+tests of the chip-independent crates and of `code/host` (Chapter 10):
+
+```sh
+python3 tools/run_examples.py --tests          # --only ch10, --chip s31, --bless
+cd code/firmware && cargo +stable test -p ch10-testing-logic
+cd code/host && cargo +stable test -p firmware-tests --test ch10_alarm
+cd code/host && SIM_BLESS=1 cargo +stable test  # rewrite the tests' golden files
+```
+
 To flash a real board instead (Chapter 26):
 
 ```sh
@@ -614,6 +624,36 @@ image and stops with an error if it is missing, unless you pass
 
 The same crate reads the partition table and handles OTA updates (Chapters 21 and 23).
 In 0.6.0, `PartitionEntry::as_flash_region` replaces `as_embedded_storage`.
+
+## Tests (Chapter 10)
+
+A driver against `embedded-hal-mock` 0.11.1 (features `eh1`, `embedded-hal-async`),
+run with `embassy_futures::block_on`:
+
+```rust,ignore
+let expected = [Transaction::write_read(0x48, vec![0x00], vec![0x19, 0x00])];
+let mut tmp102 = Tmp102::new(Mock::new(&expected), Address::Ground);
+assert_eq!(block_on(tmp102.temperature()), Ok(Temperature::from_celsius(25)));
+tmp102.release().done();                           // every expectation used
+// Transaction::write(addr, bytes), ::read(addr, answer), .with_error(ErrorKind::...)
+// CheckedDelay::new(&[delay::Transaction::async_delay_ms(35)])
+```
+
+Firmware in esp32sim, through `sim-harness`:
+
+```rust,ignore
+let firmware = Firmware::build(Chip::S3, "ch10-testing", "ch10_alarm")?;
+let tmp102 = SharedDevice::new(PointerThermometer::tmp102());
+let mut sim = Sim::builder(&firmware)               // .board(Board::Mosaico), .script(..)
+    .i2c_device(0, 0x48, &tmp102)
+    .boot()?;
+sim.run_until_console("(sampled at 2000 ms)", Duration::from_secs(5))?;
+tmp102.borrow_mut().set_temperature(30.0);
+let at = sim.run_until_console("alarm raised", Duration::from_secs(2))?;
+sim.disconnect_i2c(0, 0x48)?;                       // connect_i2c(0, 0x48, &tmp102)
+sim.run_for(Duration::from_secs(1))?;               // press("btn1", hold), frame(), report()
+golden::check(&path, &sim.program_lines())?;        // SIM_BLESS=1 rewrites
+```
 
 ## Where the two chips differ
 

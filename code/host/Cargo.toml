@@ -3,7 +3,7 @@
 # computer it runs on; the firmware has its own workspace, since it builds for the chips.
 [workspace]
 resolver = "3"
-members = ["sim-harness"]
+members = ["firmware-tests", "sim-harness"]
 
 [workspace.package]
 version = "0.1.0"
