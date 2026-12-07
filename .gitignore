@@ -1,0 +1,8 @@
+# Build output
+target/
+# Local tools: espflash, the esp32sim CLI, the mask ROMs (see tools/fw.py)
+/.tools/
+.DS_Store
+__pycache__/
+# The book build: intermediate files and chapter previews
+book/.build/

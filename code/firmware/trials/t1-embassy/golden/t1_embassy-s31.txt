@@ -1,0 +1,14 @@
+t1: Embassy on the esp32s31
+t1: 1000 squares on the heap, last 998001; HEAP INFO
+Size: 32768
+Current usage: 4000
+Memory Layout:
+Internal | ████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ | Used: 12% (Used 4000 of 32768, free: 28768)
+fast: tick 1 at 100 ms
+fast: tick 2 at 200 ms
+slow: tick 1 at 250 ms
+fast: tick 3 at 300 ms
+fast: tick 4 at 400 ms
+slow: tick 2 at 500 ms
+fast: tick 5 at 500 ms
+t1: done at 600 ms

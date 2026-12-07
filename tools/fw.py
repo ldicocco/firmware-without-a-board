@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Builds the book's firmware for one chip, writes its flash image and runs it in esp32sim.
+
+    tools/fw.py s3|s31 build -p CRATE --bin BIN [--debug]
+    tools/fw.py s3|s31 image -p CRATE --bin BIN [--debug]
+    tools/fw.py s3|s31 run   -p CRATE --bin BIN [--debug] [-- ESP32SIM ARGS...]
+
+The chip decides the toolchain, the target and the crate feature (Trial T1, 7 December 2026):
+
+    s3   cargo +esp-1.98 --target xtensa-esp32s3-none-elf -Zbuild-std=core,alloc --features s3
+    s31  cargo +stable   --target riscv32imafc-unknown-none-elf               --features s31
+
+The S3's toolchain is Espressif's fork, installed by `espup install --toolchain-version 1.98.1.0`
+(its GCC must be on PATH: `. ~/export-esp-1.98.sh`). esp-1.99 and esp-1.100 link esp-hal 1.2.3
+firmware that faults at start-up in esp32sim.
+
+`image` writes a merged flash image (bootloader, partition table, app) with espflash, which
+must be 4.5.0 or newer for the S31; `run` boots it in esp32sim from the chip's mask ROM.
+Tools are found in `.tools/` first (`.tools/bin/espflash`, `.tools/roms/`), then through
+ESPFLASH, ESP32SIM and ESP32SIM_ROM_DIR, then on PATH. Extra arguments after `--` go to
+esp32sim, for example `-- --board atech14 --exit-on "done" --max-seconds 5`.
+"""
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+FIRMWARE = ROOT / "code" / "firmware"
+TOOLS = ROOT / ".tools"
+
+CHIPS = {
+    "s3": {
+        "toolchain": "esp-1.98",
+        "target": "xtensa-esp32s3-none-elf",
+        "extra": ["-Zbuild-std=core,alloc"],
+        "espflash_chip": "esp32s3",
+        "rom": "esp32s3_rev0_rom.elf",
+    },
+    "s31": {
+        "toolchain": "stable",
+        "target": "riscv32imafc-unknown-none-elf",
+        "extra": [],
+        "espflash_chip": "esp32s31",
+        "rom": "esp32s31_rev0_rom.elf",
+    },
+}
+
+
+def tool(local: Path, env: str, name: str) -> str:
+    if local.exists():
+        return str(local)
+    if os.environ.get(env):
+        return os.environ[env]
+    found = shutil.which(name)
+    if not found:
+        sys.exit(f"fw.py: {name} not found (looked in {local}, ${env} and PATH)")
+    return found
+
+
+def rom_dir() -> Path:
+    local = TOOLS / "roms"
+    if local.is_dir():
+        return local
+    if os.environ.get("ESP32SIM_ROM_DIR"):
+        return Path(os.environ["ESP32SIM_ROM_DIR"])
+    sys.exit("fw.py: no mask ROMs (run esp32sim's tools/fetch-rom-elfs.sh .tools/roms)")
+
+
+def run(cmd: list[str], **kwargs) -> None:
+    print("+", " ".join(cmd), file=sys.stderr)
+    result = subprocess.run(cmd, **kwargs)
+    if result.returncode != 0:
+        sys.exit(result.returncode)
+
+
+def target_dir(chip: str) -> Path:
+    # One target directory per toolchain: their artifacts are not interchangeable.
+    return FIRMWARE / "target" / CHIPS[chip]["toolchain"]
+
+
+def build(chip: str, crate: str, binary: str, release: bool) -> Path:
+    c = CHIPS[chip]
+    cmd = ["cargo", f"+{c['toolchain']}", "build", "-p", crate, "--bin", binary,
+           "--target", c["target"], "--features", chip, *c["extra"]]
+    if release:
+        cmd.append("--release")
+    env = dict(os.environ, CARGO_TARGET_DIR=str(target_dir(chip)))
+    run(cmd, cwd=FIRMWARE, env=env)
+    return target_dir(chip) / c["target"] / ("release" if release else "debug") / binary
+
+
+def image(chip: str, elf: Path) -> Path:
+    out = target_dir(chip) / "images" / f"{elf.name}-{chip}.bin"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    espflash = tool(TOOLS / "bin" / "espflash", "ESPFLASH", "espflash")
+    run([espflash, "save-image", "--chip", CHIPS[chip]["espflash_chip"], "--merge",
+         str(elf), str(out)])
+    return out
+
+
+def board_defaults(extra: list[str]) -> list[str]:
+    """The flags `extra` leaves to us: `--board none` without a board, and 4 MiB of
+    flash (the size `espflash save-image --merge` writes) unless `extra` gives a size or
+    picks `mosaico`, which sets its own 16 MiB."""
+    flags = []
+    if "--board" not in extra:
+        flags += ["--board", "none"]
+    sets_flash = "--flash-mb" in extra or any(
+        a == "--board" and b in ("mosaico", "esp-mosaico") for a, b in zip(extra, extra[1:]))
+    if not sets_flash:
+        flags += ["--flash-mb", "4"]
+    return flags
+
+
+def emulate(chip: str, flash: Path, elf: Path, extra: list[str]) -> None:
+    esp32sim = tool(TOOLS / "bin" / "esp32sim", "ESP32SIM", "esp32sim")
+    rom = rom_dir() / CHIPS[chip]["rom"]
+    cmd = [esp32sim, "--chip", chip, "--boot", "rom", "--rom", str(rom),
+           "--flash-image", str(flash), "--elf", str(elf), "--console", "usb"]
+    run(cmd + board_defaults(extra) + extra)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("chip", choices=CHIPS)
+    parser.add_argument("action", choices=["build", "image", "run"])
+    parser.add_argument("-p", "--package", required=True)
+    parser.add_argument("--bin", required=True)
+    parser.add_argument("--debug", action="store_true", help="dev profile instead of release")
+    argv = sys.argv[1:]
+    split = argv.index("--") if "--" in argv else len(argv)
+    args = parser.parse_args(argv[:split])
+    extra = argv[split + 1 :]
+
+    elf = build(args.chip, args.package, args.bin, release=not args.debug)
+    if args.action == "build":
+        return
+    flash = image(args.chip, elf)
+    if args.action == "run":
+        emulate(args.chip, flash, elf, extra)
+
+
+if __name__ == "__main__":
+    main()

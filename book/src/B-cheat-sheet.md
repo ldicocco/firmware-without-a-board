@@ -1,0 +1,614 @@
+# esp-hal and Embassy Cheat Sheet
+
+This appendix collects the APIs the book uses, grouped the way you reach for them while
+writing firmware: setting up a crate, starting the chip, pins, time, the scheduler,
+tasks and their messages, memory, the console, the two buses, DMA and the application
+descriptor. Each entry names the type or function, shows its shape, and says where the
+book explains it.
+
+Every name here was checked against the crate sources on 7 December 2026: esp-hal 1.2.3,
+esp-rtos 0.4.0, esp-alloc 0.11.0, esp-println 0.18.0, esp-backtrace 0.20.0,
+esp-bootloader-esp-idf 0.6.0, embassy-executor 0.10.0, embassy-time 0.5.2 (the version the
+firmware's `Cargo.lock` resolves `0.5.1` to), embassy-sync 0.8.0, embassy-futures 0.1.2,
+embassy-embedded-hal 0.6.0 and static_cell 2.1.1. The code fences are fragments, marked
+`rust,ignore`: they show the shape of a call, not a program that compiles on its own. The
+chapters' programs are the compiled versions.
+
+Two labels recur. **unstable** means the item needs esp-hal's `unstable` feature, which
+the book enables for every crate (Chapter 1). **S31** marks a place where the ESP32-S31
+differs from the ESP32-S3.
+
+## Building and running
+
+`tools/fw.py` builds a program for one chip, turns it into a flash image and boots it in
+esp32sim (Appendix A explains each step):
+
+```sh
+tools/fw.py s3  build -p ch01-hello --bin ch01_hello
+tools/fw.py s31 image -p ch01-hello --bin ch01_hello
+tools/fw.py s3  run   -p ch01-hello --bin ch01_hello -- --exit-on "ch01_hello: done" --max-seconds 5
+tools/fw.py s31 run   -p t1-embassy --bin t1_embassy --debug -- --max-seconds 2
+```
+
+Everything after `--` goes to esp32sim. `--debug` builds the dev profile instead of
+release. What the script runs for each chip:
+
+| Step | ESP32-S3 | ESP32-S31 |
+| --- | --- | --- |
+| build | `cargo +esp-1.98 build --target xtensa-esp32s3-none-elf -Zbuild-std=core,alloc --features s3` | `cargo +stable build --target riscv32imafc-unknown-none-elf --features s31` |
+| image | `espflash save-image --chip esp32s3 --merge <elf> <bin>` | `espflash save-image --chip esp32s31 --merge <elf> <bin>` |
+| run | `esp32sim --chip s3 --boot rom --rom esp32s3_rev0_rom.elf ...` | `esp32sim --chip s31 --boot rom --rom esp32s31_rev0_rom.elf ...` |
+
+Both runs add `--flash-mb 4 --flash-image <bin> --elf <elf> --console usb`, and
+`--board none` unless you pass a `--board` of your own. Each toolchain builds into its
+own target directory, `code/firmware/target/esp-1.98` or `code/firmware/target/stable`.
+A chapter's crate is `chNN-<slug>` and its programs are `chNN_<name>`; the names are in
+each chapter's examples.
+
+To flash a real board instead (Chapter 26):
+
+```sh
+espflash flash --monitor --chip esp32s3 code/firmware/target/esp-1.98/xtensa-esp32s3-none-elf/release/ch01_hello
+```
+
+## Crate setup and the chip feature
+
+The firmware workspace pins one tested set of versions:
+
+```toml
+{{#include ../../code/firmware/Cargo.toml:versions}}
+```
+
+Every Espressif crate needs to know the chip, through a Cargo feature named after it
+(`esp32s3` or `esp32s31`). Each of the book's crates turns that into one feature of its
+own per chip, `s3` and `s31`, which forwards to all of them. This is
+`trials/t1-embassy/Cargo.toml`:
+
+```toml
+[features]
+s3 = [
+    "esp-hal/esp32s3",
+    "esp-rtos/esp32s3",
+    "esp-bootloader-esp-idf/esp32s3",
+    "esp-println/esp32s3",
+    "esp-backtrace/esp32s3",
+    "esp-alloc/esp32s3",
+]
+s31 = [
+    "esp-hal/esp32s31",
+    "esp-rtos/esp32s31",
+    "esp-bootloader-esp-idf/esp32s31",
+    "esp-println/esp32s31",
+    "esp-backtrace/esp32s31",
+    "esp-alloc/esp32s31",
+]
+```
+
+A crate that does not use the scheduler or the heap leaves out the `esp-rtos` and
+`esp-alloc` lines. The source file then refuses to build with no chip or with both:
+
+```rust,ignore
+#[cfg(not(any(feature = "s3", feature = "s31")))]
+compile_error!("choose a chip: the feature `s3` or `s31`");
+#[cfg(all(feature = "s3", feature = "s31"))]
+compile_error!("choose one chip only");
+```
+
+Three more pieces complete a crate:
+
+- **`build.rs`** passes esp-hal's linker script to the linker:
+  `println!("cargo::rustc-link-arg=-Tlinkall.x");`.
+- **`.cargo/config.toml`** holds per-target `rustflags`: `-nostartfiles` and
+  `--no-warn-rwx-segments` for the S3, `force-frame-pointers` for the S31 (so that
+  esp-backtrace can walk the stack), and `ESP_LOG = "info"` under `[env]`.
+- **No `rust-toolchain.toml`.** It would pin one toolchain for both chips; `fw.py`
+  chooses the toolchain instead.
+
+| Crate | Features the book enables | Note |
+| --- | --- | --- |
+| `esp-hal` | `unstable`, chip | defaults: `rt`, `exception-handler`, `float-save-restore`; also `log-04`, `defmt` |
+| `esp-rtos` | `embassy`, chip | add `esp-alloc` and `esp-radio` for Wi-Fi (Chapter 18) |
+| `esp-backtrace` | `panic-handler`, `println`, chip | its old `exception-handler` feature is gone; esp-hal has one, on by default |
+| `esp-alloc` | chip | the chip feature is mandatory since 0.11; `internal-heap-stats` adds counters |
+| `esp-println` | chip (defaults: `auto`, `colors`, `critical-section`) | `log-04` for the `log` crate (`colors` only acts with it), `defmt-espflash` for defmt |
+| `embassy-executor` | none | do not enable any `arch-*` feature: esp-rtos provides the executor |
+
+## Entry points
+
+Every program starts the same way:
+
+```rust,ignore
+#![no_std]
+#![no_main]
+
+use esp_backtrace as _; // the panic handler
+esp_bootloader_esp_idf::esp_app_desc!(); // the descriptor ESP-IDF's bootloader requires
+```
+
+A blocking program (Chapters 1–4) uses esp-hal's entry macro. The function never returns:
+
+```rust,ignore
+#[esp_hal::main]
+fn main() -> ! {
+    let peripherals = esp_hal::init(esp_hal::Config::default());
+    loop {}
+}
+```
+
+An async program (Chapter 5 onward) uses esp-rtos's macro, which runs `main` as a task
+on a thread-mode executor and hands it a `Spawner`:
+
+```rust,ignore
+#[esp_rtos::main]
+async fn main(spawner: Spawner) {
+    let peripherals = esp_hal::init(esp_hal::Config::default());
+    // start esp-rtos (below) before awaiting any timer
+}
+```
+
+Both macros come from the same procedural macro crate (`esp-hal-procmacros` 0.23.0);
+esp-rtos re-exports it as `esp_rtos::main`.
+
+## `esp_hal::init` and `Config`
+
+```rust,ignore
+use esp_hal::clock::CpuClock;
+
+let config = esp_hal::Config::default().with_cpu_clock(CpuClock::max());
+let peripherals = esp_hal::init(config); // Peripherals: every peripheral, once
+```
+
+- `esp_hal::init(config: Config) -> Peripherals` sets up the clocks, turns off the
+  watchdogs the ROM and bootloader left running, and returns the peripheral singletons.
+  Call it once (Chapter 3).
+- `Config` is `#[non_exhaustive]`: start from `Config::default()` and use `with_*`
+  methods. With `unstable`, `with_cpu_clock` also accepts a `ClockConfig`.
+- `CpuClock::max()` is 240 MHz on the S3 and **320 MHz on the S31**.
+- `esp_hal::chip!()` expands to the chip's name as a string, `"esp32s3"` or
+  `"esp32s31"`.
+- Fields of `Peripherals` are named after the hardware: `GPIO0`…, `IO_MUX`, `TIMG0`,
+  `TIMG1`, `SYSTIMER`, `I2C0`, `I2C1`, `SPI2`, `SPI3`, `DMA_CH0`, `FROM_CPU_INTR0` to
+  `FROM_CPU_INTR3`, `CPU_CTRL`, `PSRAM`, `LPWR`, `WIFI`. Each is a value with a lifetime,
+  such as `GPIO2<'static>`; `reborrow()` lends one out for a shorter time and gives it
+  back when the borrower is dropped.
+
+> [!NOTE]
+> **S31:** the peripheral set differs. esp-hal 1.2.3 has no I²S, LEDC, MCPWM, PCNT,
+> LCD_CAM (RGB panels and camera) or temperature sensor driver for the S31, and its DMA
+> for SPI is the AXI GDMA (`DMA_AXI_CH0`) rather than `DMA_CH0`. Appendix D has the
+> full table.
+
+## GPIO (`esp_hal::gpio`)
+
+| Item | Shape | Note |
+| --- | --- | --- |
+| `Output` | `Output::new(pin, Level::Low, OutputConfig::default())` | `set_high`, `set_low`, `toggle`, `set_level(Level)` |
+| `Input` | `Input::new(pin, InputConfig::default().with_pull(Pull::Up))` | `is_high`, `is_low`, `level()` |
+| `Flex` | `Flex::new(pin)` | input and output on one pin; **unstable** |
+| `OutputConfig` | `with_drive_mode`, `with_drive_strength`, `with_pull` | defaults: `PushPull`, `_20mA`, `Pull::None` |
+| `Level`, `Pull`, `DriveMode`, `DriveStrength` | `High`/`Low`; `None`/`Up`/`Down`; `PushPull`/`OpenDrain`; `_5mA` to `_40mA` | enums |
+
+```rust,ignore
+use esp_hal::gpio::{Input, InputConfig, Level, Output, OutputConfig, Pull};
+
+let mut led = Output::new(peripherals.GPIO2, Level::Low, OutputConfig::default());
+let button = Input::new(peripherals.GPIO0, InputConfig::default().with_pull(Pull::Up));
+if button.is_low() {
+    led.toggle();
+}
+```
+
+Pin numbers in these fragments are illustrative; each board's pins are in Appendix E.
+
+**Waiting for a pin** (async, **unstable**; Chapter 5). `Input` and `Flex` have
+`wait_for_high`, `wait_for_low`, `wait_for_rising_edge`, `wait_for_falling_edge`,
+`wait_for_any_edge` and `wait_for(Event)`:
+
+```rust,ignore
+button.wait_for_falling_edge().await;
+```
+
+**An edge interrupt by hand** (**unstable**; Chapter 4). `Io::new(peripherals.IO_MUX)`
+gives you `set_interrupt_handler`, and the pin gets `listen(Event)`,
+`is_interrupt_set()`, `clear_interrupt()` and `unlisten()`. `Event` is `RisingEdge`,
+`FallingEdge`, `AnyEdge`, `LowLevel` or `HighLevel`:
+
+```rust,ignore
+#[esp_hal::handler]
+fn on_gpio() {
+    // borrow the pin from a critical_section::Mutex<RefCell<Option<Input>>>,
+    // check is_interrupt_set(), then clear_interrupt()
+}
+
+let mut io = esp_hal::gpio::Io::new(peripherals.IO_MUX);
+io.set_interrupt_handler(on_gpio);
+```
+
+## Delays and `esp_hal::time`
+
+`esp_hal::delay` is **unstable**; `esp_hal::time` is stable.
+
+```rust,ignore
+use esp_hal::delay::Delay;
+use esp_hal::time::{Duration, Instant, Rate};
+
+let delay = Delay::new();
+let start = Instant::now();
+delay.delay_millis(500);                 // also delay_micros, delay_nanos (u32)
+delay.delay(Duration::from_millis(500)); // or an esp_hal::time::Duration
+let ms: u64 = start.elapsed().as_millis();
+let i2c_speed = Rate::from_khz(400);     // also from_hz, from_mhz; as_hz, as_khz, as_mhz
+```
+
+- `Delay` busy-waits: the core does nothing else meanwhile (Chapter 3).
+- `Instant::now()`, `elapsed()`, `duration_since_epoch()`; `Instant - Instant` gives a
+  `Duration`.
+- `Duration::from_micros`, `from_millis`, `from_secs`, `from_minutes`, `from_hours`
+  (all `u64`); `as_micros`, `as_millis`, `as_secs`; `checked_add`, `saturating_sub`
+  and the arithmetic operators.
+
+> [!NOTE]
+> esp-hal and embassy-time both define `Instant` and `Duration`, and they are
+> different types. In async code, import them from `embassy_time`. Use
+> `esp_hal::time` for `Delay`, hardware timers and driver configuration (`Rate`).
+
+## Hardware timers (`esp_hal::timer`, **unstable**)
+
+| Item | Shape | Note |
+| --- | --- | --- |
+| `timg::TimerGroup` | `TimerGroup::new(peripherals.TIMG0)` | fields `timer0`, `timer1` where the chip has one, and `wdt` |
+| `systimer::SystemTimer` | `SystemTimer::new(peripherals.SYSTIMER)` | fields `alarm0`, `alarm1`, `alarm2` |
+| `OneShotTimer` | `OneShotTimer::new(timer)` | `schedule(Duration)`, `delay_millis`; `into_async()` then `delay_millis_async` |
+| `PeriodicTimer` | `PeriodicTimer::new(timer)` | `start(Duration) -> Result`, `wait()`; `into_async()` then `wait_async()` |
+
+Both wrappers have `set_interrupt_handler`, `listen`, `unlisten` and `clear_interrupt`
+for Chapter 4's timer interrupt. A handler can take a priority:
+
+```rust,ignore
+#[esp_hal::handler(priority = esp_hal::interrupt::Priority::Priority2)]
+fn on_alarm() { /* clear_interrupt() on the timer, then report */ }
+```
+
+`esp_hal::interrupt::Priority` has `Priority1` to `Priority3` on the S3 (Xtensa) and
+`Priority1` to `Priority8` on the S31 (RISC-V with the CLIC). Without a priority,
+`#[handler]` uses `Priority::min()`.
+
+## Starting esp-rtos
+
+esp-rtos is the scheduler and Embassy's time driver. Start it once, before the first
+`await` on a timer (Chapter 5):
+
+```rust,ignore
+use esp_hal::timer::timg::TimerGroup;
+
+let timg0 = TimerGroup::new(peripherals.TIMG0);
+esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+```
+
+- `start(timer: impl TimerSource, int0: FROM_CPU_INTR0<'static>)`. The timer source can
+  be a TIMG `Timer`, a SYSTIMER `Alarm`, an `AnyTimer` or a `OneShotTimer`. It must be
+  called from thread mode on the first core.
+- `start_with_idle_hook(timer, int0, hook)` replaces the default idle behavior (wait for
+  an interrupt), for example with a light-sleep hook where esp-rtos supports one
+  (Chapter 23).
+- `start_second_core(peripherals.CPU_CTRL, peripherals.FROM_CPU_INTR1, stack, || {...})`
+  runs the scheduler on the second core with a `&'static mut esp_hal::system::Stack<N>`;
+  `start_on_second_core_only` keeps the first core bare metal (Chapter 22).
+- **Interrupt executors** (Chapter 22) run tasks from a software interrupt, so they
+  preempt the thread-mode executor:
+
+```rust,ignore
+use esp_rtos::embassy::InterruptExecutor;
+use static_cell::StaticCell;
+
+static HIGH: StaticCell<InterruptExecutor<1>> = StaticCell::new();
+let executor = HIGH.init(InterruptExecutor::new(peripherals.FROM_CPU_INTR1));
+let spawner = executor.start(esp_hal::interrupt::Priority::Priority2); // a SendSpawner
+```
+
+`FROM_CPU_INTR0` belongs to `start`, so interrupt executors use `FROM_CPU_INTR1` to
+`FROM_CPU_INTR3`. Tasks spawned through a `SendSpawner` must have `Send` arguments, and
+esp-hal's async drivers are not `Send`: hand such a task the driver in blocking mode and
+let it call `into_async()` itself.
+
+## Embassy tasks and the `Spawner`
+
+```rust,ignore
+use embassy_executor::Spawner;
+
+#[embassy_executor::task(pool_size = 2)] // default pool_size is 1
+async fn ticker(name: &'static str, period: Duration) {
+    let mut ticker = Ticker::every(period);
+    loop {
+        ticker.next().await;
+    }
+}
+
+// in main:
+spawner.spawn(ticker("fast", Duration::from_millis(100)).unwrap());
+spawner.spawn(ticker("slow", Duration::from_millis(250)).unwrap());
+```
+
+- A task function returns `Result<SpawnToken<_>, SpawnError>`. The error comes when you
+  call the task function, if all `pool_size` instances are running
+  (`SpawnError::Busy`); `Spawner::spawn(&self, token)` itself returns nothing. This
+  changed in embassy-executor 0.10 (Appendix C).
+- Task arguments must be `'static`: owned values, `&'static` references, or
+  `&'static mut` from a `StaticCell`. Tasks cannot be generic.
+- Task storage is static. There is no arena to size; `pool_size` sets how many copies
+  of one task can run at once.
+- `Spawner` is `Copy` but not `Send`; `make_send()` gives a `SendSpawner`.
+  `unsafe { Spawner::for_current_executor() }.await` gets the spawner of the executor
+  that runs the current task.
+
+**Combining futures** (`embassy_futures`): `select(a, b).await` returns `Either::First`
+or `Either::Second` and drops the loser; `select3` and `Either3` for three; `join(a, b)`
+and `join3` wait for all.
+
+## embassy-time
+
+| Item | Calls | Note |
+| --- | --- | --- |
+| `Timer` | `Timer::after(Duration).await`, `after_millis(u64)`, `after_secs`, `at(Instant)` | a one-off wait |
+| `Ticker` | `Ticker::every(Duration)`, `next().await`, `reset()` | fixed rate without drift |
+| `Instant` | `Instant::now()`, `as_millis()`, `elapsed()`, `duration_since(earlier)` | ticks since boot |
+| `Duration` | `from_millis`, `from_secs`, `from_micros`, `from_hz`; `as_millis` | `u64` arguments |
+| timeouts | `with_timeout(Duration, fut).await -> Result<T, TimeoutError>`, `with_deadline(Instant, fut)` | the inner future is dropped on timeout |
+
+```rust,ignore
+use embassy_time::{Duration, Instant, Ticker, Timer, with_timeout};
+
+Timer::after(Duration::from_millis(600)).await;
+println!("at {} ms", Instant::now().as_millis());
+match with_timeout(Duration::from_secs(1), button.wait_for_falling_edge()).await {
+    Ok(()) => println!("pressed"),
+    Err(_) => println!("timed out"),
+}
+```
+
+From 0.5.2, `Timer::after`, `Ticker::every` and `with_timeout` take
+`impl Into<Duration>`; passing an `embassy_time::Duration` works in every 0.5 release.
+0.5.2 also adds `try_` variants that return `None` instead of panicking on overflow, and
+`Ticker::now_and_every`.
+
+## embassy-sync
+
+All primitives take a raw mutex type `M` that says who may share them, and live in a
+`static` so tasks can reach them without lifetimes.
+
+| Primitive | Semantics | Calls |
+| --- | --- | --- |
+| `channel::Channel<M, T, N>` | a queue of `N`; senders wait when it is full | `send(v).await`, `receive().await`, `try_send`, `try_receive`, `sender()`, `receiver()` |
+| `signal::Signal<M, T>` | the latest value, one waiter | `signal(v)`, `wait().await`, `try_take()`, `reset()`, `signaled()` |
+| `watch::Watch<M, T, N>` | the latest value, up to `N` receivers | `sender().send(v)`, `receiver() -> Option<Receiver>`, `rx.changed().await`, `rx.get().await`, `try_get()` |
+| `pubsub::PubSubChannel<M, T, CAP, SUBS, PUBS>` | every subscriber sees every message | `publisher()?`, `subscriber()?`, `publish(v).await`, `publish_immediate(v)`, `next_message_pure().await` |
+| `mutex::Mutex<M, T>` | async lock, held across `await` | `lock().await`, `try_lock()` |
+| `blocking_mutex::Mutex<M, T>` | lock for a closure, never across `await` | `lock(f)`, where `f` gets `&T` |
+
+```rust,ignore
+use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
+use embassy_sync::channel::Channel;
+use embassy_sync::watch::Watch;
+
+static SAMPLES: Channel<CriticalSectionRawMutex, Sample, 8> = Channel::new();
+static LATEST: Watch<CriticalSectionRawMutex, Reading, 2> = Watch::new();
+
+SAMPLES.send(sample).await;              // producer task
+let sample = SAMPLES.receive().await;    // consumer task
+LATEST.sender().send(reading);           // never waits
+if let Some(mut rx) = LATEST.receiver() {
+    let reading = rx.changed().await;
+}
+```
+
+**Raw mutex kinds** (`embassy_sync::blocking_mutex::raw`), Chapter 6:
+
+| Kind | Safe across | Use when |
+| --- | --- | --- |
+| `CriticalSectionRawMutex` | executors, interrupt handlers and both cores | in doubt; the book's default |
+| `NoopRawMutex` | nothing: one executor only | every user is a task on the same executor |
+
+`ThreadModeRawMutex` is compiled only for Cortex-M and with embassy-sync's `std`
+feature; it does not exist on these chips.
+
+**Sharing a bus** (Chapters 6 and 9): `embassy_embedded_hal::shared_bus::asynch::i2c::I2cDevice::new(&BUS)`
+and `...::spi::SpiDevice::new(&BUS, cs)` wrap a bus kept in an
+`embassy_sync::mutex::Mutex<M, Bus>`, and each implements the device trait of
+`embedded-hal-async`. The `WithConfig` variants apply a different bus configuration per
+device.
+
+## static_cell
+
+```rust,ignore
+use static_cell::{ConstStaticCell, StaticCell};
+
+static BUS: StaticCell<Mutex<CriticalSectionRawMutex, I2c<'static, Async>>> = StaticCell::new();
+let bus: &'static mut _ = BUS.init(Mutex::new(i2c)); // panics if called twice
+
+static BUF: ConstStaticCell<[u8; 1024]> = ConstStaticCell::new([0; 1024]);
+let buf: &'static mut [u8; 1024] = BUF.take();
+```
+
+- `StaticCell::new()`, `init(v)`, `init_with(|| v)`, `uninit()`; the `try_` versions
+  return `None` instead of panicking on a second call.
+- `ConstStaticCell::new` is a `const fn`, so the initial value is part of the static
+  and `take()` only hands out the reference.
+- `make_static!` needs static_cell's `nightly` feature; the book does not use it.
+
+## esp-alloc
+
+```rust,ignore
+extern crate alloc;
+
+esp_alloc::heap_allocator!(size: 64 * 1024);                            // internal DRAM
+esp_alloc::heap_allocator!(#[esp_hal::ram(reclaimed)] size: 64 * 1024); // bootloader's RAM
+esp_alloc::psram_allocator!(peripherals.PSRAM, esp_hal::psram);         // a PSRAM region
+println!("{}", esp_alloc::HEAP.stats());
+```
+
+- Each macro adds a region to the global heap `esp_alloc::HEAP`. Call them early in
+  `main`, before anything allocates (Chapter 8).
+- `#[esp_hal::ram(reclaimed)]` places the heap in memory the ESP-IDF bootloader used and
+  no longer needs. It requires the ESP-IDF bootloader, which the book uses.
+- `HEAP.stats()` returns `HeapStats`, which implements `Display` (a table with a bar per
+  region). `HEAP.used()`, `HEAP.free()` and `HEAP.free_caps(caps)` give numbers. The
+  `internal-heap-stats` feature adds peak use and totals, at a cost on every allocation.
+- `MemoryCapability::Internal` and `External` mark regions. With `allocator-api2` (or
+  nightly's `allocator_api`), `Vec::new_in(esp_alloc::ExternalMemory)` allocates from
+  PSRAM only and `InternalMemory` from internal RAM only. 0.11 adds
+  `DmaCompatibleInternalMemory` and `DmaCompatibleExternalMemory`, which align for DMA.
+- PSRAM is configured at run time through `esp_hal::psram::PsramConfig` (**unstable**); on the S3 its
+  default mode tries octal PSRAM, then quad. In the emulator the S3's PSRAM size comes
+  from `--psram-mb`.
+
+> [!IMPORTANT]
+> On the S3, atomic instructions do not work correctly on PSRAM (esp-alloc's own
+> warning). Never let an `Atomic*`, or anything containing one, be allocated from a
+> PSRAM region.
+
+> [!NOTE]
+> **S31:** the Mosaico's PSRAM is in the package. Whether `psram_allocator!` runs on the
+> emulated S31 is Trial T2 (plan, Section 14).
+
+## Console and logging
+
+| Item | Shape | Note |
+| --- | --- | --- |
+| `esp_println::println!`, `print!`, `dbg!` | as in `std` | no allocation |
+| `esp_println::logger::init_logger_from_env()` | then `log::info!` and friends | feature `log-04`; levels from `ESP_LOG` at build time |
+| `esp_println::logger::init_logger(LevelFilter)` | a fixed level | ignores `ESP_LOG` |
+| `defmt-espflash` feature | `defmt::info!` | decoded on the host (Chapter 7, Trial T13) |
+| `use esp_backtrace as _;` | the panic handler | features `panic-handler` and `println` |
+
+`ESP_LOG` takes a level and per-module filters in the style of `RUST_LOG`; the book sets
+`ESP_LOG = "info"` in `.cargo/config.toml`. Changing it rebuilds esp-println.
+
+> [!NOTE]
+> **S31:** esp-println's default `auto` mode prints on USB-Serial-JTAG on the S31, where
+> the ROM and bootloader print too. On the S3 it prints on UART0 and USB-Serial-JTAG,
+> so esp32sim's `--console all` shows each line twice. `fw.py` passes `--console usb`,
+> which suits both chips.
+
+## I²C (`esp_hal::i2c::master`)
+
+```rust,ignore
+use esp_hal::i2c::master::{Config, I2c};
+use esp_hal::time::Rate;
+
+let mut i2c = I2c::new(peripherals.I2C0, Config::default().with_frequency(Rate::from_khz(400)))?
+    .with_sda(peripherals.GPIO1)
+    .with_scl(peripherals.GPIO2)
+    .into_async();
+
+let mut raw = [0u8; 2];
+i2c.write_read_async(0x48, &[0x00], &mut raw).await?;
+```
+
+- `I2c::new(i2c, config) -> Result<I2c<'_, Blocking>, ConfigError>`; pins are added with
+  `with_sda` and `with_scl`. The default frequency is 100 kHz.
+- Blocking: `write`, `read`, `write_read`, `transaction`. Async (after `into_async()`):
+  `write_async`, `read_async`, `write_read_async`, `transaction_async`. Addresses are a
+  `u8` or an `I2cAddress`.
+- `I2c` implements `embedded_hal::i2c::I2c` in both modes and
+  `embedded_hal_async::i2c::I2c` in async mode, which is what driver crates take
+  (Chapter 9).
+- `apply_config(&Config)` changes the frequency later.
+
+## SPI (`esp_hal::spi::master`)
+
+```rust,ignore
+use esp_hal::spi::Mode;
+use esp_hal::spi::master::{Config, Spi};
+
+let spi = Spi::new(
+    peripherals.SPI2,
+    Config::default().with_frequency(Rate::from_mhz(40)).with_mode(Mode::_0),
+)?
+.with_sck(peripherals.GPIO12)
+.with_mosi(peripherals.GPIO11)
+.with_miso(peripherals.GPIO13);
+```
+
+- `Spi::new(spi, config) -> Result<Spi<'_, Blocking>, ConfigError>`; `with_sck`,
+  `with_mosi`, `with_miso`, `with_cs`. `Mode::_0` to `_3` set clock polarity and phase.
+- Blocking `write(&[u8])` and `transfer(&mut [u8])`; after `into_async()`,
+  `transfer_in_place_async` and `flush_async`. The driver implements `SpiBus` from
+  `embedded-hal` and `embedded-hal-async`.
+- A device with its own chip-select pin goes through `SpiDevice`: embassy-embedded-hal's
+  shared-bus `SpiDevice`, or `ExclusiveDevice` from embedded-hal-bus for a bus with one
+  device.
+- Quad SPI (Chapters 11 and 14, **unstable**): `with_sio0` to `with_sio3`, and
+  `half_duplex_write(DataMode, Command, Address, dummy, &[u8])` with
+  `DataMode::Single`, `Dual` or `Quad`.
+
+## DMA (`esp_hal::dma`, **unstable**)
+
+DMA moves a buffer between memory and a peripheral while the core does something else
+(Chapter 11). With esp-hal you give the SPI driver a DMA channel, and the buffers come
+from macros that place them in DMA-capable internal RAM:
+
+```rust,ignore
+use esp_hal::{dma_buffers, dma::{DmaRxBuf, DmaTxBuf}};
+
+let (rx_buffer, rx_descriptors, tx_buffer, tx_descriptors) = dma_buffers!(4096);
+let rx = DmaRxBuf::new(rx_descriptors, rx_buffer)?;
+let tx = DmaTxBuf::new(tx_descriptors, tx_buffer)?;
+
+let mut spi = spi
+    .with_dma(peripherals.DMA_CH0)      // S31: peripherals.DMA_AXI_CH0
+    .with_buffers(rx, tx)
+    .into_async();
+spi.write_async(&frame).await?;
+```
+
+| Item | Shape | Note |
+| --- | --- | --- |
+| `dma_buffers!(rx, tx)` or `dma_buffers!(n)` | `(rx_buf, rx_desc, tx_buf, tx_desc)` | static buffers and descriptors |
+| `dma_rx_buffer!(n)`, `dma_tx_buffer!(n)` | `Result<DmaRxBuf>`, `Result<DmaTxBuf>` | buffer and descriptors in one step |
+| `DmaTxBuf::new(descriptors, buffer)` | `Result<DmaTxBuf, DmaBufError>` | `fill`, `as_mut_slice`, `set_length` |
+| `Spi::with_dma(channel)` | `SpiDma` | `with_buffers(rx, tx)` for the slice API |
+| `SpiDma` async | `write_async`, `read_async`, `transfer_async`, `half_duplex_write_async` | after `into_async()` |
+
+- One descriptor covers at most 4,095 bytes, so a large buffer needs a chain; the macros
+  compute how many.
+- esp-hal notes that copy buffers (`with_buffers`) larger than 32,736 bytes are wasted,
+  because no single DMA transfer of the SPI driver is longer.
+- Buffers outside DMA-capable memory, or misaligned ones, are copied through the driver's
+  buffers. PSRAM framebuffers need care (Chapter 14).
+
+> [!NOTE]
+> **S31:** SPI's DMA engine is the AXI GDMA, so the channel is `DMA_AXI_CH0`, not
+> `DMA_CH0`. Keep the channel in the board-support code, next to the pins. Whether SPI
+> with DMA runs on the emulated S31 is Trial T3.
+
+## The application descriptor
+
+```rust,ignore
+esp_bootloader_esp_idf::esp_app_desc!();
+```
+
+ESP-IDF's second-stage bootloader, which both chips boot through, looks for an
+application descriptor in every image. The macro without arguments fills it from the
+crate's `CARGO_PKG_NAME` and `CARGO_PKG_VERSION`, the build time and a few constants,
+and places it in a static named `ESP_APP_DESC`. The nine-argument form sets every field,
+among them `secure_version`. espflash 4 checks for the descriptor when it writes an
+image and stops with an error if it is missing, unless you pass
+`--ignore-app-descriptor`.
+
+The same crate reads the partition table and handles OTA updates (Chapters 21 and 23).
+In 0.6.0, `PartitionEntry::as_flash_region` replaces `as_embedded_storage`.
+
+## Where the two chips differ
+
+| Topic | ESP32-S3 | ESP32-S31 |
+| --- | --- | --- |
+| target and toolchain | `xtensa-esp32s3-none-elf`, `+esp-1.98`, `-Zbuild-std=core,alloc` | `riscv32imafc-unknown-none-elf`, `+stable` |
+| chip feature | `esp32s3` (book: `s3`) | `esp32s31` (book: `s31`) |
+| `CpuClock::max()` | 240 MHz | 320 MHz |
+| interrupt priorities | `Priority1`–`Priority3` | `Priority1`–`Priority8` |
+| SPI DMA channel | `DMA_CH0` (AHB GDMA) | `DMA_AXI_CH0` (AXI GDMA) |
+| esp-println `auto` output | UART0 and USB-Serial-JTAG | USB-Serial-JTAG |
+| missing in esp-hal 1.2.3 | — | I²S, LEDC, MCPWM, PCNT, LCD_CAM, temperature sensor |
+| radio (esp-radio 1.0.0-beta.1) | Wi-Fi and BLE | Wi-Fi, no BLE |
+
+Appendix D compares the chips themselves; Appendix E lists what esp32sim models on each.

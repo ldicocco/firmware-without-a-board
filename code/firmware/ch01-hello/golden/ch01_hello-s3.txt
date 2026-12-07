@@ -1,0 +1,5 @@
+Hello from the esp32s3!
+step 1 at 500 ms
+step 2 at 1000 ms
+step 3 at 1500 ms
+ch01_hello: done

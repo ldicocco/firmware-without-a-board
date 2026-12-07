@@ -1,0 +1,44 @@
+# The book's firmware: one Cargo workspace for both chips. The chip is a Cargo
+# feature of each crate (`s3` or `s31`, exactly one), and the target and the
+# toolchain come from `tools/fw.py`:
+#
+#   ESP32-S3   Xtensa  `cargo +esp-1.98 ... --target xtensa-esp32s3-none-elf -Zbuild-std=core,alloc`
+#   ESP32-S31  RISC-V  `cargo +stable   ... --target riscv32imafc-unknown-none-elf`
+#
+# There is no `rust-toolchain.toml`: it would pin one toolchain for both chips.
+[workspace]
+resolver = "3"
+members = ["ch01-hello", "trials/t1-embassy"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# ANCHOR: versions
+# One tested combination (Trial T1, 7 December 2026). Every Espressif crate
+# needs the chip as a feature, which each firmware crate sets through its
+# `s3` and `s31` features.
+[workspace.dependencies]
+esp-hal = { version = "~1.2.3", features = ["unstable"] }
+esp-rtos = { version = "0.4.0", features = ["embassy"] }
+esp-bootloader-esp-idf = "0.6.0"
+esp-println = "0.18.0"
+esp-backtrace = { version = "0.20.0", features = ["panic-handler", "println"] }
+esp-alloc = "0.11.0"
+embassy-executor = "0.10.0"
+embassy-time = "0.5.1"
+# ANCHOR_END: versions
+
+# A microcontroller has no room for an unoptimized build: optimize for size
+# in both profiles.
+[profile.dev]
+opt-level = "s"
+
+[profile.release]
+codegen-units = 1
+debug = 2
+lto = "fat"
+opt-level = "s"

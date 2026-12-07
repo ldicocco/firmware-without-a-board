@@ -1,0 +1,320 @@
+# Glossary
+
+Short definitions of the terms the book uses, with the chapter that explains each one.
+Names in `code` are Rust items or esp32sim flags; the chapter gives the details and the
+version they belong to.
+
+**ACK and NACK.** The acknowledge bit an I²C device sends after every byte: low
+(ACK) means "received", high (NACK) means "no" or "nobody here". A NACK on the address
+byte is how a driver learns that a device is missing. (Chapter 9)
+
+**ADC (analog-to-digital converter).** The peripheral that turns a voltage on a pin
+into a number, 12 bits on the S3. Attenuation sets the input range, and calibration
+maps counts to millivolts. (Chapter 13)
+
+**Alarm.** A hardware timer's compare value: when the counter reaches it, the timer
+raises an interrupt. Embassy's time driver is built on alarms. (Chapter 4)
+
+**`alloc`.** The part of Rust's standard library that needs a heap: `Box`, `Vec`,
+`String`, `Rc`. A `no_std` program can use it once it provides a global allocator,
+such as esp-alloc's. (Chapter 8)
+
+**App descriptor.** A small structure at a fixed place in the application image that
+ESP-IDF's second-stage bootloader reads and checks (version, chip, build data).
+`esp_bootloader_esp_idf::esp_app_desc!()` emits it. (Chapter 2)
+
+**Arena.** In embassy-executor releases before 0.8, a fixed region from which task
+storage was carved, sized by a Cargo feature. Since 0.8, and in the 0.10 the book uses,
+each task's storage is its own `static`, sized at compile time, so there is no arena to
+size; you meet the word in older code. (Chapter 5, Appendix C)
+
+**Atomics.** Instructions that read and update a memory word in one indivisible step,
+exposed in Rust as `core::sync::atomic`. They share simple values between tasks,
+interrupts and cores without a lock. (Chapter 4)
+
+**Backpressure.** What a bounded queue does when it is full: the sender waits, or its
+message is refused, instead of memory growing without limit. (Chapter 6)
+
+**Backtrace.** The list of function calls that led to a panic, printed by
+esp-backtrace and turned into function names with the program's ELF. (Chapter 7)
+
+**`BoardModel`.** The trait in esp32sim's `esp-soc` crate that a board implements:
+it receives GPIO edges, SPI and I²C traffic from the emulated chip and answers as the
+devices on the board would. (Chapter 24)
+
+**Bootloader (second-stage).** The program the mask ROM loads from the start of
+flash. It reads the partition table, checks the application image and maps it into
+memory through the MMU. The book uses the one espflash writes. (Chapter 2)
+
+**Bounce buffer.** A small buffer in internal RAM through which DMA streams pixels
+from a framebuffer in PSRAM to an RGB panel, because the panel cannot wait for PSRAM.
+(Chapter 14)
+
+**`build-std`.** Cargo's `-Zbuild-std` option, which compiles `core` and `alloc` from
+source for a target that has no prebuilt copy. The S3's Xtensa target needs it; the
+S31's RISC-V target does not. (Chapter 1, Appendix A)
+
+**Chip select (CS).** The SPI line that tells one device on a shared bus that the
+transfer is for it. (Chapter 11)
+
+**CLIC.** The Core-Local Interrupt Controller of the S31's RISC-V cores, with
+interrupt levels and a threshold below which interrupts wait. (Chapter 4)
+
+**Critical section.** A stretch of code during which nothing else can run on the data
+it touches: interrupts are masked, and on two cores a lock is taken as well. The
+`critical-section` crate provides it, and its `Mutex` wraps data that only a critical
+section may reach. (Chapter 4)
+
+**Debouncing.** Ignoring the rapid bounces a mechanical button makes for a few
+milliseconds after it is pressed, so one press counts once. (Chapter 3)
+
+**defmt.** A logging framework that sends compact indexes instead of formatted
+strings and formats them on the host. Smaller and faster than `log`. (Chapter 7)
+
+**Determinism.** In the emulator, the property that the same image, flags and script
+produce the same output, down to the instruction count. Golden files rely on it.
+(Chapter 10)
+
+**DMA (direct memory access).** Hardware that moves data between memory and a
+peripheral without the CPU, which only sets up the transfer and is told when it ends.
+(Chapter 11)
+
+**DMA-capable memory.** Memory a DMA engine can reach. On these chips not every
+region qualifies, so buffers for DMA are placed on purpose. (Chapter 8)
+
+**DMA descriptor.** A small structure in RAM that tells a DMA engine where a buffer
+is, how long it is and what comes next. Chains of descriptors describe large or
+scattered buffers. (Chapter 11)
+
+**DPI (RGB) panel.** A display driven by a parallel bus of color lines plus clock and
+sync signals, refreshed continuously from a framebuffer, as on `waveshare-lcd4b`. The
+S3 drives it with LCD_CAM. (Chapter 14)
+
+**Driver crate.** A crate that implements a device's protocol over the
+`embedded-hal` traits, so it runs on any chip whose HAL implements them, on a mock,
+and in the emulator. (Chapter 9)
+
+**Embassy executor.** The part of Embassy that runs async tasks: it polls a task when
+its waker says it can make progress and sleeps the core when no task can. (Chapter 5)
+
+**`embassy-net`.** Embassy's TCP/IP stack, built on smoltcp: DHCP, DNS, TCP and UDP
+sockets as async APIs. (Chapter 18)
+
+**`embedded-graphics`.** A pure-Rust drawing library: shapes, text and images on any
+display that implements its `DrawTarget` trait. (Chapter 11, Appendix F)
+
+**`embedded-hal`.** The traits a HAL implements and a driver uses: digital pins,
+delays, I²C, SPI. `embedded-hal-async` adds their async forms. (Chapter 9)
+
+**Emulated time.** The emulator's clock, derived from the instructions and cycles it
+has executed, not from the host's clock. A run with `--realtime` or `--web` paces it
+to wall time. (Chapter 7)
+
+**esp-alloc.** The crate that provides the global heap allocator for esp-hal
+programs, with regions in internal RAM and PSRAM. (Chapter 8)
+
+**esp-hal.** Espressif's `no_std` hardware abstraction layer for its chips, the HAL
+every program in the book is built on. (Chapter 1)
+
+**esp-radio.** The crate that drives the chips' Wi-Fi and Bluetooth radios from Rust,
+through Espressif's binary radio libraries. Formerly esp-wifi. (Chapter 18)
+
+**esp-rtos.** The scheduler and Embassy time driver for esp-hal programs, started
+with `esp_rtos::start` or `#[esp_rtos::main]`. Formerly part of esp-hal-embassy.
+(Chapter 5)
+
+**espflash.** The tool that writes images and flashes boards; the book uses its
+`save-image --merge` to build the flash image esp32sim boots. (Chapter 1)
+
+**espup.** The installer for Espressif's Rust fork and GCC, which the S3 needs.
+(Appendix A)
+
+**Executor.** The loop that runs futures: it polls those that are ready and waits for
+a wake-up when none is. (Chapter 5)
+
+**Flash XIP (execute in place).** Running code, and reading constants, straight from
+external flash through the cache and the MMU, instead of copying them into RAM first.
+(Chapter 2)
+
+**Framebuffer.** A block of memory that holds one pixel value for every point of the
+screen. (Chapter 14)
+
+**Future.** A Rust value that represents work not finished yet. An executor calls its
+`poll` method until it returns a result. (Chapter 5)
+
+**GATT.** The Bluetooth LE layer that organizes a device's data as services and
+characteristics that a client can read, write and subscribe to. (Chapter 20)
+
+**GDMA.** The S3's and S31's general DMA controller, shared by peripherals such as
+SPI, I²S and LCD_CAM through channels. (Chapter 11)
+
+**Golden file.** A stored copy of a program's expected output. A test compares each
+new run with it and fails on any difference. (Chapter 10)
+
+**GPIO matrix and IO_MUX.** The switches that connect peripheral signals to pins: the
+IO_MUX gives each pin a few direct functions, and the GPIO matrix routes almost any
+signal to almost any pin. (Chapter 3)
+
+**HAL (hardware abstraction layer).** A library that turns a chip's registers into
+types and functions, so programs use drivers instead of addresses. (Chapter 1)
+
+**`heapless`.** A crate of fixed-capacity collections (`Vec`, `String`, queues) that
+live in static memory and need no allocator. (Chapter 8)
+
+**Host test.** A test that runs on your computer with `cargo test`, for the logic
+crates and for whole firmware booted in esp32sim as a library. (Chapter 10)
+
+**I²C.** A two-wire bus (clock and data) on which a controller talks to devices by
+7-bit address. Most of the book's sensors use it. (Chapter 9)
+
+**I²S.** A serial bus for audio samples, with a bit clock, a word-select line and
+data. (Chapter 13)
+
+**Interrupt.** A hardware signal that stops what a core is doing to run a handler,
+then resumes it. (Chapter 4)
+
+**Interrupt executor.** An Embassy executor that runs its tasks from a software
+interrupt at a chosen priority, so they preempt tasks on the ordinary executor.
+esp-rtos provides `InterruptExecutor`. (Chapter 22)
+
+**Interrupt matrix.** The block that routes each peripheral's interrupt source to an
+interrupt line of a core. (Chapter 4)
+
+**IRAM and DRAM.** The S3's internal SRAM as seen from its instruction bus and from
+its data bus. Code that must not wait for flash goes to IRAM (`#[ram]`). (Chapter 2)
+
+**LCD_CAM.** The S3's peripheral for parallel displays (RGB/DPI and i8080) and
+cameras. esp-hal 1.2.3 has no such driver for the S31. (Chapter 14)
+
+**LEDC.** The LED controller: PWM channels with configurable frequency and
+resolution, and hardware fades. (Chapter 12)
+
+**Linker script.** The file that tells the linker which memory regions exist and
+which sections of the program go into each. esp-hal provides one per chip.
+(Chapter 2)
+
+**Logic crate.** A `no_std` crate with a chapter's chip-independent code, built for
+the chip and tested on the host. (Chapter 10)
+
+**LVGL.** A C library for embedded user interfaces: a widget tree, styles, layouts,
+input devices and a renderer that draws only what changed. (Chapter 16)
+
+**Mask ROM.** The code fixed in a chip at manufacture, the first thing that runs
+after reset. It loads the second-stage bootloader and offers library routines.
+esp32sim runs the real ROM. (Chapter 2)
+
+**MCPWM.** The motor-control PWM peripheral, for motor and power-stage signals with
+dead time and synchronization. (Chapter 12)
+
+**MMU (memory management unit).** Here, the table that maps pages of external flash
+and PSRAM into the chip's address space behind the cache. (Chapter 2)
+
+**Mutex (async).** embassy-sync's `Mutex`, which a task can hold across `.await`
+points and wait for without blocking the executor. (Chapter 6)
+
+**`no_std`.** A Rust crate that uses `core` (and perhaps `alloc`) but not `std`,
+because there is no operating system to provide files, threads or a heap. (Chapter 2)
+
+**oxivgl.** The Rust bindings to LVGL 9 the book uses, with a flush pipeline for
+esp-hal on Xtensa and an SDL2 backend for the desktop. (Chapter 16)
+
+**PAC (peripheral access crate).** A crate generated from the chip's register
+description, with one type per peripheral and a method per register field. esp-hal
+is built on it. (Chapter 3)
+
+**Panic handler.** The function a `no_std` program must provide that runs when code
+panics; esp-backtrace prints a backtrace and halts or resets. (Chapter 2)
+
+**Partition table.** The table at flash offset 0x8000 that divides the rest of flash
+into named partitions: applications, data, OTA slots. (Chapters 2 and 21)
+
+**PCNT (pulse counter).** A peripheral that counts edges on its inputs in hardware,
+including the two phases of a rotary encoder. (Chapter 12)
+
+**Peripheral singleton.** A value that stands for one peripheral and exists exactly
+once, handed out by `esp_hal::init` in `Peripherals`. Owning it is the right to use
+the hardware. (Chapter 3)
+
+**PIE.** The SIMD instruction extension of Espressif's cores, used by esp-dsp and
+esp-dl. (Appendix D)
+
+**Preemption.** Interrupting a running task to run a more urgent one. Embassy's
+ordinary executor is cooperative and does not preempt; interrupt executors do.
+(Chapter 22)
+
+**PSRAM.** External RAM on the module or in the chip's package, larger and slower than
+internal SRAM, reached through the cache. It holds framebuffers and large heaps.
+(Chapter 8)
+
+**PWM (pulse-width modulation).** A square wave whose duty cycle sets an average
+level: LED brightness, motor speed. (Chapter 12)
+
+**QSPI (quad SPI).** SPI with four data lines instead of one, used by flash, PSRAM
+and AMOLED panels such as the CO5300. (Chapters 11 and 14)
+
+**Raw mutex.** The lock kind an embassy-sync primitive is built on:
+`CriticalSectionRawMutex` is safe from interrupts and other cores, `NoopRawMutex` only
+within one executor. (Chapter 6)
+
+**Repeated start.** An I²C start condition sent without a stop before it, so a
+register address write and the following read form one transaction. (Chapter 9)
+
+**Reset reason.** The cause of the last reset (power-on, watchdog, software, panic),
+which the chip records and the firmware reads at start-up. (Chapter 23)
+
+**RGB565.** A pixel format with 5 bits of red, 6 of green and 5 of blue, two bytes
+per pixel. (Chapter 14)
+
+**RMT (remote control transceiver).** A peripheral that sends and receives precisely
+timed pulse trains, used for WS2812 LEDs. (Chapter 12)
+
+**Script (esp32sim).** A file of actions at emulated times, such as `press`,
+`knob` and `touch`, passed with `--script`. (Chapter 3, Appendix E)
+
+**Spawner.** The handle with which code starts Embassy tasks on an executor.
+(Chapter 5)
+
+**SPI.** A synchronous serial bus with a clock, data out, data in and a chip select
+per device, faster than I²C. (Chapter 11)
+
+**`static_cell`.** A crate whose `StaticCell` gives a value a `'static` lifetime,
+initialized once at run time, without `unsafe` in your code. (Chapter 5)
+
+**SYSTIMER.** The system timer of the newer ESP32 chips: a 52-bit counter with alarm
+comparators. (Chapter 4)
+
+**Task (Embassy).** An `async fn` marked `#[embassy_executor::task]`, with storage
+fixed at compile time, run by an executor. (Chapter 5)
+
+**TE (tearing effect) signal.** A line from a display controller that marks when it
+is not reading the part of its memory being written, so a frame can be sent without a
+visible tear. (Chapter 14)
+
+**Tearing.** A visible split in a frame, when the panel shows part of an old frame
+and part of a new one. (Chapter 14)
+
+**Timer group (TIMG).** A peripheral with general-purpose timers and a watchdog.
+esp-rtos runs Embassy's time on TIMG0 in the book's programs. (Chapters 4 and 5)
+
+**Typestate.** Encoding a peripheral's state in its type, so using it in the wrong
+state is a compile error rather than a runtime bug. (Chapter 3)
+
+**UART.** An asynchronous serial port with transmit and receive lines and no clock.
+(Chapter 7)
+
+**USB-Serial-JTAG.** The S3's and S31's built-in USB device that appears on the host
+as a serial port and a JTAG adapter. esp-println prints the book's console there.
+(Chapter 1)
+
+**Virtual access point.** esp32sim's emulated Wi-Fi network (`--wifi`), with DHCP,
+DNS, SNTP and NAT to the host's network. (Chapter 18)
+
+**Waker.** The handle a future gives to whatever will make it ready, such as an
+interrupt handler, which calls it to tell the executor to poll the task again.
+(Chapter 5)
+
+**Watchdog.** A timer that resets the chip unless the firmware feeds it in time, so
+a stuck program recovers. (Chapter 23)
+
+**WS2812.** An addressable RGB LED that takes its color as a timed pulse train,
+chained so one pin drives many. (Chapter 12)

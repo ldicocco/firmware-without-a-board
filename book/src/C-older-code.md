@@ -1,0 +1,368 @@
+# Reading Older esp-rs Code
+
+Most Rust code for Espressif chips that you find online was written for releases that
+no longer exist in the same shape. esp-hal reached 1.0 with a smaller stable API,
+crates were merged and renamed, Embassy changed how tasks are spawned, embedded-hal
+went from 0.2 to 1.0, and the tools moved too. A blog post from two years ago, an
+answer on a forum, or an example in a crate's repository may each use a different
+generation of these crates, and the compiler errors you get from mixing them rarely
+point at the real cause.
+
+This appendix helps you read that code and carry its ideas over to the stack the book
+uses: esp-hal 1.2.3, esp-rtos 0.4.0, esp-radio 1.0.0-beta.1, embassy-executor 0.10.0,
+embedded-hal 1.0 and espflash 4.7.0 (Chapter 1 and Appendix A have the full list). Each
+section explains what changed and why, then gives a table of old and new names.
+
+The version facts here come from the changelogs and migration guides inside the crates'
+published sources (esp-rtos, esp-radio, esp-alloc, esp-println, esp-backtrace,
+esp-bootloader-esp-idf, embassy-executor, embassy-time, embassy-sync and embedded-hal),
+and from the book's plan. esp-hal's own changelog and migration guides live in its
+repository, not in the published crate, so for esp-hal 0.x the tables show the shapes
+that older code typically has, without naming the release in which each one changed.
+
+## Dating a piece of code
+
+Before you port anything, find out which generation it belongs to. Five places tell you:
+
+- **`Cargo.toml`.** An `esp-hal` version below 1.0, or crates named `esp-hal-embassy`,
+  `esp-wifi` or `esp32s3-hal`, mark older code. So does an
+  `embedded-hal = "0.2"` dependency in a driver crate.
+- **Imports.** `use esp_hal::prelude::*`, `esp_hal::clock::ClockControl`,
+  `esp_hal::peripheral::Peripheral` and `esp_hal::entry` do not exist in esp-hal 1.2.3.
+- **The entry point.** `#[entry]` is older; `#[esp_hal::main]` and
+  `#[esp_rtos::main]` are current.
+- **The app descriptor.** Code without `esp_bootloader_esp_idf::esp_app_desc!()` predates
+  esp-bootloader-esp-idf 0.1.0 (3 June 2025), and espflash 4 will not write its image
+  without `--ignore-app-descriptor` (Appendix B).
+- **Toolchain files.** A `rust-toolchain.toml` with `channel = "esp"` for an Xtensa chip,
+  or a nightly channel for a RISC-V chip, comes from an older template.
+
+The crates that were renamed or merged:
+
+| Old crate | Today | Since | Note |
+| --- | --- | --- | --- |
+| `esp32s3-hal` and the other per-chip HALs | `esp-hal` with a chip feature (`esp32s3`, `esp32s31`) | — | embassy-executor 0.4.0's changelog (December 2023) names `esp-hal` and `esp32s3-hal` side by side |
+| `esp-hal-embassy` | `esp-rtos` with the `embassy` feature | esp-rtos 0.1.0, 13 October 2025 | "merged into `esp-rtos`" (#4172) |
+| `esp-wifi` | `esp-radio` | esp-radio 0.16.0, 13 October 2025 | renamed (#3858) |
+| `esp-ieee802154` | part of `esp-radio` | esp-radio 0.16.0 | folded in (#3861) |
+| `esp-hal-smartled` | to be settled by Trial T11 | — | see "WS2812 LEDs" below |
+
+## esp-hal before 1.0
+
+Older esp-hal code threads two things through every call: a `clocks` value that tells
+each driver how fast the bus runs, and peripherals passed as `impl Peripheral<P = ...>`
+and turned into references with `into_ref()`. Pins came out of an `Io` struct
+(`io.pins.gpio2`). Drivers took their pins and settings as constructor arguments, and
+rates were written with the `fugit` crate's extension methods, such as `100.kHz()`.
+
+esp-hal 1.x removes both threads. `esp_hal::init` configures the clocks once and returns
+`Peripherals`, whose fields are the peripherals themselves, each a value with a
+lifetime (`GPIO2<'static>`); a driver that needs one takes it by value, or a shorter
+loan of it through `reborrow()`. Drivers are built with a `Config` value and builder
+methods, and their constructors return `Result` because a configuration can be
+impossible. Most drivers start blocking and become async with `into_async()`. And the
+API is split into a stable part and an `unstable` part that may still change between
+minor releases; the book enables `unstable` (Chapter 1).
+
+| Typical older code | esp-hal 1.2.3 | Note |
+| --- | --- | --- |
+| `Peripherals::take()`, `SystemControl::new(...)`, `ClockControl::max(...).freeze()` | `esp_hal::init(Config::default().with_cpu_clock(CpuClock::max()))` | returns `Peripherals`; no `clocks` value anywhere |
+| `#[entry] fn main() -> !` | `#[esp_hal::main] fn main() -> !` | async programs use `#[esp_rtos::main]` |
+| `use esp_hal::prelude::*;` | explicit imports | there is no prelude |
+| `Io::new(peripherals.GPIO, peripherals.IO_MUX)`, then `io.pins.gpio2` | `peripherals.GPIO2` | `Io::new(peripherals.IO_MUX)` remains, for a GPIO interrupt handler (**unstable**) |
+| `Output::new(pin, Level::Low)` | `Output::new(pin, Level::Low, OutputConfig::default())` | drive mode, strength and pull are in `OutputConfig` |
+| `Input::new(pin, Pull::Up)` | `Input::new(pin, InputConfig::default().with_pull(Pull::Up))` | |
+| `impl Peripheral<P = T> + 'd`, `into_ref()`, `PeripheralRef` | the peripheral type with a lifetime, `reborrow()` | no `Peripheral` trait in 1.2.3 |
+| `I2C::new(i2c, sda, scl, 100.kHz(), &clocks)` | `I2c::new(i2c, Config::default())?.with_sda(sda).with_scl(scl)` | fallible; the type is now spelled `I2c` |
+| `Spi::new(spi, 100.kHz(), SpiMode::Mode0, &clocks)` and pin arguments | `Spi::new(spi, Config::default().with_frequency(..).with_mode(Mode::_0))?.with_sck(..)` | pins through `with_*` |
+| `fugit` rates (`100.kHz()`, `HertzU32`) | `esp_hal::time::Rate::from_khz(100)` | esp-hal has its own `Rate`, `Instant` and `Duration` |
+| `Delay::new(&clocks)` | `Delay::new()` | |
+| a DMA channel obtained from a `Dma` driver and configured first | `.with_dma(peripherals.DMA_CH0)` (S31: `DMA_AXI_CH0`) | buffers through `dma_buffers!` and `with_buffers` |
+
+A short example of the difference. The first fragment shows the older shape, as
+tutorials wrote it; it does not compile against any release in this book, and it was not
+checked against a specific older one:
+
+```rust,ignore
+// Older shape, illustrative.
+let peripherals = Peripherals::take();
+let system = SystemControl::new(peripherals.SYSTEM);
+let clocks = ClockControl::max(system.clock_control).freeze();
+let io = Io::new(peripherals.GPIO, peripherals.IO_MUX);
+let mut led = Output::new(io.pins.gpio2, Level::Low);
+let delay = Delay::new(&clocks);
+```
+
+```rust,ignore
+// esp-hal 1.2.3.
+let peripherals = esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
+let mut led = Output::new(peripherals.GPIO2, Level::Low, OutputConfig::default());
+let delay = Delay::new();
+```
+
+> [!NOTE]
+> **Changed in esp-hal 1.x:** what is stable is what esp-hal promises not to break
+> within 1.x. In 1.2.3 the stable modules are `clock`, `gpio`, `i2c`, `spi`, `uart`,
+> `time`, `rng`, `system`, `interrupt` and `efuse`, and even in those some items are
+> marked unstable. `delay`, `timer`, `dma`, `psram`, `rmt`, `ledc` and the other drivers
+> exist only with the `unstable` feature. Older code used everything without a feature
+> flag, so when you port it you need `features = ["unstable"]` for much of it, even for
+> `Delay`.
+
+## esp-hal-embassy to esp-rtos
+
+Older async code used `esp-hal-embassy`, which provided Embassy's executor and time
+driver for esp-hal. In October 2025 that crate was merged into esp-rtos, which also
+became the preemptive scheduler that esp-radio needs: esp-radio 0.16.0, the first
+release under the new name, removed esp-wifi's built-in scheduler, so a project has to
+bring one. One crate now owns time, tasks and threads, so
+Wi-Fi and Embassy no longer compete for timers.
+
+| Old | New | Note |
+| --- | --- | --- |
+| `esp-hal-embassy` dependency with a chip feature | `esp-rtos` with `embassy` and the chip feature | esp-rtos 0.1.0 |
+| `#[esp_hal_embassy::main]` | `#[esp_rtos::main]` | same shape: `async fn main(spawner: Spawner)` |
+| `esp_hal_embassy::init(timg0.timer0)` | `esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0)` | the timer can also be a SYSTIMER alarm |
+| esp-rtos 0.3: `start(timer, sw_ints.software_interrupt0)`, with a `SoftwareInterruptControl` | esp-rtos 0.4: `start(timer, peripherals.FROM_CPU_INTR0)` | 0.3 took a `SoftwareInterrupt<'static, 0>`; 0.4 takes the `FROM_CPU_INTRn` singleton (#6142) |
+| an interrupt executor built from a `SoftwareInterrupt` | `esp_rtos::embassy::InterruptExecutor::new(peripherals.FROM_CPU_INTR1)` | changed in esp-rtos 0.4 as well |
+| embassy-executor features `arch-xtensa`, `arch-riscv32`, `integrated-timers`, `task-arena-size-*` | no features | esp-rtos supplies the executor; its docs say not to enable `arch-*` |
+
+> [!NOTE]
+> Documentation can lag behind code. The crate-level docs of esp-radio 1.0.0-beta.1
+> still show `esp_rtos::start(timg0.timer0)` with one argument; esp-rtos 0.4.0 needs
+> two. When an example and the source disagree, the source in
+> `~/.cargo/registry/src/` is right.
+
+## esp-wifi to esp-radio
+
+The radio crate changed more than any other on the way to the book's version, because
+its authors reshaped it into a stable API: no global init, a controller per radio,
+interfaces as singletons, async methods only, and configuration types that cannot hold
+an invalid SSID or password. The book pins `=1.0.0-beta.1` because beta.2 is yanked
+(plan, Section 6).
+
+| Old | New | Since |
+| --- | --- | --- |
+| crate `esp-wifi` | crate `esp-radio` | 0.16.0 |
+| `esp_wifi::init(timer, rng, radio_clk)` returning an `EspWifiController` | no init call: start esp-rtos and add an esp-alloc heap first | RNG dropped in 0.16.0, `RADIO_CLK` in 0.15.0, `esp_radio::init()` made private in 0.18.0 |
+| `esp_radio::wifi::new(&controller, wifi, config)` returning `(controller, interfaces)` | `WifiController::new(peripherals.WIFI, ControllerConfig)` and `Interface::station()` | 1.0.0-beta series |
+| `WifiDevice`, `WifiDeviceMode` | `Interface`, `InterfaceType` | 0.18.0 |
+| `Configuration`, `ClientConfiguration` | `ModeConfig`, `ClientConfig` (0.16.0), then `wifi::Config` and `sta::StationConfig` | `Client` and `Sta` became `Station` in 0.18.0 |
+| SSID as a `String`, password as a field | `Ssid` (built with `TryFrom`), `Password`, `AuthenticationMethodConfig` | 1.0.0-beta.1; oversized values are rejected, not truncated |
+| blocking `start`, `connect`, `scan`; `start_async` | `set_config` starts the controller; `connect_async`, `scan_async`, `wait_for_disconnect_async` | 0.18.0 |
+| the `smoltcp` feature | embassy-net (Chapter 18) | removed in 0.18.0 |
+| `BleConnector::new(&init, bluetooth)` | `BleConnector::new(peripherals.BT, Default::default())` | 0.18.0 |
+
+The migration guides `MIGRATING-0.17.0.md` and `MIGRATING-0.18.0.md` inside the
+esp-radio 1.0.0-beta.1 sources show each change as a diff, and are worth reading before
+you port any Wi-Fi code.
+
+> [!NOTE]
+> **S31:** esp-radio supports Wi-Fi on the S31 from 1.0.0-beta.1 ("ESP32-S31 Wi-Fi and
+> 802.15.4", #6296). There is no BLE on the S31, in esp-radio or in esp32sim. Older
+> esp-wifi code never targeted the S31 at all.
+
+## WS2812 LEDs and esp-hal-smartled
+
+Older examples drive WS2812 ("NeoPixel") LEDs with a small companion crate,
+`esp-hal-smartled`, which encodes the LEDs' timing with the RMT peripheral and
+implements the `smart-leds` traits. Such code ties itself to the esp-hal release the
+companion crate was built against, so it is the first thing to break when esp-hal moves.
+
+Two things are different in the book. On the S3, Chapter 12 uses esp-hal 1.2.3's RMT
+driver (**unstable**) for the `atech14` board's ring, with whichever smart-LED crate Trial
+T11 finds compatible with esp-hal 1.2. On the S31, esp-hal 1.2.3 does have an RMT driver,
+but esp32sim models no RMT on that chip, so the book sends the same bit pattern through
+SPI, as cube-exploration does (plan, Section 5.2).
+
+> [!NOTE]
+> To check in Trial T11: whether a release of `esp-hal-smartled`, or another smart-LED
+> crate, builds against esp-hal 1.2.3, and under what name and version.
+
+## embedded-hal 0.2 to 1.0, and embedded-hal-async
+
+embedded-hal is the set of traits that lets one driver crate run on any HAL (Chapter 9).
+Version 1.0 (28 December 2023) cut the 0.2 traits down to those that every HAL could
+implement the same way, merged the many small I²C and SPI traits into one each, and
+moved non-blocking (`nb`) and serial traits out. Async versions of the same traits live
+in `embedded-hal-async` 1.0. A driver written for 0.2 does not accept an esp-hal 1.x
+driver, and the compiler error names a missing trait rather than a version mismatch.
+
+| embedded-hal 0.2 | embedded-hal 1.0 | Note |
+| --- | --- | --- |
+| `digital::v2::OutputPin`, `InputPin` | `digital::OutputPin`, `InputPin` | errors through `ErrorType`; `InputPin::is_high` takes `&mut self` |
+| `digital::v2::ToggleableOutputPin` | `digital::StatefulOutputPin::toggle` | |
+| `blocking::delay::DelayMs<u32>`, `DelayUs<u32>` | `delay::DelayNs` | `delay_ns`, `delay_us`, `delay_ms`; renamed from `DelayUs` before 1.0 |
+| `blocking::i2c::Read`, `Write`, `WriteRead`, `Transactional` | `i2c::I2c` | one trait; `read`, `write`, `write_read` default to `transaction` |
+| `blocking::spi::Transfer`, `Write` and a chip-select pin you toggle | `spi::SpiBus` for the bus, `spi::SpiDevice` for one device with its CS | a shared bus needs `SpiDevice` (embassy-embedded-hal, embedded-hal-bus) |
+| `serial::Read`, `serial::Write` (`nb`) | `embedded-io` and `embedded-io-async` | the book's stack uses `embedded-io-async` 0.7 |
+| `spi::FullDuplex` and other `nb` traits | `embedded-hal-nb` | not used in the book |
+| `timer::CountDown`, `adc::OneShot`, `can::*` | removed; HAL-specific APIs, `embedded-can` for CAN | |
+| (none) | `embedded_hal_async::{i2c::I2c, spi::SpiBus, spi::SpiDevice, delay::DelayNs, digital::Wait}` | what the book's async drivers take |
+
+Both versions can sit in one dependency graph: the firmware's `Cargo.lock` has
+embedded-hal 0.2.7 next to 1.0.0, pulled in by embassy-embedded-hal and embassy-time,
+which implement the old traits too for compatibility.
+That is harmless as long as the drivers you write and choose use 1.0.
+
+## Embassy before embassy-executor 0.10
+
+Embassy's crates release independently, so older code can be one version behind in
+some and three in others. The changes that matter for reading it:
+
+| Old | Today | Since |
+| --- | --- | --- |
+| `spawner.spawn(blink(led)).unwrap()` | `spawner.spawn(blink(led).unwrap())` | embassy-executor 0.10.0: the error comes from creating the `SpawnToken`, not from spawning |
+| feature `task-arena-size-N` to size an arena | none: task pools are static | embassy-executor 0.8.0 |
+| `Spawner::for_current_executor().await` | `unsafe { Spawner::for_current_executor() }.await` | embassy-executor 0.8.0 |
+| feature `integrated-timers` | none: the timer queue belongs to the time driver | embassy-executor 0.7.0 and embassy-time 0.4.0 |
+| feature `arch-xtensa` | the HAL's executor (today esp-rtos) | embassy-executor 0.4.0 |
+| `Timer::after(Duration::from_millis(500))` | the same, or `Timer::after_millis(500)` | from embassy-time 0.5.2 `after` takes `impl Into<Duration>` |
+| embassy-sync 0.6 or 0.7 | embassy-sync 0.8.0 | 0.8.0 moved to `embedded-io-async` 0.7 |
+
+The book's `Cargo.lock` holds three versions of embassy-sync (0.6.2, 0.7.2 and 0.8.0),
+each pulled in by a different dependency. A `Channel` or `Mutex` from one version is a
+different type from the same name in another, so when a crate's API takes an
+embassy-sync type, a type mismatch between two names that look identical usually means
+two versions. `cargo tree -i` with the package and its version, such as
+`embassy-sync@0.7.2`, shows which crate brings it in.
+
+## `std` on ESP-IDF: esp-idf-hal and esp-idf-svc
+
+A large share of Rust code for Espressif chips is not `no_std` at all. It runs on
+ESP-IDF, Espressif's C framework, with FreeRTOS underneath, through the crates
+`esp-idf-sys` (bindings), `esp-idf-hal` (drivers) and `esp-idf-svc` (Wi-Fi, HTTP, MQTT,
+NVS storage, OTA and the like). ESP-IDF provides enough of an operating system that Rust's
+`std` works: `std::thread`, `std::net`, `std::time`, a heap and `String` without
+`extern crate alloc`.
+
+You recognize such code by:
+
+- a Rust target ending in `-espidf`, such as `xtensa-esp32s3-espidf` or
+  `riscv32imafc-esp-espidf`, instead of `-none-elf`;
+- a plain `fn main()` without `#![no_std]`, `#![no_main]` or an entry macro;
+- `use esp_idf_svc::...` and `use esp_idf_hal::...`, and an `sdkconfig.defaults` file
+  that configures ESP-IDF;
+- a build that downloads and compiles ESP-IDF itself, which takes much longer the first
+  time than a `no_std` build.
+
+It is a different world, not an older version of this one. The bootloader, the
+partition table, the scheduler, the network stack and most drivers are ESP-IDF's C code;
+the Rust program calls into them. Little transfers directly to esp-hal: the types,
+`Peripherals` and driver constructors are different crates with different APIs. What
+does transfer is everything written against traits: drivers that take `embedded-hal`
+1.0 traits, logic crates, protocol code, and your understanding of the hardware.
+
+The book takes the `no_std` path for the reasons Chapter 1 gives: you see what an
+operating system would otherwise hide (boot, memory, interrupts, scheduling), Embassy's
+model fits bare metal, and one Cargo build replaces a C framework. ESP-IDF remains a good
+choice for teams that already use it, and esp32sim runs ESP-IDF firmware too: its
+`mosaico-demo`, for example, is an ESP-IDF v6.1 program in C that runs LVGL on the
+emulated S31 (plan, Section 8.3).
+
+## espflash 2 and 3 to 4
+
+espflash writes images and flashes boards. Older instructions differ from today's in
+three ways that cause trouble:
+
+| Older instructions | espflash 4.7.0 | Note |
+| --- | --- | --- |
+| an image without an app descriptor | `esp_app_desc!()` in the firmware, or `--ignore-app-descriptor` | espflash 4 checks for the descriptor when it flashes or saves an image |
+| `--chip` values without `esp32s31` | `--chip esp32s31` | needs espflash 4.5.0 or newer (plan, Section 5.2) |
+| `--format` with a value other than `esp-idf` | `--format esp-idf`, the default and the only format in 4.7.0 | older scripts with another format fail |
+
+Older tutorials often run the flasher through Cargo, as `cargo espflash flash --monitor`
+(a separate crate from the same project), or set `espflash flash --monitor` as the
+`runner` in `.cargo/config.toml` so that `cargo run` flashes the board. The book does
+neither, because the firmware runs in the emulator: `tools/fw.py` calls
+`espflash save-image --merge` and hands the image to esp32sim (Appendix A).
+
+Check which espflash runs before you trust an error message. The machine the book was
+produced on had espflash 4.1.0 installed globally, which does not know the S31; the book
+installs 4.7.0 into `.tools/`, where `fw.py` looks first (plan, Appendix B).
+
+## Toolchains: `esp`, espup and stable RISC-V
+
+The Xtensa cores of the S3 need Espressif's fork of the Rust compiler, installed by
+espup. Older instructions say `espup install`, then `cargo +esp build`, or put
+`channel = "esp"` in a `rust-toolchain.toml`. That works, but `esp` names whichever
+version espup installed last, so the same project can build with different compilers on
+two machines, or on one machine a month apart.
+
+| Older instructions | The book | Why |
+| --- | --- | --- |
+| `espup install` and `+esp` | `espup install --name esp-1.98 --toolchain-version 1.98.1.0` and `+esp-1.98` | a named, pinned version (plan, decision 12) |
+| `. ~/export-esp.sh` | `--export-file ~/export-esp-1.98.sh`, then `. ~/export-esp-1.98.sh` | one export file per toolchain |
+| `rust-toolchain.toml` in the project | none; `tools/fw.py` chooses `+esp-1.98` or `+stable` per chip | one workspace builds both chips |
+| a nightly toolchain and `-Zbuild-std` for RISC-V chips | `+stable`, target `riscv32imafc-unknown-none-elf`, no `build-std` | the S31's target ships a prebuilt `core` and `alloc` (Trial T1) |
+
+Newer forks than 1.98.1.0 are not automatically better here: with esp-hal 1.2.3, the
+S3 images built by `esp-1.99` and `esp-1.100` fault at start-up in esp32sim (plan,
+Appendix B; Appendix A of the book).
+
+## LVGL bindings: oxivgl versions and the `lvgl` crate
+
+LVGL is a C library, so Rust reaches it through bindings, and the bindings you find
+online belong to two families.
+
+**The `lvgl` crate** (0.6.2 at the time of writing) binds LVGL 8 and is not maintained at
+the pace of LVGL itself (plan, Section 8.2). LVGL 9 reworked the display and input
+driver API and renamed many functions, so LVGL 8 code, in C or through this crate, does not
+port line by line to LVGL 9.
+
+**oxivgl** binds LVGL 9, has an esp-hal flush pipeline and an SDL2 backend for the
+desktop, and is what Chapters 16 and 17 use. It is pre-1.0 and says it is not
+API-stable, so code written for one release may not compile with the next. The book pins
+it exactly, `=0.9.2` (plan, Section 6), and the author's earlier S3 project pins
+`=0.7.0` with LVGL 9.5. When you read oxivgl code, look at its `Cargo.toml` first: a
+requirement such as `oxivgl = "0.7"` lets Cargo pick any 0.7.x release, and a crate
+that is not API-stable may break its users even there; `=0.7.0` does not move. Code
+for 0.7 and code for 0.9 are different APIs, not a version bump away.
+
+| Older code | The book | Note |
+| --- | --- | --- |
+| `lvgl` crate, LVGL 8 | oxivgl, LVGL 9 | different API generation |
+| oxivgl `=0.7.0` | oxivgl `=0.9.2` | pinned after Trial T4 |
+| oxivgl's esp-hal pipeline on any chip | Xtensa only (features `esp32`, `esp32s3`) | on the S31 the book writes its own flush and tick glue, or a thin binding (plan, Section 8.3) |
+
+> [!NOTE]
+> To fill in after Trial T4: the changes between oxivgl 0.7.0 and 0.9.2 that matter for
+> the book's code (the plan asks this appendix to record them), and the exact pin.
+
+## Small renames in the support crates
+
+| Crate | Old | New | Since |
+| --- | --- | --- | --- |
+| esp-println | feature `log` | feature `log-04` | 0.14.0 |
+| esp-println | `ESP_LOGLEVEL`, `ESP_LOGFILTER` | `ESP_LOG` | the build script rejects the old names |
+| esp-backtrace | feature `exception-handler` | removed; esp-hal's `exception-handler` feature, on by default | 0.18.0 |
+| esp-bootloader-esp-idf | feature `log`; no chip feature | `log-04`; a chip feature is required | 0.2.0 |
+| esp-bootloader-esp-idf | `PartitionEntry::as_embedded_storage` | `as_flash_region` | 0.6.0 |
+| esp-alloc | chip feature optional | chip feature required | 0.11.0 |
+| esp-println and the other esp crates | defmt 0.3 | defmt 1.x | esp-println 0.14.0 moved to 1.0; the August–September 2026 releases use 1.1 |
+
+## Porting a piece of older code
+
+1. **Date it** with the five clues at the top of this appendix, and decide whether it is
+   `no_std` esp-hal code or `std` ESP-IDF code. Only the first ports directly.
+2. **Separate logic from hardware.** Pure computation, protocol parsing and state
+   machines move unchanged into a logic crate (Chapter 10). Port only the edge.
+3. **Replace the setup** with `esp_hal::init`, the entry macro and, for async code,
+   `esp_rtos::start`. Delete every `clocks` argument.
+4. **Rebuild each driver** from its `Config` and builder methods, using Appendix B for
+   the shapes. Expect constructors to return `Result`.
+5. **Swap driver crates** for ones written against embedded-hal 1.0 or
+   embedded-hal-async 1.0, or update the traits in your own (Chapter 9).
+6. **Fix the spawns** for embassy-executor 0.10 and remove old executor features.
+7. **Port radio code last**, with esp-radio's migration guides open.
+8. **Build for both chips** with `tools/fw.py s3 build` and `tools/fw.py s31 build`, and
+   check Appendix B's table of chip differences for anything the S31 lacks.
+
+> [!NOTE]
+> To check: the "Typical older code" column of the esp-hal table shows patterns from
+> pre-1.0 tutorials, not checked against specific esp-hal releases, because esp-hal's
+> migration guides are not in the published crate. Compare them with the
+> `MIGRATING-*.md` files in esp-hal's repository before the book is final. The same holds
+> for the `cargo espflash` subcommand, the formats that espflash offered before 4.x, the
+> nightly-and-`build-std` setup of older RISC-V templates, and the esp-idf-* crate names
+> and build behavior described above (no esp-idf-* source was available to check).

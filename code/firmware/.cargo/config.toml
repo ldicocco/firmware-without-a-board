@@ -1,0 +1,20 @@
+# No default target: `tools/fw.py` passes `--target` for the chip.
+
+[target.xtensa-esp32s3-none-elf]
+rustflags = [
+    # The firmware brings its own startup code: link no C runtime's.
+    "-C", "link-arg=-nostartfiles",
+    # esp-hal's linker script puts code that runs from RAM next to data, in a
+    # segment that is writable and executable on purpose.
+    "-C", "link-arg=-Wl,--no-warn-rwx-segments",
+]
+
+[target.riscv32imafc-unknown-none-elf]
+rustflags = [
+    # Frame pointers let esp-backtrace walk the stack on RISC-V.
+    "-C", "force-frame-pointers",
+]
+
+[env]
+# Log levels for esp-println's logger, like RUST_LOG.
+ESP_LOG = "info"
