@@ -8,7 +8,17 @@
 # There is no `rust-toolchain.toml`: it would pin one toolchain for both chips.
 [workspace]
 resolver = "3"
-members = ["ch01-hello", "trials/t1-embassy"]
+members = [
+    "ch01-hello",
+    "ch02-no-std",
+    "ch03-pins",
+    "ch04-interrupts",
+    "ch05-embassy",
+    "ch06-sensor-pipeline",
+    "ch06-sensor-pipeline-logic",
+    "ch07-debugging",
+    "trials/t1-embassy",
+]
 
 [workspace.package]
 version = "0.1.0"
@@ -30,6 +40,14 @@ esp-backtrace = { version = "0.20.0", features = ["panic-handler", "println"] }
 esp-alloc = "0.11.0"
 embassy-executor = "0.10.0"
 embassy-time = "0.5.1"
+embassy-sync = "0.8.0"
+embassy-futures = "0.1.2"
+embassy-embedded-hal = "0.6.0"
+critical-section = "1.2.0"
+static_cell = "2.1.1"
+heapless = "0.9.3"
+embedded-hal-async = "1.0.0"
+log = "0.4.29"
 # ANCHOR_END: versions
 
 # A microcontroller has no room for an unoptimized build: optimize for size

@@ -116,9 +116,11 @@ each chip, so you can check these tables against a real run.
 
 > [!NOTE]
 > **S31:** esp-hal's linker script lays out images for a 64 KiB flash MMU page, as on
-> the S3, while the S31's bootloader configures a 32 KiB page. 64 KiB is a multiple of
-> 32 KiB, so images that satisfy the first satisfy the second. espflash 4.5.0 and newer
-> write S31 images that boot; older versions do not know the chip.
+> the S3, and an emulated S31 boot finds the MMU set to 64 KiB pages at the
+> application's entry (Chapter 2 reads the register). Some tools assume 32 KiB; 64 KiB
+> is a multiple of 32 KiB, so images aligned for the first suit the second as well.
+> espflash 4.5.0 and newer write S31 images that boot; older versions do not know the
+> chip.
 
 ## Peripherals
 

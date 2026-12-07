@@ -1,0 +1,8 @@
+ch04_edge_counter on the esp32s3: counting falling edges on GPIO 7
+report 1 at 500 ms: edges 1 (+1), wake-ups 2
+report 2 at 1000 ms: edges 2 (+1), wake-ups 4
+report 3 at 1500 ms: edges 3 (+1), wake-ups 6
+report 4 at 2000 ms: edges 6 (+3), wake-ups 10
+report 5 at 2500 ms: edges 7 (+1), wake-ups 12
+report 6 at 3000 ms: edges 7 (+0), wake-ups 13
+ch04_edge_counter: done, 7 edges

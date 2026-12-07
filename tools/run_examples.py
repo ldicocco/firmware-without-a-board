@@ -4,13 +4,16 @@
 Adapted from *Bevy Beyond Games*' runner. Each firmware program (a `[[bin]]` of a crate in
 code/firmware/) carries a directive on one of its first 15 lines:
 
-    // harness: emulate [chips=s3,s31] [exit-on="TEXT"] [max-seconds=N] [args="..."] [screen=NAME]
+    // harness: emulate [chips=s3,s31] [exit-on="TEXT"] [max-seconds=N] [args="..."]
+                    [args-s3="..."] [args-s31="..."] [screen=NAME]
     // harness: build-only [chips=s3,s31]
 
 `emulate` builds the program for each chip (tools/fw.py's toolchains), writes its flash
 image, boots it in esp32sim and passes if the emulator exits with status 0 (with
 `exit-on`, only when the text was printed). `screen=NAME` saves the display as
 book/images/screens/NAME-<chip>.png when --screens is given (esp32sim's --tft-png).
+`args` go to esp32sim on every chip, `args-s3`/`args-s31` on that chip only (such as
+its board); esp32sim runs in the repository's root, so paths in them start there.
 
 Golden files: when code/firmware/<crate>/golden/<bin>-<chip>.txt exists, its lines must
 appear in the run's console in that order (other lines may come between them).
@@ -48,7 +51,7 @@ from book import BOOK, ROOT
 HARNESS_RE = re.compile(r"^\s*//\s*harness:\s*(\S+)(.*)$")
 # Console lines that are not the program's: the mask ROM, the bootloader, the emulator.
 NOT_PROGRAM_RE = re.compile(
-    r"^(\[emu\]|\[irq\]|I \(\d+\)|W \(\d+\)|E \(\d+\)|ESP-ROM|Build:|rst:|boot:|"
+    r"^(\[emu\]|\[irq\]|\[script\]|I \(\d+\)|W \(\d+\)|E \(\d+\)|ESP-ROM|Build:|rst:|boot:|"
     r"SPIWP|mode:|SPI mode:|load:|entry |configsip|configspi:|esp32s3?1?: )"
 )
 
@@ -149,7 +152,7 @@ def contains_in_order(lines: list[str], wanted: list[str]) -> str | None:
 def emulate(p: Program, chip: str, flash: Path, elf: Path, screens: bool, bless: bool) -> tuple[bool, str]:
     esp32sim = fw.tool(fw.TOOLS / "bin" / "esp32sim", "ESP32SIM", "esp32sim")
     rom = fw.rom_dir() / fw.CHIPS[chip]["rom"]
-    args = shlex.split(p.opts.get("args", ""))
+    args = shlex.split(p.opts.get("args", "")) + shlex.split(p.opts.get(f"args-{chip}", ""))
     cmd = [esp32sim, "--chip", chip, "--boot", "rom", "--rom", str(rom),
            "--flash-image", str(flash), "--elf", str(elf), "--console", "usb", "--no-dump",
            "--max-seconds", p.opts.get("max-seconds", "10"), *fw.board_defaults(args)]
@@ -159,7 +162,8 @@ def emulate(p: Program, chip: str, flash: Path, elf: Path, screens: bool, bless:
         BOOK.screens.mkdir(parents=True, exist_ok=True)
         cmd += ["--tft-png", str(BOOK.screens / f"{p.opts['screen']}-{chip}.png")]
     try:
-        res = subprocess.run(cmd + args, capture_output=True, text=True, timeout=600)
+        res = subprocess.run(cmd + args, cwd=ROOT, capture_output=True, text=True,
+                             errors="replace", timeout=600)
     except subprocess.TimeoutExpired:
         return False, "timed out (600 s of wall time)"
     lines = program_lines(res.stdout + res.stderr)

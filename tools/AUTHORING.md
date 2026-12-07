@@ -66,7 +66,10 @@ tools/build_book.py                 check the sources; chapters, README contents
 - Every firmware program has a harness line on one of its first lines, which
   `tools/run_examples.py` reads (and the book's includes leave out):
   `// harness: emulate [chips=s3,s31] [exit-on="TEXT"] [max-seconds=N] [args="..."]
-  [screen=NAME]`, or `// harness: build-only`. A golden file
+  [args-s3="..."] [args-s31="..."] [screen=NAME]`, or `// harness: build-only`. `args`
+  go to esp32sim on both chips, `args-s3`/`args-s31` on one (its board, say); paths in
+  them start at the repository's root. A program that panics on purpose has no `exit-on`: the
+  panic text appears before the backtrace is printed, so it ends on `max-seconds`. A golden file
   `code/firmware/<crate>/golden/<bin>-<chip>.txt` lists console lines the run must
   print in order; `--bless` writes it from a run. `screen=NAME` with `--screens` saves
   the display to `book/images/screens/NAME-<chip>.png`, the only source of display
@@ -110,7 +113,8 @@ Opening: 1–3 paragraphs of motivation.
 ```
 
 The build adds "Chapter N". Refer to other chapters as "Chapter 7" and to appendices
-as "Appendix B". Length: about 4,000–7,000 words of prose per chapter, plus code.
+as "Appendix B". Length: about 4,000–7,000 words of prose per chapter, plus code; a
+chapter may run longer when its material needs it.
 
 ### Callouts
 

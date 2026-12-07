@@ -1,0 +1,18 @@
+INFO (0) - ch07: monitoring a probe on the esp32s31
+INFO (175) - sample 1: 21750 m°C, mean 21750 m°C
+INFO (250) - heartbeat 1
+INFO (275) - sample 2: 22000 m°C, mean 21875 m°C
+INFO (375) - sample 3: 22250 m°C, mean 22000 m°C
+INFO (475) - sample 4: 22650 m°C, mean 22162 m°C
+INFO (500) - heartbeat 2
+INFO (575) - sample 5: 22400 m°C, mean 22210 m°C
+INFO (675) - sample 6: 22150 m°C, mean 22200 m°C
+INFO (750) - heartbeat 3
+INFO (775) - sample 7: 21750 m°C, mean 22135 m°C
+INFO (875) - sample 8: 22000 m°C, mean 22118 m°C
+INFO (975) - sample 9: 22250 m°C, mean 22181 m°C
+INFO (1000) - heartbeat 4
+INFO (1075) - sample 10: 22650 m°C, mean 22262 m°C
+INFO (1175) - sample 11: 22400 m°C, mean 22281 m°C
+INFO (1275) - sample 12: 22150 m°C, mean 22218 m°C
+INFO (1275) - ch07: 12 samples, done

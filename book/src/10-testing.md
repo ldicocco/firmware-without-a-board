@@ -146,7 +146,8 @@ Plan:
   a fixed `epoch`, live camera streams, and the host's random numbers. Tests avoid them
   or pin them.
 - One golden per chip, since the chips differ: T1's ticks fell 6 ms later on the S3 than
-  on the S31 (Chapter 5).
+  on the S31, because the two chips start their clocks at different moments
+  (Chapter 5).
 - Keeping goldens cheap: print what matters at `info`, keep timestamps where timing is the
   point and leave them out where it is not, and review every rewrite.
 - An emulator upgrade can move a golden (a later revision changed one boot by 72 µs in

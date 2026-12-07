@@ -1,0 +1,10 @@
+ch06_shared_bus on the esp32s3
+aht20: measuring from 200 ms
+tmp102: 25.00 °C at 250 ms
+aht20: 25.00 °C, 50.0 % humidity at 281 ms
+tmp102: 25.00 °C at 500 ms
+aht20: measuring from 701 ms
+tmp102: 25.00 °C at 750 ms
+aht20: 25.00 °C, 50.0 % humidity at 782 ms
+tmp102: 25.00 °C at 1000 ms
+ch06_shared_bus: done

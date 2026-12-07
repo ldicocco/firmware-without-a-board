@@ -1,0 +1,20 @@
+digraph G {
+  graph [bgcolor="white", fontname="Helvetica", fontsize=11, pad=0.25, nodesep=0.45, ranksep=0.6, rankdir=LR];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, color="#475569", fillcolor="#f1f5f9", penwidth=1.2, margin="0.14,0.07"];
+  edge  [color="#475569", fontname="Helvetica", fontsize=10, arrowsize=0.7];
+
+  sensor   [label="simulated\nsensor", shape=box, style="rounded,dashed", fillcolor="white"];
+  sampler  [label="sampler\nevery 100 ms\n(50 ms in alarm)", fillcolor="#dbeafe", color="#1d4ed8"];
+  filter   [label="filter\nmoving average\nof 4", fillcolor="#dbeafe", color="#1d4ed8"];
+  checker  [label="checker\nraise above 28 °C\nclear below 27 °C", fillcolor="#dbeafe", color="#1d4ed8"];
+  reporter [label="reporter\nonce a second", fillcolor="#dbeafe", color="#1d4ed8"];
+  status   [label="status light", fillcolor="#dbeafe", color="#1d4ed8"];
+
+  sensor  -> sampler [style=dashed, label="read"];
+  sampler -> filter  [label="SAMPLES: Channel\nqueued, 8, sender waits", color="#c2410c", fontcolor="#c2410c"];
+  filter  -> checker [label="FILTERED: Watch\nlatest value", color="#15803d", fontcolor="#15803d"];
+  filter  -> reporter [label="FILTERED: Watch\nlatest value", color="#15803d", fontcolor="#15803d"];
+  checker -> reporter [label="ALARMS: PubSubChannel\nevery alarm to every subscriber", color="#7e22ce", fontcolor="#7e22ce"];
+  checker -> status  [label="ALARMS", color="#7e22ce", fontcolor="#7e22ce"];
+  checker -> sampler [label="RATE: Signal\nlatest request", style=dashed, color="#475569", constraint=false];
+}

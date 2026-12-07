@@ -1,0 +1,13 @@
+[package]
+name = "ch06-sensor-pipeline-logic"
+description = "Chapter 6: the sensor pipeline's chip-independent logic, tested on the host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# No chip features: this crate builds for the host (`cargo +stable test -p
+# ch06-sensor-pipeline-logic`) and for both chips, as a dependency of the firmware.
+[dependencies]
+heapless = { workspace = true }

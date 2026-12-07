@@ -91,6 +91,14 @@ instead, where `tools/fw.py` looks first:
 cargo install espflash --version 4.7.0 --locked --root .tools
 ```
 
+Chapter 7 decodes defmt logs on the host with `defmt-print`, which you can install now
+or when you get there:
+
+```sh
+cargo install defmt-print --locked
+defmt-print --version        # defmt-print 1.2.0
+```
+
 ## esp32sim
 
 esp32sim is not on crates.io. Its releases carry prebuilt binaries for macOS and

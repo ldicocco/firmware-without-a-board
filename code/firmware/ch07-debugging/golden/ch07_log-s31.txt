@@ -1,0 +1,7 @@
+ch07_log: plain text still works
+INFO (0) - log on the esp32s31
+INFO (100) - sample probe 1: 293150 mK
+INFO (200) - sample probe 2: 294650 mK
+INFO (300) - sample probe 3: 301900 mK
+WARN (300) - probe 3 above 300 K: 301900 mK
+ch07_log: done

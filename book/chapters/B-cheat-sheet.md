@@ -68,6 +68,14 @@ esp-backtrace = { version = "0.20.0", features = ["panic-handler", "println"] }
 esp-alloc = "0.11.0"
 embassy-executor = "0.10.0"
 embassy-time = "0.5.1"
+embassy-sync = "0.8.0"
+embassy-futures = "0.1.2"
+embassy-embedded-hal = "0.6.0"
+critical-section = "1.2.0"
+static_cell = "2.1.1"
+heapless = "0.9.3"
+embedded-hal-async = "1.0.0"
+log = "0.4.29"
 ```
 
 Every Espressif crate needs to know the chip, through a Cargo feature named after it

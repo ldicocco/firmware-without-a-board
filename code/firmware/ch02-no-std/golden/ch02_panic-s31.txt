@@ -1,0 +1,19 @@
+ch02_panic on the esp32s31
+mean of the newest 4: 21.9 C
+mean of the newest 2: 22.0 C
+[31m
+====================== PANIC ======================
+panicked at ch02-no-std/src/bin/ch02_panic.rs:33:5:
+attempt to divide by zero
+[0m
+Backtrace:
+0x40006152
+0x40002fc0
+0x40002fd6
+0x40004014
+0x40002f4c
+0x40002a0e
+0x40002a0e
+0x40002a0e
+0x40002a0e
+0x40002a0e

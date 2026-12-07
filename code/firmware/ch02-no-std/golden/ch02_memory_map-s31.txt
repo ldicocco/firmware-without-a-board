@@ -1,0 +1,17 @@
+ch02_memory_map on the esp32s31
+ESP_APP_DESC               0x40000020  flash, mapped (code and data)
+CALIBRATION                0x400012f8  flash, mapped (code and data)
+a string literal           0x400013c9  flash, mapped (code and data)
+SAMPLE_PERIOD_MS           0x2f001640  HP SRAM (code and data)
+SAMPLES_TAKEN              0x2f001b5c  HP SRAM (code and data)
+fn average                 0x400031e0  flash, mapped (code and data)
+fn scale (#[ram])          0x2f000b7c  HP SRAM (code and data)
+a local in main            0x2f06cec4  HP SRAM (code and data)
+a local one call deeper    0x2f06ceac  HP SRAM (code and data)
+.data starts at 0x2f001544
+.bss  0x2f001b54..0x2f001b84 (48 bytes)
+stack 0x2f06cfb0 down to 0x2f001b84 (429 KiB)
+main's local is 236 bytes below the top of the stack
+SAMPLE_PERIOD_MS = 250, SAMPLES_TAKEN = 0
+average 1018 -> scaled 1030
+ch02_memory_map: done

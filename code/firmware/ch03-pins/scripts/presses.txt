@@ -1,0 +1,22 @@
+# Button presses for ch03_blinky_button, at emulated seconds after power-on.
+# `btn1` is button 1 on `atech14` (GPIO 17) and the AI key on `mosaico` (GPIO 7).
+
+# During the Delay blinky: a 100 ms press the program never sees.
+0.300  press btn1 100
+
+# A clean press of 150 ms.
+2.000  press btn1 150
+
+# A bouncing press: the contact closes and opens a few times, 2 ms apart,
+# before it stays closed, and bounces again when it opens.
+2.600  gpio btn1 0
+2.602  gpio btn1 1
+2.604  gpio btn1 0
+2.606  gpio btn1 1
+2.608  gpio btn1 0
+2.800  gpio btn1 1
+2.802  gpio btn1 0
+2.804  gpio btn1 1
+
+# A long press of 400 ms.
+3.300  press btn1 400

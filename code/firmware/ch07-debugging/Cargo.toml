@@ -1,0 +1,76 @@
+[package]
+name = "ch07-debugging"
+description = "Chapter 7: logging, panics and debugging in an emulator"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "ch07_log"
+path = "src/bin/ch07_log.rs"
+test = false
+bench = false
+
+[[bin]]
+name = "ch07_defmt"
+path = "src/bin/ch07_defmt.rs"
+test = false
+bench = false
+
+[[bin]]
+name = "ch07_find_the_bug"
+path = "src/bin/ch07_find_the_bug.rs"
+test = false
+bench = false
+
+[[bin]]
+name = "ch07_bugs_fixed"
+path = "src/bin/ch07_bugs_fixed.rs"
+test = false
+bench = false
+
+[dependencies]
+esp-hal = { workspace = true }
+esp-rtos = { workspace = true }
+esp-bootloader-esp-idf = { workspace = true }
+# ANCHOR: logging
+# esp-println and esp-backtrace are declared here rather than taken from the
+# workspace, to turn off their default `colors` feature: color codes would end
+# up in golden files and in logs written to a file. `log-04` installs a `log`
+# logger, `defmt-espflash` a defmt global logger, both on the same console, and
+# `timestamp` asks the program for the time (`_esp_println_timestamp`).
+esp-println = { version = "0.18.0", default-features = false, features = [
+    "auto",
+    "critical-section",
+    "log-04",
+    "defmt-espflash",
+    "timestamp",
+] }
+esp-backtrace = { version = "0.20.0", default-features = false, features = [
+    "panic-handler",
+    "println",
+] }
+embassy-executor = { workspace = true }
+embassy-time = { workspace = true }
+log = { workspace = true }
+defmt = "1.2.0"
+# ANCHOR_END: logging
+
+# The chip: exactly one.
+[features]
+s3 = [
+    "esp-hal/esp32s3",
+    "esp-rtos/esp32s3",
+    "esp-bootloader-esp-idf/esp32s3",
+    "esp-println/esp32s3",
+    "esp-backtrace/esp32s3",
+]
+s31 = [
+    "esp-hal/esp32s31",
+    "esp-rtos/esp32s31",
+    "esp-bootloader-esp-idf/esp32s31",
+    "esp-println/esp32s31",
+    "esp-backtrace/esp32s31",
+]

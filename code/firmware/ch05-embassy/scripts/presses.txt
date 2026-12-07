@@ -1,0 +1,14 @@
+# Presses of a button wired from GPIO 7 to ground: the same presses as Chapter 4's
+# script. Times are seconds of emulated time since power-on; `press PIN MS` pulls the
+# pin low for MS milliseconds. On the ESP-Mosaico, GPIO 7 is the AI key.
+0.30  press 7 100
+0.80  press 7 100
+1.20  press 7 100
+# One press with a bouncing contact: the level flips for 4 ms before it settles low.
+1.700 gpio 7 0
+1.701 gpio 7 1
+1.702 gpio 7 0
+1.703 gpio 7 1
+1.704 gpio 7 0
+1.800 gpio 7 1
+2.30  press 7 100

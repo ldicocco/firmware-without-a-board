@@ -1,0 +1,17 @@
+ch06_sensor_pipeline on the esp32s3: alarm above 28.00 °C, cleared below 27.00 °C
+reporter: 22.12 °C (sampled at 900 ms)
+reporter: 24.02 °C (sampled at 1900 ms)
+reporter: 26.61 °C (sampled at 2900 ms)
+reporter: alarm raised at 28.11 °C (sampled at 3400 ms)
+status: red
+sampler: every 50 ms after 3400 ms
+reporter: 29.57 °C (sampled at 3950 ms)
+reporter: 29.94 °C (sampled at 4950 ms)
+reporter: 27.66 °C (sampled at 5950 ms)
+status: green
+reporter: alarm cleared at 26.91 °C (sampled at 6200 ms)
+sampler: every 100 ms after 6200 ms
+reporter: 25.31 °C (sampled at 6900 ms)
+reporter: 22.73 °C (sampled at 7900 ms)
+reporter: 22.07 °C (sampled at 8900 ms)
+ch06_sensor_pipeline: done

@@ -435,7 +435,6 @@ embassy-embedded-hal = "0.6.0"
 critical-section = "1.2.0"
 static_cell = "2.1.1"
 heapless = "0.9.3"
-embedded-hal = "1.0.0"
 embedded-hal-async = "1.0.0"
 log = "0.4.29"
 ```
@@ -519,9 +518,9 @@ version, its name and the date it was built. ESP-IDF's second-stage bootloader, 
 the book uses as every ESP-IDF project does, expects one in every application image,
 and tools read it to tell which firmware a board runs.
 
-`#[esp_hal::main]` marks the entry point. The macro checks that the function never
-returns (the `-> !`) and exports it under the name esp-hal's start-up code calls once
-memory is set up. By then, the stack is ready, statics have their initial values and
+`#[esp_hal::main]` marks the entry point. The macro exports the function under the
+name esp-hal's start-up code calls once memory is set up, and the build fails unless
+the function never returns (the `-> !`). By then, the stack is ready, statics have their initial values and
 the CPU runs at the clock the bootloader set.
 
 `esp_hal::init` configures the chip and hands you its peripherals. Its argument is a
@@ -750,12 +749,16 @@ the program needed no interrupts, because `Delay` spins instead of waiting for o
 The S31's report ends with lines about the chip's model:
 
 ```text
+esp32s31: 15 unmodelled peripheral registers used as storage: 0x20109c0c=0x64646400 0x2010f804=0x103010b 0x20583e00=0x0 0x20587084=0x0 0x205870ac=0x0 0x205870bc=0x0 0x205870c0=0x0 0x205870dc=0x0 0x205870e0=0x0 0x2058715c=0x8 0x20587180=0x102 0x20587184=0x103 0x20587188=0x105 0x20587190=0x17 0x20710020=0x0
 esp32s31: 3 peripheral registers whose model refused an access (dropped; last value written): 0x20581048x2(last write 0x0) 0x20581064x4(last write 0x0) 0x20587118x1(last write 0x62e)
 ```
 
-The start-up code wrote to three registers of the S31's clock and reset block that
-esp32sim does not model yet. The program does not depend on them, so the run is
-correct, but the line is there so that you know. When a program misbehaves in the
+The first line lists registers that no model covers: esp32sim keeps what the program
+writes to them and reads it back, like memory, so code that only configures them runs
+on. The second lists three registers whose model refused the write: two belong to a
+watchdog that `esp_hal::init` turns off, the third to a clock the program never uses
+(Chapter 7 decodes all three). The program depends on none of them, so the run is
+correct, but the lines are there so that you know. When a program misbehaves in the
 emulator, this report is the first place to look, and Chapter 7 shows how to follow
 such a lead with `--log-periph` and `--debug`.
 

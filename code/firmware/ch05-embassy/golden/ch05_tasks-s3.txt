@@ -1,0 +1,15 @@
+ch05_tasks: on the esp32s3, the clock reads 6 ms
+button: press 1 at 300 ms
+heartbeat: 506 ms, 1 presses
+button: press 2 at 800 ms
+heartbeat: 1006 ms, 2 presses
+button: press 3 at 1200 ms
+heartbeat: 1506 ms, 3 presses
+button: bounce at 1700 ms, ignored
+button: bounce at 1702 ms, ignored
+button: press 4 at 1704 ms
+heartbeat: 2006 ms, 4 presses
+button: press 5 at 2300 ms
+heartbeat: 2506 ms, 5 presses
+heartbeat: 3006 ms, 5 presses
+ch05_tasks: done at 3256 ms, 5 presses

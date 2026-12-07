@@ -1,0 +1,38 @@
+ch06_backpressure on the esp32s31
+queued: sent 1 at 0 ms
+queued: sent 2 at 0 ms
+queued: sent 3 at 0 ms
+queued: received 1 at 0 ms
+queued: sent 4 at 0 ms
+queued: received 2 at 100 ms
+queued: sent 5 at 100 ms
+queued: received 3 at 200 ms
+queued: sent 6 at 200 ms
+queued: received 4 at 300 ms
+queued: received 5 at 400 ms
+queued: received 6 at 500 ms
+dropped: received 1 at 0 ms
+dropped: received 2 at 100 ms
+dropped: 6 refused at 150 ms, the queue is full
+dropped: 7 refused at 180 ms, the queue is full
+dropped: received 3 at 200 ms
+dropped: 2 of 8 refused
+dropped: received 4 at 300 ms
+dropped: received 5 at 400 ms
+dropped: received 8 at 500 ms
+latest: saw 1 at 0 ms
+latest: saw 4 at 100 ms
+latest: saw 6 at 200 ms
+fan-out: fast got 1 at 0 ms
+fan-out: slow got 1 at 0 ms
+fan-out: fast got 2 at 30 ms
+fan-out: fast got 3 at 60 ms
+fan-out: fast got 4 at 90 ms
+fan-out: slow missed 1 at 100 ms
+fan-out: slow got 3 at 100 ms
+fan-out: fast got 5 at 120 ms
+fan-out: fast got 6 at 150 ms
+fan-out: slow missed 1 at 200 ms
+fan-out: slow got 5 at 200 ms
+fan-out: slow got 6 at 300 ms
+ch06_backpressure: done

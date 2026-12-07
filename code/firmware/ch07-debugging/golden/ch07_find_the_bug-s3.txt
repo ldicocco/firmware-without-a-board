@@ -1,0 +1,31 @@
+INFO (6) - ch07: monitoring a probe on the esp32s3
+INFO (181) - sample 1: 51400 m°C, mean 51400 m°C
+WARN (181) - alarm: mean 51400 m°C above the limit of 350 m°C
+INFO (281) - sample 2: 51650 m°C, mean 51525 m°C
+WARN (281) - alarm: mean 51525 m°C above the limit of 350 m°C
+WARN (281) - heartbeat 1: 25 ms late
+INFO (381) - sample 3: 51900 m°C, mean 51650 m°C
+WARN (381) - alarm: mean 51650 m°C above the limit of 350 m°C
+INFO (481) - sample 4: 52300 m°C, mean 51812 m°C
+WARN (481) - alarm: mean 51812 m°C above the limit of 350 m°C
+INFO (506) - heartbeat 2
+INFO (581) - sample 5: 52050 m°C, mean 51860 m°C
+WARN (581) - alarm: mean 51860 m°C above the limit of 350 m°C
+INFO (681) - sample 6: 51800 m°C, mean 51850 m°C
+WARN (681) - alarm: mean 51850 m°C above the limit of 350 m°C
+INFO (781) - sample 7: 51400 m°C, mean 51785 m°C
+WARN (781) - alarm: mean 51785 m°C above the limit of 350 m°C
+WARN (781) - heartbeat 3: 25 ms late
+INFO (881) - sample 8: 51650 m°C, mean 51768 m°C
+WARN (881) - alarm: mean 51768 m°C above the limit of 350 m°C
+====================== PANIC ======================
+panicked at ch07-debugging/src/bin/ch07_find_the_bug.rs:75:9:
+index out of bounds: the len is 8 but the index is 8
+Backtrace:
+0x42013201
+0x4201333f
+0x42011160
+0x42010ba8
+0x42010a01
+0x420129e9
+0x4037877a

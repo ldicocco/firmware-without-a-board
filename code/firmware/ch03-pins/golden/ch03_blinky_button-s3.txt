@@ -1,0 +1,18 @@
+ch03_blinky_button on the esp32s3 (atech14)
+indicator, GPIO 21, a free pin: reads back
+    0 ms  indicator High
+  250 ms  indicator Low
+  500 ms  indicator High
+  750 ms  indicator Low
+ 1000 ms  indicator High
+ 1250 ms  indicator Low
+blinky: saw the button pressed 0 times
+ 1998 ms  press 1
+ 2148 ms  release 1, held 150 ms
+ 2606 ms  press 2
+ 2802 ms  release 2, held 196 ms
+ 3298 ms  press 3
+ 3698 ms  release 3, held 400 ms
+polling: 6819308 passes of the loop in 2198 ms
+polling: 6 presses seen raw, 3 debounced
+ch03_blinky_button: done

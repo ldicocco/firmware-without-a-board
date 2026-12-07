@@ -19,9 +19,10 @@ pub const BLESS_VAR: &str = "SIM_BLESS";
 
 /// Prefixes of the lines that are not the program's: the mask ROM's and the
 /// bootloader's (ESP-IDF's `I (…)` log lines among them), and esp32sim's own.
-const NOT_PROGRAM: [&str; 15] = [
+const NOT_PROGRAM: [&str; 16] = [
     "[emu]",
     "[irq]",
+    "[script]",
     "ESP-ROM",
     "Build:",
     "rst:",
