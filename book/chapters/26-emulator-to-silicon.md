@@ -92,7 +92,7 @@ Plan: a table built from every chapter's "On a board" note.
 | 18, 19 | joins, reconnects, handshake time | RF, real latency |
 | 22 | late frames under real contention | parallel execution |
 | 23 | current, brown-outs, watchdog resets | power, timer-group watchdogs |
-| 25 | the stack guard firing on an overflow; WPA2's join time; the ES8311's sound; the ring on GPIO 15 through a level shifter; the MPU-6500's address (AD0 high); the BLE build's heap with both radios | data watchpoints, the codec's registers, the BLE controller |
+| 25 | the stack guard firing on an overflow; WPA2's join time; the ES8311's sound; the ring on GPIO 15 through a level shifter; the MPU-6500's address (AD0 high); the BLE build's heap with both radios; the configuration page from a real browser (its request head within picoserve's 1 KiB) and the S3's main stack with the page open, against the emulated 5.1 KiB of margin | data watchpoints, the codec's registers, the BLE controller, a real browser |
 
 The full table covers every chapter; this is its shape.
 
@@ -101,10 +101,12 @@ The full table covers every chapter; this is its shape.
 Plan:
 - Binary size from T1: `ch01_hello` is 87 KiB on the S3 and 45 KiB on the S31,
   `t1_embassy` 96 KiB and 63 KiB (plan Appendix B). The capstone's application image
-  is 1,370,480 bytes on the S3 and 1,450,672 on the S31 (version 1.1.0) (Chapter 25's update logs), in 3 MiB slots.
-- RAM as well as flash: Chapter 25's S3 build had 34.5 KiB of main stack left beside
-  LVGL's pool and buffers and esp-radio's statics, and its BLE build had to halve the
-  draw buffers to link. Measure the stack's high-water mark on the board (Chapter 25's
+  is 1,453,456 bytes on the S3 and 1,526,128 on the S31 (version 1.1.0, with the
+  configuration page) (Chapter 25's update logs), in 3 MiB slots.
+- RAM as well as flash: Chapter 25's S3 build has 24.6 KiB of main stack left beside
+  LVGL's pool and buffers, esp-radio's statics and the configuration page's two server
+  tasks (34.5 KiB before the page), of which the emulated runs left 5.1 KiB untouched,
+  and its BLE build had to halve the draw buffers to link. Measure the stack's high-water mark on the board (Chapter 25's
   Exercise 4), where esp-hal's stack guard also works.
 - `opt-level = "s"`, fat LTO and one codegen unit (the workspace's profiles), what each
   saves, and `cargo bloat` to find what is large (check with `build-std` on the S3).

@@ -3108,6 +3108,7 @@ dependencies = [
  "lab-core",
  "lab-ui",
  "oxivgl",
+ "picoserve",
  "reqwless",
  "rust-mqtt",
  "sequential-storage",

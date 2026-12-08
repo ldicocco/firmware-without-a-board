@@ -7,6 +7,7 @@
 //! - `app`: the start-up, and which task runs where.
 //! - `lab`: the lab task: samples, alarms, commands, the status.
 //! - `net`: Wi-Fi, the clock, and MQTT.
+//! - `page`: the configuration page and its live view (Chapter 19).
 //! - `update`: updates over the air, with the marker.
 //! - `flash`: the flash's one owner, and the task that writes the log.
 //! - `links`: the channels and signals between the tasks.
@@ -38,6 +39,7 @@ pub mod flash;
 pub mod lab;
 pub mod links;
 pub mod net;
+pub mod page;
 pub mod status;
 pub mod update;
 

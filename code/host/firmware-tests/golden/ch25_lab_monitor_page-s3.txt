@@ -1,0 +1,24 @@
+lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 12 status LEDs on GPIO 15, tilt (mpu6500 at 0x69), Bluetooth LE
+start: 1 after a PowerOn reset: the power came on
+ota: lab-monitor 1.0.0 in Ota0: a confirmed image
+settings: alarm 10.00 to 30.00 C, report every 10 s, brightness 80 %
+memory: 73728 bytes of internal heap free before the tasks
+board: touch GT911, firmware 4192
+aht20 at 0x38: ready
+bmp280 at 0x76: ready
+ina226 at 0x41: ready
+tcs34725 at 0x29: ready
+amg8833 at 0x68: ready
+speaker: es8311 ready, 16 kHz
+status: blue: offline
+link: online at 10.0.2.15 after 1203 ms
+supervisor: watching 2 tasks
+bench: level (0.0°)
+time: set at 2204 ms
+ota: no update: the server answered 404
+mqtt: connected to localhost at 2208 ms
+mqtt: subscribed to lab/bench-3/set/+
+page: new settings from the form
+lab: limit 26.50 °C, saved
+lab: disarmed
+page: a viewer connected

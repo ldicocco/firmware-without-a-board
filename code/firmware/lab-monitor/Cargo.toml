@@ -67,6 +67,7 @@ heapless = { workspace = true }
 serde-json-core = { workspace = true }
 reqwless = { workspace = true }
 rust-mqtt = { workspace = true }
+picoserve = { workspace = true }
 sequential-storage = { workspace = true }
 oxivgl = { workspace = true, features = ["esp-hal", "rtos-sem"] }
 ch17-lab-model = { path = "../ch17-lab-model" }

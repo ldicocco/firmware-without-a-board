@@ -11,11 +11,11 @@ tcs34725 at 0x29: ready
 amg8833 at 0x68: ready
 speaker: es8311 ready, 16 kHz
 status: blue: offline
-link: online at 10.0.2.15 after 1200 ms
+link: online at 10.0.2.15 after 1203 ms
 supervisor: watching 2 tasks
 bench: tilted 90.0°
-time: set at 2201 ms
+time: set at 2204 ms
 ota: no update: the server answered 404
-mqtt: connected to localhost at 2205 ms
+mqtt: connected to localhost at 2208 ms
 mqtt: subscribed to lab/bench-3/set/+
 lab: 08:09 21.5 °C 45 % 1013 hPa 120 mA, light 4000, surface 21.50 °C

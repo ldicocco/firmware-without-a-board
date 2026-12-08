@@ -32,6 +32,8 @@ firmware.
 - how the Lab Monitor's tasks are mapped onto executors and priorities, and why it
   uses one core
 - how to lay out flash and memory for a product with a UI, a network and updates
+- how to add Chapter 19's configuration page as a second way to the same settings,
+  and how to measure what it costs the S3's main stack
 - how to close the power-cut window of an OTA activation with a marker of your own,
   and how to test it at every moment that matters
 - how to test the whole firmware on the host and in the emulator, on both chips
@@ -52,8 +54,8 @@ ESP32-S31, each with the sensor board on its I²C bus.
 | `lab_monitor_ble` | built | no | the product with Chapter 20's Bluetooth LE service |
 
 The code is in six crates in `code/firmware/`, and the tests in three files of
-`code/host/firmware-tests/tests/`: `ch25_lab_monitor.rs` (the product starting, and a
-day in the lab), `ch25_updates.rs` (updates, rollback and the power cut) and
+`code/host/firmware-tests/tests/`: `ch25_lab_monitor.rs` (the product starting, a day
+in the lab, and the configuration page), `ch25_updates.rs` (updates, rollback and the power cut) and
 `ch25_recovery.rs` (the watchdog, on the S3). `lab-board` gained the parts the S3
 product adds to its carrier; the harness gained nothing, and `tools/fw.py` and
 `tools/run_examples.py` gained two small things, which come up where they matter.
@@ -67,7 +69,7 @@ product adds to its carrier; the harness gained nothing, and `tools/fw.py` and
 | `lab-ui` | both (oxivgl) | the view: Chapter 17's dashboard or a round face, the status ring around it, the tilt line |
 | `bsp-lcd4b` | ESP32-S3 | the Waveshare board: RGB panel, GT911 touch, I²C bus, speaker, LED ring, tilt sensor |
 | `bsp-mosaico` | ESP32-S31 | the Mosaico: CO5300 panel, CST9220 touch, I²C bus |
-| `lab-monitor` | both | the tasks, the flash, the network, the updater, and the five programs |
+| `lab-monitor` | both | the tasks, the flash, the network and the configuration page, the updater, and the five programs |
 
 `lab-core` is the crate the rest stand on. It holds nothing new that an earlier
 chapter could have tested better, so it reuses their logic crates and adds what only
@@ -347,7 +349,7 @@ capstone runs everything on core 0:
 | Executor | Priority | Tasks |
 | --- | --- | --- |
 | interrupt executor (`FROM_CPU_INTR1`) | 2 | the board: LVGL's flushes, touch, sensors, speaker, LED ring |
-| thread mode | 1 | LVGL and the view; the lab task, the keeper, Wi-Fi, MQTT, the updater, the supervisor |
+| thread mode | 1 | LVGL and the view; the lab task, the keeper, Wi-Fi, MQTT, the configuration page's two servers, the updater, the supervisor |
 | esp-radio's own threads | | Wi-Fi's driver and supplicant |
 
 ```rust
@@ -480,11 +482,11 @@ synchronous loop that held the core for 598 ms. Now it yields after each sector.
 | --- | --- | --- |
 | Heap in RAM the bootloader used | 72 KiB | 64 KiB |
 | Heap in main RAM | none | 16 KiB |
-| Main stack (what main RAM leaves) | 34.5 KiB | 157.5 KiB |
+| Main stack (what main RAM leaves) | 24.6 KiB (34.5 without the configuration page) | 148 KiB (157.5 without it) |
 | LVGL's pool (static) | 64 KiB | 64 KiB |
 | Framebuffer | 450 KiB in PSRAM | none (the CO5300 keeps the picture) |
 | LVGL's draw buffers (static) | 2 × 37.5 KiB (2 × 18.75 KiB with BLE) | 2 × 37.5 KiB |
-| Application image | 1.31 MiB | 1.38 MiB |
+| Application image | 1.39 MiB | 1.46 MiB |
 
 The heap is set by the board, because the two chips need it in different places:
 
@@ -529,9 +531,10 @@ The Bluetooth LE build needs about 33 KiB more of the same RAM, for esp-radio's
 controller, its coexistence with Wi-Fi and Chapter 20's host, and at first it did not
 link ("cannot move location counter backwards"). Its `ble` feature turns on
 `bsp-lcd4b`'s, which halves LVGL's two draw buffers to 20 rows each, 38 KiB in all, and
-leaves that build 39.4 KiB of stack, more than the product's 34.5 KiB. Whether its heap
-is enough with both radios running is for a board to show, since the emulator cannot
-start the controller.
+left that build 39.4 KiB of stack, more than the product's 34.5 KiB. The configuration
+page, later in the chapter, takes about 10 KiB from each, which leaves 29.5 KiB and
+24.6 KiB. Whether the Bluetooth LE build's heap is enough with both radios running is
+for a board to show, since the emulator cannot start the controller.
 
 > [!NOTE]
 > **Emulator:** esp-hal guards the main stack by default: it writes a guard word 60
@@ -546,7 +549,7 @@ start the controller.
 ## The flash
 
 Both boards have 16 MiB of flash. The partition table gives each application slot
-3 MiB, room for the 1.4 MiB the product takes and for it to grow, and adds one sector
+3 MiB, room for the 1.5 MiB the product takes and for it to grow, and adds one sector
 for the update marker:
 
 ```text
@@ -585,6 +588,7 @@ fn observe(&mut self, sample: &lab_core::Sample) {
     let (readings, events) = self.monitor.observe(sample);
     // A full channel drops the reading: the panel is behind.
     let _ = READINGS.try_send(readings);
+    LIVE.immediate_publisher().publish_immediate(readings);
     #[cfg(feature = "ble")]
     crate::ble::feed(&readings);
     for event in &events {
@@ -1174,10 +1178,277 @@ async fn session(
 }
 ```
 
-The sketch of this chapter planned Chapter 19's configuration page as well. The
-product leaves it out: MQTT carries the same settings both ways, the broker keeps the
-last ones for any dashboard that connects, and a web server would be a second way in
-to secure. Chapter 19's page remains an example of what an S3 can serve.
+### The configuration page
+
+The product also serves Chapter 19's configuration page, as a second way to see and
+change the same settings. MQTT stays as it is. The page is Chapter 19's file,
+compiled into the firmware from that chapter's crate, and the router is Chapter 19's:
+the page, the settings as JSON, the form's target, and the live view over a
+WebSocket. What is new is how the page joins the product, and what it costs.
+
+The form's commands go where the panel's and MQTT's go:
+
+```rust
+/// `GET /api/settings`: what the lab task last announced,
+/// `{"limit":30.0,"armed":true}`; 503 before the lab task has started.
+async fn settings() -> Result<impl IntoResponse, (StatusCode, &'static str)> {
+    let shown: Settings = SHOWN
+        .try_get()
+        .ok_or((StatusCode::SERVICE_UNAVAILABLE, "starting\n"))?;
+    let json: heapless::String<64> =
+        serde_json_core::to_string(&shown).expect("settings fit 64 bytes");
+    Ok(Response::ok(json).with_content_type("application/json"))
+}
+
+/// `POST /settings` from the page's form: the commands go to the lab task,
+/// like the panel's and MQTT's, and the browser back to the page. A limit
+/// out of range is refused with 400.
+async fn save(
+    picoserve::extract::Form(form): picoserve::extract::Form<SettingsForm>,
+) -> Result<Redirect, (StatusCode, heapless::String<64>)> {
+    let commands = form.commands().map_err(|error| {
+        let mut text = heapless::String::new();
+        let _ = writeln!(text, "limit: {error}");
+        (StatusCode::BAD_REQUEST, text)
+    })?;
+    println!("page: new settings from the form");
+    for command in commands {
+        COMMANDS.send(command).await;
+    }
+    Ok(Redirect::to("/"))
+}
+```
+
+`save` refuses a limit the form cannot parse or that is out of range, with 400, as in
+Chapter 19, and sends the rest through `COMMANDS`. From there a command from the page
+is the same as one from MQTT: the lab task checks it with `Monitor::apply`, hands a new
+limit to the keeper, which saves it, and announces the change, so the broker gets the
+new retained settings and the panel shows them. The page has no way to the flash or to
+the broker of its own.
+
+The lab task feeds the page through two more links:
+
+```rust
+/// The lab task to the configuration page: every reading, to each viewer of
+/// the live view (one at a time, since the page serves two connections), and
+/// the settings as last announced, for any request to read.
+pub static LIVE: PubSubChannel<Cs, Readings, 2, 1, 0> = PubSubChannel::new();
+pub static SHOWN: Watch<Cs, Announced, 1> = Watch::new();
+```
+
+`SHOWN` holds the settings as last announced. The lab task sends them at start and
+whenever MQTT gets them, and `settings` reads them with `try_get`, which does not
+wait; until the lab task has started, it answers 503 rather than a default the device
+does not hold. `LIVE` carries each reading to the live view. The lab task publishes
+with `publish_immediate`, which never waits: with no viewer a reading goes nowhere,
+and a viewer that falls behind loses the older of the two readings the channel keeps,
+rather than holding up the alarms. The live view stamps its reports with the wall
+clock, which the MQTT task puts in a `OnceLock`, `net::CLOCK`, once SNTP has answered;
+a viewer that connects before that waits for it.
+
+The servers are Chapter 19's, with fewer tasks and smaller buffers:
+
+```rust
+/// How many connections the page serves at once. Chapter 19 had three; the
+/// product has two, to keep internal RAM for the main stack: the live view
+/// keeps one for as long as the page is open, and the page and its settings
+/// take turns on the other.
+pub const WEB_TASKS: usize = 2;
+
+/// Each connection's buffers, in bytes: what TCP has received and not read,
+/// what it has to send, and picoserve's for a request's head. A browser's
+/// request fits in 1 KiB, and the page goes out in pieces.
+const RX: usize = 512;
+const TX: usize = 512;
+const HTTP: usize = 1024;
+
+/// picoserve's defaults: 5 s for a request to start, one request a
+/// connection.
+static CONFIG: Config = Config::const_default();
+
+/// Starts the page's servers on `stack`.
+pub fn start(spawner: Spawner, stack: Stack<'static>) {
+    for id in 0..WEB_TASKS {
+        spawner.spawn(web(id, stack).expect("a free server task"));
+    }
+}
+
+/// One server: a connection at a time on `PORT`.
+#[embassy_executor::task(pool_size = WEB_TASKS)]
+async fn web(id: usize, stack: Stack<'static>) -> ! {
+    let app = router();
+    let (mut rx, mut tx, mut http) = ([0; RX], [0; TX], [0; HTTP]);
+    picoserve::Server::new(&app, &CONFIG, &mut http)
+        .listen_and_serve(id, stack, PORT, &mut rx, &mut tx)
+        .await
+        .into_never()
+}
+```
+
+The page needs three requests: the page itself, then, from its script, the settings
+and the live view. With two tasks, the live view keeps one for as long as the page is
+open, and the page and its settings take turns on the other, since each connection
+ends after one response. A second browser's page and settings load on the free task;
+its live view is closed at once with code 1013, "try again later", because `LIVE`
+has one subscriber. A request that arrives while both tasks are busy finds no socket
+listening, and the browser tries again. The buffers are a quarter of Chapter 19's.
+The page is 1,902 bytes and goes out in pieces through 512; a form's body is a few
+dozen bytes; and a browser's request head, which picoserve reads into its 1 KiB, is
+usually a few hundred bytes when it carries no cookies, and nothing on the device sets
+any. A real browser's head is one of Chapter 26's checks.
+
+The reason for the cuts is the S3's main stack. A server task is a static future: its
+buffers and picoserve's state live in the task's pool, in main RAM, and on the S3 the
+main stack is what main RAM leaves over (the section on memory). `nm` on the two
+builds shows what the page takes:
+
+| | Before the page | With the page |
+| --- | --- | --- |
+| S3 main stack | 34.5 KiB (35,360 bytes) | 24.6 KiB (25,176 bytes) |
+| S3 main stack, Bluetooth LE build | 39.4 KiB | 29.5 KiB (30,176 bytes) |
+| S31 main stack | 157.5 KiB | 148 KiB (151,576 bytes) |
+| Heap free before the tasks (S3, S31) | 73,728, 81,920 bytes | unchanged |
+
+Of the 10,184 bytes on the S3, the two server tasks take 9,136 (`page::web::POOL`,
+2 KiB of buffers and about 2.5 KiB of picoserve's state each), two more sockets in
+`StackResources` 704, and the links and the clock the rest. By the same arithmetic,
+Chapter 19's three tasks with 4 KiB of buffers each would have taken about 20 KiB, and
+left a stack of about 14 KiB.
+
+How much stack is enough, the build cannot say: only a run can. Painting the main
+stack with a pattern at start-up and finding the deepest word that changed, which is
+Exercise 4, gave the answer on the lab board. Through the start-up, this section's
+test and the day in the lab, alarms included, the S3's main stack reached 19,880 bytes
+below its top, of 25,176, so 5,232 bytes (5.1 KiB) were never touched. That fits with
+the overflow earlier in the chapter, where 19 KiB was not enough on the lab board. It
+is room enough in the emulator. On a board, where esp-hal's stack guard works and
+LVGL's draws may go deeper with other data, Chapter 26 measures it again. If the stack
+ever needs more, the next step is the buffers in the S3's 8 MiB of PSRAM; it is not
+free, because the board's task adds PSRAM to the heap only once it starts, after the
+page's tasks, and TCP's buffers in PSRAM go through the cache.
+
+The S31 has six times the S3's stack, and runs the same page with the same numbers.
+
+The test plays a browser's visit to the page, on both chips:
+
+```rust
+#[test]
+fn the_page_changes_the_settings_on_both_chips() -> Result<(), Box<dyn Error>> {
+    for chip in Chip::ALL {
+        let firmware = Firmware::build(chip, "lab-monitor", "lab_monitor")?;
+        let broker = Broker::new();
+        let lan = lab_lan(&broker);
+        let board = lab_board(chip, Environment::steady(Conditions::default()))?;
+        let mut sim = Sim::builder(&firmware)
+            .board(board.base())
+            .board_model(board)
+            .air(lab_air(&lan))
+            .boot()?;
+        sim.run_until_console("mqtt: subscribed", seconds(10))?;
+
+        // The page, then its form as a browser posts it: a new limit, and
+        // the alarms' box unticked.
+        let (page, form) = (
+            HttpRequest::get("/"),
+            HttpRequest::post_form("/settings", "limit=26.5"),
+        );
+        lan.dial(80, page.clone());
+        lan.dial(80, form.clone());
+        sim.run_for(seconds(1))?;
+        // The settings as the page reads them back, and the live view.
+        let (settings, viewer) = (HttpRequest::get("/api/settings"), Viewer::default());
+        lan.dial(80, settings.clone());
+        lan.dial(80, viewer.clone());
+        sim.run_for(seconds(3))?;
+        golden::check(
+            &golden_file("ch25_lab_monitor_page", chip),
+            &sim.program_lines(),
+        )?;
+
+        let page = page.response().expect("the page");
+        assert_eq!(page.status, 200, "{chip}");
+        assert!(
+            page.text()
+                .contains(r#"<form method="post" action="/settings">"#)
+        );
+        let form = form.response().expect("the form's answer");
+        assert_eq!((form.status, form.header("location")), (303, Some("/")));
+        let settings = settings.response().expect("the settings");
+        assert_eq!(settings.text(), r#"{"limit":26.5,"armed":false}"#, "{chip}");
+        // MQTT announces what the page changed.
+        assert_eq!(
+            broker.retained("lab/bench-3/settings"),
+            Some(br#"{"limit":26.5,"armed":false}"#.to_vec()),
+            "{chip}"
+        );
+        let watched = viewer.state.borrow();
+        let (status, accept) = watched.upgraded.clone().expect("an upgrade");
+        assert_eq!((status, accept.as_bytes()), (101, &accept_key(KEY)[..]));
+        assert!(
+            watched.messages.len() >= 2,
+            "{chip}: {:?}",
+            watched.messages
+        );
+        assert!(watched.messages[0].contains(r#""temperature":21.5"#));
+
+        // The new limit is in the flash: the next power-on starts with it.
+        let flash = sim.power_off();
+        let board = lab_board(chip, Environment::steady(Conditions::default()))?;
+        let mut sim = Sim::builder(&firmware)
+            .board(board.base())
+            .board_model(board)
+            .air(lab_network(&Broker::new()))
+            .flash(flash)
+            .boot()?;
+        sim.run_until_console("settings: ", seconds(5))?;
+        let lines = sim.program_lines();
+        assert!(
+            lines
+                .iter()
+                .any(|line| line.starts_with("settings: alarm 10.00 to 26.50 C")),
+            "{chip}: {lines:#?}"
+        );
+    }
+    Ok(())
+}
+```
+
+It needs the lab's network as well as its air, to dial the device with `Lan::dial`,
+so the lab board's helpers now build the two apart. The page and the form go first,
+together, on the two tasks; then the settings and a viewer, together again. The
+viewer is Chapter 19's, cut down: it asks for the upgrade, reads the response's head,
+and keeps the text of every frame. The S3's run ends, in its golden file
+(`ch25_lab_monitor_page-s3.txt`):
+
+```text
+mqtt: subscribed to lab/bench-3/set/+
+page: new settings from the form
+lab: limit 26.50 °C, saved
+lab: disarmed
+page: a viewer connected
+```
+
+The form's new limit and its unticked box reach the lab task as two commands, as they
+would over MQTT. The assertions check what a browser and a
+dashboard would see: the page, the form's 303 back to it, the settings read back as
+`{"limit":26.5,"armed":false}`, the same settings retained on the broker, the
+upgrade's accept key, and the live view's reports. Then the test cuts the power, boots
+from the flash the run left, and finds "settings: alarm 10.00 to 26.50 C" in the
+start-up: the page's limit was saved, not only shown.
+
+> [!NOTE]
+> **Emulator:** Chapter 19 gave the emulated S31 a MAC address of its own, because its
+> eFuse held none and esp32sim's NAT then starts no connection to the device. That was
+> the S31 without a board, which is how Chapter 19 ran. On `--board mosaico` the eFuse
+> has an address: a first build of the product kept Chapter 19's `ensure_mac`, and it
+> never printed its line. The page's connections arrive without it, so the product
+> leaves it out, and Section 14 of the book's plan narrows the gap to the S31 without a
+> board.
+
+The page answers anyone on the lab's network, as the broker does, with no password and
+no TLS. The sketch of this chapter weighed that against leaving the page out, since a
+web server is a second way in to secure. The product takes Chapter 19's trade for a
+lab's own network, and Exercise 7 adds a password to the form.
 
 ## A day in the lab
 
@@ -1320,12 +1591,12 @@ tcs34725 at 0x29: ready
 amg8833 at 0x68: ready
 speaker: es8311 ready, 16 kHz
 status: blue: offline
-link: online at 10.0.2.15 after 1200 ms
+link: online at 10.0.2.15 after 1203 ms
 supervisor: watching 2 tasks
 bench: level (0.0°)
-time: set at 2201 ms
+time: set at 2204 ms
 ota: no update: the server answered 404
-mqtt: connected to localhost at 2205 ms
+mqtt: connected to localhost at 2208 ms
 mqtt: subscribed to lab/bench-3/set/+
 lab: 08:09 21.5 °C 45 % 1013 hPa 120 mA, light 4000, surface 21.50 °C
 lab: 08:19 27.0 °C 45 % 1013 hPa 120 mA, light 4000, surface 21.50 °C
@@ -1345,17 +1616,17 @@ status: green: all is well
 speaker: Cleared
 lab: 08:39 30.8 °C 45 % 1013 hPa 120 mA, light 4000, surface 21.50 °C
 lab: 08:49 24.0 °C 45 % 1013 hPa 120 mA, light 4000, surface 21.50 °C
-mqtt: connection lost at 55588 ms: network: ConnectionReset
-link: lost the network at 56095 ms: Ok(BeaconTimeout)
-link: online at 10.0.2.15 after 57131 ms
-mqtt: connected to localhost at 58133 ms
+mqtt: connection lost at 55590 ms: network: ConnectionReset
+link: lost the network at 56090 ms: Ok(BeaconTimeout)
+link: online at 10.0.2.15 after 57126 ms
+mqtt: connected to localhost at 58129 ms
 mqtt: subscribed to lab/bench-3/set/+
 start: stable for a minute; the crash count starts again
 ```
 
 On the S31 the lines are the same but for the board's own (its first line, the heap,
 the touch controller), the speaker's and the tilt's, which the Mosaico product does not
-have, and the timing: the link is up after 971 ms rather than 1,200, so the S31 samples
+have, and the timing: the link is up after 971 ms rather than 1,203, so the S31 samples
 the warming air a little earlier (30.8 °C at the alarm rather than 31.0), and its run
 ends a few milliseconds before the minute's "stable" line. Three things in the run are
 worth a closer look.
@@ -1588,18 +1859,18 @@ On the S3, the first phase:
 ```text
 ota: lab-monitor 1.0.0 in Ota0: a confirmed image
 ...
-ota: downloading 1370480 bytes into Ota1
-mqtt: connected to localhost at 2205 ms
+ota: downloading 1453456 bytes into Ota1
+mqtt: connected to localhost at 2208 ms
 ota: lab-monitor 1.1.0 is newer: taking it
 mqtt: subscribed to lab/bench-3/set/+
-ota: 1.1.0 written to Ota1, 1370480 bytes in 2708 ms, read back
+ota: 1.1.0 written to Ota1, 1453456 bytes in 2810 ms, read back
 ota: Ota1 selected; restarting
 lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 12 status LEDs on GPIO 15, tilt (mpu6500 at 0x69), Bluetooth LE
 start: 2 after a Software reset: the firmware restarted itself
 ota: lab-monitor 1.1.0 in Ota1: a new image's first boot: on trial
 ...
 status: blue: offline
-link: online at 10.0.2.15 after 1201 ms
+link: online at 10.0.2.15 after 1203 ms
 ota: online, sensors started: 1.1.0 confirmed
 supervisor: watching 2 tasks
 status: green: all is well
@@ -1613,7 +1884,7 @@ again, since a power-on clears the crash record):
 ```text
 ota: lab-monitor 1.1.1 is newer: taking it
 mqtt: subscribed to lab/bench-3/set/+
-ota: 1.1.1 written to Ota0, 1370640 bytes in 2708 ms, read back
+ota: 1.1.1 written to Ota0, 1453616 bytes in 2810 ms, read back
 ota: Ota0 selected; restarting
 lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 12 status LEDs on GPIO 15, tilt (mpu6500 at 0x69), Bluetooth LE
 start: 2 after a Software reset: the firmware restarted itself
@@ -1624,7 +1895,7 @@ index out of bounds: the len is 3 but the index is 3
 ...
 panic: written down; restarting
 lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 12 status LEDs on GPIO 15, tilt (mpu6500 at 0x69), Bluetooth LE
-start: 3 after a Software reset: a panic 37 ms into boot 2
+start: 3 after a Software reset: a panic 39 ms into boot 2
 ota: lab-monitor 1.1.1 in Ota0: an image on trial did not confirm itself: rolling back
 lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 12 status LEDs on GPIO 15, tilt (mpu6500 at 0x69), Bluetooth LE
 start: 4 after a Software reset: the firmware restarted itself
@@ -1634,9 +1905,9 @@ ota: 1.1.1 failed its trial; it will not be taken again
 ota: no update: 1.1.1 was installed before and rolled back
 ```
 
-The 1.1.0 image is 1,370,480 bytes on the S3 and 1,450,672 on the S31, in 3 MiB slots;
-the download and its check take 2.7 s and 2.4 s of emulated time. The broken image
-panics 37 ms into its first boot, before it could claim itself, so the next boot finds
+The 1.1.0 image is 1,453,456 bytes on the S3 and 1,526,128 on the S31, in 3 MiB slots;
+the download and its check take 2.8 s and 2.5 s of emulated time. The broken image
+panics 39 ms into its first boot, before it could claim itself, so the next boot finds
 a trial that did not end, rolls back, and remembers the version it refused.
 
 The status ring would show cyan while an update is on trial, but only between the
@@ -1710,7 +1981,7 @@ impl Moment {
 ```
 
 One run finds when the line about the read-back reaches the console and when the device
-restarts. The line is printed before the marker is written, yet the harness saw it 24 µs
+restarts. The line is printed before the marker is written, yet the harness saw it 38 µs
 after the marker had landed on the S3: the program goes on while the console's bytes
 make their way out. The first version of the test started its search at the line and
 found the marker already there, so the search now starts 10 ms earlier, and the test
@@ -1801,25 +2072,25 @@ fn a_power_cut_around_the_activation_starts_the_old_version_or_the_new_on_trial(
 On the S3 it prints what it found and where it cut:
 
 ```text
-s3: read back 3.908949412s, writes land at [3.908925513s, 3.909387239s, 3.909726738s], restart 3.910041945s
-s3: cut at 3.898949412s: Before
-s3: cut at 3.908924513s: Before
-s3: cut at 3.908925513s: Marked
-s3: cut at 3.908949412s: Marked
-s3: cut at 3.909386239s: Marked
-s3: cut at 3.909387239s: Window
-s3: cut at 3.909472113s: Window
-s3: cut at 3.909556987s: Window
-s3: cut at 3.909641861s: Window
-s3: cut at 3.909725738s: Marked
-s3: cut at 3.909726738s: Activated
-s3: cut at 3.910041945s: Activated
+s3: read back 4.014080112s, writes land at [4.014042444s, 4.014507862s, 4.014826208s], restart 4.015173145s
+s3: cut at 4.004080112s: Before
+s3: cut at 4.014041444s: Before
+s3: cut at 4.014042444s: Marked
+s3: cut at 4.014080112s: Marked
+s3: cut at 4.014506862s: Marked
+s3: cut at 4.014507862s: Window
+s3: cut at 4.014587448s: Window
+s3: cut at 4.014667034s: Window
+s3: cut at 4.01474662s: Window
+s3: cut at 4.014825208s: Marked
+s3: cut at 4.014826208s: Activated
+s3: cut at 4.015173145s: Activated
 ```
 
-The marker lands 24 µs before the read-back line reaches the console, the new
-sequence number 462 µs after the marker, and the state `New` 339 µs after that; the
-restart follows 315 µs later. On the S31 the same three writes land at 3.383551 s,
-3.383891 s and 3.384136 s, a window of 245 µs. Every one of the twelve cuts on each
+The marker lands 38 µs before the read-back line reaches the console, the new
+sequence number 465 µs after the marker, and the state `New` 318 µs after that; the
+restart follows 347 µs later. On the S31 the same three writes land at 3.458552 s,
+3.458891 s and 3.459136 s, a window of 245 µs. Every one of the twelve cuts on each
 chip booted as `next_boot` says: the old version, confirmed, after a cut before the
 selection, and 1.1.0 on trial, then confirmed, after a cut inside the window or after
 it. Without the marker, the cuts inside the window would have started 1.1.0 as a
@@ -1883,9 +2154,9 @@ pub fn fault_point(task: Task) -> Option<Fault> {
 
 ```text
 faults: the sensors task goes wrong: Hang
-supervisor: the sensors task has been silent for 1140 ms (its limit is 1000 ms); the watchdog is no longer fed
+supervisor: the sensors task has been silent for 1141 ms (its limit is 1000 ms); the watchdog is no longer fed
 lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 12 status LEDs on GPIO 15, tilt (mpu6500 at 0x69), Bluetooth LE
-start: 2 after a Watchdog reset: the sensors task stopped reporting 8950 ms into boot 1
+start: 2 after a Watchdog reset: the sensors task stopped reporting 8953 ms into boot 1
 ...
 faults: the display task goes wrong: Spin
 lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 12 status LEDs on GPIO 15, tilt (mpu6500 at 0x69), Bluetooth LE
@@ -1898,7 +2169,7 @@ the lab task found no reading
 ...
 panic: written down; restarting
 lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 12 status LEDs on GPIO 15, tilt (mpu6500 at 0x69), Bluetooth LE
-start: 4 after a Software reset: the sensors task panicked 8060 ms into boot 3
+start: 4 after a Software reset: the sensors task panicked 8062 ms into boot 3
 start: 3 crashes in a row: safe mode, sensors off, waiting for an update
 ota: lab-monitor 1.0.0 in Ota0: a confirmed image
 settings: alarm 10.00 to 30.00 C, report every 10 s, brightness 80 %
@@ -1907,24 +2178,24 @@ status: magenta: safe mode
 board: touch GT911, firmware 4192
 sensors: off in safe mode
 speaker: es8311 ready, 16 kHz
-link: online at 10.0.2.15 after 1200 ms
+link: online at 10.0.2.15 after 1203 ms
 supervisor: watching 1 task
 ```
 
 Chapter 23's `Task` calls the lab task `Sensors`, so the lines name it the sensors
 task. The hang is the supervisor's case: the lab task falls silent, the supervisor
-notices after 1,140 ms against a limit of 1 s and stops feeding the watchdog. The spin
+notices after 1,141 ms against a limit of 1 s and stops feeding the watchdog. The spin
 leaves no supervisor line, because the display spins on the thread-mode executor,
 where the supervisor runs too; nothing feeds the watchdog, it resets the chip, and the
 breadcrumb names the last task to start a step. The panic is written down by the panic
 handler itself.
 
 The breadcrumb needed one change to Chapter 23's `kept` module. It survives a reset,
-and in the update test the broken 1.1.1, which panics 37 ms into its first boot before
+and in the update test the broken 1.1.1, which panics 39 ms into its first boot before
 any task has started a step, was first reported as "the display task panicked": the
 breadcrumb was the previous boot's. `kept::clear_step` now forgets it once the boot
 has read the record, so a crash before the tasks start blames none, as the update's
-run shows ("a panic 37 ms into boot 2").
+run shows ("a panic 39 ms into boot 2").
 
 Each restart writes down why, the next boot prints it, and the third crash in a row
 starts safe mode: the sensors off, the ring magenta, the network and the updater on,
@@ -1962,6 +2233,7 @@ otherwise, through `Firmware::build` and the lab board:
 | --- | --- | --- |
 | `the_lab_monitor_starts_and_reports_on_both_chips` | `ch25_lab_monitor.rs` | the start-up against a golden file per chip; the first report on the broker; the tilt on the S3 |
 | `a_day_in_the_lab_raises_and_clears_the_alarms` | `ch25_lab_monitor.rs` | the day above, its golden file, the chime, the LEDs, the broker's retained messages, the panels |
+| `the_page_changes_the_settings_on_both_chips` | `ch25_lab_monitor.rs` | the configuration page, the form, the settings read back, the live view, the broker's retained settings, and the new limit in the flash after a power cut |
 | `an_update_is_confirmed_and_a_broken_one_rolled_back` | `ch25_updates.rs` | an update and a rollback |
 | `a_power_cut_around_the_activation_starts_the_old_version_or_the_new_on_trial` | `ch25_updates.rs` | the marker: cuts at each write of the activation, on each side, and through the window |
 | `three_faults_in_a_row_end_in_safe_mode_on_the_s3` | `ch25_recovery.rs` | the supervisor, the crash record, safe mode |
@@ -1986,7 +2258,7 @@ tilt: mpu6500 at 0x69: I²C bus: The device did not acknowledge its address
 no sensors: is the sensor board plugged in?
 speaker: es8311 ready, 16 kHz
 status: blue: offline
-link: online at 10.0.2.15 after 1200 ms
+link: online at 10.0.2.15 after 1202 ms
 supervisor: watching 2 tasks
 ```
 
@@ -2001,8 +2273,8 @@ adds to the chip's.
 > emulator's main loop is compiled, since it is generic over the chip) were built
 > without optimization, and the product on the lab board took 8.4 s of wall time per
 > emulated second, thirteen times as long as on the plain board. `code/host/Cargo.toml`
-> now builds both with `opt-level = 3`, and `ch25_lab_monitor`, both tests on both
-> chips, takes about 30 s.
+> now builds both with `opt-level = 3`, and `ch25_lab_monitor`, all three tests on both
+> chips, takes about 32 s.
 
 ## Running it in the browser
 
@@ -2024,17 +2296,21 @@ esp32sim. Open decision 8 of the book's plan, which links to publish, stays open
 | Alarm sound | ES8311 codec on I2S0 | none: no I²S driver in esp-hal 1.2.3 | 13 |
 | Tilt | MPU-6500 at 0x69 | none in the product | this chapter |
 | Bluetooth LE | `lab_monitor_ble`, board only (T6) | no: neither esp-radio nor esp32sim | 20 |
+| Configuration page | picoserve, two connections, emulated | the same, emulated | 19, this chapter |
 | Watchdog, crash record, safe mode | emulated (T8) | same code; not testable in esp32sim (T8) | 23 |
 | Updates with the marker | emulated | emulated | 23, this chapter |
 | Cores | one, for RAM | one, because two hung in esp32sim | 22, this chapter |
 | Heap | 72 KiB in the bootloader's RAM | 64 + 16 KiB | 8, this chapter |
-| Main stack | 34.5 KiB, what main RAM leaves | 157.5 KiB | 8, this chapter |
+| Main stack | 24.6 KiB, what main RAM leaves with the page (5.1 KiB never touched) | 148 KiB | 8, this chapter |
 | Sleep | board only (the emulated S3 never wakes, T8) | no driver in esp-hal 1.2.3 | 23 |
 
 What the S3 build adds, beyond the S31's: the chime through the ES8311 with its I²C
 bring-up, captured by `Sim::audio`; the LED ring on the RMT, read by `Sim::leds`; the
-tilt sensor on the dashboard; and the Bluetooth LE build. What remains impossible on
-the S3, at the book's versions:
+tilt sensor on the dashboard; and the Bluetooth LE build. Both builds serve the
+configuration page beside MQTT. On the S3 it costs about 10 KiB of a main stack that
+has 24.6 KiB left, and fits only with two server tasks and smaller buffers than
+Chapter 19's; on the S31, whose stack is six times larger, it is the same code. What
+remains impossible on the S3, at the book's versions:
 
 - **Bluetooth LE in the emulator.** esp32sim's controller model wants ESP-IDF's
   symbols, and esp-radio's blob then spins (Trial T6); the service is tested on the
@@ -2065,15 +2341,16 @@ A Lab Monitor from power-on, on either chip:
    on trial claims itself and runs its self-test, a failed trial rolls back, an
    activation the power cut short is finished.
 4. Chapter 21's settings and log come up, and the boot is logged.
-5. The tasks start: the lab task, the keeper, Wi-Fi and MQTT, the updater, the guard
+5. The tasks start: the lab task, the keeper, Wi-Fi and MQTT, the configuration
+   page's two servers, the updater, the guard
    that starts the supervisor once the panel has drawn and the link is up, and the
    timer that forgives the crashes after a stable minute.
 6. The board's task starts on its interrupt executor, and LVGL runs the view on the
    main task for good.
 
 The same image then keeps the lab: a sample a second through the alarms, every alarm
-on the panel, the ring, the speaker, the log and MQTT, a new limit from the network
-saved and announced once, an update checked, tried and confirmed or rolled back.
+on the panel, the ring, the speaker, the log and MQTT, a new limit from MQTT or the
+page saved and announced once, the readings live in a browser, an update checked, tried and confirmed or rolled back.
 
 ## On a board
 
@@ -2086,8 +2363,10 @@ saved and announced once, an update checked, tried and confirmed or rolled back.
 > sound you can hear: the emulator does not model them. On the Mosaico, a product
 > would add sound through an I²S driver when esp-hal has one (Chapter 13's chimes need
 > no change) and a pulse on the vibration motor, a plain GPIO, for an alarm (Chapter
-> 12's motor code). Chapter 26's checklist covers the rest, from strapping pins to
-> the stack's guard.
+> 12's motor code). Open the configuration page from a browser on the lab's network
+> and check that the browser's request fits picoserve's 1 KiB, and measure the S3's
+> main stack again with the page open. Chapter 26's checklist covers the rest, from
+> strapping pins to the stack's guard.
 
 ## Common pitfalls
 
@@ -2103,6 +2382,9 @@ saved and announced once, an update checked, tried and confirmed or rolled back.
 - **A long loop in an async function.** A synchronous loop over 1.3 MiB of flash is
   600 ms with no `.await`, and every task on the same executor misses its heartbeat.
   Yield inside it.
+- **Server tasks counted as code.** A picoserve task's buffers and state are a static
+  future in main RAM, and on the S3 every byte of it comes out of the main stack.
+  Count a task with `nm` before adding it, and measure the stack after.
 - **The second core for free.** It costs a stack in internal RAM, and on the emulated
   S31 it hung beside esp-radio. Measure what one core leaves before reaching for two.
 - **Settings sent with every state change.** Retained messages are for what changed;
@@ -2131,8 +2413,12 @@ supervisor starts after the first join, because WPA2's key derivation holds the 
 for 515 ms, and the updater yields while it checks an image. The update's activation is
 safe against a power cut at any microsecond, because a marker written first makes the
 new slot `New` whatever the OTA data's state, and a test finds and cuts at every write.
-The S3 build is as full as the emulator allows, with a codec, an LED ring and a tilt
-sensor, and the S31 build does what its HAL allows.
+Chapter 19's configuration page joins MQTT as a second way to the same settings,
+through the same channel to the lab task, which checks, saves and announces a change
+whichever way it came; two server tasks and a quarter of Chapter 19's buffers keep the
+S3's main stack 5 KiB beyond the deepest point the emulated runs reached. The S3 build
+is as full as the emulator allows, with a codec, an LED ring, a tilt sensor and the
+page, and the S31 build does what its HAL allows, page included.
 
 ## Exercises
 
@@ -2160,7 +2446,8 @@ sensor, and the S31 build does what its HAL allows.
    and print the deepest point it reached every minute.
    *Hint:* `_stack_end` and `_stack_start` are linker symbols; declare them as `extern
    "C"` statics and take their addresses. Run the day in the lab and compare the S3
-   before and after the heap moved.
+   before and after the heap moved, and with the configuration page against the
+   figure in its section.
 
 5. **The second core, again.** Now that the S3's heap is out of main RAM, move the
    board's task to core 1 on the S3 and see whether it fits and runs.
@@ -2174,3 +2461,12 @@ sensor, and the S31 build does what its HAL allows.
    `REPORTS`, and let `net.rs` turn it into wall-clock time with the same `clock.at`.
    The day test can then check that the late report's time is its sample's, not the
    rejoin's.
+
+7. **A password for the form.** The page changes the settings for anyone on the lab's
+   network. Make the form need a password, and leave reading open.
+   *Hint:* add a `password` field to the form's type, compare it with one set at build
+   time, as `lab-monitor`'s `settings` module sets the broker (`option_env!`), and
+   answer 403 when it is wrong; the page needs a password box. The
+   page's test can post the form once without it and check that the limit did not
+   change. A password sent over plain HTTP is readable on the network, so say in the
+   page what it protects against: a mistake, not an attacker.

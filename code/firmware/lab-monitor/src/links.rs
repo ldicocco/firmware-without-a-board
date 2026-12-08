@@ -4,11 +4,14 @@
 //! `Signal`.
 
 use ch17_lab_model::{LabState, Readings};
+use ch19_protocols_logic::Settings as Announced;
 use ch21_storage_logic::Settings;
 use ch21_storage_logic::event::Event as Logged;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::channel::Channel;
+use embassy_sync::pubsub::PubSubChannel;
 use embassy_sync::signal::Signal;
+use embassy_sync::watch::Watch;
 use lab_core::links::{
     CueChannel, PresentSignal, RingSignal, SampleChannel, TiltSignal,
 };
@@ -35,12 +38,19 @@ pub static STATE: StateSignal = Signal::new();
 pub static STATUS: StatusSignal = Signal::new();
 /// LVGL's pool, as the dashboard measures it.
 pub static POOL: PoolSignal = Signal::new();
-/// The panel and the network to the lab task.
+/// The panel, MQTT and the configuration page to the lab task.
 pub static COMMANDS: CommandChannel = Channel::new();
 /// The lab task to MQTT: a report every period, and the settings when they
 /// change.
 pub static REPORTS: Channel<Cs, Readings, 4> = Channel::new();
 pub static SETTINGS: Signal<Cs, LabState> = Signal::new();
+// ANCHOR: page
+/// The lab task to the configuration page: every reading, to each viewer of
+/// the live view (one at a time, since the page serves two connections), and
+/// the settings as last announced, for any request to read.
+pub static LIVE: PubSubChannel<Cs, Readings, 2, 1, 0> = PubSubChannel::new();
+pub static SHOWN: Watch<Cs, Announced, 1> = Watch::new();
+// ANCHOR_END: page
 /// The lab task to the keeper, which writes the flash.
 pub static KEEP: Channel<Cs, Keep, 8> = Channel::new();
 // ANCHOR_END: links

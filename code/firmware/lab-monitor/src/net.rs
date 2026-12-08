@@ -17,6 +17,7 @@ use embassy_futures::select::{Either4, select4};
 use embassy_net::dns::DnsQueryType;
 use embassy_net::tcp::TcpSocket;
 use embassy_net::{Stack, StackResources};
+use embassy_sync::once_lock::OnceLock;
 use embassy_time::{Duration, Instant, Ticker, Timer, with_timeout};
 use embedded_io_async::ErrorKind;
 use esp_hal::peripherals::WIFI;
@@ -36,6 +37,7 @@ use rust_mqtt::types::{MqttBinary, MqttString, ReasonCode, TopicFilter, TopicNam
 use static_cell::StaticCell;
 
 use crate::links::{COMMANDS, REPORTS, SETTINGS};
+use crate::page;
 use crate::settings::{BROKER, DEVICE, MQTT_PORT};
 
 /// The broker may hear nothing for this long; the device pings at half of it.
@@ -55,7 +57,9 @@ pub fn start(spawner: Spawner, wifi: WIFI<'static>) -> Option<Stack<'static>> {
             return None;
         }
     };
-    static RESOURCES: StaticCell<StackResources<5>> = StaticCell::new();
+    // DHCP, DNS, SNTP, MQTT, the updater, and the page's connections.
+    static RESOURCES: StaticCell<StackResources<{ 5 + page::WEB_TASKS }>> =
+        StaticCell::new();
     let rng = Rng::new();
     let seed = u64::from(rng.random()) << 32 | u64::from(rng.random());
     let (stack, runner) = embassy_net::new(
@@ -71,6 +75,10 @@ pub fn start(spawner: Spawner, wifi: WIFI<'static>) -> Option<Stack<'static>> {
     Some(stack)
 }
 // ANCHOR_END: start
+
+/// The wall clock, once SNTP has set it: the MQTT task sets it, the page's
+/// live view reads it.
+pub static CLOCK: OnceLock<WallClock> = OnceLock::new();
 
 /// Why a session with the broker ended.
 #[derive(Debug)]
@@ -131,6 +139,7 @@ pub async fn mqtt(stack: Stack<'static>, initial: LabState) {
         }
     };
     println!("time: set at {} ms", millis());
+    let _ = CLOCK.init(clock);
     let (mut rx, mut tx) = ([0; 1024], [0; 1024]);
     let mut settings = SettingsJson::from(&initial);
     loop {

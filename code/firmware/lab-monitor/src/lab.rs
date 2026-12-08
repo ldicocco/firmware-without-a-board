@@ -5,6 +5,7 @@
 
 use ch17_lab_model::{Command, LabState};
 use ch18_wifi::link::LINK;
+use ch19_protocols_logic::Settings as Announced;
 use ch21_storage_logic::event::Event as Logged;
 use ch21_storage_logic::{Settings, Stamped};
 use ch23_robust::{kept, watchdog};
@@ -17,8 +18,8 @@ use lab_core::{Applied, BoardInfo, Cue, Monitor, Present, Status, logged};
 use crate::app::{self, Fault};
 use crate::flash::Shared;
 use crate::links::{
-    COMMANDS, CUES, KEEP, Keep, PRESENT, READINGS, REPORTS, RING, SAMPLES, SETTINGS,
-    STATE, STATUS,
+    COMMANDS, CUES, KEEP, Keep, LIVE, PRESENT, READINGS, REPORTS, RING, SAMPLES,
+    SETTINGS, SHOWN, STATE, STATUS,
 };
 use crate::status;
 use crate::update::SENSED;
@@ -69,6 +70,7 @@ pub async fn lab(lab: Lab) {
     crate::ble::settings(&lab.settings);
     let monitor = Monitor::new(lab.settings, present, true);
     let state = monitor.state();
+    SHOWN.sender().send(Announced::from(&state));
     let mut bench = Bench {
         announced: (state.limit, state.armed),
         monitor,
@@ -126,6 +128,7 @@ impl Bench {
         let (readings, events) = self.monitor.observe(sample);
         // A full channel drops the reading: the panel is behind.
         let _ = READINGS.try_send(readings);
+        LIVE.immediate_publisher().publish_immediate(readings);
         #[cfg(feature = "ble")]
         crate::ble::feed(&readings);
         for event in &events {
@@ -189,6 +192,7 @@ impl Bench {
         let settings = (state.limit, state.armed);
         if settings != self.announced {
             self.announced = settings;
+            SHOWN.sender().send(Announced::from(&state));
             SETTINGS.signal(state.clone());
         }
         STATE.signal(state);

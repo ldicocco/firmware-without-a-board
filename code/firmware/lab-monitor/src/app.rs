@@ -43,8 +43,8 @@ use crate::links::{
     COMMANDS, CUES, POOL, PRESENT, READINGS, RING, SAMPLES, STATE, STATUS, THERMAL,
     TILT,
 };
-use crate::net;
 use crate::update::{self, Slots};
+use crate::{net, page};
 
 // ANCHOR: build
 /// What one program of the crate is.
@@ -257,6 +257,7 @@ pub async fn run(spawner: Spawner, build: Build) {
     if let Some(stack) = net::start(spawner, peripherals.WIFI) {
         spawner.spawn(net::mqtt(stack, initial.clone()).expect("one MQTT task"));
         spawner.spawn(update::updater(flash, stack, slots).expect("one updater"));
+        page::start(spawner, stack);
     }
     #[cfg(feature = "ble")]
     if build.ble {

@@ -1,17 +1,21 @@
 //! Chapter 25's Lab Monitor on the lab board, on both chips: it starts, keeps
 //! a scripted day in the lab, raises and clears its alarms on the panel, on
 //! MQTT and (on the S3) on the speaker and the LED ring, takes a new limit
-//! from the network, and rides out a router that goes away.
+//! from the network, and rides out a router that goes away; and its
+//! configuration page changes a setting as MQTT and the panel do.
 
+use std::cell::RefCell;
 use std::error::Error;
+use std::rc::Rc;
 use std::time::Duration;
 
+use ch19_protocols_logic::websocket::{Header, Opcode, accept_key};
 use firmware_tests::golden_file;
 use lab_board::{Conditions, Environment, LabBoard};
 use lab_core::{Extras, Ring};
 use sim_harness::{
-    Air, Audio, Broker, Chip, Firmware, Frame, HttpFiles, Lan, Network, Sim, SimError,
-    golden, paths,
+    Air, Audio, Broker, Chip, Firmware, Frame, HttpFiles, HttpRequest, Lan, Network,
+    Peer, Sim, SimError, golden, paths,
 };
 
 /// 1 December 2026, 00:00:00 UTC: the network's clock at power-on.
@@ -35,14 +39,23 @@ fn lab_board(chip: Chip, environment: Environment) -> Result<LabBoard, Box<dyn E
 /// The lab's network: the access point, a broker on port 1883 and an update
 /// server on port 8080 that has nothing to offer yet.
 fn lab_network(broker: &Broker) -> Air {
+    lab_air(&lab_lan(broker))
+}
+
+/// The lab's wired side, which a test also uses to dial the device.
+fn lab_lan(broker: &Broker) -> Lan {
     let server = broker.clone();
     let files = HttpFiles::new();
-    let lan = Lan::new()
+    Lan::new()
         .serve(1883, move || Box::new(server.connect()))
-        .serve(8080, move || files.peer());
+        .serve(8080, move || files.peer())
+}
+
+/// The access point, with `lan` behind it.
+fn lab_air(lan: &Lan) -> Air {
     Air::new()
         .access_point("ssid=lab,psk=lab-pass-2026")
-        .network(Network::Lan(lan))
+        .network(Network::Lan(lan.clone()))
         .epoch(EPOCH)
 }
 // ANCHOR_END: lab_board
@@ -242,3 +255,164 @@ fn a_day_in_the_lab_raises_and_clears_the_alarms() -> Result<(), Box<dyn Error>>
     Ok(())
 }
 // ANCHOR_END: day_test
+
+/// The key a WebSocket client sends, from RFC 6455's example.
+const KEY: &str = "dGhlIHNhbXBsZSBub25jZQ==";
+
+/// The page's live view as a browser opens it: the upgrade, then the text
+/// messages, kept. Chapter 19's viewer also closes; this one only watches.
+#[derive(Clone, Default)]
+struct Viewer {
+    state: Rc<RefCell<Watched>>,
+}
+
+#[derive(Default)]
+struct Watched {
+    asked: bool,
+    received: Vec<u8>,
+    /// The handshake's status and `Sec-WebSocket-Accept`.
+    upgraded: Option<(u16, String)>,
+    messages: Vec<String>,
+}
+
+impl Watched {
+    fn read_head(&mut self) {
+        let Some(end) = self.received.windows(4).position(|w| w == b"\r\n\r\n") else {
+            return;
+        };
+        let head = String::from_utf8_lossy(&self.received[..end]).into_owned();
+        self.received.drain(..end + 4);
+        let status = head.split(' ').nth(1).and_then(|code| code.parse().ok());
+        let accept = head
+            .lines()
+            .filter_map(|line| line.split_once(':'))
+            .find(|(name, _)| name.eq_ignore_ascii_case("sec-websocket-accept"))
+            .map(|(_, value)| value.trim().to_owned());
+        self.upgraded = Some((status.unwrap_or(0), accept.unwrap_or_default()));
+    }
+
+    fn read_frames(&mut self) {
+        while let Ok(Some((header, at))) = Header::decode(&self.received) {
+            let end = at + usize::try_from(header.len).expect("a short frame");
+            if self.received.len() < end {
+                return;
+            }
+            let payload: Vec<u8> = self.received.drain(..end).skip(at).collect();
+            if header.opcode == Opcode::Text {
+                self.messages.push(String::from_utf8_lossy(&payload).into());
+            }
+        }
+    }
+}
+
+impl Peer for Viewer {
+    fn receive(&mut self, data: &[u8]) {
+        let mut state = self.state.borrow_mut();
+        state.received.extend_from_slice(data);
+        if state.upgraded.is_none() {
+            state.read_head();
+        }
+        if state.upgraded.is_some() {
+            state.read_frames();
+        }
+    }
+
+    fn take(&mut self) -> Vec<u8> {
+        let mut state = self.state.borrow_mut();
+        if std::mem::replace(&mut state.asked, true) {
+            return Vec::new();
+        }
+        format!(
+            "GET /live HTTP/1.1\r\nHost: lab-monitor\r\nUpgrade: websocket\r\n\
+             Connection: Upgrade\r\nSec-WebSocket-Key: {KEY}\r\n\
+             Sec-WebSocket-Version: 13\r\n\r\n"
+        )
+        .into_bytes()
+    }
+
+    fn closed(&self) -> bool {
+        false
+    }
+}
+
+// ANCHOR: page
+#[test]
+fn the_page_changes_the_settings_on_both_chips() -> Result<(), Box<dyn Error>> {
+    for chip in Chip::ALL {
+        let firmware = Firmware::build(chip, "lab-monitor", "lab_monitor")?;
+        let broker = Broker::new();
+        let lan = lab_lan(&broker);
+        let board = lab_board(chip, Environment::steady(Conditions::default()))?;
+        let mut sim = Sim::builder(&firmware)
+            .board(board.base())
+            .board_model(board)
+            .air(lab_air(&lan))
+            .boot()?;
+        sim.run_until_console("mqtt: subscribed", seconds(10))?;
+
+        // The page, then its form as a browser posts it: a new limit, and
+        // the alarms' box unticked.
+        let (page, form) = (
+            HttpRequest::get("/"),
+            HttpRequest::post_form("/settings", "limit=26.5"),
+        );
+        lan.dial(80, page.clone());
+        lan.dial(80, form.clone());
+        sim.run_for(seconds(1))?;
+        // The settings as the page reads them back, and the live view.
+        let (settings, viewer) = (HttpRequest::get("/api/settings"), Viewer::default());
+        lan.dial(80, settings.clone());
+        lan.dial(80, viewer.clone());
+        sim.run_for(seconds(3))?;
+        golden::check(
+            &golden_file("ch25_lab_monitor_page", chip),
+            &sim.program_lines(),
+        )?;
+
+        let page = page.response().expect("the page");
+        assert_eq!(page.status, 200, "{chip}");
+        assert!(
+            page.text()
+                .contains(r#"<form method="post" action="/settings">"#)
+        );
+        let form = form.response().expect("the form's answer");
+        assert_eq!((form.status, form.header("location")), (303, Some("/")));
+        let settings = settings.response().expect("the settings");
+        assert_eq!(settings.text(), r#"{"limit":26.5,"armed":false}"#, "{chip}");
+        // MQTT announces what the page changed.
+        assert_eq!(
+            broker.retained("lab/bench-3/settings"),
+            Some(br#"{"limit":26.5,"armed":false}"#.to_vec()),
+            "{chip}"
+        );
+        let watched = viewer.state.borrow();
+        let (status, accept) = watched.upgraded.clone().expect("an upgrade");
+        assert_eq!((status, accept.as_bytes()), (101, &accept_key(KEY)[..]));
+        assert!(
+            watched.messages.len() >= 2,
+            "{chip}: {:?}",
+            watched.messages
+        );
+        assert!(watched.messages[0].contains(r#""temperature":21.5"#));
+
+        // The new limit is in the flash: the next power-on starts with it.
+        let flash = sim.power_off();
+        let board = lab_board(chip, Environment::steady(Conditions::default()))?;
+        let mut sim = Sim::builder(&firmware)
+            .board(board.base())
+            .board_model(board)
+            .air(lab_network(&Broker::new()))
+            .flash(flash)
+            .boot()?;
+        sim.run_until_console("settings: ", seconds(5))?;
+        let lines = sim.program_lines();
+        assert!(
+            lines
+                .iter()
+                .any(|line| line.starts_with("settings: alarm 10.00 to 26.50 C")),
+            "{chip}: {lines:#?}"
+        );
+    }
+    Ok(())
+}
+// ANCHOR_END: page

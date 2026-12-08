@@ -11,17 +11,17 @@ tcs34725 at 0x29: ready
 amg8833 at 0x68: ready
 speaker: es8311 ready, 16 kHz
 status: blue: offline
-link: online at 10.0.2.15 after 1200 ms
+link: online at 10.0.2.15 after 1203 ms
 supervisor: watching 2 tasks
 bench: level (0.0°)
-time: set at 2201 ms
+time: set at 2204 ms
 ota: no update: the server answered 404
-mqtt: connected to localhost at 2205 ms
+mqtt: connected to localhost at 2208 ms
 mqtt: subscribed to lab/bench-3/set/+
 faults: the sensors task goes wrong: Hang
-supervisor: the sensors task has been silent for 1140 ms (its limit is 1000 ms); the watchdog is no longer fed
+supervisor: the sensors task has been silent for 1141 ms (its limit is 1000 ms); the watchdog is no longer fed
 lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 12 status LEDs on GPIO 15, tilt (mpu6500 at 0x69), Bluetooth LE
-start: 2 after a Watchdog reset: the sensors task stopped reporting 8950 ms into boot 1
+start: 2 after a Watchdog reset: the sensors task stopped reporting 8953 ms into boot 1
 ota: lab-monitor 1.0.0 in Ota0: a confirmed image
 settings: alarm 10.00 to 30.00 C, report every 10 s, brightness 80 %
 memory: 73728 bytes of internal heap free before the tasks
@@ -33,12 +33,12 @@ tcs34725 at 0x29: ready
 amg8833 at 0x68: ready
 speaker: es8311 ready, 16 kHz
 status: blue: offline
-link: online at 10.0.2.15 after 1200 ms
+link: online at 10.0.2.15 after 1202 ms
 supervisor: watching 2 tasks
 bench: level (0.0°)
-time: set at 2201 ms
+time: set at 2204 ms
 ota: no update: the server answered 404
-mqtt: connected to localhost at 2205 ms
+mqtt: connected to localhost at 2208 ms
 mqtt: subscribed to lab/bench-3/set/+
 faults: the display task goes wrong: Spin
 lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 12 status LEDs on GPIO 15, tilt (mpu6500 at 0x69), Bluetooth LE
@@ -54,12 +54,12 @@ tcs34725 at 0x29: ready
 amg8833 at 0x68: ready
 speaker: es8311 ready, 16 kHz
 status: blue: offline
-link: online at 10.0.2.15 after 1200 ms
+link: online at 10.0.2.15 after 1203 ms
 supervisor: watching 2 tasks
 bench: level (0.0°)
-time: set at 2201 ms
+time: set at 2204 ms
 ota: no update: the server answered 404
-mqtt: connected to localhost at 2205 ms
+mqtt: connected to localhost at 2208 ms
 mqtt: subscribed to lab/bench-3/set/+
 faults: the sensors task goes wrong: Panic
 [31m
@@ -68,19 +68,19 @@ panicked at lab-monitor/src/app.rs:121:29:
 the lab task found no reading
 [0m
 Backtrace:
-0x420c84a5
-0x420c94a1
-0x420c9487
-0x420db03c
-0x420daca6
-0x420d9f5b
-0x420a0152
-0x4209ffa9
-0x420ab23d
+0x420c978d
+0x420ca789
+0x420ca76f
+0x420dc964
+0x420dc5a6
+0x420db73f
+0x420a015e
+0x4209ffb5
+0x420ab34d
 0x40378926
 panic: written down; restarting
 lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 12 status LEDs on GPIO 15, tilt (mpu6500 at 0x69), Bluetooth LE
-start: 4 after a Software reset: the sensors task panicked 8060 ms into boot 3
+start: 4 after a Software reset: the sensors task panicked 8062 ms into boot 3
 start: 3 crashes in a row: safe mode, sensors off, waiting for an update
 ota: lab-monitor 1.0.0 in Ota0: a confirmed image
 settings: alarm 10.00 to 30.00 C, report every 10 s, brightness 80 %
@@ -89,5 +89,5 @@ status: magenta: safe mode
 board: touch GT911, firmware 4192
 sensors: off in safe mode
 speaker: es8311 ready, 16 kHz
-link: online at 10.0.2.15 after 1200 ms
+link: online at 10.0.2.15 after 1202 ms
 supervisor: watching 1 task
