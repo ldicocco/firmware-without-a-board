@@ -235,7 +235,7 @@ pins, wired as on the real board. The book uses these.
 | `waveshare-lcd4b` | Waveshare ESP32-S3-Touch-LCD-4B | ST7701S 480×480 on LCD_CAM RGB, its init through a TCA9554 expander, GT911 touch, ES8311 | 14–17, 25 |
 | `waveshare-amoled18-v2` | Waveshare ESP32-S3-Touch-AMOLED-1.8 V2 | CO5300 368×448 over QSPI with TE on GPIO 13, CST820 touch, QMI8658 IMU | 14, 15, 17 |
 | `socket:PATH`, `tcp:HOST:PORT` | yours, in another process | whatever the peer implements | 24 |
-| none: `lab-board` through the library | the Lab Monitor: `waveshare-lcd4b` with a sensor board | the carrier plus AHT20, BMP280, INA226 (0x41), TCS34725, AMG8833 (0x68) on its I²C bus | 24, 25 |
+| none: `lab-board` through the library | the Lab Monitor: `waveshare-lcd4b` with a sensor board | the carrier plus AHT20, BMP280, INA226 (0x41), TCS34725, AMG8833 (0x68) on its I²C bus; with the product's extras, an MPU-6500 (0x69) and a 12-LED WS2812 ring on GPIO 15, driven by the RMT | 24, 25 |
 
 esp32sim also models `waveshare-cam` (ESP32-S3-CAM with an OV5640) and `stopwatch`
 (M5Stack StopWatch, a CO5300 468×466). The book does not use them. `waveshare-lcd4b` and

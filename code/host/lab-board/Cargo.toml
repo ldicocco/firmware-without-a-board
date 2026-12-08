@@ -14,6 +14,9 @@ esp32sim-s31.workspace = true
 sim-harness = { path = "../sim-harness" }
 # The wiring the firmware reads too: one source of truth for pins and addresses.
 ch24-board-models-logic = { path = "../../firmware/ch24-board-models-logic" }
+# The product's extras on the Waveshare board (Chapter 25): the same data the
+# firmware's board-support crate reads.
+lab-core = { path = "../../firmware/lab-core" }
 
 [lints]
 workspace = true

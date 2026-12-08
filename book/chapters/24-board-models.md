@@ -442,6 +442,8 @@ pub struct LabBoard {
     environment: Environment,
     /// The last update period the sensors were brought up to date in.
     period: Option<u64>,
+    /// The product's own parts, if a test asked for them.
+    extras: Parts,
 }
 ```
 
@@ -491,6 +493,7 @@ pub fn new(chip: Chip) -> Result<Self, LabBoardError> {
         clock_hz,
         environment: Environment::steady(Conditions::default()),
         period: None,
+        extras: Parts::default(),
     };
     board.update(0);
     Ok(board)
@@ -517,6 +520,11 @@ pub enum LabBoardError {
         address: u8,
         sensor: &'static str,
     },
+    /// The product adds this part to the other carrier only.
+    NotOnCarrier {
+        carrier: &'static str,
+        part: &'static str,
+    },
 }
 
 impl fmt::Display for LabBoardError {
@@ -534,6 +542,9 @@ impl fmt::Display for LabBoardError {
                 "{carrier}: the {sensor}'s address, {address:#04x}, \
                  is taken by one of the board's own parts"
             ),
+            Self::NotOnCarrier { carrier, part } => {
+                write!(f, "the product has no {part} on {carrier}")
+            }
         }
     }
 }
@@ -667,10 +678,16 @@ impl BoardModel for LabBoard {
             .on_bus(&self.traffic)
             .into_iter()
             .map(|(device, model)| (bus, device.address, model));
+        let tilt = self.extras.tilt.as_ref().map(|(device, motion)| {
+            let model =
+                Mpu6500::new(MpuVariant::Mpu6500, Arc::clone(motion), self.clock_hz);
+            (bus, device.address, Box::new(model) as Box<dyn I2cDevice>)
+        });
         self.inner
             .i2c_devices()
             .into_iter()
             .chain(sensors)
+            .chain(tilt)
             .collect()
     }
 
@@ -933,6 +950,9 @@ fn update(&mut self, now: VirtualCycle) {
 /// and the sensors follow the environment.
 fn advance(&mut self, now: VirtualCycle) {
     self.clock.cycle.store(now, Ordering::Relaxed);
+    if let Some((_, motion)) = &self.extras.tilt {
+        motion.cycle.store(now, Ordering::Relaxed);
+    }
     self.update(now);
 }
 ```

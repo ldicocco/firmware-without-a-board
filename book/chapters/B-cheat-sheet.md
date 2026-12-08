@@ -1136,6 +1136,34 @@ table.booted_partition()?;                            // the running slot
   `esp_rtos::sleep::configure(LPWR)` and `esp_rtos::start_with_idle_hook`, held off by a
   `WakeLock`.
 
+## One firmware, two boards (Chapter 25)
+
+```toml
+[dependencies]
+bsp-lcd4b = { path = "../bsp-lcd4b", optional = true }
+bsp-mosaico = { path = "../bsp-mosaico", optional = true }
+
+[features]
+s3 = ["dep:bsp-lcd4b", "bsp-lcd4b/s3", "esp-hal/esp32s3", ...]
+s31 = ["dep:bsp-mosaico", "bsp-mosaico/s31", "esp-hal/esp32s31", ...]
+ble = ["bsp-lcd4b?/ble", "esp-radio/ble", ...]   # `?`: only if the crate is on
+```
+
+```rust
+#[cfg(feature = "s3")] pub use bsp_lcd4b as bsp;   // the only cfg: the board is `bsp`
+#[cfg(feature = "s31")] pub use bsp_mosaico as bsp;
+
+esp_alloc::heap_allocator!(#[esp_hal::ram(reclaimed)] size: 72 * 1024); // the bootloader's RAM
+let board = LabBoard::new(chip)?.with_extras(Extras::LCD4B)?;   // ring and tilt sensor
+```
+
+- The S3's main stack is whatever main RAM leaves after the statics: read `_stack_end`
+  and `_stack_start` with `nm`. esp32sim does not fire esp-hal's stack guard (Chapter
+  25).
+- Host tests of a board model called every tick: `[profile.dev.package.NAME]
+  opt-level = 3` in the host workspace.
+- A partition table past 4 MiB: espflash's `--flash-size` (`fw.py` passes it).
+
 ## The application descriptor
 
 ```rust
@@ -1199,5 +1227,6 @@ golden::check(&path, &sim.program_lines())?;        // SIM_BLESS=1 rewrites
 | radio (esp-radio 1.0.0-beta.1) | Wi-Fi and BLE | Wi-Fi, no BLE |
 | sleep (esp-hal 1.2.3) | `LowPower`: light and deep sleep | no sleep driver |
 | in esp32sim (Chapter 23) | RTC watchdog at half time; sleep never ends | watchdogs do not count; a reset clears LP memory |
+| the Lab Monitor (Chapter 25) | chime on the ES8311, WS2812 ring on the RMT, tilt sensor, BLE build | on-screen ring and alarm only |
 
 Appendix D compares the chips themselves; Appendix E lists what esp32sim models on each.

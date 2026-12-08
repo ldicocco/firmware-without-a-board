@@ -53,6 +53,11 @@ esp-backtrace and turned into function names with the program's ELF. (Chapter 7)
 it receives GPIO edges, SPI and I²C traffic from the emulated chip and answers as the
 devices on the board would. (Chapter 24)
 
+**Board-support crate.** A crate that holds what one board has (its pins, panel,
+touch, buses and extra parts) behind the same names as its siblings', so that the
+firmware picks a board with one feature and has no `cfg` of its own. The Lab Monitor
+has `bsp-lcd4b` and `bsp-mosaico`. (Chapter 25)
+
 **Bootloader (second-stage).** The program the mask ROM loads from the start of
 flash. It reads the partition table, checks the application image and maps it into
 memory through the MMU. The book uses the one espflash writes. (Chapter 2)
@@ -362,6 +367,11 @@ panics; esp-backtrace prints a backtrace and halts or resets. (Chapter 2)
 **Partition table.** The table at flash offset 0x8000 that divides the rest of flash
 into named partitions: applications, data, OTA slots. (Chapters 2 and 21)
 
+**PBKDF2.** The key derivation WPA2-Personal applies to a passphrase: 4,096 rounds of
+HMAC-SHA1 with the network's name as the salt. It runs at every join that starts from
+the passphrase, and on the emulated S3 it holds the core for half a second.
+(Chapter 25)
+
 **PCNT (pulse counter).** A peripheral that counts edges on its inputs in hardware,
 including the two phases of a rotary encoder. (Chapter 12)
 
@@ -412,6 +422,10 @@ in which they change gives the direction of rotation. The `atech14` knob is one.
 **Raw mutex.** The lock kind an embassy-sync primitive is built on:
 `CriticalSectionRawMutex` is safe from interrupts and other cores, `NoopRawMutex` only
 within one executor. (Chapter 6)
+
+**Reclaimed RAM.** The internal RAM the second-stage bootloader used, free once the
+application runs: about 72 KiB on the S3 and 64 KiB on the S31.
+`#[esp_hal::ram(reclaimed)]` places a static there, such as a heap. (Chapter 25)
 
 **Repeated start.** An I²C start condition sent without a stop before it, so a
 register address write and the following read form one transaction. (Chapter 9)
@@ -472,6 +486,10 @@ per device, faster than I²C. (Chapter 11)
 and data lines, the device is one device on a bus, whose `transaction` asserts its
 chip select around a list of operations. Drivers take an `SpiDevice`. (Chapter 11)
 
+**Stack guard.** A word near the end of the main stack that the firmware watches,
+so that an overflow stops the program where it happens instead of corrupting the data
+below. esp-hal sets one with a watchpoint by default. (Chapter 25)
+
 **`static_cell`.** A crate whose `StaticCell` gives a value a `'static` lifetime,
 initialized once at run time, without `unsafe` in your code. (Chapter 5)
 
@@ -516,6 +534,11 @@ state is a compile error rather than a runtime bug. (Chapter 3)
 **UART.** An asynchronous serial port with transmit and receive lines and no clock.
 (Chapter 7)
 
+**Update marker.** The Lab Monitor's note, in a flash sector of its own, that an
+update has just selected a slot. Written before the OTA data, it lets the next boot
+treat that slot as new even if the power failed before its state was written.
+(Chapter 25)
+
 **USB-Serial-JTAG.** The S3's and S31's built-in USB device that appears on the host
 as a serial port and a JTAG adapter. esp-println prints the book's console there.
 (Chapter 1)
@@ -533,6 +556,10 @@ fills, set with CASET and RASET. (Chapter 11)
 **Watchdog.** A timer that resets the chip unless the firmware feeds it in time, so
 a stuck program recovers. The RTC watchdog has four stages, each with a timeout and an
 action, from an interrupt to a reset of the whole chip. (Chapter 23)
+
+**Watchpoint.** A debug register that stops the CPU when an address is read or
+written. The S3's core has two; esp32sim keeps their settings but does not check them
+at the book's revision. (Chapter 25)
 
 **WS2812.** An addressable RGB LED that takes its color as a timed pulse train,
 chained so one pin drives many. (Chapter 12)

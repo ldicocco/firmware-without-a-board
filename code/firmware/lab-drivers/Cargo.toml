@@ -1,0 +1,24 @@
+[package]
+name = "lab-drivers"
+description = "Chapter 25: the Lab Monitor's sensor board as one value over any async I²C bus, each sensor found or missing; the ES8311 codec's bring-up and the MPU-6500's accelerometer, tested on the host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# No chip features: the drivers are generic over embedded-hal-async, so they
+# build for both chips and for the host's tests (`cargo +stable test -p
+# lab-drivers`).
+[dependencies]
+embedded-hal-async = { workspace = true }
+embedded-aht20 = { workspace = true }
+edrv-bme280 = { workspace = true }
+ina226 = { workspace = true }
+lab-core = { path = "../lab-core" }
+ch24-board-models-logic = { path = "../ch24-board-models-logic" }
+
+[dev-dependencies]
+embassy-futures = { workspace = true }
+
+[lints]

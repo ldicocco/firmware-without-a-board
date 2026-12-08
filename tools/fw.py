@@ -150,12 +150,31 @@ def partition_table(crate: str) -> list[str]:
 # ANCHOR_END: partition_table
 
 
+def flash_size(crate: str) -> list[str]:
+    """espflash's flag for a flash larger than its default 4 MiB, when the crate's
+    partition table reaches past it (Chapter 25's ends at 6.1 MiB): the next power of
+    two at or above the last partition's end."""
+    folder = crate_dir(crate)
+    table = folder / "partitions.csv" if folder else None
+    if not (table and table.exists()):
+        return []
+    end = 0
+    for line in table.read_text().splitlines():
+        fields = [field.strip() for field in line.split("#")[0].split(",")]
+        if len(fields) >= 5 and fields[3] and fields[4]:
+            end = max(end, int(fields[3], 0) + int(fields[4], 0))
+    mb = 4
+    while mb * 1024 * 1024 < end:
+        mb *= 2
+    return [] if mb == 4 else ["--flash-size", f"{mb}mb"]
+
+
 def image(chip: str, elf: Path, crate: str) -> Path:
     out = target_dir(chip) / "images" / f"{elf.name}-{chip}.bin"
     out.parent.mkdir(parents=True, exist_ok=True)
     espflash = tool(TOOLS / "bin" / "espflash", "ESPFLASH", "espflash")
     run([espflash, "save-image", "--chip", CHIPS[chip]["espflash_chip"], "--merge",
-         *partition_table(crate), str(elf), str(out)])
+         *partition_table(crate), *flash_size(crate), str(elf), str(out)])
     return out
 
 

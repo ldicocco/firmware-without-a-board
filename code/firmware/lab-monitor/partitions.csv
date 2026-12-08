@@ -1,0 +1,14 @@
+# The Lab Monitor's flash (Chapter 25), for the 16 MiB both boards have: two
+# application slots of 3 MiB, since LVGL, Wi-Fi and the rest take about 1.5 MiB
+# (Chapter 23's 1.875 MiB slots leave too little room to grow); Chapter 21's
+# settings and log; and one sector for the update marker, which the updater
+# writes before it selects a slot. The last 9.9 MiB are free.
+# Name,     Type, SubType,   Offset,    Size
+nvs,        data, nvs,       0x9000,    0x4000
+otadata,    data, ota,       0xd000,    0x2000
+phy_init,   data, phy,       0xf000,    0x1000
+ota_0,      app,  ota_0,     0x10000,   0x300000
+ota_1,      app,  ota_1,     0x310000,  0x300000
+settings,   data, undefined, 0x610000,  0x4000
+log,        data, undefined, 0x614000,  0xC000
+marker,     data, undefined, 0x620000,  0x1000

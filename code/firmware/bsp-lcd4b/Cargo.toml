@@ -1,0 +1,53 @@
+[package]
+name = "bsp-lcd4b"
+description = "Chapter 25: the Lab Monitor on Waveshare's ESP32-S3-Touch-LCD-4B: the RGB panel and GT911 touch for LVGL, the sensor board and the tilt sensor on the touch's I²C bus, the alarm's chimes through the ES8311, the WS2812 status ring on the RMT"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+test = false
+bench = false
+
+[dependencies]
+esp-hal = { workspace = true }
+esp-rtos = { workspace = true, features = ["esp-radio"] }
+esp-println = { workspace = true }
+esp-alloc = { workspace = true }
+embassy-executor = { workspace = true }
+embassy-time = { workspace = true }
+embassy-sync = { workspace = true }
+embassy-futures = { workspace = true }
+embassy-embedded-hal = { workspace = true }
+embedded-graphics = { workspace = true }
+allocator-api2 = { workspace = true }
+static_cell = { workspace = true }
+oxivgl = { workspace = true, features = ["esp-hal", "rtos-sem"] }
+ch12-leds-pwm-encoders-logic = { path = "../ch12-leds-pwm-encoders-logic" }
+ch13-adc-i2s-logic = { path = "../ch13-adc-i2s-logic" }
+ch14-large-panels = { path = "../ch14-large-panels" }
+ch14-large-panels-logic = { path = "../ch14-large-panels-logic" }
+ch15-touch = { path = "../ch15-touch" }
+ch15-touch-logic = { path = "../ch15-touch-logic" }
+lab-core = { path = "../lab-core" }
+lab-drivers = { path = "../lab-drivers" }
+lab-ui = { path = "../lab-ui" }
+
+# One chip only: this crate is the ESP32-S3's half of the firmware's one
+# feature, and the ESP32-S31's half is `bsp-mosaico`.
+[features]
+s3 = [
+    "esp-hal/esp32s3",
+    "esp-rtos/esp32s3",
+    "esp-println/esp32s3",
+    "esp-alloc/esp32s3",
+    "ch14-large-panels/s3",
+    "ch15-touch/s3",
+]
+# Bluetooth LE's controller and host take about 33 KiB of internal RAM, which
+# the draw buffers give up: 20 rows each rather than 40, 38 KiB in all.
+ble = []
+
+[lints]

@@ -45,6 +45,15 @@ time = "0.3"
 [profile.dev.package."*"]
 opt-level = 3
 
+# The emulator's main loop is generic over the chip, so it is compiled into the harness
+# that names the chip; and a board of the book's own (Chapter 24) is called at every
+# tick of the chip's clock. Both run as fast as the rest of the emulator.
+[profile.dev.package.sim-harness]
+opt-level = 3
+
+[profile.dev.package.lab-board]
+opt-level = 3
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 

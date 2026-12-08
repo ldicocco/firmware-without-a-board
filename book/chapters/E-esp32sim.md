@@ -177,6 +177,10 @@ you stop it.
 | `--break PC`, `--watch ADDR`, `--peek ADDR,N` | stop at an address, stop when a word changes, dump memory at the end | 7 |
 | `--no-jit` | run the interpreter instead of compiled blocks: the oracle when a result looks wrong | 7 |
 
+`--watch` is the emulator's own watchpoint. The S3 core's watchpoint registers,
+`DBREAKA` and `DBREAKC`, are kept but never checked at the pinned revision, so
+esp-hal's stack guard, which uses one, does not fire (Chapter 25).
+
 Two environment variables matter: `ESP32SIM_ROM_DIR` (where the ROMs are) and
 `ESP_EMU_DEBUG=a,b`, which acts as `--debug a,b` for every run.
 
@@ -353,8 +357,11 @@ generalizes it (Chapter 19): a server per port, built from `Peer`s, such as
 `SimBuilder::board_model` boots a chip on any `BoardModel` instead of a named board,
 and a `SharedDevice` is itself an `I2cDevice`, so a board of your own can put a model
 on the bus that a test also holds (Chapter 24). The book's board is `lab-board`, the
-Lab Monitor's carrier with its sensors added; the CLI cannot load it, since `--board`
-takes only esp32sim's own boards and `socket:`.
+Lab Monitor's carrier with its sensors added, and on the S3 with the product's LED ring
+and tilt sensor (`with_extras`, Chapter 25); the CLI cannot load it, since `--board`
+takes only esp32sim's own boards and `socket:`. A board that watches GPIO edges is
+called at every tick of the chip's clock, so the host workspace builds it and
+`sim-harness` optimized even in its dev profile (Chapter 25).
 
 | Crate | What it is | Used in |
 | --- | --- | --- |
@@ -389,7 +396,9 @@ esp32sim --chip s3|s31 --boot rom --rom .tools/roms/<chip's ROM> --flash-mb 4 \
   partition table, then your app.
 - `--flash-mb 4` matches the 4 MiB image that `espflash save-image --merge` writes.
   `fw.py` leaves it out when you give `--flash-mb` yourself or choose `--board mosaico`,
-  which sets 16 MiB.
+  which sets 16 MiB. When a crate's `partitions.csv` reaches past 4 MiB, `fw.py` passes
+  espflash `--flash-size` with the next power of two (Chapter 25's table: 8 MiB), and
+  the run needs a `--flash-mb` at least as large.
 - `--elf` gives esp32sim the program's symbols for traces and backtraces.
 - `--console usb` prints USB-Serial-JTAG, the console esp-println uses on both chips.
 - `--board none` is replaced by your own `--board` when FLAGS has one.

@@ -1,0 +1,17 @@
+lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 12 status LEDs on GPIO 15, tilt (mpu6500 at 0x69), Bluetooth LE
+start: 1 after a PowerOn reset: the power came on
+ota: lab-monitor 1.0.0 in Ota0: a confirmed image
+settings: alarm 10.00 to 30.00 C, report every 10 s, brightness 80 %
+memory: 73728 bytes of internal heap free before the tasks
+board: touch GT911, firmware 4192
+aht20 at 0x38: missing
+bmp280 at 0x76: missing
+ina226 at 0x41: missing
+tcs34725 at 0x29: missing
+amg8833 at 0x68: missing
+tilt: mpu6500 at 0x69: I²C bus: The device did not acknowledge its address
+no sensors: is the sensor board plugged in?
+speaker: es8311 ready, 16 kHz
+status: blue: offline
+link: online at 10.0.2.15 after 1200 ms
+supervisor: watching 2 tasks

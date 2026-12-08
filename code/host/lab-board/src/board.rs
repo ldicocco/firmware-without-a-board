@@ -7,15 +7,19 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use ch24_board_models_logic::wiring::{Carrier, LCD4B, MOSAICO, SENSORS};
+use ch24_board_models_logic::wiring::{Carrier, Device, LCD4B, MOSAICO, SENSORS};
 use esp_periph::i2c::I2cDevice;
 use esp_soc::BoardModel;
 use esp_soc::board::{BoardEdge, SpiPins, VirtualCycle};
 use esp_soc::devices::imu_motion::ImuMotion;
+use esp_soc::devices::mpu6500::{Mpu6500, MpuVariant};
+use esp_soc::devices::ws2812::Ws2812Chain;
 use esp_soc::picture::{Jpeg, JpegError, Picture};
 use esp_soc::pins::PinRoutes;
 use esp_soc::uart::{UartInput, UartRoute};
 use sim_harness::Chip;
+
+use lab_core::{Extras, StatusLeds};
 
 use crate::sensors::Traffic;
 use crate::{Conditions, Environment, Sensors};
@@ -38,6 +42,11 @@ pub enum LabBoardError {
         address: u8,
         sensor: &'static str,
     },
+    /// The product adds this part to the other carrier only.
+    NotOnCarrier {
+        carrier: &'static str,
+        part: &'static str,
+    },
 }
 
 impl fmt::Display for LabBoardError {
@@ -55,6 +64,9 @@ impl fmt::Display for LabBoardError {
                 "{carrier}: the {sensor}'s address, {address:#04x}, \
                  is taken by one of the board's own parts"
             ),
+            Self::NotOnCarrier { carrier, part } => {
+                write!(f, "the product has no {part} on {carrier}")
+            }
         }
     }
 }
@@ -78,8 +90,23 @@ pub struct LabBoard {
     environment: Environment,
     /// The last update period the sensors were brought up to date in.
     period: Option<u64>,
+    /// The product's own parts, if a test asked for them.
+    extras: Parts,
 }
 // ANCHOR_END: lab_board
+
+// ANCHOR: parts
+/// The parts the product adds to the carrier (Chapter 25), none until
+/// [`LabBoard::with_extras`] adds them.
+#[derive(Default)]
+struct Parts {
+    /// The status ring: the pin it is on, and its LEDs as they shine.
+    ring: Option<(u8, Ws2812Chain)>,
+    /// The tilt sensor's address, and its own clock and motion: the handling
+    /// script (`--imu-motion 1`) moves it alone.
+    tilt: Option<(Device, Arc<ImuMotion>)>,
+}
+// ANCHOR_END: parts
 
 impl fmt::Debug for LabBoard {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -133,6 +160,7 @@ impl LabBoard {
             clock_hz,
             environment: Environment::steady(Conditions::default()),
             period: None,
+            extras: Parts::default(),
         };
         board.update(0);
         Ok(board)
@@ -147,6 +175,39 @@ impl LabBoard {
         self.update(self.clock.cycle.load(Ordering::Relaxed));
         self
     }
+
+    // ANCHOR: with_extras
+    /// The same board with the parts the product adds on the Waveshare board
+    /// (Chapter 25): the status ring on its pin, and the tilt sensor on the
+    /// bus. The codec is the carrier's own. A part the carrier has no room
+    /// for is an error, and so is any part on the Mosaico, which the product
+    /// leaves as it is.
+    pub fn with_extras(mut self, extras: Extras) -> Result<Self, LabBoardError> {
+        let carrier = self.carrier.name;
+        if self.chip == Chip::S31 && extras != Extras::NONE {
+            let part = if extras.leds.is_some() {
+                "status ring"
+            } else {
+                "tilt sensor"
+            };
+            return Err(LabBoardError::NotOnCarrier { carrier, part });
+        }
+        if let Some(StatusLeds { pin, count }) = extras.leds {
+            self.extras.ring = Some((pin, Ws2812Chain::new(count)));
+        }
+        if let Some(tilt) = extras.tilt {
+            if self.carrier.name_of(tilt.address).is_some() {
+                return Err(LabBoardError::AddressTaken {
+                    carrier,
+                    address: tilt.address,
+                    sensor: tilt.name,
+                });
+            }
+            self.extras.tilt = Some((tilt, Arc::default()));
+        }
+        Ok(self)
+    }
+    // ANCHOR_END: with_extras
 
     /// Handles to the sensor models, to look at them or change them.
     pub fn sensors(&self) -> Sensors {
@@ -189,6 +250,9 @@ impl LabBoard {
     /// and the sensors follow the environment.
     fn advance(&mut self, now: VirtualCycle) {
         self.clock.cycle.store(now, Ordering::Relaxed);
+        if let Some((_, motion)) = &self.extras.tilt {
+            motion.cycle.store(now, Ordering::Relaxed);
+        }
         self.update(now);
     }
     // ANCHOR_END: update
@@ -210,10 +274,16 @@ impl BoardModel for LabBoard {
             .on_bus(&self.traffic)
             .into_iter()
             .map(|(device, model)| (bus, device.address, model));
+        let tilt = self.extras.tilt.as_ref().map(|(device, motion)| {
+            let model =
+                Mpu6500::new(MpuVariant::Mpu6500, Arc::clone(motion), self.clock_hz);
+            (bus, device.address, Box::new(model) as Box<dyn I2cDevice>)
+        });
         self.inner
             .i2c_devices()
             .into_iter()
             .chain(sensors)
+            .chain(tilt)
             .collect()
     }
 
@@ -265,9 +335,23 @@ impl BoardModel for LabBoard {
         self.inner.gpio_output_at(cycle, changes, enabled, output);
     }
 
+    // ANCHOR: ring
+    /// The RMT's frames on the ring's pin light the ring; any other pin's go
+    /// to the carrier.
     fn rmt_frame(&mut self, pin: u8, bits: &[bool]) {
-        self.inner.rmt_frame(pin, bits);
+        match &mut self.extras.ring {
+            Some((ring_pin, ring)) if *ring_pin == pin => ring.from_bits(bits),
+            _ => self.inner.rmt_frame(pin, bits),
+        }
     }
+
+    fn leds(&self) -> Option<(&[[u8; 3]], u64)> {
+        match &self.extras.ring {
+            Some((_, ring)) => Some((&ring.leds, ring.updates)),
+            None => self.inner.leds(),
+        }
+    }
+    // ANCHOR_END: ring
 
     fn spi_tx(&mut self, host: u8, data: &[u8]) {
         self.inner.spi_tx(host, data);
@@ -359,20 +443,25 @@ impl BoardModel for LabBoard {
         self.inner.set_smooth_display(on)
     }
 
+    /// The handling script moves the carrier's IMU, if it has one, and the
+    /// product's tilt sensor.
     fn set_imu_motion(&mut self, mode: u32) -> bool {
-        self.inner.set_imu_motion(mode)
+        let tilt = self.extras.tilt.as_ref().map(|(_, motion)| {
+            motion.mode.store(mode, Ordering::Relaxed);
+        });
+        let inner = self.inner.set_imu_motion(mode);
+        inner || tilt.is_some()
     }
 
     fn imu_motion(&self) -> u32 {
-        self.inner.imu_motion()
+        match &self.extras.tilt {
+            Some((_, motion)) => motion.mode.load(Ordering::Relaxed),
+            None => self.inner.imu_motion(),
+        }
     }
 
     fn gram(&self) -> Option<(Vec<u16>, usize, usize)> {
         self.inner.gram()
-    }
-
-    fn leds(&self) -> Option<(&[[u8; 3]], u64)> {
-        self.inner.leds()
     }
 
     fn led_grids(&self) -> Vec<(&'static str, &[[u8; 3]], u64)> {
@@ -502,6 +591,46 @@ mod tests {
             wired.sort_unstable();
             assert_eq!(on_bus, wired, "{}", carrier.name);
         }
+    }
+
+    #[test]
+    fn the_products_extras_go_on_the_waveshare_board_only() {
+        let mut board = LabBoard::new(Chip::S3)
+            .and_then(|board| board.with_extras(Extras::LCD4B))
+            .expect("room for the extras");
+        let on_bus: Vec<u8> = board
+            .i2c_devices()
+            .into_iter()
+            .map(|(_, address, _)| address)
+            .collect();
+        assert!(on_bus.contains(&0x69));
+        assert_eq!(board.leds().map(|(leds, _)| leds.len()), Some(12));
+        let mosaico = LabBoard::new(Chip::S31).expect("the sensors fit");
+        assert_eq!(
+            mosaico.with_extras(Extras::LCD4B).err(),
+            Some(LabBoardError::NotOnCarrier {
+                carrier: "mosaico",
+                part: "status ring"
+            })
+        );
+    }
+
+    #[test]
+    fn the_ring_takes_the_rmts_frames_on_its_pin() {
+        let mut board = LabBoard::new(Chip::S3)
+            .and_then(|board| board.with_extras(Extras::LCD4B))
+            .expect("room for the extras");
+        // Green 0x10, red 0x28, blue 0x11 on the first LED, most significant
+        // bit first.
+        let bits: Vec<bool> = [0x10_u8, 0x28, 0x11]
+            .into_iter()
+            .flat_map(|byte| (0..8).rev().map(move |bit| byte >> bit & 1 == 1))
+            .collect();
+        board.rmt_frame(8, &bits);
+        assert_eq!(board.leds().map(|(_, updates)| updates), Some(0));
+        board.rmt_frame(15, &bits);
+        let (leds, updates) = board.leds().expect("a ring");
+        assert_eq!((leds[0], updates), ([0x28, 0x10, 0x11], 1));
     }
 
     #[test]

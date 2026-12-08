@@ -1,0 +1,30 @@
+[package]
+name = "lab-core"
+description = "Chapter 25: the Lab Monitor's logic, the same on both chips: a board's capabilities as data, samples and alarms, the speaker's cues, the status ring, the bench's tilt, and the update marker with the boot decision that reads it, tested on the host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# No chip features: this crate builds for the host (`cargo +stable test -p
+# lab-core`) and for both chips, as a dependency of the firmware. It gathers the
+# earlier chapters' logic crates into the product's one, and adds what only the
+# product needs.
+[dependencies]
+ch06-sensor-pipeline-logic = { path = "../ch06-sensor-pipeline-logic" }
+ch13-adc-i2s-logic = { path = "../ch13-adc-i2s-logic" }
+ch17-lab-model = { path = "../ch17-lab-model" }
+ch21-storage-logic = { path = "../ch21-storage-logic" }
+ch23-robust-logic = { path = "../ch23-robust-logic" }
+ch24-board-models-logic = { path = "../ch24-board-models-logic" }
+embassy-sync = { workspace = true }
+heapless = { workspace = true }
+libm = { workspace = true }
+
+[dev-dependencies]
+proptest = { workspace = true }
+
+# The emulated tests in code/host build this crate too, inside a workspace whose
+# lints are not this crate's: keep the defaults wherever it builds.
+[lints]

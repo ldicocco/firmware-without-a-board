@@ -541,6 +541,7 @@ dependencies = [
  "esp32sim",
  "lab-board",
  "lab-card",
+ "lab-core",
  "lab-heater",
  "serde_json",
  "sim-harness",
@@ -633,6 +634,7 @@ dependencies = [
  "esp-soc",
  "esp32s3",
  "esp32s31",
+ "lab-core",
  "sim-harness",
 ]
 
@@ -666,6 +668,21 @@ dependencies = [
 [[package]]
 name = "lab-collector"
 version = "0.1.0"
+
+[[package]]
+name = "lab-core"
+version = "0.1.0"
+dependencies = [
+ "ch06-sensor-pipeline-logic",
+ "ch13-adc-i2s-logic",
+ "ch17-lab-model",
+ "ch21-storage-logic",
+ "ch23-robust-logic",
+ "ch24-board-models-logic",
+ "embassy-sync",
+ "heapless",
+ "libm",
+]
 
 [[package]]
 name = "lab-heater"

@@ -7,7 +7,7 @@ code/firmware/) carries a directive on one of its first 15 lines:
     // harness: emulate [chips=s3,s31] [exit-on="TEXT"] [max-seconds=N] [args="..."]
                     [args-s3="..."] [args-s31="..."] [screen=NAME] [sd-card]
                     [peer=PACKAGE]
-    // harness: build-only [chips=s3,s31]
+    // harness: build-only [chips=s3,s31] [features=NAME,...]
 
 `emulate` builds the program for each chip (tools/fw.py's toolchains), writes its flash
 image, boots it in esp32sim and passes if the emulator exits with status 0 (with
@@ -19,7 +19,8 @@ its board); esp32sim runs in the repository's root, so paths in them start there
 code/host's lab-card makes once, given as `--sd`, so each run writes to a copy of it.
 `peer=PACKAGE` runs code/host's PACKAGE as a board in another process (Chapter 24): it
 starts `PACKAGE SOCKET`, which listens on the Unix socket SOCKET, and gives esp32sim
-`--board socket:SOCKET`.
+`--board socket:SOCKET`. `features=NAME,...` builds with the crate's features NAME
+besides the chip's (Chapter 25's `ble`).
 
 Golden files: when code/firmware/<crate>/golden/<bin>-<chip>.txt exists, its lines must
 appear in the run's console in that order (other lines may come between them).
@@ -116,8 +117,9 @@ def discover() -> list[Program]:
 
 def build(p: Program, chip: str) -> tuple[Path | None, str]:
     c = fw.CHIPS[chip]
+    features = ",".join([chip, *filter(None, p.opts.get("features", "").split(","))])
     cmd = ["cargo", f"+{c['toolchain']}", "build", "-q", "--release", "-p", p.package,
-           "--bin", p.name, "--target", c["target"], "--features", chip, *c["extra"]]
+           "--bin", p.name, "--target", c["target"], "--features", features, *c["extra"]]
     env = dict(os.environ, CARGO_TARGET_DIR=str(fw.target_dir(chip)), **fw.c_env(chip))
     res = subprocess.run(cmd, cwd=BOOK.firmware, env=env, capture_output=True, text=True)
     if res.returncode != 0:
@@ -130,7 +132,8 @@ def image(chip: str, elf: Path, crate: str) -> tuple[Path | None, str]:
     out.parent.mkdir(parents=True, exist_ok=True)
     espflash = fw.tool(fw.TOOLS / "bin" / "espflash", "ESPFLASH", "espflash")
     res = subprocess.run([espflash, "save-image", "--chip", fw.CHIPS[chip]["espflash_chip"],
-                          "--merge", *fw.partition_table(crate), str(elf), str(out)],
+                          "--merge", *fw.partition_table(crate), *fw.flash_size(crate),
+                          str(elf), str(out)],
                          capture_output=True, text=True)
     if res.returncode != 0:
         return None, "image failed: " + (res.stdout + res.stderr).strip()[-300:]

@@ -713,6 +713,12 @@ pub fn last_step() -> Option<Task> {
     Task::try_from(LAST_STEP.load(Ordering::Relaxed)).ok()
 }
 
+/// Forgets the last boot's breadcrumb, once the boot has read it: a crash
+/// before any task starts a step then blames no task (Chapter 25).
+pub fn clear_step() {
+    LAST_STEP.store(0, Ordering::Relaxed);
+}
+
 /// Writes down a crash in this boot, keeping the history.
 pub fn note_crash(cause: Cause, task: Option<Task>) {
     let mut memory = read().unwrap_or_default();

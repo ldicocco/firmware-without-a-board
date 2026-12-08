@@ -1,0 +1,15 @@
+lab-monitor: mosaico on the esp32s31: round panel
+start: 1 after a PowerOn reset: the power came on
+ota: lab-monitor 1.0.0 in Ota0: a confirmed image
+settings: alarm 10.00 to 30.00 C, report every 10 s, brightness 80 %
+memory: 81920 bytes of internal heap free before the tasks
+board: touch CST9220, firmware 0x1
+aht20 at 0x38: missing
+bmp280 at 0x76: missing
+ina226 at 0x41: missing
+tcs34725 at 0x29: missing
+amg8833 at 0x68: missing
+no sensors: is the sensor board plugged in?
+status: blue: offline
+link: online at 10.0.2.15 after 971 ms
+supervisor: watching 2 tasks

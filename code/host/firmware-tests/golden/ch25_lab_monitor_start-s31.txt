@@ -1,0 +1,19 @@
+lab-monitor: mosaico on the esp32s31: round panel
+start: 1 after a PowerOn reset: the power came on
+ota: lab-monitor 1.0.0 in Ota0: a confirmed image
+settings: alarm 10.00 to 30.00 C, report every 10 s, brightness 80 %
+memory: 81920 bytes of internal heap free before the tasks
+board: touch CST9220, firmware 0x1
+aht20 at 0x38: ready
+bmp280 at 0x76: ready
+ina226 at 0x41: ready
+tcs34725 at 0x29: ready
+amg8833 at 0x68: ready
+status: blue: offline
+link: online at 10.0.2.15 after 971 ms
+supervisor: watching 2 tasks
+time: set at 1972 ms
+ota: no update: the server answered 404
+mqtt: connected to localhost at 1976 ms
+mqtt: subscribed to lab/bench-3/set/+
+lab: 08:09 21.5 °C 45 % 1013 hPa 120 mA, light 4000, surface 21.50 °C

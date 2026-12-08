@@ -1,0 +1,136 @@
+[package]
+name = "lab-monitor"
+description = "Chapter 25: the Lab Monitor, one firmware for two boards: the ESP32-S3 on Waveshare's 4-inch panel and the ESP32-S31 on the ESP-Mosaico, picked by one feature"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+test = false
+bench = false
+
+# The firmware, and the builds the tests need: a newer version to update to, a
+# newer one that crashes on trial, one with a fault planted in each of its first
+# three boots (the S3's watchdog test), and one with Bluetooth LE (S3, built
+# only: esp32sim cannot start esp-radio's controller, Trial T6).
+[[bin]]
+name = "lab_monitor"
+path = "src/bin/lab_monitor.rs"
+test = false
+bench = false
+
+[[bin]]
+name = "lab_monitor_v2"
+path = "src/bin/lab_monitor_v2.rs"
+test = false
+bench = false
+
+[[bin]]
+name = "lab_monitor_broken"
+path = "src/bin/lab_monitor_broken.rs"
+test = false
+bench = false
+
+[[bin]]
+name = "lab_monitor_faults"
+path = "src/bin/lab_monitor_faults.rs"
+test = false
+bench = false
+
+[[bin]]
+name = "lab_monitor_ble"
+path = "src/bin/lab_monitor_ble.rs"
+required-features = ["s3", "ble"]
+test = false
+bench = false
+
+[dependencies]
+esp-hal = { workspace = true }
+esp-rtos = { workspace = true, features = ["esp-radio", "esp-alloc"] }
+esp-bootloader-esp-idf = { workspace = true }
+esp-println = { workspace = true }
+esp-backtrace = { workspace = true, features = ["custom-pre-backtrace", "custom-halt"] }
+esp-storage = { workspace = true }
+esp-alloc = { workspace = true, features = ["internal-heap-stats"] }
+esp-radio = { workspace = true }
+embassy-executor = { workspace = true }
+embassy-time = { workspace = true }
+embassy-sync = { workspace = true }
+embassy-futures = { workspace = true }
+embassy-net = { workspace = true }
+embassy-embedded-hal = { workspace = true }
+embedded-io-async = { workspace = true }
+static_cell = { workspace = true }
+heapless = { workspace = true }
+serde-json-core = { workspace = true }
+reqwless = { workspace = true }
+rust-mqtt = { workspace = true }
+sequential-storage = { workspace = true }
+oxivgl = { workspace = true, features = ["esp-hal", "rtos-sem"] }
+ch17-lab-model = { path = "../ch17-lab-model" }
+ch17-lab-ui = { path = "../ch17-lab-ui" }
+ch18-wifi = { path = "../ch18-wifi" }
+ch18-wifi-logic = { path = "../ch18-wifi-logic" }
+ch19-protocols-logic = { path = "../ch19-protocols-logic" }
+ch21-storage = { path = "../ch21-storage" }
+ch21-storage-logic = { path = "../ch21-storage-logic" }
+ch23-robust = { path = "../ch23-robust" }
+ch23-robust-logic = { path = "../ch23-robust-logic" }
+lab-core = { path = "../lab-core" }
+lab-ui = { path = "../lab-ui" }
+bsp-lcd4b = { path = "../bsp-lcd4b", optional = true }
+bsp-mosaico = { path = "../bsp-mosaico", optional = true }
+# Bluetooth LE, with the `ble` feature (Chapter 20's service).
+bt-hci = { workspace = true, optional = true }
+ch20-ble-logic = { path = "../ch20-ble-logic", optional = true }
+
+# ANCHOR: features
+# The board: exactly one. Each feature picks its board-support crate and sets
+# the chip of every crate that has one.
+[features]
+s3 = [
+    "dep:bsp-lcd4b",
+    "bsp-lcd4b/s3",
+    "esp-hal/esp32s3",
+    "esp-rtos/esp32s3",
+    "esp-bootloader-esp-idf/esp32s3",
+    "esp-println/esp32s3",
+    "esp-backtrace/esp32s3",
+    "esp-storage/esp32s3",
+    "esp-alloc/esp32s3",
+    "esp-radio/esp32s3",
+    "ch18-wifi/s3",
+    "ch21-storage/s3",
+    "ch23-robust/s3",
+]
+s31 = [
+    "dep:bsp-mosaico",
+    "bsp-mosaico/s31",
+    "esp-hal/esp32s31",
+    "esp-rtos/esp32s31",
+    "esp-bootloader-esp-idf/esp32s31",
+    "esp-println/esp32s31",
+    "esp-backtrace/esp32s31",
+    "esp-storage/esp32s31",
+    "esp-alloc/esp32s31",
+    "esp-radio/esp32s31",
+    "ch18-wifi/s31",
+    "ch21-storage/s31",
+    "ch23-robust/s31",
+]
+# Bluetooth LE beside Wi-Fi, which needs esp-radio's coexistence. The S3 only:
+# esp-radio 1.0.0-beta.1 has no Bluetooth for the S31.
+# Bluetooth LE, on the S3: its RAM comes out of the board's draw buffers.
+ble = [
+    "bsp-lcd4b?/ble",
+    "esp-radio/ble",
+    "esp-radio/coex",
+    "esp-radio/unstable",
+    "dep:bt-hci",
+    "dep:ch20-ble-logic",
+]
+# ANCHOR_END: features
+
+[lints]

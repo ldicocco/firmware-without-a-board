@@ -1,0 +1,44 @@
+[package]
+name = "bsp-mosaico"
+description = "Chapter 25: the Lab Monitor on Espressif's ESP-Mosaico: the round CO5300 and CST9220 touch for LVGL, the sensor board on the touch's I²C bus"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+test = false
+bench = false
+
+[dependencies]
+esp-hal = { workspace = true }
+esp-rtos = { workspace = true, features = ["esp-radio"] }
+esp-println = { workspace = true }
+embassy-executor = { workspace = true }
+embassy-time = { workspace = true }
+embassy-sync = { workspace = true }
+embassy-futures = { workspace = true }
+embassy-embedded-hal = { workspace = true }
+embedded-graphics = { workspace = true }
+static_cell = { workspace = true }
+oxivgl = { workspace = true, features = ["esp-hal", "rtos-sem"] }
+ch14-large-panels = { path = "../ch14-large-panels" }
+ch15-touch = { path = "../ch15-touch" }
+ch15-touch-logic = { path = "../ch15-touch-logic" }
+lab-core = { path = "../lab-core" }
+lab-drivers = { path = "../lab-drivers" }
+lab-ui = { path = "../lab-ui" }
+
+# One chip only: this crate is the ESP32-S31's half of the firmware's one
+# feature, and the ESP32-S3's half is `bsp-lcd4b`.
+[features]
+s31 = [
+    "esp-hal/esp32s31",
+    "esp-rtos/esp32s31",
+    "esp-println/esp32s31",
+    "ch14-large-panels/s31",
+    "ch15-touch/s31",
+]
+
+[lints]

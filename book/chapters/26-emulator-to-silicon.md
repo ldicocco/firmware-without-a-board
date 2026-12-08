@@ -1,9 +1,10 @@
 # Chapter 26 · From Emulator to Silicon
 
 > [!NOTE]
-> **Sketch, 7 December 2026.** Part V, last chapter. Builds on Chapter 1 (images and
-> toolchains), Chapter 7 (debugging and reporting an emulator bug), every chapter's "On
-> a board" notes, and Chapter 25 (the firmware to take to hardware). Chips: S3 and S31,
+> **Sketch, 7 December 2026; updated 8 December 2026 after Chapter 25.** Part V, last
+> chapter. Builds on Chapter 1 (images and toolchains), Chapter 7 (debugging and
+> reporting an emulator bug), every chapter's "On a board" notes, and Chapter 25 (the
+> firmware to take to hardware, `lab-monitor`, and its list of what to measure). Chips: S3 and S31,
 > on a board; nothing here runs in the emulator except the comparisons. Boards: any S3
 > development board, the Waveshare ESP32-S3-Touch-LCD-4B, the ESP-Mosaico (S31). Tools:
 > `espflash` 4.7.0 (the S31 from 4.5.0), `cargo bloat` (check that it handles the
@@ -50,7 +51,10 @@ Plan:
   what esp-println's automatic console does with each (T1: on the S3 it prints on both).
 - Download mode: holding BOOT while resetting, and why a board's auto-reset circuit
   usually does it for you.
-- A `flash` command for `tools/fw.py` that uses the same build as `run` (to add).
+- A `flash` command for `tools/fw.py` that uses the same build as `run` (to add). It
+  must pass the flash size, as `fw.py` already does for images whose partition table
+  reaches past espflash's 4 MiB default (Chapter 25's ends at 6.1 MiB, so `8mb`; both
+  of its boards have 16 MiB).
 
 > [!NOTE]
 > **S31:** espflash supports the S31 from 4.5.0, and esp-hal calls its support "in
@@ -88,6 +92,7 @@ Plan: a table built from every chapter's "On a board" note.
 | 18, 19 | joins, reconnects, handshake time | RF, real latency |
 | 22 | late frames under real contention | parallel execution |
 | 23 | current, brown-outs, watchdog resets | power, timer-group watchdogs |
+| 25 | the stack guard firing on an overflow; WPA2's join time; the ES8311's sound; the ring on GPIO 15 through a level shifter; the MPU-6500's address (AD0 high); the BLE build's heap with both radios | data watchpoints, the codec's registers, the BLE controller |
 
 The full table covers every chapter; this is its shape.
 
@@ -95,8 +100,12 @@ The full table covers every chapter; this is its shape.
 
 Plan:
 - Binary size from T1: `ch01_hello` is 87 KiB on the S3 and 45 KiB on the S31,
-  `t1_embassy` 96 KiB and 63 KiB (plan Appendix B). The capstone's sizes, measured at
-  the time of writing.
+  `t1_embassy` 96 KiB and 63 KiB (plan Appendix B). The capstone's application image
+  is 1,370,480 bytes on the S3 and 1,450,672 on the S31 (version 1.1.0) (Chapter 25's update logs), in 3 MiB slots.
+- RAM as well as flash: Chapter 25's S3 build had 34.5 KiB of main stack left beside
+  LVGL's pool and buffers and esp-radio's statics, and its BLE build had to halve the
+  draw buffers to link. Measure the stack's high-water mark on the board (Chapter 25's
+  Exercise 4), where esp-hal's stack guard also works.
 - `opt-level = "s"`, fat LTO and one codegen unit (the workspace's profiles), what each
   saves, and `cargo bloat` to find what is large (check with `build-std` on the S3).
 - Build time: T1 built the S31's `ch01_hello` in 17 s from clean on stable Rust; the S3
@@ -150,7 +159,23 @@ capstone onto real boards, and runs T1's three S3 images on silicon.
 ## The Lab Monitor
 
 The capstone on real hardware: the S3 board and, where available, the ESP-Mosaico, with
-the sensors on the bus, checked against the checklist.
+the sensors on the bus, checked against the checklist. From Chapter 25, to measure on
+silicon what the emulator measured:
+- The first join: WPA2's PBKDF2 held the emulated S3's only core for 515 ms (21,722
+  SHA blocks); the supervisor starts after it. Time it on the board, with and without
+  a stored derived key (Chapter 25's Exercise 2), and time a rejoin after the router
+  comes back, which did not trip the supervisor in the emulator.
+- The lost router: esp-radio reported `BeaconTimeout` 17.5 s after the access point
+  went off the air in the emulator; check the time on a board.
+- The chime: the ES8311 model answers its identity only, so the first real check of
+  the codec's registers is a speaker. The S31 has no sound until esp-hal has an I²S
+  driver for it.
+- The second core: on the S3 the obstacle was RAM, not the emulator; on the S31, the
+  emulated hang of LVGL on core 1 beside esp-radio (plan Section 14) is worth trying on
+  an ESP-Mosaico, which would say whether the emulator or esp-rtos is at fault.
+- The marker: cut the power by hand during an update (a relay on the supply, timed from
+  the "read back" line) and check that every boot starts the old version or the new one
+  on trial, as `ch25_updates.rs` does in the emulator.
 
 ## On a board
 
