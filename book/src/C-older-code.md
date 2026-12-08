@@ -322,12 +322,13 @@ for 0.7 and code for 0.9 are different APIs, not a version bump away.
 | Older code | The book | Note |
 | --- | --- | --- |
 | `lvgl` crate, LVGL 8 | oxivgl, LVGL 9 | different API generation |
-| oxivgl `=0.7.0` | oxivgl `=0.9.2` | pinned after Trial T4 |
-| oxivgl's esp-hal pipeline on any chip | Xtensa only (features `esp32`, `esp32s3`) | on the S31 the book writes its own flush and tick glue, or a thin binding (plan, Section 8.3) |
+| oxivgl `=0.7.0` | oxivgl `=0.9.2` with `oxivgl-sys` `=0.2.6` (LVGL 9.5.0) | pinned after Trial T4 |
+| oxivgl's chip feature `esp32s3`, which turns on its `esp-hal` | feature `esp-hal` without a chip, plus `rtos-sem` | the chip comes from the firmware's own esp-hal feature, so the same features work on the S31 (Chapter 16) |
+| no flush wait registered: `WaitiFlushSync`, which parks the core | `set_flush_sync(SemaphoreFlushSync::leak_isr())` | `WaitiFlushSync` is deprecated since 0.9.1 |
+| style setters on a widget, such as `bg_color` and `bg_opa` | a `Style` from `StyleBuilder`, added with `add_style` | the setters on widgets are deprecated in 0.9.2 |
 
-> [!NOTE]
-> To fill in after Trial T4: the changes between oxivgl 0.7.0 and 0.9.2 that matter for
-> the book's code (the plan asks this appendix to record them), and the exact pin.
+These are the differences the book's code met. Read the release notes in oxivgl's
+`CHANGELOG.md` before you move code between other versions.
 
 ## Small renames in the support crates
 

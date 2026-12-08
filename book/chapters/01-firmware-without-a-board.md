@@ -450,6 +450,10 @@ mipidsi = "0.10.0"
 embedded-graphics = "0.8.2"
 embedded-hal = "1.0.0"
 embedded-hal-bus = "0.3.0"
+# LVGL 9.5 (Chapters 16 and 17), pinned exactly: oxivgl is pre-1.0 and says it
+# is not API-stable. `oxivgl-sys` compiles LVGL's C sources for the chip.
+oxivgl = { version = "=0.9.2", default-features = false }
+oxivgl-sys = { version = "=0.2.6", default-features = false }
 ```
 
 The `features` section is how the crate chooses its chip. Every Espressif crate needs

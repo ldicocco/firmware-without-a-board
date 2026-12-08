@@ -1,0 +1,4 @@
+[env]
+# The firmware's `lv_conf.h`: on the computer it turns on LVGL's SDL2 backend
+# and gives LVGL a larger pool (Chapter 16).
+DEP_LV_CONFIG_PATH = { value = "../firmware/lv-conf", relative = true }

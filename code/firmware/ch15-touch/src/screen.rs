@@ -46,4 +46,12 @@ impl AmoledScreen {
         self.amoled.panel.flush(area, scene, Pace::Free).await?;
         Ok(())
     }
+
+    // ANCHOR: write
+    /// Sends pixels that are already rendered for `area`, high byte first, at once.
+    pub async fn write(&mut self, area: Rectangle, pixels: &[u8]) -> Result<(), Error> {
+        self.amoled.panel.write(area, pixels, Pace::Free).await?;
+        Ok(())
+    }
+    // ANCHOR_END: write
 }

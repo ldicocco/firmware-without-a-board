@@ -128,6 +128,9 @@ S3 drives it with LCD_CAM. (Chapter 14)
 descriptor with it set, it raises its EOF interrupt and records the descriptor's
 address. Chapter 14 sets it on the last descriptor of each bounce block. (Chapter 14)
 
+**Draw buffer.** The memory LVGL renders into: a few rows of the panel, two of them so
+that one is rendered while the other goes to the panel. (Chapter 16)
+
 **Driver crate.** A crate that implements a device's protocol over the
 `embedded-hal` traits, so it runs on any chip whose HAL implements them, on a mock,
 and in the emulator. (Chapter 9)
@@ -185,6 +188,10 @@ wrongly, or that it unplugs while the firmware runs. (Chapter 10)
 **Flash XIP (execute in place).** Running code, and reading constants, straight from
 external flash through the cache and the MMU, instead of copying them into RAM first.
 (Chapter 2)
+
+**Flush (LVGL).** Sending a strip that LVGL rendered to the panel. LVGL calls a flush
+callback for each strip and waits until the panel has it before reusing the buffer.
+(Chapter 16)
 
 **Flyback diode.** A diode across a motor or relay coil that gives the current a path
 when the switch turns off, so the coil's voltage spike does not reach the transistor
@@ -304,7 +311,7 @@ points and wait for without blocking the executor. (Chapter 6)
 because there is no operating system to provide files, threads or a heap. (Chapter 2)
 
 **oxivgl.** The Rust bindings to LVGL 9 the book uses, with a flush pipeline for
-esp-hal on Xtensa and an SDL2 backend for the desktop. (Chapter 16)
+esp-hal on both chips and an SDL2 backend for the desktop. (Chapter 16)
 
 **PAC (peripheral access crate).** A crate generated from the chip's register
 description, with one type per peripheral and a method per register field. esp-hal
@@ -373,6 +380,10 @@ register address write and the following read form one transaction. (Chapter 9)
 **Reset reason.** The cause of the last reset (power-on, watchdog, software, panic),
 which the chip records and the firmware reads at start-up. (Chapter 23)
 
+**Retained mode.** A UI library that keeps the widgets it shows and redraws what
+changed, as LVGL and a browser's DOM do; `embedded-graphics` is immediate mode, where
+nothing is kept. (Chapter 16)
+
 **RGB565.** A pixel format with 5 bits of red, 6 of green and 5 of blue, two bytes
 per pixel, sent to SPI panels high byte first. (Chapters 11 and 14)
 
@@ -426,6 +437,10 @@ and part of a new one. (Chapter 14)
 
 **Timer group (TIMG).** A peripheral with general-purpose timers and a watchdog.
 esp-rtos runs Embassy's time on TIMG0 in the book's programs. (Chapters 4 and 5)
+
+**Timer handler (LVGL).** `lv_timer_handler`, the one function that runs LVGL's due
+timers (the refresh, the input read, animations) and says when to call it next.
+(Chapter 16)
 
 **Touch slop.** How far a finger may drift from where it landed and still count as
 in place, so that a tap or a long press survives the jitter of a real finger.

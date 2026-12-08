@@ -111,7 +111,7 @@ def build(p: Program, chip: str) -> tuple[Path | None, str]:
     c = fw.CHIPS[chip]
     cmd = ["cargo", f"+{c['toolchain']}", "build", "-q", "--release", "-p", p.package,
            "--bin", p.name, "--target", c["target"], "--features", chip, *c["extra"]]
-    env = dict(os.environ, CARGO_TARGET_DIR=str(fw.target_dir(chip)))
+    env = dict(os.environ, CARGO_TARGET_DIR=str(fw.target_dir(chip)), **fw.c_env(chip))
     res = subprocess.run(cmd, cwd=BOOK.firmware, env=env, capture_output=True, text=True)
     if res.returncode != 0:
         return None, "build failed: " + res.stderr.strip()[-300:]
@@ -199,12 +199,16 @@ def check(p: Program, chip: str, screens: bool, bless: bool) -> tuple[bool, str]
 
 def host_tests(only: str | None) -> list[tuple[str, bool, str]]:
     """`cargo test` for the firmware's chip-independent crates (those without an `s3`
-    feature, such as the `*-logic` crates and drivers), on the host."""
+    feature, such as the `*-logic` crates and drivers), on the host. Crates on LVGL
+    (`oxivgl`) are left out: its C build needs a chip's GCC, or nightly on the host
+    (code/desktop builds them there)."""
     results = []
     for crate in members():
         manifest = tomllib.loads((crate / "Cargo.toml").read_text())
         package = manifest["package"]["name"]
-        if "s3" in manifest.get("features", {}) or (only and not package.startswith(only)):
+        on_lvgl = "oxivgl" in manifest.get("dependencies", {})
+        if "s3" in manifest.get("features", {}) or on_lvgl or (
+                only and not package.startswith(only)):
             continue
         res = subprocess.run(["cargo", "+stable", "test", "-q", "-p", package],
                              cwd=BOOK.firmware, capture_output=True, text=True)

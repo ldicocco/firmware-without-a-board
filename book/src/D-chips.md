@@ -210,7 +210,7 @@ chapter explains why.
 | 13 | ADC and I²S | trial T10 | no: no ADC model, no I²S in esp-hal 1.2.3 |
 | 14 | Framebuffers, large panels | trial T3 | trial T3 |
 | 15 | Touch | yes | yes (CST9220) |
-| 16–17 | LVGL | trial T4 | LVGL runs from C; the Rust side is trial T4 |
+| 16–17 | LVGL | yes (`waveshare-lcd4b`) | yes (`mosaico`; oxivgl's flush pipeline runs on RISC-V, Trial T4) |
 | 18–19 | Wi-Fi, protocols | trial T5 | yes |
 | 20 | Bluetooth LE | trial T6 | no: neither esp32sim nor esp-radio |
 | 21 | Storage | trial T7 | trial T7 |

@@ -15,3 +15,7 @@ heapless = { workspace = true }
 # Property tests on the host (Chapter 10).
 [dev-dependencies]
 proptest = { workspace = true }
+
+# The desktop workspace (code/desktop) builds this crate too, inside a workspace
+# whose lints are not this crate's: keep the defaults wherever it builds.
+[lints]

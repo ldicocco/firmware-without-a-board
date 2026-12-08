@@ -1,0 +1,21 @@
+[package]
+name = "ch16-desktop"
+description = "Chapter 16: the bench panel in a window, with a simulated sensor, through LVGL's SDL2 backend"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The same versions as the firmware's (code/firmware/Cargo.toml).
+oxivgl = { version = "=0.9.2", default-features = false }
+ch06-sensor-pipeline-logic = { path = "../../firmware/ch06-sensor-pipeline-logic" }
+ch16-lab-ui = { path = "../../firmware/ch16-lab-ui" }
+embassy-sync = "0.8.0"
+# The computer's time driver for embassy-time, which oxivgl links, and its
+# critical sections for embassy-sync's channel.
+embassy-time = { version = "0.5.1", features = ["std"] }
+critical-section = { version = "1.2.0", features = ["std"] }
+
+[lints]
+workspace = true

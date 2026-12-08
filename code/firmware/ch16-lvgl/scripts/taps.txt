@@ -1,0 +1,8 @@
+# Chapter 16's taps script, written by
+# code/host/firmware-tests/tests/ch16_lvgl.rs (SIM_BLESS=1).
+2.000 touch 240 240 1
+2.100 touch 240 240 0
+2.500 touch 240 240 1
+2.600 touch 240 240 0
+3.000 touch 240 240 1
+3.100 touch 240 240 0

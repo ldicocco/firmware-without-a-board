@@ -13,6 +13,7 @@ use ch15_touch_logic::gt911::{Address, Gt911};
 use ch15_touch_logic::{TouchController, Transform};
 use embedded_graphics::pixelcolor::Rgb565;
 use embedded_graphics::prelude::*;
+use embedded_graphics::primitives::Rectangle;
 use esp_alloc::ExternalMemory;
 use esp_hal::Async;
 use esp_hal::dma::DmaDescriptor;
@@ -138,3 +139,19 @@ where
     Ok(())
 }
 // ANCHOR_END: screen
+
+impl RgbScreen {
+    // ANCHOR: write
+    /// Copies pixels that are already rendered for `area`, each in `order`, into
+    /// the framebuffer on the panel.
+    pub fn write(
+        &self,
+        area: Rectangle,
+        pixels: &[u8],
+        order: ByteOrder,
+    ) -> Result<(), Error> {
+        self.scanout.write_front(area, pixels, order)?;
+        Ok(())
+    }
+    // ANCHOR_END: write
+}

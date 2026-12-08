@@ -20,6 +20,9 @@ versions named. The steps are the same on Linux. On Windows, use WSL 2.
 | esp32sim | `main` at `50efed94` | running the firmware |
 | mask ROMs | esp-rom-elfs 20260528 | booting the emulated chips as silicon boots |
 | Python 3 | any recent | `tools/fw.py` |
+| Espressif's RISC-V GCC | esp-14.2.0 or newer | compiling LVGL's C for the ESP32-S31 (Chapters 16 and 17) |
+| Python packages `pypng` and `lz4` | any recent | oxivgl's build script (Chapters 16 and 17) |
+| Nightly Rust, SDL2 and a libclang | nightly 1.101.0, SDL2 2.32 | LVGL on the desktop (`code/desktop`, Chapter 16) |
 
 Why two toolchains? The ESP32-S31 has RISC-V cores, and upstream Rust supports its
 target, `riscv32imafc-unknown-none-elf`, on the stable channel with a prebuilt `core`
@@ -134,6 +137,48 @@ Run it from the esp32sim checkout. It fetches the ROMs of every chip esp32sim
 supports; the book uses `esp32s3_rev0_rom.elf` and `esp32s31_rev0_rom.elf`. The
 variable `ESP32SIM_ROM_DIR` can name another folder.
 
+## For LVGL (Chapters 16 and 17)
+
+LVGL is a C library, and its Rust binding compiles it for the chip in your build
+(Chapter 16 explains each step). That needs a few more pieces.
+
+**A C compiler for each chip.** The S3's is the Xtensa GCC that espup already
+installed. For the S31 you need Espressif's RISC-V GCC: add `--esp-riscv-gcc` to the
+espup command above, or use the one ESP-IDF's installer puts in
+`~/.espressif/tools/riscv32-esp-elf/`. `tools/fw.py` looks on your `PATH`, then there,
+and passes the compiler and its archiver to the build. The book was checked with
+esp-14.2.0_20241119 from ESP-IDF's installer.
+
+```sh
+riscv32-esp-elf-gcc --version    # with the export file loaded, if espup installed it
+```
+
+**Python packages.** oxivgl's build script converts images with LVGL's Python script:
+
+```sh
+python3 -m pip install pypng lz4
+```
+
+**A libclang** for bindgen. espup installed one for the S3. For the S31, the system's
+is used: on macOS it comes with Xcode's command-line tools (`xcode-select --install`),
+on Debian and Ubuntu with `apt install libclang-dev`.
+
+**Network on the first build.** `oxivgl-sys` downloads LVGL 9.5.0's sources from
+GitHub once per target directory and checks their SHA-256.
+
+**For the desktop program** (`code/desktop`), nightly Rust and SDL2:
+
+```sh
+rustup toolchain install nightly
+brew install sdl2                    # macOS; on Debian and Ubuntu: apt install libsdl2-dev
+cd code/desktop && cargo run -p ch16-desktop
+```
+
+`code/desktop/rust-toolchain.toml` selects nightly for that workspace only. The build
+finds SDL2 through `pkg-config`; if another `pkg-config` comes first on your `PATH`
+(GStreamer's framework installs one on macOS), point it at Homebrew's files with
+`PKG_CONFIG_PATH=/opt/homebrew/lib/pkgconfig`.
+
 ## Getting and running the book's code
 
 ```sh
@@ -184,6 +229,10 @@ profile, which the workspace also optimizes for size.
 | the S3 stops right after the bootloader, `stop: Simcall` and a bus fault | the firmware was built by a newer fork than 1.98.1.0 (see the note above) |
 | every line printed twice on the S3 | `--console all` shows both UART0 and USB-Serial-JTAG, and the program prints on both; `fw.py` uses `--console usb` |
 | a run never ends | give esp32sim `--max-seconds N` or `--exit-on TEXT`; without them it runs until you stop it |
+| `failed to find tool "riscv32-unknown-elf-gcc"` | Espressif's RISC-V GCC is missing, or the build did not go through `tools/fw.py`, which names it in `CC_riscv32imafc_unknown_none_elf` |
+| `undefined reference to 'lv_init'` | LVGL's archive was written by the system's `ar`; build through `tools/fw.py`, which sets `AR_<target>` |
+| `ModuleNotFoundError: No module named 'png'` while building oxivgl | `python3 -m pip install pypng lz4` |
+| `Package sdl2 was not found` in `code/desktop` | install SDL2, or set `PKG_CONFIG_PATH` (see above) |
 
 ## With a board
 

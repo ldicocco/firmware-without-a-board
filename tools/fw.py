@@ -87,13 +87,46 @@ def target_dir(chip: str) -> Path:
     return FIRMWARE / "target" / CHIPS[chip]["toolchain"]
 
 
+def riscv_gcc() -> str | None:
+    """Espressif's RISC-V GCC: $RISCV32_ESP_ELF_GCC, PATH, or the newest that ESP-IDF's
+    installer put in ~/.espressif (the places `oxivgl-sys` looks)."""
+    if os.environ.get("RISCV32_ESP_ELF_GCC"):
+        return os.environ["RISCV32_ESP_ELF_GCC"]
+    found = shutil.which("riscv32-esp-elf-gcc")
+    if found:
+        return found
+    installed = sorted(Path.home().glob(
+        ".espressif/tools/riscv32-esp-elf/*/riscv32-esp-elf/bin/riscv32-esp-elf-gcc"))
+    return str(installed[-1]) if installed else None
+
+
+# ANCHOR: c_env
+def c_env(chip: str) -> dict[str, str]:
+    """What a crate that compiles C needs (LVGL, Chapter 16): Espressif's GCC and archiver
+    for the chip, since the cc crate would otherwise pick a compiler that does not exist
+    (`riscv32-unknown-elf-gcc`) or emits big-endian Xtensa, and the host's `ar`, which on
+    macOS drops ELF objects from the archive; on the S3, bindgen told where that GCC's C
+    headers are (the S31's `oxivgl-sys` asks its GCC itself)."""
+    target = CHIPS[chip]["target"].replace("-", "_")
+    gcc = riscv_gcc() if chip == "s31" else shutil.which("xtensa-esp32s3-elf-gcc")
+    if not gcc:
+        return {}
+    env = {f"CC_{target}": gcc, f"AR_{target}": gcc.removesuffix("gcc") + "ar"}
+    if chip == "s31":
+        return env | {"RISCV32_ESP_ELF_GCC": gcc}
+    sysroot = subprocess.run([gcc, "-print-sysroot"], capture_output=True, text=True,
+                             check=True).stdout.strip()
+    return env | {f"BINDGEN_EXTRA_CLANG_ARGS_{target}": f"--sysroot={sysroot}"}
+# ANCHOR_END: c_env
+
+
 def build(chip: str, crate: str, binary: str, release: bool) -> Path:
     c = CHIPS[chip]
     cmd = ["cargo", f"+{c['toolchain']}", "build", "-p", crate, "--bin", binary,
            "--target", c["target"], "--features", chip, *c["extra"]]
     if release:
         cmd.append("--release")
-    env = dict(os.environ, CARGO_TARGET_DIR=str(target_dir(chip)))
+    env = dict(os.environ, CARGO_TARGET_DIR=str(target_dir(chip)), **c_env(chip))
     run(cmd, cwd=FIRMWARE, env=env)
     return target_dir(chip) / c["target"] / ("release" if release else "debug") / binary
 

@@ -18,3 +18,8 @@ rustflags = [
 [env]
 # Log levels for esp-println's logger, like RUST_LOG.
 ESP_LOG = "info"
+# ANCHOR: lv_conf
+# The directory with LVGL's `lv_conf.h`, for `oxivgl-sys`'s build script
+# (Chapter 16). It must be absolute: `relative` makes it so from this file.
+DEP_LV_CONFIG_PATH = { value = "lv-conf", relative = true }
+# ANCHOR_END: lv_conf

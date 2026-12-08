@@ -6,10 +6,10 @@ has costs: a C library in your build, a C compiler for each chip, and a heap. Th
 appendix sets out the two alternatives a Rust programmer is most likely to weigh,
 embedded-graphics on its own and Slint, next to LVGL, and says when each fits.
 
-It also has a second job. If trial T4 finds that neither oxivgl nor a thin binding of
-LVGL's C can be made to work on the ESP32-S31 in time, Chapters 16 and 17 run on the
-ESP32-S3 only, and this appendix becomes Chapter 17b, *A Rust-Native UI on the S31*
-(the last section).
+The book's plan kept a second job for this appendix: if LVGL could not be made to run
+from Rust on the ESP32-S31, it would have become a chapter on a Rust-native UI for that
+chip. Trial T4 found that oxivgl runs on both chips with the same glue (Chapter 16), so
+the appendix stays a comparison.
 
 ## What a UI stack does for you
 
@@ -78,7 +78,7 @@ Rust against Rust traits.
 
 Because both the toolkit and its renderer are Rust, Slint needs no C compiler, and it
 builds wherever Rust does, the stable RISC-V target of the S31 included. That is the
-property that makes it the first candidate for Chapter 17b.
+property that would have made it the S31's UI stack if LVGL had not followed there.
 
 What to weigh:
 
@@ -93,8 +93,8 @@ What to weigh:
   helps a team where someone other than the firmware author designs the screens.
 
 The version on crates.io when this was written was 1.19.1. The book has not built
-Slint for either chip yet; Chapter 17b would pin it exactly, as it pins oxivgl, and
-check the names of the software renderer's API against that release.
+Slint for either chip; a project that does should pin it exactly, as the book pins
+oxivgl, and check the names of the software renderer's API against that release.
 
 **When it fits:** dashboards with many screens and real widgets, teams that want a
 designer's workflow, and chips where a C toolchain is a problem. It costs a heap, more
@@ -103,18 +103,17 @@ flash than embedded-graphics, and a license decision.
 ## LVGL through oxivgl
 
 The book's choice, for reasons Chapter 16 gives in full. LVGL is a C library with a
-retained widget tree, a large set of mature widgets (charts, arcs, scales, tabs,
-lists, keyboards), styles and themes, and wide use on microcontrollers.
-oxivgl wraps it in safe `no_std` Rust and, on Xtensa, provides an esp-hal flush
-pipeline. The author already ships LVGL 9.5 through oxivgl on a real S3 board.
+retained widget tree, a large set of mature widgets (charts, arcs, scales, tabs, lists,
+keyboards), styles and themes, and wide use on microcontrollers. oxivgl wraps it in safe
+`no_std` Rust and provides a flush pipeline for esp-hal on both chips, and an SDL2
+backend for the desktop. The author already ships LVGL 9.5 through oxivgl on a real S3
+board.
 
 What it costs: LVGL's C sources are compiled for the chip in your build, which needs
 Espressif's GCC on the S3 and a RISC-V C compiler on the S31; LVGL is not
 thread-safe, so it lives in one task that others reach through channels; and it
-allocates, which the book routes to esp-alloc. On the S31 the C side is proven,
-since esp32sim's `mosaico-demo` runs LVGL 9.5 on the Mosaico's round panel, but
-oxivgl 0.9.2 enables its esp-hal glue only on Xtensa. Trial T4 decides whether the
-book's own glue, or a thin binding over `oxivgl-sys`, closes that gap.
+allocates, from a static pool of its own, 64 KiB in the book, next to two draw buffers
+of 37.5 KiB each in internal RAM (Chapter 16).
 
 **When it fits:** touch dashboards with many widgets, when you want LVGL's widget set
 and its documentation, and when a C toolchain in the build is acceptable.
@@ -129,29 +128,7 @@ and its documentation, and when a C toolchain in the build is acceptable.
 | Widgets and layout | yours to write | built in | built in |
 | Redraw tracking | yours to write | built in | built in |
 | Desktop iteration | `embedded-graphics-simulator` | Slint's own preview and desktop backends | oxivgl's SDL2 backend |
-| In the book | from Chapter 11 on | Chapter 17b, if needed | Chapters 16, 17, 25 |
+| In the book | from Chapter 11 on | not used | Chapters 16, 17, 25 |
 
 Some older projects use the `lvgl` crate (0.6.2), which binds LVGL 8 and is not
 maintained at oxivgl's pace. The book does not use it.
-
-## Chapter 17b: if LVGL cannot follow on the S31
-
-The plan for this case is fixed in advance, so that the rest of the book does not
-depend on how trial T4 ends.
-
-- **Chapters 16 and 17** run on the S3 only, and say plainly that what is missing on
-  the S31 is the Rust binding, not the chip: esp32sim's C demo draws LVGL on the
-  emulated Mosaico.
-- **Chapter 17b** builds the round instrument face of Chapter 17 for the Mosaico in
-  pure Rust, on Chapter 14's CO5300 driver and Chapter 15's touch. It uses Slint's
-  software renderer if the trial shows it fits the S31's RAM and flash with the Lab
-  Monitor's other tasks, and embedded-graphics otherwise. Its frames are captured with
-  `--tft-png` and compared with the C demo's, as Chapter 17 would have done.
-- **The capstone** (Chapter 25) keeps one `lab-core` crate for the logic and gets two
-  UI crates, one per chip. The split between logic and hardware that the book keeps
-  from Chapter 6 on is what makes that a small change.
-
-> [!NOTE]
-> This section waits for trial T4. If oxivgl builds for `riscv32imafc` and the book's
-> glue reproduces the demo's frames, or a thin binding does, there is no Chapter 17b
-> and this appendix stays a comparison.

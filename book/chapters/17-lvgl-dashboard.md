@@ -3,13 +3,14 @@
 > [!NOTE]
 > **Sketch, 7 December 2026.** Part III, last chapter. Builds on Chapters 6 (channels,
 > `Watch`), 9 (the sensors), 12 and 13 (status ring and alarm tone), 14 (panels), 15
-> (touch and gestures) and 16 (LVGL, oxivgl, the UI task). Chips: S3 per Trial T4; S31
-> per T4 for the round instrument (LVGL runs there in C today). Boards:
+> (touch and gestures) and 16 (LVGL, oxivgl, the UI task). Chips: both; Trial T4 found
+> that Chapter 16's glue runs on the S3 and the S31 alike. Boards:
 > `waveshare-lcd4b` (480 × 480, GT911), `waveshare-amoled18-v2` (368 × 448, CST820,
 > QMI8658 with `--imu-motion`), `mosaico` (480 × 480 round, CST9220, BMI270, two BMM150).
-> Crates: `oxivgl` =0.9.2, `heapless` 0.9.3, `embassy-sync` 0.8.0. oxivgl names marked
-> "(check)" were not seen in the author's S3 project (oxivgl 0.7.0); the others were, and
-> all need checking in 0.9.2. Plan: Sections 7, 8.1 (item 4), 8.3, 9, 10 and 11.
+> Crates: `oxivgl` =0.9.2, `heapless` 0.9.3, `embassy-sync` 0.8.0. The names Chapter 16
+> uses were checked in 0.9.2; those marked "(check)" were not seen yet. Builds on
+> `ch16-lvgl`'s glue and grows `ch16-lab-ui`. Plan: Sections 7, 8.1 (item 4), 8.3, 9, 10
+> and 11.
 
 Chapter 16 put a label and a button on the screen. This chapter builds the screen the
 Lab Monitor is for: a wall panel that someone glances at from the bench and touches
@@ -122,10 +123,10 @@ Plan:
   `--imu-motion 1`. On `waveshare-amoled18-v2` (S3): level from the QMI8658; the board
   has no magnetometer, so the face shows tilt only (or a heading from a `custom`
   magnetometer, check).
-- Comparing frames with the C demo (T4, question 3): the same LVGL release (9.5.0), panel
-  and fonts; the Rust face reproduces the compass page, and both runs save `--tft-png`
-  at the same emulated time with the same script. What can match pixel for pixel and
-  what cannot (sensor-driven positions, timing of the last redraw).
+- Comparing frames with the C demo (T4's question 3, moved here): the same LVGL release
+  (9.5.0), panel and fonts; the Rust face reproduces the compass page, and both runs
+  save `--tft-png` at the same emulated time with the same script. What can match pixel
+  for pixel and what cannot (sensor-driven positions, timing of the last redraw).
 
 ## Putting it together
 
@@ -134,7 +135,7 @@ Plan:
   and Settings; values from Chapter 6's simulated pipeline (the board has no Lab Monitor
   sensors); a scripted session that swipes through the tabs, acknowledges an alarm and
   moves a slider, with a golden PNG per tab.
-- `ch17_round_instrument` (S3 `waveshare-amoled18-v2`; S31 `mosaico` per T4): the
+- `ch17_round_instrument` (S3 `waveshare-amoled18-v2`; S31 `mosaico`): the
   instrument face, a script with `--imu-motion 1`, golden PNGs at fixed times, and the
   comparison with `mosaico-demo` on the S31.
 
@@ -156,9 +157,14 @@ AMOLED burn-in from a static face (move it slightly, dim it at night), and the f
 rate on silicon against the emulated one.
 
 > [!IMPORTANT]
-> **Open questions.** T4 for every widget used here in oxivgl 0.9.2: chart, arc, scale,
-> list, canvas, keyboard, grid layout, keypad input, custom fonts and images (none of
-> these was used in the author's S3 project). Sensor data on `waveshare-lcd4b`: simulated
+> **Open questions.** Every widget used here in oxivgl 0.9.2: chart, arc, scale, list,
+> canvas, keyboard, grid layout, keypad input, custom fonts and images (Chapter 16 used
+> labels, a button, a bar, an LED, a slider and a switch). The dashboard's pool use
+> against `LV_MEM_SIZE` 64 KiB, and the S3's main stack (107 KiB with Chapter 16's
+> statics). TE pacing for LVGL's strips on the CO5300: Chapter 16 sends with
+> `Pace::Free`; full frames in PSRAM with TE, as the C demo does, would cost 450 KiB of
+> PSRAM and render time. Note that `canvas` is one of oxivgl 0.9.2's GPL-headed files
+> (Chapter 16). Sensor data on `waveshare-lcd4b`: simulated
 > values here, real ones in Chapter 25 through T14's board model; or run the thermal
 > and keyboard parts on `custom` (an `ili9488` 320 × 480 with `ft5x06`, `amg8833` and
 > `cardkb2`), which needs a panel driver for its three-byte RGB666 over SPI. Decide the

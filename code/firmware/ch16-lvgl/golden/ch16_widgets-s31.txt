@@ -1,0 +1,7 @@
+ch16_widgets: on the esp32s31
+touch: CST9220 (firmware 0x1), 480 × 480, interrupt on GPIO 6
+sensor: limit 25.00 °C at 1700 ms
+sensor: alarm raised at 25.03 °C (sampled at 2300 ms)
+sensor: disarmed at 3100 ms
+sensor: armed at 4000 ms
+ch16_widgets: done

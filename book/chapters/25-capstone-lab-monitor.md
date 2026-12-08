@@ -5,8 +5,8 @@
 > and most directly on Chapters 6 (the pipeline), 9 (drivers), 10 (the harness), 17 (the
 > dashboard), 18 to 23 (network, BLE, storage, cores, robustness) and 24 (`lab-board`).
 > Chips and boards: S3 on `waveshare-lcd4b` plus the Lab Monitor's sensors; S31 on
-> `mosaico` plus the same sensors; both through `lab-board` (Trial T14). The UI's shape
-> depends on Trial T4 (one LVGL crate for both chips, or two UI crates). Crates: all of
+> `mosaico` plus the same sensors; both through `lab-board` (Trial T14). The UI is one
+> LVGL crate for both chips (Trial T4, Chapter 16). Crates: all of
 > Section 6 of the plan. Plan: Sections 4 (idea 3), 5.3, 8.3, 10 and 12.
 
 Twenty-four chapters built the Lab Monitor in pieces, each in a program of its own: a
@@ -47,9 +47,8 @@ Plan:
 - `lab-drivers`: the drivers of Chapter 9 and the crates the book uses, generic over
   `embedded-hal-async`, so they compile for both targets and for the host's tests.
 - `lab-ui`: the LVGL dashboard of Chapter 17 (tabs, charts, gauges, alarm list,
-  settings page) and the round instrument face. One crate for both chips if T4's first
-  outcome holds; otherwise an LVGL crate for the S3 and a Rust-native UI crate for the
-  S31 (plan Section 8.3), both driven by the same view model from `lab-core`.
+  settings page) and the round instrument face. One crate for both chips and the
+  desktop, as T4 found possible and Chapter 16's `ch16-lab-ui` began it.
 - `bsp-lcd4b` (S3) and `bsp-mosaico` (S31): pins, buses, the panel and touch drivers,
   the audio or haptic output, the radio's features, and the task map. Selected by the
   `s3` or `s31` feature of the firmware crate; everything chip-specific lives here.
@@ -133,11 +132,11 @@ Plan: a table of what each chip needed, with the chapter that explains it.
 | Sound or touch feedback | I²S tone | haptic motor; no I²S in esp-hal 1.2.3 | 12, 13 |
 | Bluetooth LE | yes (T6) | no | 20 |
 | Sleep | esp-hal driver (T8) | none in esp-hal 1.2.3 | 23 |
-| LVGL binding | oxivgl (T4) | per T4 | 16, 17 |
+| LVGL binding | oxivgl, RGB565 swapped into the framebuffer | oxivgl, strips straight to the CO5300 | 16, 17 |
 
 ## The code
 
-- `code/firmware/lab-core/`, `lab-drivers/`, `lab-ui/` (or two UI crates),
+- `code/firmware/lab-core/`, `lab-drivers/`, `lab-ui/`,
   `bsp-lcd4b/`, `bsp-mosaico/`, and the firmware crate (name to decide).
 - `code/host/lab-board/` and `code/host/tests/` with the capstone's golden runs.
 
@@ -149,7 +148,7 @@ Plan: a table of what each chip needed, with the chapter that explains it.
 - Check the capstone against Chapter 26's checklist before trusting it on a wall.
 
 > [!IMPORTANT]
-> **Open questions.** Depends on T4 (one UI crate or two), T5 (Wi-Fi on the S3), T6 (BLE
+> **Open questions.** Depends on T5 (Wi-Fi on the S3), T6 (BLE
 > on the S3), T8 (OTA and the watchdog), T9 (the second core) and T14 (`lab-board` on
 > both chips). Check: the ES8311's bring-up for the alarm tone on `waveshare-lcd4b`
 > (Chapter 13 used `atech14`'s amplifier, which needs no codec); whether the S3 board

@@ -1,0 +1,26 @@
+[package]
+name = "ch16-lab-ui"
+description = "Chapter 16: the Lab Monitor's first LVGL panel, the same on both chips and the desktop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# No chip features: the firmware builds this crate for its chip, and the desktop
+# workspace (`code/desktop`) for the computer, with LVGL's SDL2 backend. On the
+# computer oxivgl needs nightly Rust, so `tools/run_examples.py --tests` skips it.
+[lib]
+test = false
+bench = false
+
+[dependencies]
+oxivgl = { workspace = true }
+oxivgl-sys = { workspace = true }
+embassy-sync = { workspace = true }
+heapless = { workspace = true }
+ch06-sensor-pipeline-logic = { path = "../ch06-sensor-pipeline-logic" }
+
+# The desktop workspace (code/desktop) builds this crate too, inside a workspace
+# whose lints are not this crate's: keep the defaults wherever it builds.
+[lints]

@@ -1,0 +1,30 @@
+digraph G {
+  graph [bgcolor="white", fontname="Helvetica", fontsize=11, pad=0.25, nodesep=0.45, ranksep=0.6, rankdir=LR, compound=true];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, color="#475569", fillcolor="#f1f5f9", penwidth=1.2, margin="0.14,0.07"];
+  edge  [color="#475569", fontname="Helvetica", fontsize=10, arrowsize=0.7];
+
+  subgraph cluster_thread {
+    label="thread executor (esp-rtos main thread)"; fontname="Helvetica"; fontsize=11;
+    style="rounded"; color="#94a3b8";
+    sensor [label="sensor task\nevery 100 ms", fillcolor="#dbeafe", color="#1d4ed8"];
+    ui     [label="UI task: Ui::run\nView::update, on_event\nLVGL's timer handler", fillcolor="#dbeafe", color="#1d4ed8"];
+  }
+
+  subgraph cluster_interrupt {
+    label="interrupt executor (priority 2)"; fontname="Helvetica"; fontsize=11;
+    style="rounded"; color="#94a3b8";
+    flush [label="flush_frame_buffer\nPanel: DisplayOutput", fillcolor="#fef3c7", color="#b45309"];
+    touch [label="feed_pointer\nChapter 15's sampler", fillcolor="#fef3c7", color="#b45309"];
+  }
+
+  panel   [label="panel\nframebuffer or CO5300", shape=box, style="rounded,dashed", fillcolor="white"];
+  glass   [label="touch controller", shape=box, style="rounded,dashed", fillcolor="white"];
+
+  sensor -> ui    [label="STATUS: Signal\nlatest status", color="#15803d", fontcolor="#15803d"];
+  ui -> sensor    [label="SETTINGS: Channel\nevery setting, in order", color="#c2410c", fontcolor="#c2410c"];
+  ui -> flush     [label="DRAW_OPERATION\none strip at a time", color="#7e22ce", fontcolor="#7e22ce"];
+  flush -> ui     [label="semaphore\nstrip sent", style=dashed, color="#7e22ce", fontcolor="#7e22ce"];
+  touch -> ui     [label="PointerState\natomics", color="#15803d", fontcolor="#15803d"];
+  flush -> panel  [label="pixels"];
+  glass -> touch  [label="I²C", style=dashed];
+}

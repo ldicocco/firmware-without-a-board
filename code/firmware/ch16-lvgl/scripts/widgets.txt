@@ -1,0 +1,28 @@
+# Chapter 16's widgets script, written by
+# code/host/firmware-tests/tests/ch16_lvgl.rs (SIM_BLESS=1).
+1.500 touch 249 330 1
+1.510 touch 246 330 1
+1.520 touch 243 330 1
+1.530 touch 241 330 1
+1.540 touch 238 330 1
+1.550 touch 235 330 1
+1.560 touch 232 330 1
+1.570 touch 229 330 1
+1.580 touch 227 330 1
+1.590 touch 224 330 1
+1.600 touch 221 330 1
+1.610 touch 218 330 1
+1.620 touch 215 330 1
+1.630 touch 213 330 1
+1.640 touch 210 330 1
+1.650 touch 207 330 1
+1.660 touch 204 330 1
+1.670 touch 201 330 1
+1.680 touch 199 330 1
+1.690 touch 196 330 1
+1.700 touch 193 330 1
+1.710 touch 193 330 0
+3.000 touch 200 400 1
+3.100 touch 200 400 0
+4.000 touch 200 400 1
+4.100 touch 200 400 0

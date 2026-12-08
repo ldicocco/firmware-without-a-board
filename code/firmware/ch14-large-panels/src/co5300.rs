@@ -167,6 +167,32 @@ impl Co5300 {
     }
     // ANCHOR_END: show
 
+    // ANCHOR: write
+    /// Sends pixels that are already rendered: `pixels` holds `area`'s rows one
+    /// after the other, high byte first, as the panel takes them. This is what a
+    /// GUI toolkit that renders its own strips needs (Chapter 16).
+    pub async fn write(
+        &mut self,
+        area: Rectangle,
+        pixels: &[u8],
+        pace: Pace,
+    ) -> Result<(), Error> {
+        let mut rest = pixels;
+        self.write_area(area, pace, |strip, buffer| {
+            let len =
+                Framebuffer::bytes_for(strip.size, Framebuffer::row_bytes(strip.size));
+            let (now, later) = rest.split_at_checked(len).ok_or(Error::Area(strip))?;
+            buffer
+                .get_mut(..len)
+                .ok_or(Error::Area(strip))?
+                .copy_from_slice(now);
+            rest = later;
+            Ok(len)
+        })
+        .await
+    }
+    // ANCHOR_END: write
+
     // ANCHOR: write_area
     /// Opens a window on `area`, waits for TE if asked, then sends the area strip by
     /// strip: `fill` writes each strip's pixels into the DMA buffer and returns how

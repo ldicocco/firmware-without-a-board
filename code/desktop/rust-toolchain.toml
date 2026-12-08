@@ -1,0 +1,4 @@
+# oxivgl needs nightly Rust on the computer (see Cargo.toml). The book was checked
+# with nightly 1.101.0 of 8 October 2026.
+[toolchain]
+channel = "nightly"

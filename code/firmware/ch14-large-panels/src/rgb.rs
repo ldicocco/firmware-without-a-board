@@ -11,12 +11,15 @@
 use core::cell::RefCell;
 
 use ch14_large_panels_logic::{
-    Bounce, FrameClock, RefillPlan, RgbTiming, ST7701S_INIT, Tca9554, ThreeWire,
+    Bounce, ByteOrder, FrameClock, Framebuffer, RefillPlan, RgbTiming, ST7701S_INIT,
+    Tca9554, ThreeWire,
 };
 use critical_section::Mutex;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::signal::Signal;
 use embassy_time::{Duration, Instant, Timer};
+use embedded_graphics::prelude::{Point, Size};
+use embedded_graphics::primitives::Rectangle;
 use esp_hal::dma::aligned::DmaAlignedMut;
 use esp_hal::dma::{
     BurstConfig, DmaDescriptor, DmaTxBuffer, ExternalBurstConfig, Owner, Preparation,
@@ -492,3 +495,59 @@ impl Scanout {
     }
 }
 // ANCHOR_END: scanout
+
+impl Scanout {
+    // ANCHOR: write_front
+    /// Copies rendered pixels into the framebuffer on the panel: `pixels` holds
+    /// `area`'s rows one after the other, each pixel's bytes in `order`. Each row
+    /// is copied in its own critical section, so the refill interrupt waits for one
+    /// row at most. The panel may show a frame that is half old, half new: single
+    /// buffering, as in Chapter 14. LVGL's strips come this way (Chapter 16).
+    pub fn write_front(
+        &self,
+        area: Rectangle,
+        pixels: &[u8],
+        order: ByteOrder,
+    ) -> Result<(), Error> {
+        let panel =
+            Rectangle::new(Point::zero(), Size::new(WIDTH.into(), HEIGHT.into()));
+        let (Ok(x), Ok(y), Ok(height)) = (
+            usize::try_from(area.top_left.x),
+            usize::try_from(area.top_left.y),
+            usize::try_from(area.size.height),
+        ) else {
+            return Err(Error::Area(area));
+        };
+        let run = Framebuffer::row_bytes(area.size);
+        if panel.intersection(&area) != area || pixels.len() < run * height {
+            return Err(Error::Area(area));
+        }
+        for (index, row) in pixels.chunks_exact(run).take(height).enumerate() {
+            let start = (y + index) * LINE_BYTES + x * 2;
+            critical_section::with(|cs| {
+                let mut shared = SHARED.borrow_ref_mut(cs);
+                let out = shared
+                    .as_mut()
+                    .and_then(|shared| shared.front.get_mut(start..start + run));
+                if let Some(out) = out {
+                    copy_little_endian(out, row, order);
+                }
+            });
+        }
+        Ok(())
+    }
+    // ANCHOR_END: write_front
+}
+
+/// Copies `row` into `out`, low byte first as LCD_CAM sends it.
+fn copy_little_endian(out: &mut [u8], row: &[u8], order: ByteOrder) {
+    match order {
+        ByteOrder::Little => out.copy_from_slice(row),
+        ByteOrder::Big => {
+            let pairs = out.as_chunks_mut::<2>().0.iter_mut();
+            for (pair, &[high, low]) in pairs.zip(row.as_chunks::<2>().0) {
+                *pair = [low, high];
+            }
+        }
+    }
+}
