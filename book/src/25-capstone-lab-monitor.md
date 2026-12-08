@@ -105,7 +105,7 @@ Plan:
   crashes in a row (sensors off, outputs in safe states, network and updater on), and
   updates over the air from Chapter 23: checked while they download, confirmed once
   online and the sensors have answered, rolled back by the application (espflash's
-  bootloader has no rollback, T8; open decision 9 of the plan), with a page on the
+  bootloader has no rollback, T8; decision 9 of the plan keeps it so), with a page on the
   configuration site showing both slots.
 
 ## Testing the product
@@ -164,8 +164,8 @@ Plan: a table of what each chip needed, with the chapter that explains it.
 > [!IMPORTANT]
 > **Open questions.** T6 failed: BLE runs on a board only, so the emulated runs leave
 > the BLE task out (Chapter 20). T8 is done (Chapter 23: updates on both chips, the
-> watchdog emulated on the S3 only; whether to ship a bootloader with rollback is open
-> decision 9). Depends on T14
+> watchdog emulated on the S3 only; decision 9 keeps the rollback in the application,
+> with espflash's bootloader). Depends on T14
 > (`lab-board` on both chips). Check: the ES8311's bring-up for the alarm tone on
 > `waveshare-lcd4b` (Chapter 13 used `atech14`'s amplifier, which needs no codec);
 > whether the S3 board keeps a tilt sensor for the leveling page (`waveshare-lcd4b` has
