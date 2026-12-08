@@ -49,6 +49,27 @@ impl Chip {
         }
     }
 
+    // ANCHOR: board_clock
+    /// The rate of the clock a board model sees in its `VirtualCycle`s: the S3's
+    /// bus counts CPU cycles at 240 MHz, the S31's gives its board nanoseconds
+    /// (Chapter 24).
+    pub const fn board_clock_hz(self) -> u64 {
+        match self {
+            Chip::S3 => <esp32sim_s3::S3 as esp_soc::Soc>::CPU_HZ,
+            Chip::S31 => 1_000_000_000,
+        }
+    }
+    // ANCHOR_END: board_clock
+
+    /// The name esp32sim's chip model goes by (`esp32s3`, `esp32s31`), as a
+    /// socket board's peer is told it.
+    pub const fn soc_name(self) -> &'static str {
+        match self {
+            Chip::S3 => <esp32sim_s3::S3 as esp_soc::Soc>::NAME,
+            Chip::S31 => <esp32sim_s31::S31 as esp_soc::Soc>::NAME,
+        }
+    }
+
     /// The file name of the chip's mask ROM, as esp-rom-elfs ships it.
     pub const fn rom_file(self) -> &'static str {
         match self {

@@ -5,7 +5,8 @@
 > and most directly on Chapters 6 (the pipeline), 9 (drivers), 10 (the harness), 17 (the
 > dashboard), 18 to 23 (network, BLE, storage, cores, robustness) and 24 (`lab-board`).
 > Chips and boards: S3 on `waveshare-lcd4b` plus the Lab Monitor's sensors; S31 on
-> `mosaico` plus the same sensors; both through `lab-board` (Trial T14). The UI is one
+> `mosaico` plus the same sensors; both through `lab-board` (Trial T14, done 8 December
+> 2026; Chapter 24 written the same day). The UI is one
 > LVGL crate for both chips (Trial T4, Chapter 16). Crates: all of
 > Section 6 of the plan. Plan: Sections 4 (idea 3), 5.3, 8.3, 10 and 12.
 
@@ -52,7 +53,38 @@ Plan:
 - `bsp-lcd4b` (S3) and `bsp-mosaico` (S31): pins, buses, the panel and touch drivers,
   the audio or haptic output, the radio's features, and the task map. Selected by the
   `s3` or `s31` feature of the firmware crate; everything chip-specific lives here.
-- `lab-board` (host, Chapter 24) and the shared pin and address data.
+- `lab-board` (host, Chapter 24) and the shared pin and address data, which Chapter 24
+  keeps in `ch24-board-models-logic::wiring` (the capstone moves it into `lab-core` or
+  a small crate of its own, read by the firmware and `lab-board` alike).
+
+## What `lab-board` gives the capstone
+
+Written in Chapter 24 and checked by Trial T14, on both chips:
+- The carrier's own model, unchanged (`waveshare-lcd4b` on the S3, `mosaico` on the
+  S31): panel, touch, codecs, the Mosaico's IMU, magnetometers, fuel gauge and keys.
+  Chapter 15's gestures pass their golden file on it.
+- Five sensors on the carrier's I²C bus: AHT20 (0x38), BMP280 (0x77), INA226 (0x41,
+  moved from 0x40 for the S3 board's ES7210), TCS34725 (0x29) and AMG8833 (0x68, moved
+  from 0x69 for the Mosaico's BMI270), on the pins and bus the wiring names.
+- An `Environment`: conditions (air, humidity, pressure, supply, light, surface)
+  scripted over emulated time, applied at whole 10 ms periods, so a scripted day gives
+  the same readings on every run; `Sensors` handles for a test to read a model's state
+  or change a reading; a `[lab]` report of how often each sensor was addressed.
+- Through `sim-harness`: `SimBuilder::board_model(LabBoard::new(chip)?)`.
+
+What it does not give, and the capstone must decide:
+- No status ring: `waveshare-lcd4b` has no WS2812 and `lab-board` adds none; on the S31
+  a ring over the SPI bit stream (Chapter 12) needs a board model that decodes
+  `spi_transfer`. Either `lab-board` grows one (its `spi_transfer` is forwarded today)
+  or the ring becomes an on-screen indicator.
+- No tilt sensor on the S3: the carrier has no IMU and `lab-board` adds none (esp-soc's
+  MPU-6886 or BMI270 models would fit; check the address against the ES7210 and
+  the TCA9554).
+- No UART part: `Uart::new` never returns in esp32sim on either chip (T14), so nothing
+  in the capstone may sit on a UART in the emulated runs.
+- No board in another process on the S31 (`socket:` carries GPIO inputs only there,
+  T14).
+- Not in the browser page, which runs esp32sim's built-in boards only.
 
 ## One feature, two boards
 
@@ -90,9 +122,9 @@ Plan:
 ## What the firmware does
 
 Plan:
-- Senses: AHT20 or SHT21, BMP280, TCS34725, INA226, AMG8833 on both boards through
-  `lab-board`; tilt from the S3 board's IMU where present, heading from the Mosaico's
-  BMM150.
+- Senses: AHT20, BMP280, TCS34725, INA226, AMG8833 on both boards through
+  `lab-board`; heading from the Mosaico's BMM150; tilt on the S3 only if `lab-board`
+  gains an IMU (see above).
 - Shows: the dashboard (S3) or the round instrument face (S31), with the alarm list and
   the settings page.
 - Acts: an alarm tone through the S3 board's ES8311 codec on I²S (check the codec's
@@ -138,7 +170,9 @@ Plan:
 - esp32sim's page loads your own bootloader, partition table and app for the S3 and for
   `mosaico`. The Lab Monitor boots there on the plain board: the extra sensors of
   `lab-board` are not part of the page's build, so the firmware must show "sensor
-  missing" rather than fail (a design rule that the chapter turns into a test).
+  missing" rather than fail (a design rule that the chapter turns into a test;
+  Chapter 24's `ch24_lab_sensors` already does it, with golden files on both plain
+  carriers).
 - A link per chip from the book (open decision 8).
 
 ## Two chips, two dialects: a review
@@ -173,12 +207,12 @@ Plan: a table of what each chip needed, with the chapter that explains it.
 > **Open questions.** T6 failed: BLE runs on a board only, so the emulated runs leave
 > the BLE task out (Chapter 20). T8 is done (Chapter 23: updates on both chips, the
 > watchdog emulated on the S3 only; decision 9 keeps the rollback in the application,
-> with espflash's bootloader). Depends on T14
-> (`lab-board` on both chips). Check: the ES8311's bring-up for the alarm tone on
+> with espflash's bootloader). T14 is done (`lab-board` on both chips, Chapter 24).
+> Check: the ES8311's bring-up for the alarm tone on
 > `waveshare-lcd4b` (Chapter 13 used `atech14`'s amplifier, which needs no codec);
 > whether the S3 board keeps a tilt sensor for the leveling page (`waveshare-lcd4b` has
-> no IMU, so it would come from `lab-board`); whether the browser page can run
+> no IMU, and `lab-board` has none yet); whether the browser page can run
 > `lab-board` (it cannot today, unless the board goes upstream or the book builds its
-> own WebAssembly module); the status ring on `waveshare-lcd4b` (the board has no
-> WS2812, so `lab-board` adds one or the ring becomes an on-screen indicator). Risk: the
+> own WebAssembly module); the status ring (`lab-board` adds no WS2812, so it gains one
+> or the ring becomes an on-screen indicator). Risk: the
 > capstone carries every earlier risk; it is written last.

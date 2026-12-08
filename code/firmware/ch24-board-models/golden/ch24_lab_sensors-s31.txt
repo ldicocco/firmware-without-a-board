@@ -1,0 +1,14 @@
+ch24_lab_sensors: on the esp32s31 on mosaico
+bus: 0x11 bmm150
+bus: 0x12 bmm150
+bus: 0x19 es8311
+bus: 0x55 bq27220
+bus: 0x5a cst9220
+bus: 0x69 bmi270
+aht20 at 0x38: missing
+bmp280 at 0x76: missing
+ina226 at 0x41: missing
+tcs34725 at 0x29: missing
+amg8833 at 0x68: missing
+no sensors: is the sensor board plugged in?
+ch24_lab_sensors: done

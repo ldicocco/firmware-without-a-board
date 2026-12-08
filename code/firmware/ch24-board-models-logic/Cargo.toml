@@ -1,0 +1,24 @@
+[package]
+name = "ch24-board-models-logic"
+description = "Chapter 24: the Lab Monitor's wiring on both boards (one source of truth for the firmware and its board model), drivers for the AMG8833 and the TCS34725, and the heater rig's probe and thermostat, tested on the host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# No chip features: this crate builds for the host (`cargo +stable test -p
+# ch24-board-models-logic`), for both chips, and for code/host's board model
+# and socket peer, which read the same wiring.
+[dependencies]
+ch06-sensor-pipeline-logic = { path = "../ch06-sensor-pipeline-logic" }
+embedded-hal-async = { workspace = true }
+heapless = { workspace = true }
+
+[dev-dependencies]
+embedded-hal-mock = { workspace = true }
+embassy-futures = { workspace = true }
+
+# The host workspace builds this crate too, inside a workspace whose lints are
+# not this crate's: keep the defaults wherever it builds.
+[lints]

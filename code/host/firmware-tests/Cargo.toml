@@ -21,6 +21,10 @@ ch17-lab-model = { path = "../../firmware/ch17-lab-model" }
 ch19-protocols-logic = { path = "../../firmware/ch19-protocols-logic" }
 ch21-storage-logic = { path = "../../firmware/ch21-storage-logic" }
 ch23-robust-logic = { path = "../../firmware/ch23-robust-logic" }
+ch24-board-models-logic = { path = "../../firmware/ch24-board-models-logic" }
+lab-board = { path = "../lab-board" }
+lab-heater = { path = "../lab-heater" }
+esp32sim.workspace = true
 lab-card = { path = "../lab-card" }
 serde_json = "1.0.145"
 embedded-graphics = "0.8.2"

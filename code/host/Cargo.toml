@@ -5,11 +5,13 @@
 resolver = "3"
 members = [
     "firmware-tests",
+    "lab-board",
     "lab-broker",
     "lab-card",
     "lab-central",
     "lab-certs",
     "lab-collector",
+    "lab-heater",
     "lab-server",
     "sim-harness",
 ]
@@ -29,6 +31,8 @@ esp-soc = { git = "https://github.com/mikroverk/esp32sim.git", rev = "50efed9454
 esp32sim-s3 = { package = "esp32s3", git = "https://github.com/mikroverk/esp32sim.git", rev = "50efed94549a6abed64fd161f4b1232a82b5ee82" }
 esp32sim-s31 = { package = "esp32s31", git = "https://github.com/mikroverk/esp32sim.git", rev = "50efed94549a6abed64fd161f4b1232a82b5ee82" }
 esp-periph = { git = "https://github.com/mikroverk/esp32sim.git", rev = "50efed94549a6abed64fd161f4b1232a82b5ee82" }
+# The command line's crate, for its socket board (Chapter 24): a board in another process.
+esp32sim = { git = "https://github.com/mikroverk/esp32sim.git", rev = "50efed94549a6abed64fd161f4b1232a82b5ee82" }
 # ANCHOR_END: esp32sim
 # Chapter 19's servers inside the tests: TLS 1.3 with rustls on ring, the test
 # certificates made with rcgen.

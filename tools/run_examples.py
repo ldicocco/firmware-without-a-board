@@ -6,6 +6,7 @@ code/firmware/) carries a directive on one of its first 15 lines:
 
     // harness: emulate [chips=s3,s31] [exit-on="TEXT"] [max-seconds=N] [args="..."]
                     [args-s3="..."] [args-s31="..."] [screen=NAME] [sd-card]
+                    [peer=PACKAGE]
     // harness: build-only [chips=s3,s31]
 
 `emulate` builds the program for each chip (tools/fw.py's toolchains), writes its flash
@@ -16,6 +17,9 @@ book/images/screens/NAME-<chip>.png when --screens is given (esp32sim's --tft-pn
 its board); esp32sim runs in the repository's root, so paths in them start there.
 `sd-card` puts a blank FAT16 card in the S3's SD slot (Chapter 21): an image that
 code/host's lab-card makes once, given as `--sd`, so each run writes to a copy of it.
+`peer=PACKAGE` runs code/host's PACKAGE as a board in another process (Chapter 24): it
+starts `PACKAGE SOCKET`, which listens on the Unix socket SOCKET, and gives esp32sim
+`--board socket:SOCKET`.
 
 Golden files: when code/firmware/<crate>/golden/<bin>-<chip>.txt exists, its lines must
 appear in the run's console in that order (other lines may come between them).
@@ -43,6 +47,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import tomllib
 from dataclasses import dataclass, field
@@ -144,6 +149,27 @@ def sd_card() -> tuple[Path | None, str]:
     return card, ""
 
 
+# ANCHOR: peer
+def start_peer(package: str, socket: Path) -> tuple[subprocess.Popen | None, str]:
+    """Builds and starts code/host's `package` listening on `socket`, and waits until
+    it does, since esp32sim connects to the socket as soon as it starts."""
+    build = subprocess.run(["cargo", "+stable", "build", "-q", "-p", package],
+                           cwd=BOOK.host, capture_output=True, text=True)
+    if build.returncode != 0:
+        return None, f"{package} failed to build: " + build.stderr.strip()[-300:]
+    peer = subprocess.Popen(["cargo", "+stable", "run", "-q", "-p", package, "--",
+                             str(socket)], cwd=BOOK.host, stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE, text=True)
+    deadline = time.monotonic() + 30
+    while not socket.exists():
+        if peer.poll() is not None or time.monotonic() > deadline:
+            peer.kill()
+            return None, f"{package} did not listen on {socket}: " + peer.stderr.read()[-300:]
+        time.sleep(0.05)
+    return peer, ""
+# ANCHOR_END: peer
+
+
 def program_lines(console: str) -> list[str]:
     """The program's own console lines: up to the emulator's end-of-run report, without
     the lines of the mask ROM, the bootloader and the emulator."""
@@ -166,9 +192,28 @@ def contains_in_order(lines: list[str], wanted: list[str]) -> str | None:
 
 
 def emulate(p: Program, chip: str, flash: Path, elf: Path, screens: bool, bless: bool) -> tuple[bool, str]:
+    args = shlex.split(p.opts.get("args", "")) + shlex.split(p.opts.get(f"args-{chip}", ""))
+    if p.opts.get("peer"):
+        with tempfile.TemporaryDirectory(prefix="peer-") as folder:
+            socket = Path(folder) / "board.sock"
+            peer, err = start_peer(p.opts["peer"], socket)
+            if peer is None:
+                return False, err
+            try:
+                return run_emulator(p, chip, flash, elf, screens, bless,
+                                    args + ["--board", f"socket:{socket}"])
+            finally:
+                try:
+                    peer.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    peer.kill()
+    return run_emulator(p, chip, flash, elf, screens, bless, args)
+
+
+def run_emulator(p: Program, chip: str, flash: Path, elf: Path, screens: bool, bless: bool,
+                 args: list[str]) -> tuple[bool, str]:
     esp32sim = fw.tool(fw.TOOLS / "bin" / "esp32sim", "ESP32SIM", "esp32sim")
     rom = fw.rom_dir() / fw.CHIPS[chip]["rom"]
-    args = shlex.split(p.opts.get("args", "")) + shlex.split(p.opts.get(f"args-{chip}", ""))
     cmd = [esp32sim, "--chip", chip, "--boot", "rom", "--rom", str(rom),
            "--flash-image", str(flash), "--elf", str(elf), "--console", "usb", "--no-dump",
            "--max-seconds", p.opts.get("max-seconds", "10"), *fw.board_defaults(args)]

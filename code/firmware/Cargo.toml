@@ -50,6 +50,8 @@ members = [
     "ch22-cores-logic",
     "ch23-robust",
     "ch23-robust-logic",
+    "ch24-board-models",
+    "ch24-board-models-logic",
     "trials/t1-embassy",
     "trials/t2-drivers",
     "trials/t3-displays",
@@ -61,6 +63,7 @@ members = [
     "trials/t9-cores",
     "trials/t10-audio-adc",
     "trials/t11-t12-atech14",
+    "trials/t14-boards",
 ]
 
 [workspace.package]

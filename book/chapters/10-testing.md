@@ -704,6 +704,8 @@ esp-soc = { git = "https://github.com/mikroverk/esp32sim.git", rev = "50efed9454
 esp32sim-s3 = { package = "esp32s3", git = "https://github.com/mikroverk/esp32sim.git", rev = "50efed94549a6abed64fd161f4b1232a82b5ee82" }
 esp32sim-s31 = { package = "esp32s31", git = "https://github.com/mikroverk/esp32sim.git", rev = "50efed94549a6abed64fd161f4b1232a82b5ee82" }
 esp-periph = { git = "https://github.com/mikroverk/esp32sim.git", rev = "50efed94549a6abed64fd161f4b1232a82b5ee82" }
+# The command line's crate, for its socket board (Chapter 24): a board in another process.
+esp32sim = { git = "https://github.com/mikroverk/esp32sim.git", rev = "50efed94549a6abed64fd161f4b1232a82b5ee82" }
 ```
 
 Both chip crates are renamed, since esp-hal's register crates are called `esp32s3`

@@ -242,7 +242,7 @@ high. A PIN is a GPIO number or a name the board gives it:
 | Chip | `--board` | Notes |
 | --- | --- | --- |
 | ESP32-S3 | `atech14` (default), `waveshare-lcd4b`, `waveshare-amoled18-v2`, `waveshare-cam`, `stopwatch`, `custom`, `none` | `waveshare-lcd4b`, `waveshare-amoled18-v2` and `waveshare-cam` need `--flash-mb 16 --psram-mb 8`; `stopwatch` defaults to them |
-| ESP32-S3 | `socket:PATH`, `tcp:HOST:PORT` | a board in another process that keeps emulated time (`docs/socket-board.md`; also the classic ESP32 and the C6) |
+| ESP32-S3 | `socket:PATH`, `tcp:HOST:PORT` | a board in another process that keeps emulated time, with GPIO and UART (`docs/socket-board.md`; also the classic ESP32 and the C6; the S31 refuses it). Chapter 24's `lab-heater` is one |
 | ESP32-S31 | `mosaico` (alias `esp-mosaico`), `none` | `mosaico` sets 16 MiB of flash and 16 MiB of PSRAM |
 
 What each board wires, pin by pin, is in Appendix D and in esp32sim's
@@ -350,6 +350,11 @@ inside the test, plugged into esp32sim's NAT as its transport (Chapter 18). `Lan
 generalizes it (Chapter 19): a server per port, built from `Peer`s, such as
 `HttpFiles`, a `TlsServer` (rustls) around another peer, or `lab-broker`'s MQTT
 `Broker`, and clients that dial the firmware's ports, such as `HttpRequest`.
+`SimBuilder::board_model` boots a chip on any `BoardModel` instead of a named board,
+and a `SharedDevice` is itself an `I2cDevice`, so a board of your own can put a model
+on the bus that a test also holds (Chapter 24). The book's board is `lab-board`, the
+Lab Monitor's carrier with its sensors added; the CLI cannot load it, since `--board`
+takes only esp32sim's own boards and `socket:`.
 
 | Crate | What it is | Used in |
 | --- | --- | --- |
@@ -360,7 +365,7 @@ generalizes it (Chapter 19): a server per port, built from `Peer`s, such as
 | `riscv-rv32` | the RISC-V cores of the C3, C6, P4 and S31 | indirectly |
 | `esp32s3` | the S3: memory map, cache MMU, peripherals, its boards | 10, 24 |
 | `esp32s31` | the S31: two harts, its peripherals, ROM and flash-MMU boot, `mosaico` | 10, 24 |
-| `esp32sim` (in `cli/`) | the command-line program | the CLI |
+| `esp32sim` (in `cli/`) | the command-line program, and a library with its socket board (`esp32sim::socket_board`) | the CLI, 24 |
 
 esp32sim's crate `esp32s31` has the same name as esp-hal's register crate for the
 chip. The host workspace renames it, so both can appear in one dependency graph:

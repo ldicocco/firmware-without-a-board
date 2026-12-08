@@ -1,0 +1,12 @@
+ch24_lab_sensors: on the esp32s3 on waveshare-lcd4b
+bus: 0x14 gt911
+bus: 0x18 es8311
+bus: 0x20 tca9554
+bus: 0x40 es7210
+aht20 at 0x38: missing
+bmp280 at 0x76: missing
+ina226 at 0x41: missing
+tcs34725 at 0x29: missing
+amg8833 at 0x68: missing
+no sensors: is the sensor board plugged in?
+ch24_lab_sensors: done

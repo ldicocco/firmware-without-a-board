@@ -47,6 +47,40 @@ impl<D: I2cDevice + 'static> SharedDevice<D> {
     }
 }
 
+// ANCHOR: shared_on_bus
+/// A handle is an I²C device itself: every call goes to the model, so a board
+/// model of your own can hand the bus a clone and keep one (Chapter 24).
+impl<D: I2cDevice> I2cDevice for SharedDevice<D> {
+    fn address(&self, configured: u8) -> u8 {
+        self.0.borrow().address(configured)
+    }
+
+    fn start_address(&mut self, configured: u8, address: u8, read: bool) -> bool {
+        self.0.borrow_mut().start_address(configured, address, read)
+    }
+
+    fn pins(&self) -> Option<(u8, u8)> {
+        self.0.borrow().pins()
+    }
+
+    fn start(&mut self, read: bool) -> bool {
+        self.0.borrow_mut().start(read)
+    }
+
+    fn write(&mut self, byte: u8) -> bool {
+        self.0.borrow_mut().write(byte)
+    }
+
+    fn read(&mut self) -> u8 {
+        self.0.borrow_mut().read()
+    }
+
+    fn stop(&mut self) {
+        self.0.borrow_mut().stop();
+    }
+}
+// ANCHOR_END: shared_on_bus
+
 /// A clone is a second handle to the same model.
 impl<D> Clone for SharedDevice<D> {
     fn clone(&self) -> Self {

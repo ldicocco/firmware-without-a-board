@@ -1,0 +1,62 @@
+[package]
+name = "ch24-board-models"
+description = "Chapter 24: the Lab Monitor's sensors on both boards, read from the wiring the board model shares, and a heater held at its setpoint by a probe in another process"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+test = false
+bench = false
+
+[[bin]]
+name = "ch24_lab_sensors"
+path = "src/bin/ch24_lab_sensors.rs"
+test = false
+bench = false
+
+[[bin]]
+name = "ch24_heater"
+path = "src/bin/ch24_heater.rs"
+test = false
+bench = false
+
+[dependencies]
+esp-hal = { workspace = true }
+esp-rtos = { workspace = true }
+esp-bootloader-esp-idf = { workspace = true }
+esp-println = { workspace = true }
+esp-backtrace = { workspace = true }
+embassy-executor = { workspace = true }
+embassy-time = { workspace = true }
+embassy-sync = { workspace = true }
+embassy-embedded-hal = { workspace = true }
+embedded-hal-async = { workspace = true }
+static_cell = { workspace = true }
+heapless = { workspace = true }
+libm = { workspace = true }
+embedded-aht20 = { workspace = true }
+edrv-bme280 = { workspace = true }
+ina226 = { workspace = true }
+ch06-sensor-pipeline-logic = { path = "../ch06-sensor-pipeline-logic" }
+ch17-lab-model = { path = "../ch17-lab-model" }
+ch24-board-models-logic = { path = "../ch24-board-models-logic" }
+
+# The chip: exactly one.
+[features]
+s3 = [
+    "esp-hal/esp32s3",
+    "esp-rtos/esp32s3",
+    "esp-bootloader-esp-idf/esp32s3",
+    "esp-println/esp32s3",
+    "esp-backtrace/esp32s3",
+]
+s31 = [
+    "esp-hal/esp32s31",
+    "esp-rtos/esp32s31",
+    "esp-bootloader-esp-idf/esp32s31",
+    "esp-println/esp32s31",
+    "esp-backtrace/esp32s31",
+]

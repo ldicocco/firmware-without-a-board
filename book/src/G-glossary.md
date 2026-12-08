@@ -12,6 +12,11 @@ byte is how a driver learns that a device is missing. (Chapter 9)
 into a number, 12 bits on the S3. Attenuation sets the input range, and calibration
 maps counts to millivolts. (Chapter 13)
 
+**Address pin (I²C).** A pin on a device that selects one of its few possible bus
+addresses, tied to ground or the supply on the board: the INA226's A0 and the
+AMG8833's AD_SELECT. It is how two boards' parts that share a default address fit on
+one bus. (Chapter 24)
+
 **Alarm.** A hardware timer's compare value: when the counter reaches it, the timer
 raises an interrupt. Embassy's time driver is built on alarms. (Chapter 4)
 
@@ -68,6 +73,11 @@ S31's RISC-V target does not. (Chapter 1, Appendix A)
 glass's capacitance at a grid of electrodes, finds the fingers on it and reports
 their positions over I²C, such as the GT911, CST820, CST9220 and FT5x06.
 (Chapter 15)
+
+**Carrier board.** The board a chip's module sits on, with its own parts (panel,
+touch, codecs), to which further boards plug in. In Chapter 24 the board model of the
+carrier, `waveshare-lcd4b` or `mosaico`, is wrapped by `lab-board`, which adds the sensor
+board. (Chapter 24)
 
 **Chip select (CS).** The SPI line that tells one device on a shared bus that the
 transfer is for it. (Chapter 11)
@@ -445,6 +455,12 @@ time by comparing it with halves of the remaining range. (Chapter 13)
 `knob` and `touch x y 1|0`, passed with `--script`. `sim-harness`'s `TouchScript`
 writes touch scripts from strokes, presses and swipes. (Chapters 3 and 15,
 Appendix E)
+
+**Socket board.** esp32sim's `--board socket:PATH` (or `tcp:HOST:PORT`): a board
+implemented by a program in another process, which exchanges GPIO levels and UART
+bytes with the emulator over newline-separated JSON and promises how long it will stay
+quiet, so emulated time stays deterministic. Chapter 24's `lab-heater` is one. The S3,
+the classic ESP32 and the C6 take one. (Chapter 24, Appendix E)
 
 **Spawner.** The handle with which code starts Embassy tasks on an executor.
 (Chapter 5)

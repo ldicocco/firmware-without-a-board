@@ -1,0 +1,15 @@
+t14_scan: on the esp32s31
+scan: 0x11 answers
+scan: 0x12 answers
+scan: 0x19 answers
+scan: 0x55 answers
+scan: 0x5a answers
+scan: 0x69 answers
+scan: 6 parts in 6106 us
+aht20 status: Err(AcknowledgeCheckFailed(Address))
+bmp280 id: Err(AcknowledgeCheckFailed(Address))
+ina226 manufacturer: Err(AcknowledgeCheckFailed(Address))
+tcs34725 id: Err(AcknowledgeCheckFailed(Address))
+amg8833 thermistor: Err(AcknowledgeCheckFailed(Address))
+ina226: 0 reads of a register in 5196 us
+t14_scan: done

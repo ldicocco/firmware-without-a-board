@@ -1,0 +1,35 @@
+digraph G {
+  graph [bgcolor="white", fontname="Helvetica", fontsize=11, pad=0.25, nodesep=0.45, ranksep=0.5, rankdir=TB, compound=true];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, color="#475569", fillcolor="#f1f5f9", penwidth=1.2, margin="0.14,0.07"];
+  edge  [color="#475569", fontname="Helvetica", fontsize=10, arrowsize=0.7];
+
+  subgraph cluster_machine {
+    label="esp32sim: Machine<S> (esp-soc) with a chip crate's SocBus"; fontname="Helvetica"; fontsize=11;
+    style="rounded"; color="#94a3b8";
+    cores [label="cores (xtensa-lx7 or riscv-rv32)\nrun the firmware in quanta", fillcolor="#e5e7eb", color="#374151"];
+    bus   [label="SocBus\nperipherals (esp-periph), I2C0 with its devices,\nGPIO, LCD_CAM, SPI ...", fillcolor="#e5e7eb", color="#374151"];
+  }
+
+  subgraph cluster_lab {
+    label="lab-board (code/host): one BoardModel"; fontname="Helvetica"; fontsize=11;
+    style="rounded"; color="#94a3b8";
+    labboard [label="LabBoard\nforwards every call; adds sensors, clock, report", fillcolor="#dbeafe", color="#1d4ed8"];
+    carrier  [label="the carrier's own model\nwaveshare-lcd4b (S3) or mosaico (S31):\npanel, touch, codecs, IMU ...", fillcolor="#dcfce7", color="#15803d"];
+    sensors  [label="Sensors: SharedDevice handles\nAHT20, BMP280, INA226, TCS34725, AMG8833\n(esp-soc's device models)", fillcolor="#fef3c7", color="#b45309"];
+    env      [label="Environment\nconditions over emulated time", fillcolor="#fce7f3", color="#be185d"];
+  }
+
+  wiring [label="wiring (ch24-board-models-logic)\npins and addresses", fillcolor="#ede9fe", color="#6d28d9"];
+  firmware [label="the firmware\nchecks its pins against the wiring", fillcolor="#ede9fe", color="#6d28d9"];
+  test [label="a #[test] (sim-harness)\nholds a Sensors clone", style="rounded,dashed", fillcolor="white"];
+
+  cores -> bus [dir=both];
+  bus -> labboard [label="board calls:\nadvance_to, gpio, lcd_frame, touch ..."];
+  labboard -> carrier [label="every call"];
+  labboard -> sensors [label="i2c_devices()\nclones on the bus"];
+  bus -> sensors [label="I2C bytes", color="#b45309", fontcolor="#b45309", style=dashed];
+  env -> labboard [label="every 10 ms\nof emulated time"];
+  wiring -> labboard [label="addresses", color="#6d28d9", fontcolor="#6d28d9"];
+  wiring -> firmware [label="pins, addresses", color="#6d28d9", fontcolor="#6d28d9"];
+  test -> sensors [style=dashed];
+}

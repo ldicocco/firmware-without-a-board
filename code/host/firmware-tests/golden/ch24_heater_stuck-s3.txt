@@ -1,0 +1,17 @@
+ch24_heater: on the esp32s3
+0.1 s: heater on at 22.00 °C
+1.2 s: 24.16 °C
+2.4 s: 27.44 °C
+3.5 s: 30.77 °C
+4.7 s: 34.06 °C
+5.9 s: 37.26 °C
+7.0 s: 40.41 °C
+8.1 s: 43.50 °C
+8.9 s: heater off at 45.63 °C
+9.3 s: 46.53 °C
+10.4 s: 49.50 °C
+11.6 s: 52.41 °C
+12.7 s: 55.26 °C
+13.8 s: 58.06 °C
+cutout open at 58.61 °C: heater off
+ch24_heater: done, 122 readings, heater on 62 % of the time, 2 switches

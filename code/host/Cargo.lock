@@ -230,6 +230,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ch24-board-models-logic"
+version = "0.1.0"
+dependencies = [
+ "ch06-sensor-pipeline-logic",
+ "embedded-hal-async",
+ "heapless",
+]
+
+[[package]]
 name = "cobs"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -415,6 +424,51 @@ dependencies = [
 ]
 
 [[package]]
+name = "esp32"
+version = "0.4.0"
+source = "git+https://github.com/mikroverk/esp32sim.git?rev=50efed94549a6abed64fd161f4b1232a82b5ee82#50efed94549a6abed64fd161f4b1232a82b5ee82"
+dependencies = [
+ "emu-core",
+ "esp-periph",
+ "esp-soc",
+ "xtensa-lx7",
+]
+
+[[package]]
+name = "esp32c3"
+version = "0.4.0"
+source = "git+https://github.com/mikroverk/esp32sim.git?rev=50efed94549a6abed64fd161f4b1232a82b5ee82#50efed94549a6abed64fd161f4b1232a82b5ee82"
+dependencies = [
+ "emu-core",
+ "esp-periph",
+ "esp-soc",
+ "riscv-rv32",
+]
+
+[[package]]
+name = "esp32c6"
+version = "0.4.0"
+source = "git+https://github.com/mikroverk/esp32sim.git?rev=50efed94549a6abed64fd161f4b1232a82b5ee82#50efed94549a6abed64fd161f4b1232a82b5ee82"
+dependencies = [
+ "emu-core",
+ "esp-periph",
+ "esp-soc",
+ "riscv-rv32",
+]
+
+[[package]]
+name = "esp32p4"
+version = "0.4.0"
+source = "git+https://github.com/mikroverk/esp32sim.git?rev=50efed94549a6abed64fd161f4b1232a82b5ee82#50efed94549a6abed64fd161f4b1232a82b5ee82"
+dependencies = [
+ "emu-core",
+ "esp-periph",
+ "esp-soc",
+ "esp32c6",
+ "riscv-rv32",
+]
+
+[[package]]
 name = "esp32s3"
 version = "0.4.0"
 source = "git+https://github.com/mikroverk/esp32sim.git?rev=50efed94549a6abed64fd161f4b1232a82b5ee82#50efed94549a6abed64fd161f4b1232a82b5ee82"
@@ -434,6 +488,22 @@ dependencies = [
  "esp-periph",
  "esp-soc",
  "riscv-rv32",
+]
+
+[[package]]
+name = "esp32sim"
+version = "0.4.0"
+source = "git+https://github.com/mikroverk/esp32sim.git?rev=50efed94549a6abed64fd161f4b1232a82b5ee82#50efed94549a6abed64fd161f4b1232a82b5ee82"
+dependencies = [
+ "emu-core",
+ "esp-periph",
+ "esp-soc",
+ "esp32",
+ "esp32c3",
+ "esp32c6",
+ "esp32p4",
+ "esp32s3",
+ "esp32s31",
 ]
 
 [[package]]
@@ -466,8 +536,12 @@ dependencies = [
  "ch19-protocols-logic",
  "ch21-storage-logic",
  "ch23-robust-logic",
+ "ch24-board-models-logic",
  "embedded-graphics",
+ "esp32sim",
+ "lab-board",
  "lab-card",
+ "lab-heater",
  "serde_json",
  "sim-harness",
 ]
@@ -551,6 +625,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
+name = "lab-board"
+version = "0.1.0"
+dependencies = [
+ "ch24-board-models-logic",
+ "esp-periph",
+ "esp-soc",
+ "esp32s3",
+ "esp32s31",
+ "sim-harness",
+]
+
+[[package]]
 name = "lab-broker"
 version = "0.1.0"
 
@@ -580,6 +666,15 @@ dependencies = [
 [[package]]
 name = "lab-collector"
 version = "0.1.0"
+
+[[package]]
+name = "lab-heater"
+version = "0.1.0"
+dependencies = [
+ "ch06-sensor-pipeline-logic",
+ "ch24-board-models-logic",
+ "serde_json",
+]
 
 [[package]]
 name = "lab-server"

@@ -1052,6 +1052,42 @@ dependencies = [
 ]
 
 [[package]]
+name = "ch24-board-models"
+version = "0.1.0"
+dependencies = [
+ "ch06-sensor-pipeline-logic",
+ "ch17-lab-model",
+ "ch24-board-models-logic",
+ "edrv-bme280",
+ "embassy-embedded-hal",
+ "embassy-executor",
+ "embassy-sync 0.8.0",
+ "embassy-time",
+ "embedded-aht20",
+ "embedded-hal-async",
+ "esp-backtrace",
+ "esp-bootloader-esp-idf",
+ "esp-hal",
+ "esp-println",
+ "esp-rtos",
+ "heapless 0.9.4",
+ "ina226",
+ "libm",
+ "static_cell",
+]
+
+[[package]]
+name = "ch24-board-models-logic"
+version = "0.1.0"
+dependencies = [
+ "ch06-sensor-pipeline-logic",
+ "embassy-futures",
+ "embedded-hal-async",
+ "embedded-hal-mock",
+ "heapless 0.9.4",
+]
+
+[[package]]
 name = "chacha20"
 version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4188,6 +4224,19 @@ name = "t11-t12-atech14"
 version = "0.1.0"
 dependencies = [
  "ch12-leds-pwm-encoders-logic",
+ "embassy-executor",
+ "embassy-time",
+ "esp-backtrace",
+ "esp-bootloader-esp-idf",
+ "esp-hal",
+ "esp-println",
+ "esp-rtos",
+]
+
+[[package]]
+name = "t14-boards"
+version = "0.1.0"
+dependencies = [
  "embassy-executor",
  "embassy-time",
  "esp-backtrace",

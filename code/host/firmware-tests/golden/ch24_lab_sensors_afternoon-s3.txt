@@ -1,0 +1,33 @@
+ch24_lab_sensors: on the esp32s3 on waveshare-lcd4b
+bus: 0x14 gt911
+bus: 0x18 es8311
+bus: 0x20 tca9554
+bus: 0x29 tcs34725
+bus: 0x38 aht20
+bus: 0x40 es7210
+bus: 0x41 ina226
+bus: 0x68 amg8833
+bus: 0x76 bmp280
+aht20 at 0x38: ready
+bmp280 at 0x76: ready
+ina226 at 0x41: ready
+tcs34725 at 0x29: ready
+amg8833 at 0x68: ready
+08:00 21.5 °C 45 % 1013 hPa 120 mA, light 4000, surface 21.50 °C
+08:01 21.6 °C 45 % 1013 hPa 120 mA, light 4090, surface 21.50 °C
+08:02 23.6 °C 43 % 1013 hPa 120 mA, light 4840, surface 21.50 °C
+08:03 25.6 °C 41 % 1013 hPa 120 mA, light 5590, surface 21.50 °C
+08:04 27.6 °C 40 % 1013 hPa 120 mA, light 6340, surface 21.50 °C
+08:05 29.5 °C 38 % 1013 hPa 120 mA, light 7000, surface 72.00 °C
+alarm 1 raised: 08:05 Temperature 29.5 °C
+hot surface raised
+08:06 29.5 °C 38 % 1013 hPa 650 mA, light 7000, surface 72.00 °C
+alarm 2 raised: 08:06 Supply current 650 mA
+08:07 29.5 °C 38 % 1013 hPa 650 mA, light 7000, surface 72.00 °C
+08:08 29.5 °C 38 % 1013 hPa 120 mA, light 7000, surface 24.00 °C
+alarm 2 cleared
+hot surface cleared
+08:09 29.5 °C 38 % 1013 hPa 120 mA, light 7000, surface 24.00 °C
+08:10 29.5 °C 38 % 1013 hPa 120 mA, light 7000, surface 24.00 °C
+08:11 29.5 °C 38 % 1013 hPa 120 mA, light 7000, surface 24.00 °C
+ch24_lab_sensors: done, 2 alarms

@@ -312,11 +312,21 @@ impl Frame {
     }
 }
 
+/// A board model of the test's own, which replaces the one esp32sim would build.
+struct Model(esp_soc::Board);
+
+impl fmt::Debug for Model {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.0.name())
+    }
+}
+
 /// How to boot a [`Sim`]; [`Sim::builder`] makes one.
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct SimBuilder<'a> {
     firmware: &'a Firmware,
     board: Board,
+    model: Option<Model>,
     flash_mb: Option<usize>,
     script: Option<String>,
     imu_motion: Option<u32>,
@@ -333,6 +343,18 @@ impl SimBuilder<'_> {
         self.board = board;
         self
     }
+
+    // ANCHOR: builder_model
+    /// A board model of your own around the chip, in place of the one esp32sim
+    /// builds for [`SimBuilder::board`] (Chapter 24). That board still sets the
+    /// memory and, on the S31, the flash part; the model decides everything
+    /// that is wired to the pins.
+    #[must_use]
+    pub fn board_model(mut self, model: impl esp_soc::BoardModel + 'static) -> Self {
+        self.model = Some(Model(Box::new(model)));
+        self
+    }
+    // ANCHOR_END: builder_model
 
     /// Flash size in MiB, instead of the board's ([`Board::memory`]).
     #[must_use]
@@ -409,7 +431,7 @@ impl SimBuilder<'_> {
 
     /// Powers the chip on: mask ROM, image in flash, board attached, reset to the ROM's
     /// reset vector. Nothing runs until [`Sim::run_for`] or [`Sim::run_until_console`].
-    pub fn boot(self) -> Result<Sim, SimError> {
+    pub fn boot(mut self) -> Result<Sim, SimError> {
         let chip = self.firmware.chip;
         if !self.board.fits(chip) {
             return Err(SimError::Setup(format!(
@@ -421,9 +443,10 @@ impl SimBuilder<'_> {
             flash_mb: self.flash_mb.unwrap_or(self.board.memory().flash_mb),
             ..self.board.memory()
         };
+        let model = self.model.take().map(|Model(model)| model);
         let mut machine: Box<dyn Emulated> = match chip {
-            Chip::S3 => Box::new(self.machine_s3(memory)?),
-            Chip::S31 => Box::new(self.machine_s31(memory)?),
+            Chip::S3 => Box::new(self.machine_s3(memory, model)?),
+            Chip::S31 => Box::new(self.machine_s31(memory, model)?),
         };
         // Whatever the ROM printed before the first instruction (nothing, normally).
         let console = machine.take_console();
@@ -472,12 +495,19 @@ impl SimBuilder<'_> {
         }
     }
 
-    fn machine_s3(&self, memory: Memory) -> Result<esp32sim_s3::Machine, SimError> {
+    fn machine_s3(
+        &self,
+        memory: Memory,
+        model: Option<esp_soc::Board>,
+    ) -> Result<esp32sim_s3::Machine, SimError> {
         let mut m = esp32sim_s3::machine(MAC_S3);
-        m.bus.board = board_model::<esp32sim_s3::S3>(
-            &self.board,
-            esp32sim_s3::board::make_board,
-        )?;
+        m.bus.board = match model {
+            Some(model) => model,
+            None => board_model::<esp32sim_s3::S3>(
+                &self.board,
+                esp32sim_s3::board::make_board,
+            )?,
+        };
         m.bus.attach_board_devices();
         self.set_imu_motion(m.bus.board.as_mut())?;
         m.bus.set_flash_size(memory.flash_mb << 20);
@@ -488,7 +518,11 @@ impl SimBuilder<'_> {
         Ok(m)
     }
 
-    fn machine_s31(&self, memory: Memory) -> Result<esp32sim_s31::Machine, SimError> {
+    fn machine_s31(
+        &self,
+        memory: Memory,
+        model: Option<esp_soc::Board>,
+    ) -> Result<esp32sim_s31::Machine, SimError> {
         let flash_bytes = memory.flash_mb << 20;
         let mut m = esp32sim_s31::machine(MAC_S31, flash_bytes);
         m.bus.set_flash_size(flash_bytes);
@@ -504,10 +538,13 @@ impl SimBuilder<'_> {
             })?,
         };
         m.bus.set_board_inputs(inputs).map_err(SimError::Setup)?;
-        m.bus.board = board_model::<esp32sim_s31::S31>(
-            &self.board,
-            esp32sim_s31::board::make_board,
-        )?;
+        m.bus.board = match model {
+            Some(model) => model,
+            None => board_model::<esp32sim_s31::S31>(
+                &self.board,
+                esp32sim_s31::board::make_board,
+            )?,
+        };
         m.bus.attach_board_devices();
         self.set_imu_motion(m.bus.board.as_mut())?;
         m.bus.set_strap(STRAP_FLASH_BOOT);
@@ -610,6 +647,7 @@ impl Sim {
         SimBuilder {
             firmware,
             board: Board::None,
+            model: None,
             flash_mb: None,
             script: None,
             imu_motion: None,

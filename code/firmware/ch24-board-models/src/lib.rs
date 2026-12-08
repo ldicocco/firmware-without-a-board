@@ -1,0 +1,175 @@
+//! Chapter 24's firmware: the Lab Monitor's sensor board on each chip's carrier
+//! (`waveshare-lcd4b` for the S3, `mosaico` for the S31), taken from the wiring
+//! that `code/host/lab-board` reads too.
+//!
+//! The sensor bus is the only thing that differs between the chips here, and it
+//! is in this file: the pins as esp-hal's types, which the wiring's numbers are
+//! checked against when the bus starts. The heater rig, on the S3's socket
+//! board, takes the same pins on either chip.
+
+#![no_std]
+
+#[cfg(not(any(feature = "s3", feature = "s31")))]
+compile_error!("choose a chip: the feature `s3` or `s31`");
+#[cfg(all(feature = "s3", feature = "s31"))]
+compile_error!("choose one chip only");
+
+use core::fmt;
+
+use ch24_board_models_logic::wiring::{HEATER_RIG, PinMismatch};
+use esp_hal::gpio::{Input, InputConfig, Level, Output, OutputConfig, Pin, Pull};
+use esp_hal::i2c::master::I2c;
+use esp_hal::peripherals::{GPIO5, GPIO6, GPIO18, I2C0};
+use esp_hal::time::Rate;
+use esp_hal::{Async, i2c};
+use heapless::Vec;
+
+// ANCHOR: carrier
+/// The board the sensors plug into, and its connector's pins as esp-hal names
+/// them.
+#[cfg(feature = "s3")]
+mod pins {
+    pub use ch24_board_models_logic::wiring::LCD4B as CARRIER;
+    pub use esp_hal::peripherals::{GPIO47 as Sda, GPIO48 as Scl};
+}
+#[cfg(feature = "s31")]
+mod pins {
+    pub use ch24_board_models_logic::wiring::MOSAICO as CARRIER;
+    pub use esp_hal::peripherals::{GPIO3 as Scl, GPIO56 as Sda};
+}
+pub use pins::CARRIER;
+
+/// The sensor connector: an I²C controller and two pins.
+pub struct SensorBus {
+    pub i2c: I2C0<'static>,
+    pub sda: pins::Sda<'static>,
+    pub scl: pins::Scl<'static>,
+}
+
+/// Moves the sensor connector's controller and pins out of esp-hal's
+/// `Peripherals`.
+#[cfg(feature = "s3")]
+#[macro_export]
+macro_rules! sensor_bus {
+    ($peripherals:ident) => {
+        $crate::SensorBus {
+            i2c: $peripherals.I2C0,
+            sda: $peripherals.GPIO47,
+            scl: $peripherals.GPIO48,
+        }
+    };
+}
+#[cfg(feature = "s31")]
+#[macro_export]
+macro_rules! sensor_bus {
+    ($peripherals:ident) => {
+        $crate::SensorBus {
+            i2c: $peripherals.I2C0,
+            sda: $peripherals.GPIO56,
+            scl: $peripherals.GPIO3,
+        }
+    };
+}
+// ANCHOR_END: carrier
+
+/// Why the sensor bus did not start.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum StartError {
+    Pins(PinMismatch),
+    I2c(i2c::master::ConfigError),
+}
+
+impl fmt::Display for StartError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Pins(mismatch) => mismatch.fmt(f),
+            Self::I2c(error) => write!(f, "I²C configuration: {error}"),
+        }
+    }
+}
+
+impl core::error::Error for StartError {}
+
+impl From<PinMismatch> for StartError {
+    fn from(mismatch: PinMismatch) -> Self {
+        Self::Pins(mismatch)
+    }
+}
+
+impl From<i2c::master::ConfigError> for StartError {
+    fn from(error: i2c::master::ConfigError) -> Self {
+        Self::I2c(error)
+    }
+}
+
+// ANCHOR: start
+/// Starts the sensor bus at 400 kHz, once the pins have been checked against
+/// the wiring.
+pub fn start(bus: SensorBus) -> Result<I2c<'static, Async>, StartError> {
+    CARRIER.check_pins(bus.sda.number(), bus.scl.number())?;
+    let config = i2c::master::Config::default().with_frequency(Rate::from_khz(400));
+    Ok(I2c::new(bus.i2c, config)?
+        .with_sda(bus.sda)
+        .with_scl(bus.scl)
+        .into_async())
+}
+// ANCHOR_END: start
+
+// ANCHOR: scan
+/// The addresses that acknowledge a one-byte read, lowest first: what is on
+/// the bus, whoever modeled it.
+pub async fn scan(i2c: &mut I2c<'_, Async>) -> Vec<u8, 16> {
+    let mut found = Vec::new();
+    for address in 0x08..=0x77 {
+        let mut byte = [0];
+        if i2c.read_async(address, &mut byte).await.is_ok() {
+            // More than sixteen parts would not fit a board this size.
+            let _ = found.push(address);
+        }
+    }
+    found
+}
+// ANCHOR_END: scan
+
+// ANCHOR: rig
+/// The heater rig's pins (the same GPIOs on both chips).
+pub struct RigParts {
+    pub probe: GPIO18<'static>,
+    pub heater: GPIO5<'static>,
+    pub cutout: GPIO6<'static>,
+}
+
+/// Moves the heater rig's pins out of esp-hal's `Peripherals`.
+#[macro_export]
+macro_rules! heater_rig {
+    ($peripherals:ident) => {
+        $crate::RigParts {
+            probe: $peripherals.GPIO18,
+            heater: $peripherals.GPIO5,
+            cutout: $peripherals.GPIO6,
+        }
+    };
+}
+
+/// The heater rig, started: the probe's line, the heater (off), and the
+/// cutout's line with the chip's pull-up.
+pub struct Rig {
+    pub probe: Input<'static>,
+    pub heater: Output<'static>,
+    pub cutout: Input<'static>,
+}
+
+/// Starts the heater rig, once its pins have been checked against the wiring.
+pub fn start_rig(parts: RigParts) -> Result<Rig, PinMismatch> {
+    HEATER_RIG.check_pins(
+        parts.probe.number(),
+        parts.heater.number(),
+        parts.cutout.number(),
+    )?;
+    Ok(Rig {
+        probe: Input::new(parts.probe, InputConfig::default()),
+        heater: Output::new(parts.heater, Level::Low, OutputConfig::default()),
+        cutout: Input::new(parts.cutout, InputConfig::default().with_pull(Pull::Up)),
+    })
+}
+// ANCHOR_END: rig

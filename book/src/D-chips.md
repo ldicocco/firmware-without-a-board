@@ -132,7 +132,7 @@ that chip, so the module is not compiled for it.
 | Block | S3: esp-hal | S3: esp32sim | S31: esp-hal | S31: esp32sim |
 | --- | --- | --- | --- | --- |
 | GPIO and its interrupts | yes | full | yes | pads and IO_MUX; interrupts since #396 |
-| UART | yes | partial: 128-byte RX FIFO | yes | UART0; board side not wired |
+| UART | yes | partial: 128-byte RX FIFO; `Uart::new` never returns (T14) | yes | UART0 only; board side not wired; `Uart::new` never returns (T14) |
 | USB-Serial-JTAG | partial | full | partial | yes |
 | I²C master | yes | full | yes | yes (the Mosaico's sensors) |
 | SPI master | yes | partial: no RX DMA | yes | GP-SPI2 in quad mode, GP-SPI3 |
@@ -218,7 +218,7 @@ chapter explains why.
 | 21 | Storage | yes (T7; SD cards with `--sd`) | yes (T7; no SD card model) |
 | 22 | Two cores | yes (T9) | yes (T9) |
 | 23 | Power, watchdogs, updates | yes for watchdogs, crash records and updates; sleep on a board only (T8) | yes for updates; watchdog program built only; no sleep driver (T8) |
-| 24 | Board models | yes (also `socket:`) | yes (library only) |
+| 24 | Board models | yes: `lab-board`, and the heater rig through `socket:` (T14) | yes: `lab-board`; the heater rig built only (T14) |
 | 25 | Capstone | `waveshare-lcd4b` plus sensors | `mosaico` plus sensors |
 
 ## The boards
@@ -235,6 +235,7 @@ pins, wired as on the real board. The book uses these.
 | `waveshare-lcd4b` | Waveshare ESP32-S3-Touch-LCD-4B | ST7701S 480×480 on LCD_CAM RGB, its init through a TCA9554 expander, GT911 touch, ES8311 | 14–17, 25 |
 | `waveshare-amoled18-v2` | Waveshare ESP32-S3-Touch-AMOLED-1.8 V2 | CO5300 368×448 over QSPI with TE on GPIO 13, CST820 touch, QMI8658 IMU | 14, 15, 17 |
 | `socket:PATH`, `tcp:HOST:PORT` | yours, in another process | whatever the peer implements | 24 |
+| none: `lab-board` through the library | the Lab Monitor: `waveshare-lcd4b` with a sensor board | the carrier plus AHT20, BMP280, INA226 (0x41), TCS34725, AMG8833 (0x68) on its I²C bus | 24, 25 |
 
 esp32sim also models `waveshare-cam` (ESP32-S3-CAM with an OV5640) and `stopwatch`
 (M5Stack StopWatch, a CO5300 468×466). The book does not use them. `waveshare-lcd4b` and
@@ -246,6 +247,7 @@ of flash and 2 MiB of PSRAM.
 | Board (`--board`) | Real board | What it models | Chapters |
 | --- | --- | --- | --- |
 | `mosaico` | Espressif ESP-Mosaico v1.2 | CO5300 480×480 round AMOLED on GP-SPI2 in quad mode (TE on GPIO 43), CST9220 touch, BMI270, two BMM150, BQ27220, ES8311 on I2S0, the AI key (GPIO 7) and Boot key (GPIO 61), a vibration motor (GPIO 8), SPI NAND | 3, 5, 9, 12, 14, 15, 17, 25 |
+| none: `lab-board` through the library | the Lab Monitor: `mosaico` with a sensor board | the carrier plus the same five sensors as on the S3 | 24, 25 |
 
 `--board mosaico` sets 16 MiB of flash and the board's 16 MiB of in-package PSRAM. A
 bare S31 (`--board none`) has 2 MiB of flash. esp32sim's own `examples/mosaico-demo`,
@@ -272,4 +274,8 @@ it teaches carries over, since esp-hal supports all four.
 | ESP32-P4 | 2 × RISC-V RV32IMAFC | draft: Waveshare ESP32-P4-WIFI6-Touch-LCD-3.5, with Wi-Fi through an emulated C6 co-processor | `riscv32imafc-unknown-none-elf` (revisions from v3.0) |
 
 The classic ESP32, the S3 and the C6 can also take a board in another process
-(`--board socket:`), which is why Chapter 24 builds that kind of board on the S3 only.
+(`--board socket:`), which is why Chapter 24 runs that kind of board on the S3 only.
+The S31's bus calls fewer of a board model's hooks than the S3's: `advance_to` every
+quantum, in nanoseconds, and output changes through `gpio_changes` at the end of a
+quantum, but never `uart_tx`, `uart_rx`, `gpio_output_at` or `released_inputs`. A
+board of your own on the S31 sees GPIO outputs late and no UART (T14).
