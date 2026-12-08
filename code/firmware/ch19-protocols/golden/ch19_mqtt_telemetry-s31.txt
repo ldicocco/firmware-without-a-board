@@ -1,0 +1,6 @@
+mqtt: 20 readings for localhost:1883 as bench-3
+link: online at 10.0.2.15 after 969 ms
+mqtt: the time is 2026-12-01T00:00:00Z
+mqtt: localhost:1883 refused; readings wait
+mqtt: 0 acknowledged, 16 waiting, 4 dropped; heap peak 52936 bytes
+mqtt: done

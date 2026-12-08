@@ -18,6 +18,8 @@ ch13-adc-i2s-logic = { path = "../../firmware/ch13-adc-i2s-logic" }
 ch14-large-panels-logic = { path = "../../firmware/ch14-large-panels-logic" }
 ch15-touch-logic = { path = "../../firmware/ch15-touch-logic" }
 ch17-lab-model = { path = "../../firmware/ch17-lab-model" }
+ch19-protocols-logic = { path = "../../firmware/ch19-protocols-logic" }
+serde_json = "1.0.145"
 embedded-graphics = "0.8.2"
 
 [lints]

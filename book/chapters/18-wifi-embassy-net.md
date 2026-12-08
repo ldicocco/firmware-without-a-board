@@ -490,6 +490,9 @@ pub enum Network {
     /// A [`Collector`] inside the test takes TCP connections to its port, at any
     /// address; DNS answers every name with the gateway and SNTP answers locally.
     Collector(Collector),
+    /// A [`Lan`] inside the test: servers on their ports at any address, and
+    /// clients that dial the firmware; DNS and SNTP as for a collector.
+    Lan(Lan),
 }
 
 impl Air {

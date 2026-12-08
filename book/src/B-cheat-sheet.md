@@ -807,6 +807,80 @@ stream.push_with(|free| fill(free));                // returns bytes written
   `--adc PIN`, `--adc-raw PIN=COUNT`, `--wav FILE`, `--i2s-tone PORT:HZ:AMPLITUDE`,
   `--mic-wav PORT:FILE`.
 
+## Protocols (Chapter 19)
+
+serde in `no_std`: derive `Serialize` and `Deserialize`, choose the encoder at the call.
+
+```rust,ignore
+let bytes = postcard::to_slice(&report, &mut buffer)?;          // 21 bytes; from_bytes
+let json: heapless::String<128> = serde_json_core::to_string(&report)?; // no heap
+let (report, used) = serde_json_core::from_str::<Report>(&json)?;  // &str fields borrow,
+                                                                  // escapes stay
+let text: String = serde_json::to_string(&report)?;             // features ["alloc"]
+```
+
+HTTP client (reqwless 0.14, no default features) and TLS 1.3 (embedded-tls 0.19,
+`rustpki`):
+
+```rust,ignore
+let tcp = TcpClient::new(stack, STATE.init(TcpClientState::<1, 1024, 1024>::new()));
+let dns = DnsSocket::new(stack);
+let mut client = HttpClient::new(&tcp, &dns);
+let mut request = client.request(Method::GET, "http://localhost:8080/x.json").await?;
+let response = request.send(&mut buffer).await?;    // the head into buffer
+let body = response.body().read_to_end().await?;    // the body into the rest of it
+
+let mut tls = TlsConnection::<_, Aes128GcmSha256>::new(&mut socket, read, write);
+let config = TlsConfig::new().with_server_name("localhost");  // read: 16,640 bytes
+tls.open(TlsContext::new(&config, provider)).await?;  // impl CryptoProvider: rng()
+// verifier(): CertVerifier::new(Certificate::X509(CA_DER)), one anchor;
+// the time from TlsClock::now() (None: no validity check)
+```
+
+HTTP server and WebSockets (picoserve 0.21, `embassy`, `ws`):
+
+```rust,ignore
+fn router() -> Router<impl PathRouter> {
+    Router::new()
+        .route("/", get_service(File::html(PAGE)))
+        .route("/settings", post(save))                 // Form<T>: 400 if it fails
+        .route("/live", get(|up: WebSocketUpgrade| async move { up.on_upgrade(Live) }))
+}
+#[embassy_executor::task(pool_size = 3)]               // one connection per task
+async fn web(id: usize, stack: Stack<'static>) -> ! {
+    let app = router();
+    picoserve::Server::new(&app, &CONFIG, &mut http)
+        .listen_and_serve(id, stack, 80, &mut rx, &mut tx).await.into_never()
+}
+```
+
+MQTT 5 (rust-mqtt 0.6, `v5`, `alloc`):
+
+```rust,ignore
+let mut buffer = AllocBuffer;                          // a heap buffer per packet
+let mut client: Client<'_, '_, _, AllocBuffer, 1, 1, 1, 0, 1, 0, 0> =
+    Client::with_session(session, &mut buffer);        // Session<1, 1, 1, 0, 0>
+let connected = client.connect(&mut socket, &options, Some(id)).await?;
+let packet = client.publish(&options, payload).await?; // Some(id) at QoS 1
+let header = client.poll_header().await?;              // cancel-safe: may go in select
+match client.poll_body(header).await? {                // not cancel-safe
+    Event::PublishAcknowledged(ack) => {}              // ack.packet_identifier
+    Event::Publish(message) => {}                      // message.topic, .message
+    _ => {}
+}
+// After a reconnection with session_present: republish(packet, &options, payload)
+```
+
+- `ConnectOptions::new().keep_alive(..).session_expiry_interval(..).will(..)`, and
+  `.clean_start()` only the first time. Ping at half the keep-alive; a socket timeout
+  of one and a half.
+- Drop no `TcpSocket` without `close()` or `abort()` and a `flush()`: a dropped one
+  sends nothing.
+- Tests: `Lan::new().serve(port, move || files.peer())`, `lan.dial(80,
+  HttpRequest::get("/"))`, `TlsServer::new(cert, key)?.wrap(peer)`, `Broker::new()`
+  with `publish`, `drop_next_publish`, `messages`, `retained` and `log`;
+  `Air::new().access_point(..).network(Network::Lan(lan.clone())).epoch(secs)`.
+
 ## The application descriptor
 
 ```rust,ignore

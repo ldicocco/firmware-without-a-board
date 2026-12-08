@@ -1,0 +1,28 @@
+[package]
+name = "ch19-protocols-logic"
+description = "Chapter 19: one report in three encodings, the settings form and its commands, MQTT topics, and RFC 6455's handshake and frames, tested on the host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# No chip features: this crate builds for the host (`cargo +stable test -p
+# ch19-protocols-logic`) and for both chips, as a dependency of the firmware.
+[dependencies]
+ch17-lab-model = { path = "../ch17-lab-model" }
+ch18-wifi-logic = { path = "../ch18-wifi-logic" }
+heapless = { workspace = true, features = ["serde"] }
+serde = { workspace = true }
+sha1_smol = { workspace = true }
+
+# The encoders are the firmware's choice; the tests try all three on the types.
+[dev-dependencies]
+postcard = { workspace = true }
+serde-json-core = { workspace = true }
+serde_json = { workspace = true }
+proptest = { workspace = true }
+
+# The emulated tests in code/host build this crate too, inside a workspace whose
+# lints are not this crate's: keep the defaults wherever it builds.
+[lints]

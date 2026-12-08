@@ -10,9 +10,10 @@
 > `esp-hal` 1.2.3, `embassy-executor` 0.10.0, `embassy-sync` 0.8.0, `embedded-tls`
 > 0.19.0. Plan: Sections 5.2 (the case study), 5.3 and 6.
 
-At the end of Chapter 19 the Lab Monitor had a problem you could see. While it opened a
-TLS connection, its display stuttered: the clock on the dashboard stopped, then jumped.
-Nothing was broken. The handshake simply computed for a long time without returning to
+At the end of Chapter 19 the Lab Monitor had a problem you could measure. While it
+opened a TLS connection, a task that wanted to run every 10 ms ran up to 256 ms late on
+the emulated S3 and 100 ms late on the S31; a dashboard on the same executor would
+stop its clock, then jump. Nothing was broken. The handshake simply computed for a long time without returning to
 the executor, and on a cooperative executor a task that does not yield holds every
 other task hostage. Chapter 5 promised that async tasks are cheap because they
 cooperate; this chapter is about what to do when one of them cannot.
@@ -55,8 +56,9 @@ Plan:
 - The detector: a task that knows when it should have woken (`Ticker`'s schedule) and
   compares with `Instant::now()`; one line per late wake-up, so the golden file shows
   lateness and the fix shows its absence.
-- Reproducing it in `ch22_late_frames` with Chapter 19's TLS fetch against the harness's
-  server, then the fix.
+- Reproducing it in `ch22_late_frames` with Chapter 19's TLS fetch (`ch19_fetch`, whose
+  10 ms ticker already measures the worst lateness) against the harness's `Lan` with a
+  `TlsServer`, then the fix.
 
 ## Interrupt executors
 
@@ -132,7 +134,7 @@ Plan:
 
 ## The example
 
-- `ch22_late_frames` (S31 yes; S3 once Chapter 19's TLS runs there, Wi-Fi passed in T5): a display loop on a `Ticker` and a TLS fetch
+- `ch22_late_frames` (S3 and S31; TLS 1.3 runs on both, Chapter 19): a display loop on a `Ticker` and a TLS fetch
   on one executor, with the late-frame detector; then the same with the display loop on
   an interrupt executor. Two golden files, one with late frames and one without.
 - `ch22_split_cores` (S3, S31 per T9): the UI loop on the second core, the sensors and

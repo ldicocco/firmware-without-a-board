@@ -1,0 +1,92 @@
+[package]
+name = "ch19-protocols"
+description = "Chapter 19: application protocols on both chips: serde's encodings, a configuration page with a WebSocket, MQTT telemetry, and HTTP and HTTPS with TLS 1.3"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# The lab task, the clock and the build's settings, shared by the programs.
+[lib]
+test = false
+bench = false
+
+[[bin]]
+name = "ch19_serialize"
+path = "src/bin/ch19_serialize.rs"
+test = false
+bench = false
+
+[[bin]]
+name = "ch19_fetch"
+path = "src/bin/ch19_fetch.rs"
+test = false
+bench = false
+
+[[bin]]
+name = "ch19_mqtt_telemetry"
+path = "src/bin/ch19_mqtt_telemetry.rs"
+test = false
+bench = false
+
+[[bin]]
+name = "ch19_config_page"
+path = "src/bin/ch19_config_page.rs"
+test = false
+bench = false
+
+[dependencies]
+esp-hal = { workspace = true }
+esp-rtos = { workspace = true, features = ["esp-radio", "esp-alloc"] }
+esp-bootloader-esp-idf = { workspace = true }
+esp-println = { workspace = true }
+esp-backtrace = { workspace = true }
+esp-alloc = { workspace = true, features = ["internal-heap-stats"] }
+esp-radio = { workspace = true }
+embassy-executor = { workspace = true }
+embassy-time = { workspace = true }
+embassy-sync = { workspace = true }
+embassy-futures = { workspace = true }
+embassy-net = { workspace = true }
+embedded-io-async = { workspace = true }
+static_cell = { workspace = true }
+heapless = { workspace = true }
+serde = { workspace = true }
+postcard = { workspace = true }
+serde-json-core = { workspace = true }
+serde_json = { workspace = true }
+# HTTP and TLS for `ch19_fetch`; the verifier's certificate parser is behind
+# embedded-tls's `rustpki` feature.
+reqwless = { workspace = true }
+embedded-tls = { workspace = true, features = ["rustpki"] }
+rand_core = { workspace = true }
+rust-mqtt = { workspace = true }
+picoserve = { workspace = true }
+ch17-lab-model = { path = "../ch17-lab-model" }
+ch18-wifi = { path = "../ch18-wifi" }
+ch18-wifi-logic = { path = "../ch18-wifi-logic" }
+ch19-protocols-logic = { path = "../ch19-protocols-logic" }
+
+# The chip: exactly one.
+[features]
+s3 = [
+    "esp-hal/esp32s3",
+    "esp-rtos/esp32s3",
+    "esp-bootloader-esp-idf/esp32s3",
+    "esp-println/esp32s3",
+    "esp-backtrace/esp32s3",
+    "esp-alloc/esp32s3",
+    "esp-radio/esp32s3",
+    "ch18-wifi/s3",
+]
+s31 = [
+    "esp-hal/esp32s31",
+    "esp-rtos/esp32s31",
+    "esp-bootloader-esp-idf/esp32s31",
+    "esp-println/esp32s31",
+    "esp-backtrace/esp32s31",
+    "esp-alloc/esp32s31",
+    "esp-radio/esp32s31",
+    "ch18-wifi/s31",
+]

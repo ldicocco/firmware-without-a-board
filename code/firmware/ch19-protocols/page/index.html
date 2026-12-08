@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab Monitor</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2em auto; max-width: 28em; }
+  label { display: block; margin: 0.6em 0; }
+  td { padding: 0.2em 1.5em 0.2em 0; }
+  td + td { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<h1>Lab Monitor</h1>
+<form method="post" action="/settings">
+  <label>Temperature alarm above
+    <input name="limit" id="limit" size="5" inputmode="decimal"> °C</label>
+  <label><input type="checkbox" name="armed" id="armed"> Alarms armed</label>
+  <button>Save</button>
+</form>
+<h2>Live</h2>
+<table>
+  <tr><td>Time</td><td id="time">-</td></tr>
+  <tr><td>Temperature</td><td id="temperature">-</td><td>°C</td></tr>
+  <tr><td>Humidity</td><td id="humidity">-</td><td>%</td></tr>
+  <tr><td>Pressure</td><td id="pressure">-</td><td>hPa</td></tr>
+  <tr><td>Current</td><td id="current">-</td><td>mA</td></tr>
+</table>
+<script>
+  // The form starts from the device's settings.
+  fetch("/api/settings")
+    .then((answer) => answer.json())
+    .then((settings) => {
+      document.getElementById("limit").value = settings.limit;
+      document.getElementById("armed").checked = settings.armed;
+    });
+  // Every reading, as the device takes it.
+  const live = new WebSocket(`ws://${location.host}/live`);
+  live.onmessage = (event) => {
+    const report = JSON.parse(event.data);
+    const time = new Date(report.time * 1000).toISOString();
+    document.getElementById("time").textContent = time.slice(11, 19) + " UTC";
+    for (const key of ["temperature", "humidity", "pressure", "current"]) {
+      document.getElementById(key).textContent = report[key].toFixed(2);
+    }
+  };
+  live.onclose = () => { document.getElementById("time").textContent = "disconnected"; };
+</script>
+</body>
+</html>

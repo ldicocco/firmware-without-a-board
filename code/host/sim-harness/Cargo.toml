@@ -11,6 +11,8 @@ esp-soc.workspace = true
 esp-periph.workspace = true
 esp32sim-s3.workspace = true
 esp32sim-s31.workspace = true
+rustls.workspace = true
+lab-broker = { path = "../lab-broker" }
 
 [lints]
 workspace = true

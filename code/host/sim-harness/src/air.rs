@@ -13,6 +13,7 @@ use esp_soc::nat::{Connect, FlowId, Nat, NatTransport, Resolve};
 use esp_soc::wifi::{ApConfig, BeaconAp};
 
 use crate::SimError;
+use crate::lan::Lan;
 
 // ANCHOR: air
 /// What the chip's radio can hear: access points, each a `--wifi` spec such as
@@ -37,6 +38,9 @@ pub enum Network {
     /// A [`Collector`] inside the test takes TCP connections to its port, at any
     /// address; DNS answers every name with the gateway and SNTP answers locally.
     Collector(Collector),
+    /// A [`Lan`] inside the test: servers on their ports at any address, and
+    /// clients that dial the firmware; DNS and SNTP as for a collector.
+    Lan(Lan),
 }
 
 impl Air {
@@ -99,6 +103,9 @@ impl Air {
                 Nat::with_transport(false, Box::new(collector.clone())),
                 true,
             )),
+            Network::Lan(lan) => {
+                Some((Nat::with_transport(false, Box::new(lan.clone())), true))
+            }
         };
         Ok(AirParts {
             access_points,

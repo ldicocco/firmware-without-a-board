@@ -559,7 +559,7 @@ really varies in size, or where a crate needs one:
 | Wi-Fi and BLE (Chapters 18–20) | esp-radio's drivers require one |
 | LVGL (Chapters 16–17) | its widget tree is built and changed at run time |
 | Large panels (Chapter 14) | a framebuffer is too large for internal RAM, so it goes to PSRAM |
-| JSON (Chapter 19) | `serde_json` with `alloc`, compared with `serde-json-core` without it |
+| JSON and MQTT (Chapter 19) | `serde_json` with `alloc`, compared with `serde-json-core` without it; rust-mqtt's buffer for each packet it receives |
 
 Each of those chapters says why its heap is there and how large it is.
 

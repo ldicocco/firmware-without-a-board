@@ -162,7 +162,7 @@ you stop it.
 | `--wifi-nearby SPEC` | a network a scan lists but the station cannot join (ignored on the S31 at `50efed94`) | 18 |
 | `--wifi-sta SPEC` | a virtual station that joins the firmware's own access point | 18 |
 | `--net nat\|none[,epoch=S]` | forward traffic to the host's network (default) or refuse it; `epoch` fixes the SNTP clock for reproducible runs | 18, 19 |
-| `--hostfwd tcp:HOST:HOSTPORT-GUEST:GUESTPORT` | publish a firmware port on the host, such as `tcp:127.0.0.1:8080-:80` (also `udp:`) | 18, 19 |
+| `--hostfwd tcp:HOST:HOSTPORT-GUEST:GUESTPORT` | publish a firmware port on the host, such as `tcp:127.0.0.1:8080-:80` (also `udp:`); on the S31, only once the firmware has set a MAC address, since its eFuse holds none at `50efed94` (Chapter 19) | 18, 19 |
 | `--ble` | the virtual Bluetooth LE controller (S3); needs the application's `--elf` | 20 |
 
 ### Debugging
@@ -327,7 +327,10 @@ esp32sim's repository ships for its browser page, such as the Mosaico's C demo, 
 have no ELF (Chapter 17). For the network, `Air` describes the access points and what is behind
 them, as `--wifi`, `--wifi-nearby` and `--net` do; `Sim::clear_air` and `Sim::set_air`
 take them off the air and put them back during a run; and `Collector` is a TCP server
-inside the test, plugged into esp32sim's NAT as its transport (Chapter 18).
+inside the test, plugged into esp32sim's NAT as its transport (Chapter 18). `Lan`
+generalizes it (Chapter 19): a server per port, built from `Peer`s, such as
+`HttpFiles`, a `TlsServer` (rustls) around another peer, or `lab-broker`'s MQTT
+`Broker`, and clients that dial the firmware's ports, such as `HttpRequest`.
 
 | Crate | What it is | Used in |
 | --- | --- | --- |

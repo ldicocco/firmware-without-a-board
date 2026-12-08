@@ -1,0 +1,10 @@
+[package]
+name = "lab-broker"
+description = "Chapter 19's MQTT 5 broker: QoS 0 and 1, retained messages, wills and sessions, for the Lab Monitor's telemetry. A library for the emulated tests, and a program on port 1883."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

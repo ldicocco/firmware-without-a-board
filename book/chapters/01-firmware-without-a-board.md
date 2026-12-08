@@ -476,6 +476,22 @@ edge-nal-embassy = { version = "0.9.1", default-features = false, features = [
     "medium-ethernet",
     "udp",
 ] }
+# Application protocols (Chapter 19). Serialization: serde without `std`, and
+# three encoders to compare. Pre-1.0 protocol crates are pinned exactly.
+serde = { version = "1.0.228", default-features = false, features = ["derive"] }
+postcard = { version = "~1.1.3", default-features = false }
+serde-json-core = { version = "0.7.0", default-features = false, features = ["heapless"] }
+serde_json = { version = "1.0.145", default-features = false, features = ["alloc"] }
+# An HTTP server with WebSockets, an HTTP client, an MQTT 5 client, TLS 1.3.
+picoserve = { version = "=0.21.0", default-features = false, features = ["embassy", "ws"] }
+reqwless = { version = "=0.14.0", default-features = false }
+# rust-mqtt's `alloc` gives each received packet its own buffer on the heap.
+rust-mqtt = { version = "=0.6.0", default-features = false, features = ["v5", "alloc"] }
+embedded-tls = { version = "=0.19.0", default-features = false }
+# The random numbers embedded-tls asks for, in the trait version it uses.
+rand_core = { version = "0.6.4", default-features = false }
+# SHA-1 for the WebSocket handshake's accept key, written by hand in Chapter 19.
+sha1_smol = "1.0.1"
 ```
 
 The `features` section is how the crate chooses its chip. Every Espressif crate needs

@@ -1,0 +1,4 @@
+page: no MAC address in eFuse; using 02:4c:41:42:00:03
+link: online at 10.0.2.15 after 969 ms
+page: the time is 2026-12-01T00:00:00Z
+page: serving on http://10.0.2.15/

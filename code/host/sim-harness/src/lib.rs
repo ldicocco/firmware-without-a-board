@@ -30,8 +30,10 @@ mod device;
 mod error;
 mod firmware;
 pub mod golden;
+mod lan;
 pub mod paths;
 mod sim;
+mod tls;
 pub mod touch;
 
 pub use air::{Air, Collector, Network};
@@ -45,5 +47,8 @@ pub use esp_soc::devices;
 /// The trait every I²C device model implements, for models a test writes itself.
 pub use esp32sim_s3::i2c::I2cDevice;
 pub use firmware::Firmware;
+pub use lab_broker::{Broker, Message};
+pub use lan::{HttpFiles, HttpRequest, HttpResponse, Lan, Peer};
 pub use sim::{Audio, Frame, Sim, SimBuilder};
+pub use tls::TlsServer;
 pub use touch::TouchScript;
