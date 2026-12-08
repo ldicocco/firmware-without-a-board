@@ -1,0 +1,18 @@
+digraph G {
+  graph [bgcolor="white", fontname="Helvetica", fontsize=11, pad=0.25, nodesep=0.45, ranksep=0.7, rankdir=LR, compound=true];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, color="#475569", fillcolor="#f1f5f9", penwidth=1.2, margin="0.14,0.07"];
+  edge  [color="#475569", fontname="Helvetica", fontsize=10, arrowsize=0.7];
+
+  subgraph cluster_thread {
+    label="thread executor (esp-rtos main thread)"; fontname="Helvetica"; fontsize=11;
+    style="rounded"; color="#94a3b8";
+    lab     [label="lab task\nBench: a minute a second\napplies commands at once", fillcolor="#dbeafe", color="#1d4ed8"];
+    thermal [label="thermal task\na frame every 200 ms", fillcolor="#dbeafe", color="#1d4ed8"];
+    ui      [label="UI task: Dashboard\nview model: Overview, Changes\nfive tabs", fillcolor="#dbeafe", color="#1d4ed8"];
+  }
+
+  lab -> ui     [label="READINGS: Channel\nevery minute, for the chart", color="#15803d", fontcolor="#15803d"];
+  lab -> ui     [label="STATE: Signal\nlatest alarms and settings", color="#15803d", fontcolor="#15803d"];
+  thermal -> ui [label="THERMAL: Signal\nlatest frame", color="#15803d", fontcolor="#15803d"];
+  ui -> lab     [label="COMMANDS: Channel\nacknowledge, limit, armed", color="#c2410c", fontcolor="#c2410c"];
+}

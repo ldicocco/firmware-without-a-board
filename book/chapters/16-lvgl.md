@@ -222,10 +222,10 @@ Its first change is the test that tells a chip from the desktop:
 
 oxivgl's file tests `__xtensa__` alone. On the S31 that test is false, so the S31 would
 be built as a desktop: with LVGL's SDL2 driver, which needs SDL's headers, and a pool
-for a computer. The other changes are smaller: only the four Montserrat sizes the book
-uses (14, 20, 28 and 48 points), warnings only in LVGL's log, no performance overlay, a
-refresh every 33 ms, and the dark variant of the default theme, since the Lab Monitor
-is light on black.
+for a computer. The other changes are smaller: only the Montserrat sizes the book uses
+(14, 20, 28 and 48 pixels, and 32 for Chapter 17's round face), warnings only in LVGL's
+log, no performance overlay, a refresh every 33 ms, and the dark variant of the default
+theme, since the Lab Monitor is light on black.
 
 ### The C compiler and the archiver
 
@@ -875,7 +875,7 @@ ui: tap 2
 ui: tap 3
 lvgl: pool 63172 bytes, 7308 in use, 9048 at most
 heap: 32768 bytes of internal RAM, 156 in use, 216 at most
-flush: 40 strips, 1054880 bytes
+flush: 39 strips, 1030608 bytes
 ch16_lvgl_hello: done
 ```
 
@@ -893,15 +893,15 @@ flush: 39 strips, 1030608 bytes
 ch16_lvgl_hello: done
 ```
 
-The first frame is twelve strips of 40 rows, the whole screen. The other 27 or 28 are
-LVGL's partial updates: each tap redraws the button when it is pressed and again when it
-is released, as the theme darkens it, and the counter's label when its text changes,
-each in a strip or two of the area that changed. Over three taps that is a million
-bytes, a little over two screens' worth; an `embedded-graphics` program that redrew the
-screen for each change would have sent seven, the first and two for each tap. The S31
-sent one strip fewer than the S3: its touch controller interrupts where the GT911 is
-polled, so each tap reached LVGL at a slightly different time, and LVGL split the
-changes over its refreshes differently.
+The first frame is twelve strips of 40 rows, the whole screen. The other 27 are LVGL's
+partial updates: each tap redraws the button when it is pressed and again when it is
+released, as the theme darkens it, and the counter's label when its text changes, each
+in a strip or two of the area that changed. Over three taps that is a million bytes, a
+little over two screens' worth; an `embedded-graphics` program that redrew the screen
+for each change would have sent seven, the first and two for each tap. Both chips sent
+the same strips, although the S31's touch controller interrupts where the GT911 is
+polled: each tap reached LVGL at a slightly different time, but not at a different
+refresh.
 
 ![Waveshare's 4-inch panel after ch16_lvgl_hello on the ESP32-S3: on a near-black screen, the title Lab Monitor in white, a blue rounded button with the caption Count in the middle, and Taps: 3 under it.](../images/screens/ch16-lvgl-hello-s3.png)
 
@@ -1042,7 +1042,7 @@ fn create(&mut self, screen: &Obj<'static>) -> Result<(), WidgetError> {
     place(&title, Layout::TITLE);
 
     let value = Label::new(screen)?;
-    value.text("--.-- C").add_style(&large, Selector::DEFAULT);
+    value.text("--.-- °C").add_style(&large, Selector::DEFAULT);
     place(&value, Layout::VALUE);
 
     let led = Led::new(screen)?;
@@ -1098,9 +1098,12 @@ fn create(&mut self, screen: &Obj<'static>) -> Result<(), WidgetError> {
 
 The bar takes its range in hundredths of a degree, 2000 to 3500, so that it can show
 the reading's own `centi()` without rounding. The slider moves in whole degrees: a limit
-of 28.37 °C is precision the user cannot set with a finger and does not need. The value
-label says `C` and not `°C`, because LVGL's built-in Montserrat fonts stop at ASCII;
-Chapter 17 converts a font that has the degree sign.
+of 28.37 °C is precision the user cannot set with a finger and does not need. The
+labels can say `°C` because LVGL's built-in Montserrat fonts carry the degree sign:
+besides ASCII they have only it, a bullet and LVGL's symbols (`LV_SYMBOL_...`). Any
+other character outside ASCII, an umlaut or a µ, draws as an empty box, LVGL's
+placeholder for a missing glyph, unless you convert a font that has it, as Chapter 17
+does.
 
 `update` runs every 33 ms. It takes the newest status, if the sensor task published one
 since the last update, and changes three widgets:
@@ -1329,7 +1332,7 @@ ch16_widgets: on the esp32s31
 touch: CST9220 (firmware 0x1), 480 × 480, interrupt on GPIO 6
 sensor: limit 25.00 °C at 1700 ms
 sensor: alarm raised at 25.03 °C (sampled at 2300 ms)
-sensor: disarmed at 3100 ms
+sensor: disarmed at 3000 ms
 sensor: armed at 4000 ms
 ch16_widgets: done
 ```
@@ -1337,13 +1340,17 @@ ch16_widgets: done
 The drag ended at 1.71 seconds, and the sensor task applied the new limit at its sample
 at 1,700 ms of its own clock, which started a little after the chip. With the limit at
 25 °C, the rising heater raised the alarm at 2,300 ms, an alarm that the old limit
-would have raised only at 3,400 ms (Chapter 6). The two taps on the switch reached the
-sensor a sample apart on the two chips: the disarm at 3,000 ms on the S3 and 3,100 ms on
-the S31, the arm the other way round. The GT911 is polled every 15 ms and the CST9220
-interrupts, so each tap reached LVGL at a slightly different time, and the sensor's
-100 ms ticks rounded the difference up or down.
+would have raised only at 3,400 ms (Chapter 6). The disarm reached the sensor at
+3,000 ms on both chips, but the arm a sample apart: at 4,100 ms on the S3 and 4,000 ms
+on the S31. The GT911 is polled every 15 ms and the CST9220 interrupts, so each tap
+reached LVGL at a slightly different time, and the sensor's 100 ms ticks rounded the
+difference up or down. How long LVGL takes to draw a frame moves these times too: in
+earlier drafts of this chapter, with other labels and another LVGL configuration, the
+disarm came a sample later, at 3,100 ms. A golden file that records times of
+touch-driven events records the drawing speed as well, which is why the emulated test
+below compares the settings in order, without their times.
 
-![The bench panel on Waveshare's 4-inch board after ch16_widgets on the ESP32-S3: the title Bench temperature in grey, 29.87 C in large white digits with a red alarm LED to its right, a blue bar two thirds full, the line Alarm above 25 C, a slider with its knob a third of the way along, and a blue switch that is on, labelled Armed.](../images/screens/ch16-widgets-s3.png)
+![The bench panel on Waveshare's 4-inch board after ch16_widgets on the ESP32-S3: the title Bench temperature in grey, 29.87 °C in large white digits with a red alarm LED to its right, a blue bar two thirds full, the line Alarm above 25 °C, a slider with its knob a third of the way along, and a blue switch that is on, labelled Armed.](../images/screens/ch16-widgets-s3.png)
 
 ![The same panel inside the ESP-Mosaico's round glass, from ch16_widgets on the ESP32-S31.](../images/screens/ch16-widgets-s31.png)
 

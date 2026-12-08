@@ -5,5 +5,5 @@ ui: tap 2
 ui: tap 3
 lvgl: pool 63172 bytes, 7308 in use, 9048 at most
 heap: 32768 bytes of internal RAM, 156 in use, 216 at most
-flush: 40 strips, 1054880 bytes
+flush: 39 strips, 1030608 bytes
 ch16_lvgl_hello: done

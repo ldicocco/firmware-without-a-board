@@ -1,0 +1,10 @@
+ch17_round_instrument: on the esp32s3
+1 s: bubble (+0, +50), roll 0°
+2 s: bubble (+0, +50), roll 0°
+3 s: bubble (+0, +50), roll 0°
+4 s: bubble (+26, +42), roll 31°
+5 s: bubble (+34, +35), roll 44°
+6 s: bubble (+37, +32), roll 49°
+7 s: bubble (+10, +48), roll 12°
+8 s: bubble (-45, +21), roll -65°
+ch17_round_instrument: done

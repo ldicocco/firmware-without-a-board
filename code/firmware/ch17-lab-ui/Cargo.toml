@@ -1,0 +1,36 @@
+[package]
+name = "ch17-lab-ui"
+description = "Chapter 17: the Lab Monitor's dashboard and round instrument in LVGL, the same on both chips and the desktop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+# No chip features: the firmware builds this crate for its chip, and the desktop
+# workspace (`code/desktop`) for the computer, with LVGL's SDL2 backend. On the
+# computer oxivgl needs nightly Rust, so `tools/run_examples.py --tests` skips it.
+[lib]
+test = false
+bench = false
+
+[dependencies]
+oxivgl = { workspace = true }
+# Its `links = "lv"` tells this crate's build script where LVGL's headers are.
+oxivgl-sys = { workspace = true }
+embassy-sync = { workspace = true }
+embassy-time = { workspace = true }
+heapless = { workspace = true }
+static_cell = { workspace = true }
+ch06-sensor-pipeline-logic = { path = "../ch06-sensor-pipeline-logic" }
+ch16-lab-ui = { path = "../ch16-lab-ui" }
+ch17-lab-model = { path = "../ch17-lab-model" }
+
+[build-dependencies]
+# The dashboard's font is C: the same compiler that builds LVGL builds it.
+cc = "1.13.0"
+
+# The desktop workspace (code/desktop) builds this crate too, inside a workspace
+# whose lints are not this crate's: keep the defaults wherever it builds.
+[lints]

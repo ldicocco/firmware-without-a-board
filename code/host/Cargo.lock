@@ -77,6 +77,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ch17-lab-model"
+version = "0.1.0"
+dependencies = [
+ "ch06-sensor-pipeline-logic",
+ "heapless",
+ "libm",
+]
+
+[[package]]
 name = "embedded-graphics"
 version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -167,6 +176,7 @@ dependencies = [
  "ch13-adc-i2s-logic",
  "ch14-large-panels-logic",
  "ch15-touch-logic",
+ "ch17-lab-model",
  "embedded-graphics",
  "sim-harness",
 ]

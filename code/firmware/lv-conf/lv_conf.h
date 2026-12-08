@@ -52,7 +52,13 @@
 #define LV_MEM_POOL_EXPAND_SIZE (512 * 1024U)
 /* 0 = let LVGL place the internal pool; never a hardcoded PSRAM address. */
 #define LV_MEM_ADR              0
-#define LV_USE_STDLIB_STRING    LV_STDLIB_CLIB
+/* ANCHOR: strings */
+/* LVGL's own string functions, not the C library's: on the chips, esp-rom-sys
+ * supplies strnlen with a signed limit, and LVGL's "no limit", UINT32_MAX, reads
+ * as -1 there, so every text LVGL copies before drawing it (a scale's labels, a
+ * dropdown's selection) stops after its first character. */
+#define LV_USE_STDLIB_STRING    LV_STDLIB_BUILTIN
+/* ANCHOR_END: strings */
 #define LV_USE_STDLIB_SPRINTF   LV_STDLIB_BUILTIN
 
 /*====================
@@ -228,7 +234,7 @@ void oxivgl_lv_assert_handler(void);
 #define LV_FONT_MONTSERRAT_26 0
 #define LV_FONT_MONTSERRAT_28 1
 #define LV_FONT_MONTSERRAT_30 0
-#define LV_FONT_MONTSERRAT_32 0
+#define LV_FONT_MONTSERRAT_32 1
 #define LV_FONT_MONTSERRAT_34 0
 #define LV_FONT_MONTSERRAT_36 0
 #define LV_FONT_MONTSERRAT_38 0

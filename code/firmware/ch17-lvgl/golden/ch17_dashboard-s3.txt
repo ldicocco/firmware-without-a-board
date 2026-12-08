@@ -1,0 +1,10 @@
+ch17_dashboard: on the esp32s3
+touch: GT911 (firmware 0x1060), 480 × 480, polled every 15 ms
+lab: alarm 1 raised: 09:03 Supply current 458 mA
+lab: acknowledge alarm 1
+lab: alarm 1 cleared
+lab: alarm 2 raised: 09:07 Temperature 29.2 °C
+lab: limit 26.00 °C
+lab: disarmed
+lvgl: pool 19928 of 61864 bytes in use, at most 33948
+ch17_dashboard: done

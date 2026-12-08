@@ -1,0 +1,10 @@
+ch17_round_instrument: on the esp32s31
+1 s: bubble (+0, +50), heading 270° W
+2 s: bubble (+0, +50), heading 270° W
+3 s: bubble (+0, +50), heading 271° W
+4 s: bubble (+26, +42), heading 288° W
+5 s: bubble (+34, +35), heading 275° W
+6 s: bubble (+37, +32), heading 279° W
+7 s: bubble (+10, +48), heading 248° W
+8 s: bubble (-45, +21), heading 191° S
+ch17_round_instrument: done

@@ -1,0 +1,7 @@
+ring, top: 0 pixels differ
+heading: 0 pixels differ
+level and needle: 0 pixels differ
+title: 977 pixels differ
+hint: 1165 pixels differ
+uptime: 0 pixels differ
+ring, bottom: 0 pixels differ

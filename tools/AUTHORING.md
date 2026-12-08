@@ -72,8 +72,11 @@ tools/build_book.py                 check the sources; chapters, README contents
   panic text appears before the backtrace is printed, so it ends on `max-seconds`. A golden file
   `code/firmware/<crate>/golden/<bin>-<chip>.txt` lists console lines the run must
   print in order; `--bless` writes it from a run. `screen=NAME` with `--screens` saves
-  the display to `book/images/screens/NAME-<chip>.png`, the only source of display
-  images in the book.
+  the display at the end of a run to `book/images/screens/NAME-<chip>.png`. A screen
+  from the middle of a run (a tab before the script leaves it) comes from the emulated
+  test that makes the run, which writes it to the same folder with `SIM_BLESS=1`
+  (`firmware-tests/tests/ch17_lvgl.rs`). Those are the only sources of display images
+  in the book.
 - `python3 tools/build_book.py check` before every commit; `all` regenerates
   `book/chapters/`, the README's contents and `book/Firmware-Without-a-Board.pdf`.
 

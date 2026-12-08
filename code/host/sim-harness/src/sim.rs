@@ -257,6 +257,7 @@ pub struct SimBuilder<'a> {
     board: Board,
     flash_mb: Option<usize>,
     script: Option<String>,
+    imu_motion: Option<u32>,
     devices: Vec<Connected>,
 }
 
@@ -281,6 +282,15 @@ impl SimBuilder<'_> {
     #[must_use]
     pub fn script(mut self, text: impl Into<String>) -> Self {
         self.script = Some(text.into());
+        self
+    }
+
+    /// esp32sim's scripted motion for the board's motion sensors, as `--imu-motion`
+    /// selects it: 0 holds the board still, 1 replays the 30-second handling script
+    /// (Appendix E). Only boards with motion sensors take it.
+    #[must_use]
+    pub fn imu_motion(mut self, mode: u32) -> Self {
+        self.imu_motion = Some(mode);
         self
     }
 
@@ -343,6 +353,21 @@ impl SimBuilder<'_> {
         Ok(sim)
     }
 
+    /// Selects the board's motion script, or says the board has none.
+    fn set_imu_motion(
+        &self,
+        board: &mut dyn esp_soc::BoardModel,
+    ) -> Result<(), SimError> {
+        match self.imu_motion {
+            Some(mode) if !board.set_imu_motion(mode) => Err(SimError::Setup(format!(
+                "the board {} takes no motion {mode} (Appendix E lists the boards with \
+                 motion sensors)",
+                self.board
+            ))),
+            _ => Ok(()),
+        }
+    }
+
     fn machine_s3(&self, memory: Memory) -> Result<esp32sim_s3::Machine, SimError> {
         let mut m = esp32sim_s3::machine(MAC_S3);
         m.bus.board = board_model::<esp32sim_s3::S3>(
@@ -350,6 +375,7 @@ impl SimBuilder<'_> {
             esp32sim_s3::board::make_board,
         )?;
         m.bus.attach_board_devices();
+        self.set_imu_motion(m.bus.board.as_mut())?;
         m.bus.set_flash_size(memory.flash_mb << 20);
         if let Some(mb) = memory.psram_mb {
             m.bus.set_psram_size(mb << 20).map_err(SimError::Setup)?;
@@ -379,6 +405,7 @@ impl SimBuilder<'_> {
             esp32sim_s31::board::make_board,
         )?;
         m.bus.attach_board_devices();
+        self.set_imu_motion(m.bus.board.as_mut())?;
         m.bus.set_strap(STRAP_FLASH_BOOT);
         load(&mut m, self.firmware, self.script.as_deref())?;
         Ok(m)
@@ -423,8 +450,10 @@ fn load<S: Soc>(
     esp_soc::load::check_flash_image::<S>(&image)
         .map_err(|e| SimError::Setup(format!("{}: {e}", firmware.image.display())))?;
     m.write_flash(0, &image).map_err(SimError::Setup)?;
-    let elf = fs::read(&firmware.elf).map_err(SimError::io(&firmware.elf))?;
-    m.add_symbols(&elf).map_err(SimError::Setup)?;
+    if let Some(path) = &firmware.elf {
+        let elf = fs::read(path).map_err(SimError::io(path))?;
+        m.add_symbols(&elf).map_err(SimError::Setup)?;
+    }
     if let Some(text) = script {
         m.load_script(text)
             .map_err(|e| SimError::Setup(format!("script: {e}")))?;
@@ -474,6 +503,7 @@ impl Sim {
             board: Board::None,
             flash_mb: None,
             script: None,
+            imu_motion: None,
             devices: Vec::new(),
         }
     }

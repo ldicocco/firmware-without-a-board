@@ -286,8 +286,10 @@ the INA226 (Chapter 9). The motion sensors follow `--imu-motion 1`.
 
 > [!NOTE]
 > **Emulator:** the `cardkb2` model has a keyboard FIFO, but its host input is not
-> yet exposed by the CLI, so a script cannot type on it at `50efed94`. Chapter 17
-> checks this before it uses the CardKB2 as an input device. The panels take software
+> yet exposed by the CLI, so a script cannot type on it at `50efed94`. A host test can:
+> it holds the model through `SharedDevice` and calls its `press` (Chapter 17's
+> exercises). The QMI8658 on `waveshare-amoled18-v2` reads zeros unless `--imu-motion
+> 1` is given, where a board at rest would read 1 g (Chapter 17). The panels take software
 > SPI or a GP-SPI host routed onto the same pins, but nothing is read back on MISO.
 
 ## The browser page
@@ -319,7 +321,10 @@ book's host workspace uses them for tests (Chapter 10) and board models (Chapter
 They are not on crates.io; the host workspace takes them from git at the pinned
 revision, and the book's harness, `sim-harness`, wraps them for tests: booting an
 image, running in emulated time, waiting for console lines, and connecting device
-models from `esp_soc::devices` that a test holds and changes (Chapter 10).
+models from `esp_soc::devices` that a test holds and changes (Chapter 10). It also
+selects the motion script, as `--imu-motion` does, and boots the demo images that
+esp32sim's repository ships for its browser page, such as the Mosaico's C demo, which
+have no ELF (Chapter 17).
 
 | Crate | What it is | Used in |
 | --- | --- | --- |

@@ -106,19 +106,19 @@ fn place(obj: &Obj<'_>, (x, y): (i32, i32)) {
     obj.align(Align::Center, x, y);
 }
 
-/// `t` as the panel shows it: two decimals, and C for the unit, since LVGL's
-/// built-in fonts stop at ASCII and have no degree sign (Chapter 17 makes a font).
+/// `t` as the panel shows it, with two decimals. The degree sign is one of the few
+/// characters beyond ASCII in LVGL's built-in fonts; it takes two bytes in UTF-8.
 fn degrees(t: Temperature) -> heapless::String<16> {
     let mut text = heapless::String::new();
     let sign = if t.centi() < 0 { "-" } else { "" };
     let abs = t.centi().unsigned_abs();
-    let _ = write!(text, "{sign}{}.{:02} C", abs / 100, abs % 100);
+    let _ = write!(text, "{sign}{}.{:02} °C", abs / 100, abs % 100);
     text
 }
 
 fn limit_text(limit: Temperature) -> heapless::String<24> {
     let mut text = heapless::String::new();
-    let _ = write!(text, "Alarm above {} C", limit.centi() / 100);
+    let _ = write!(text, "Alarm above {} °C", limit.centi() / 100);
     text
 }
 
@@ -142,7 +142,7 @@ impl View for Bench {
         place(&title, Layout::TITLE);
 
         let value = Label::new(screen)?;
-        value.text("--.-- C").add_style(&large, Selector::DEFAULT);
+        value.text("--.-- °C").add_style(&large, Selector::DEFAULT);
         place(&value, Layout::VALUE);
 
         let led = Led::new(screen)?;

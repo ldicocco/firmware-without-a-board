@@ -168,6 +168,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "ch17-desktop"
+version = "0.1.0"
+dependencies = [
+ "ch17-lab-model",
+ "ch17-lab-ui",
+ "critical-section",
+ "embassy-sync",
+ "embassy-time",
+ "oxivgl",
+]
+
+[[package]]
+name = "ch17-lab-model"
+version = "0.1.0"
+dependencies = [
+ "ch06-sensor-pipeline-logic",
+ "heapless",
+ "libm",
+]
+
+[[package]]
+name = "ch17-lab-ui"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "ch06-sensor-pipeline-logic",
+ "ch16-lab-ui",
+ "ch17-lab-model",
+ "embassy-sync",
+ "embassy-time",
+ "heapless",
+ "oxivgl",
+ "oxivgl-sys",
+ "static_cell",
+]
+
+[[package]]
 name = "clang-sys"
 version = "1.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -541,6 +578,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "libm"
+version = "0.2.16"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
+
+[[package]]
 name = "linux-raw-sys"
 version = "0.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -663,6 +706,12 @@ name = "pkg-config"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
+
+[[package]]
+name = "portable-atomic"
+version = "1.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "05c8b63e8d9609db387f0324918f81d68fe27748f084ef092fb35954d0539a85"
 
 [[package]]
 name = "prettyplease"
@@ -830,6 +879,15 @@ name = "stable_deref_trait"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
+
+[[package]]
+name = "static_cell"
+version = "2.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0530892bb4fa575ee0da4b86f86c667132a94b74bb72160f58ee5a4afec74c23"
+dependencies = [
+ "portable-atomic",
+]
 
 [[package]]
 name = "subtle"

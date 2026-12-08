@@ -41,6 +41,14 @@ impl Chip {
         }
     }
 
+    /// Where the second-stage bootloader starts in flash, as the ROM looks for it.
+    pub const fn bootloader_offset(self) -> usize {
+        match self {
+            Chip::S3 => 0x0,
+            Chip::S31 => 0x2000,
+        }
+    }
+
     /// The file name of the chip's mask ROM, as esp-rom-elfs ships it.
     pub const fn rom_file(self) -> &'static str {
         match self {
