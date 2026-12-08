@@ -3,7 +3,8 @@
 //! harness and the command line are seen to agree.
 //!
 //! They build the firmware first (`tools/fw.py ... image`); the S3's build needs the
-//! Xtensa GCC on PATH (`. ~/export-esp-1.98.sh`).
+//! Xtensa GCC on PATH (`. ~/export-esp-1.98.sh`, or `. ~/export-esp.sh` if espup
+//! wrote its default file; Appendix A).
 
 use std::time::Duration;
 
