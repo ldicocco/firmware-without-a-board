@@ -461,6 +461,42 @@ dependencies = [
 ]
 
 [[package]]
+name = "ch14-large-panels"
+version = "0.1.0"
+dependencies = [
+ "allocator-api2",
+ "ch06-sensor-pipeline-logic",
+ "ch11-spi-dma-display-logic",
+ "ch14-large-panels-logic",
+ "critical-section",
+ "embassy-executor",
+ "embassy-sync 0.8.0",
+ "embassy-time",
+ "embedded-graphics",
+ "esp-alloc",
+ "esp-backtrace",
+ "esp-bootloader-esp-idf",
+ "esp-hal",
+ "esp-println",
+ "esp-rtos",
+ "static_cell",
+]
+
+[[package]]
+name = "ch14-large-panels-logic"
+version = "0.1.0"
+dependencies = [
+ "ch06-sensor-pipeline-logic",
+ "ch11-spi-dma-display-logic",
+ "embassy-futures",
+ "embedded-graphics",
+ "embedded-hal-async",
+ "heapless 0.9.4",
+ "libm",
+ "proptest",
+]
+
+[[package]]
 name = "chacha20"
 version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2353,6 +2389,7 @@ dependencies = [
 name = "t3-displays"
 version = "0.1.0"
 dependencies = [
+ "critical-section",
  "embassy-executor",
  "embassy-time",
  "embedded-graphics",

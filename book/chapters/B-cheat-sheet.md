@@ -637,7 +637,7 @@ spi.write_async(&frame).await?;
 - esp-hal notes that copy buffers (`with_buffers`) larger than 32,736 bytes are wasted,
   because no single DMA transfer of the SPI driver is longer.
 - Buffers outside DMA-capable memory, or misaligned ones, are copied through the driver's
-  buffers. PSRAM framebuffers need care (Chapter 14). A slice from flash (a constant)
+  buffers. PSRAM framebuffers need alignment and a cache write-back (Chapter 14). A slice from flash (a constant)
   with no copy buffers fails with `DmaError(BufferTooSmall)`; the slice
   `half_duplex_write` copies always, and fails with `Overflow` past its copy buffer.
 
@@ -673,6 +673,37 @@ let mut display = Builder::new(ILI9341Rgb565, interface)
   command in the address's middle byte for registers, 0x32 for pixels on four lines.
 - `--tft-png F` saves what the panel shows, `--gram-png F` its memory; the harness's
   `sim.frame()` gives the pixels to a test.
+
+## Large panels (Chapter 14)
+
+```rust
+use esp_hal::lcd_cam::{LcdCam, lcd::dpi::{Config, Dpi, Format, FrameTiming}};
+
+let lcd_cam = LcdCam::new(peripherals.LCD_CAM);
+let dpi = Dpi::new(lcd_cam.lcd, peripherals.DMA_CH0, config)? // S3 only
+    .with_pclk(pclk).with_hsync(hsync).with_vsync(vsync).with_de(de)
+    .with_data0(d0) /* … */ .with_data15(d15);
+let running = dpi.send(true, ring).map_err(|(error, _, _)| error)?; // continuous
+```
+
+| Item | Shape | Note |
+| --- | --- | --- |
+| `Config::default().with_frequency(rate)` | DPI `Config` | the pixel clock; esp-hal doubles it internally for the divider-of-2 erratum |
+| `FrameTiming { horizontal_blank_front_porch, .. }` | struct | its "front porch" is sync plus back porch in datasheet terms |
+| `Format { enable_2byte_mode: true, .. }` | struct | one 16-bit pixel on sixteen lines |
+| `dpi.send(next_frame_en, buf)` | `Result<DpiTransfer, (DmaError, Dpi, Buf)>` | `true` with a descriptor ring; `false` never completes in esp32sim `50efed94` |
+| `unsafe impl DmaTxBuffer` | `prepare() -> Preparation` | `start`, `accesses_psram`, `burst_transfer`, `check_owner`, `auto_write_back` |
+| `DmaAlignedMut::new(slice)?.writeback()` | `esp_hal::dma::aligned` | checks a PSRAM buffer for DMA and writes its cache lines back |
+| `interrupt::bind_handler(Interrupt::DMA_OUT_CH0, h)` | `()` | after `Dpi::new`; enable `out_int().ena()`'s `out_eof` |
+| `DMA::regs().ch(0).out_eof_des_addr()` | register | the descriptor that raised the last EOF |
+| `Vec::with_capacity_in(n, ExternalMemory)` | allocator-api2 | a framebuffer in PSRAM; `DmaCompatibleExternalMemory` if the DMA reads it |
+
+- An RGB frame of 480 × 480 in RGB565 is 460,800 bytes; one descriptor covers at most
+  4,095, so 4,032-byte pieces (63 bursts of 64) take 115 descriptors.
+- LCD_CAM takes pixels little-endian; SPI panels big-endian.
+- The CO5300: TEON 0x35 with 0x00, then wait for TE's rising edge and send the window;
+  a frame that misses a TE period halves the rate.
+- `waveshare-lcd4b` and `waveshare-amoled18-v2` need `--flash-mb 16 --psram-mb 8`.
 
 ## LEDs, PWM and encoders (Chapter 12, S3)
 

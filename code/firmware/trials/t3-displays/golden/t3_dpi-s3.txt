@@ -1,0 +1,6 @@
+t3: on the esp32s3
+t3: init sent in 135 ms
+t3: PSRAM 8388608 bytes at 0x3c020000
+t3: direct: 12 VSYNCs in 200 ms
+t3: bounce: 18 VSYNCs in 300 ms, 544 refills, 0 late, 1 swaps
+t3: done

@@ -1,0 +1,4 @@
+t3: on the esp32s3
+t3: TE rising edges [16667, 16667, 16666, 16667, 16667] us apart
+t3: frame in 4229 us after TE
+t3: done

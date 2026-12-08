@@ -1,0 +1,26 @@
+[package]
+name = "ch14-large-panels-logic"
+description = "Chapter 14: framebuffers, panel timing, bounce buffers, the ST7701S's init and the CO5300's windows, tested on the host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# No chip features: this crate builds for the host (`cargo +stable test -p
+# ch14-large-panels-logic`) and for both chips, as a dependency of the firmware.
+[dependencies]
+ch06-sensor-pipeline-logic = { path = "../ch06-sensor-pipeline-logic" }
+ch11-spi-dma-display-logic = { path = "../ch11-spi-dma-display-logic" }
+embedded-graphics = { workspace = true }
+embedded-hal-async = { workspace = true }
+heapless = { workspace = true }
+libm = { workspace = true }
+
+[dev-dependencies]
+embassy-futures = { workspace = true }
+proptest = { workspace = true }
+
+# The emulated tests in code/host build this crate too, inside a workspace whose
+# lints are not this crate's: keep the defaults wherever it builds.
+[lints]

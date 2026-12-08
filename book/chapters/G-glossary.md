@@ -111,9 +111,17 @@ region qualifies, so buffers for DMA are placed on purpose. (Chapter 8)
 is, how long it is and what comes next. Chains of descriptors describe large or
 scattered buffers. (Chapter 11)
 
+**Double buffering.** Drawing into a back buffer while the panel shows the front one,
+and swapping the two between scans, so the panel only ever shows finished frames.
+(Chapter 14)
+
 **DPI (RGB) panel.** A display driven by a parallel bus of color lines plus clock and
 sync signals, refreshed continuously from a framebuffer, as on `waveshare-lcd4b`. The
 S3 drives it with LCD_CAM. (Chapter 14)
+
+**EOF (DMA).** The "end of frame" flag of a DMA descriptor: when the engine finishes a
+descriptor with it set, it raises its EOF interrupt and records the descriptor's
+address. Chapter 14 sets it on the last descriptor of each bounce block. (Chapter 14)
 
 **Driver crate.** A crate that implements a device's protocol over the
 `embedded-hal` traits, so it runs on any chip whose HAL implements them, on a mock,
@@ -230,6 +238,10 @@ esp-rtos provides `InterruptExecutor`. (Chapter 22)
 **Interrupt matrix.** The block that routes each peripheral's interrupt source to an
 interrupt line of a core. (Chapter 4)
 
+**I/O expander.** A chip that adds GPIO pins over I²C, such as the TCA9554: its
+outputs follow a register the controller writes. On `waveshare-lcd4b` three of them
+carry the panel's command bus. (Chapter 14)
+
 **IRAM and DRAM.** The S3's internal SRAM as seen from its instruction bus and from
 its data bus. Code that must not wait for flash goes to IRAM (`#[ram]`). (Chapter 2)
 
@@ -317,6 +329,10 @@ ordinary executor is cooperative and does not preempt; interrupt executors do.
 library (`proptest`) generate inputs, then shrink any failing one to a minimal case.
 (Chapter 10)
 
+**Porch.** The idle pixel clocks before and after a line's visible pixels (back and
+front porch), or the idle lines before and after a frame's. With the sync pulses they
+make up an RGB panel's blanking. (Chapter 14)
+
 **PSRAM.** External RAM on the module or in the chip's package, larger and slower than
 internal SRAM, reached through the cache. It holds framebuffers and large heaps.
 (Chapter 8)
@@ -375,6 +391,10 @@ chip select around a list of operations. Drivers take an `SpiDevice`. (Chapter 1
 
 **`static_cell`.** A crate whose `StaticCell` gives a value a `'static` lifetime,
 initialized once at run time, without `unsafe` in your code. (Chapter 5)
+
+**Stride.** The number of bytes from the start of one row of a framebuffer to the
+start of the next: the width times the bytes per pixel, or more if rows are padded.
+(Chapter 14)
 
 **SYSTIMER.** The system timer of the newer ESP32 chips: a 52-bit counter with alarm
 comparators. (Chapter 4)

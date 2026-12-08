@@ -1,0 +1,5 @@
+ch14_amoled: on the esp32s31, a 480 × 480 panel from column 0
+free: 26 frames, 46.534 Hz, 21187 to 21816 us apart, 373248 bytes a frame
+with TE: 26 frames, 29.999 Hz, 33333 to 33334 us apart, 373248 bytes a frame
+on a board: 9332 us a frame on four lines at 80 MHz
+ch14_amoled: done

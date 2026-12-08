@@ -15,6 +15,7 @@ sim-harness = { path = "../sim-harness" }
 ch11-spi-dma-display-logic = { path = "../../firmware/ch11-spi-dma-display-logic" }
 ch12-leds-pwm-encoders-logic = { path = "../../firmware/ch12-leds-pwm-encoders-logic" }
 ch13-adc-i2s-logic = { path = "../../firmware/ch13-adc-i2s-logic" }
+ch14-large-panels-logic = { path = "../../firmware/ch14-large-panels-logic" }
 embedded-graphics = "0.8.2"
 
 [lints]

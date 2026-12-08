@@ -53,6 +53,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "ch14-large-panels-logic"
+version = "0.1.0"
+dependencies = [
+ "ch06-sensor-pipeline-logic",
+ "ch11-spi-dma-display-logic",
+ "embedded-graphics",
+ "embedded-hal-async",
+ "heapless",
+ "libm",
+]
+
+[[package]]
 name = "embedded-graphics"
 version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -80,6 +92,15 @@ name = "embedded-hal"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "361a90feb7004eca4019fb28352a9465666b24f840f5c3cddf0ff13920590b89"
+
+[[package]]
+name = "embedded-hal-async"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0c4c685bbef7fe13c3c6dd4da26841ed3980ef33e841cddfa15ce8a8fb3f1884"
+dependencies = [
+ "embedded-hal",
+]
 
 [[package]]
 name = "emu-core"
@@ -132,6 +153,7 @@ dependencies = [
  "ch11-spi-dma-display-logic",
  "ch12-leds-pwm-encoders-logic",
  "ch13-adc-i2s-logic",
+ "ch14-large-panels-logic",
  "embedded-graphics",
  "sim-harness",
 ]

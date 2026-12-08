@@ -1,0 +1,6 @@
+ch14_rgb_direct: on the esp32s3
+panel: 35 commands through the expander in 435 ms
+framebuffer: 460800 bytes at 0x3c020000
+scanout: started, 60.331 Hz expected
+scanout: 60 frames, 60.243 Hz, 16588 to 16608 us apart
+ch14_rgb_direct: done

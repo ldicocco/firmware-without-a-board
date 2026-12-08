@@ -1,0 +1,5 @@
+t3: on the esp32s3
+t3: init in 265063 us
+t3: clear in 256 us
+t3: drawn in 4797 us
+t3: done
