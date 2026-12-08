@@ -1,0 +1,7 @@
+0.0 adc 3 0.50
+0.0 adc 7 0.50
+0.0 adc 11 0.50
+1.0 adc 3 1.50
+1.0 adc 7 1.50
+1.0 adc 11 1.50
+2.0 adcwave 3 code/firmware/trials/t10-audio-adc/scripts/ramp.txt 100

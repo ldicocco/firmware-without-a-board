@@ -19,6 +19,7 @@ publish = false
 esp-soc = { git = "https://github.com/mikroverk/esp32sim.git", rev = "50efed94549a6abed64fd161f4b1232a82b5ee82" }
 esp32sim-s3 = { package = "esp32s3", git = "https://github.com/mikroverk/esp32sim.git", rev = "50efed94549a6abed64fd161f4b1232a82b5ee82" }
 esp32sim-s31 = { package = "esp32s31", git = "https://github.com/mikroverk/esp32sim.git", rev = "50efed94549a6abed64fd161f4b1232a82b5ee82" }
+esp-periph = { git = "https://github.com/mikroverk/esp32sim.git", rev = "50efed94549a6abed64fd161f4b1232a82b5ee82" }
 # ANCHOR_END: esp32sim
 
 # The emulator is slow without optimization, and tests build in the dev profile: optimize

@@ -1,0 +1,4 @@
+0.0 adc 3 2.000
+1.000 adcwave 3 code/firmware/ch13-adc-i2s/scripts/spike.txt 1000
+2.000 adc 3 1.850
+3.000 adc 3 2.000

@@ -1,0 +1,3 @@
+t10: on the esp32s31
+t10: no conversion after 500 ms
+t10: done

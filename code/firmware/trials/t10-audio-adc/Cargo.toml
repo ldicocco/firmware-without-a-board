@@ -1,0 +1,61 @@
+[package]
+name = "t10-audio-adc"
+description = "Trial T10: the ADC and I²S (out, in and PDM) on the S3's atech14 board"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "t10_adc"
+path = "src/bin/t10_adc.rs"
+test = false
+bench = false
+required-features = ["s3"]
+
+[[bin]]
+name = "t10_i2s"
+path = "src/bin/t10_i2s.rs"
+test = false
+bench = false
+required-features = ["s3"]
+
+[[bin]]
+name = "t10_pdm"
+path = "src/bin/t10_pdm.rs"
+test = false
+bench = false
+required-features = ["s3"]
+
+[[bin]]
+name = "t10_adc_s31"
+path = "src/bin/t10_adc_s31.rs"
+test = false
+bench = false
+required-features = ["s31"]
+
+[dependencies]
+esp-hal = { workspace = true }
+esp-rtos = { workspace = true }
+esp-bootloader-esp-idf = { workspace = true }
+esp-println = { workspace = true }
+esp-backtrace = { workspace = true }
+embassy-executor = { workspace = true }
+embassy-time = { workspace = true }
+
+[features]
+s3 = [
+    "esp-hal/esp32s3",
+    "esp-rtos/esp32s3",
+    "esp-bootloader-esp-idf/esp32s3",
+    "esp-println/esp32s3",
+    "esp-backtrace/esp32s3",
+]
+s31 = [
+    "esp-hal/esp32s31",
+    "esp-rtos/esp32s31",
+    "esp-bootloader-esp-idf/esp32s31",
+    "esp-println/esp32s31",
+    "esp-backtrace/esp32s31",
+]

@@ -693,6 +693,47 @@ let now = unit.value();                             // diff with i16::wrapping_s
 - `--pwm PIN` prints a pin's frequency and duty at the end of a run; a script's
   `knob cw N` / `knob ccw N` turns the `atech14` encoder by N detents.
 
+## Analog and sound (Chapter 13, S3)
+
+ADC, one-shot (`esp_hal::analog::adc`; the S31's has no esp32sim model):
+
+```rust,ignore
+let mut config = AdcConfig::new();
+let mut pad = config.enable_pin_with_cal::<_, AdcCalCurve<ADC1<'static>>>(
+    peripherals.GPIO3, Attenuation::_11dB);         // ADC1: GPIO 1–10, ADC2: 11–20
+let mut adc = Adc::new(peripherals.ADC1, config).into_async();
+let millivolts = adc.read_oneshot(&mut pad).await;  // counts with enable_pin
+// blocking: Adc::new(..).read_blocking(&mut pad)
+```
+
+| Attenuation | `_0dB` | `_2p5dB` | `_6dB` | `_11dB` (12 dB) |
+| --- | --- | --- | --- | --- |
+| S3 range, about | 950 mV | 1,250 mV | 1,750 mV | 3,100 mV |
+
+I²S with DMA streams (`esp_hal::i2s::master`, **unstable**; not on the S31 in 1.2.3):
+
+```rust,ignore
+let config = TdmConfig::new_tdm_philips()
+    .with_sample_rate(Rate::from_hz(16_000))
+    .with_data_format(DataFormat::Data16Channel16) // Data32Channel32 for 32-bit slots
+    .with_channels(Channels::STEREO);               // MONO: one slot
+let i2s = I2s::new(peripherals.I2S0, peripherals.DMA_CH0, config)?.into_async();
+let tx = i2s.i2s_tx.with_bclk(bclk).with_ws(ws).with_dout(dout).build();
+let mut buffer = dma_tx_stream_buffer!(8000, 1000); // at least four descriptors
+buffer.push(&first_bytes);                          // prefill
+let mut stream = tx.write(buffer).map_err(|(e, ..)| e)?;
+stream.wait_for_available_async().await?;
+stream.push_with(|free| fill(free));                // returns bytes written
+// RX: i2s.i2s_rx.with_bclk(..).with_ws(..).with_din(..).build().read(dma_rx_stream_buffer!(..))
+//     then wait_for_available_async, available_bytes, pop(&mut bytes)
+// PDM in (I2S0): I2s::new_pdm(.., PdmConfig::rx_only(PdmRxConfig::new_pcm_default(rate, PdmSlotMode::Mono)))
+```
+
+- Bit clock = sample rate × slots × slot width: 16 kHz × 2 × 16 = 512 kHz.
+- Emulator: scripts `adc <gpio> <volts>`, `adcwave <gpio> <file> <rate_hz>`; flags
+  `--adc PIN`, `--adc-raw PIN=COUNT`, `--wav FILE`, `--i2s-tone PORT:HZ:AMPLITUDE`,
+  `--mic-wav PORT:FILE`.
+
 ## The application descriptor
 
 ```rust,ignore
@@ -738,6 +779,7 @@ let at = sim.run_until_console("alarm raised", Duration::from_secs(2))?;
 sim.disconnect_i2c(0, 0x48)?;                       // connect_i2c(0, 0x48, &tmp102)
 sim.run_for(Duration::from_secs(1))?;               // press("btn1", hold), frame(), report()
 sim.turn_knob(-2)?;                                 // leds(): the board's LEDs, [[r, g, b]; n]
+sim.set_voltage(3, 1.8)?;                           // push_microphone(1, &frames), audio()
 golden::check(&path, &sim.program_lines())?;        // SIM_BLESS=1 rewrites
 ```
 

@@ -8,6 +8,7 @@ publish.workspace = true
 
 [dependencies]
 esp-soc.workspace = true
+esp-periph.workspace = true
 esp32sim-s3.workspace = true
 esp32sim-s31.workspace = true
 

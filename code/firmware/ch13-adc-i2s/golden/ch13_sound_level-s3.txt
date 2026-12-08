@@ -1,0 +1,14 @@
+ch13_sound_level: on the esp32s3
+  100 ms: -33.0 dBFS (peak 1036)
+  200 ms: -33.0 dBFS (peak 1036)
+  300 ms: -33.0 dBFS (peak 1036)
+  400 ms: -15.1 dBFS (peak 8192)
+  500 ms: -15.1 dBFS (peak 8192)
+  600 ms: -15.1 dBFS (peak 8192)
+  700 ms: -9.0 dBFS (peak 16384)
+  800 ms: -9.0 dBFS (peak 16384)
+  900 ms: -9.0 dBFS (peak 16384)
+ 1000 ms: silence
+ 1100 ms: silence
+ 1200 ms: silence
+ch13_sound_level: done

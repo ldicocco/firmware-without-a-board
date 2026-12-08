@@ -1,0 +1,6 @@
+t10: on the esp32s3
+t10: 500 ms blocking: adc1 gpio3 521, adc1 gpio7 500 mV, adc2 gpio11 528
+t10: 1500 ms blocking: adc1 gpio3 1616, adc1 gpio7 1501 mV, adc2 gpio11 1645
+t10: ramp every 40 ms: [0, 413, 849, 1287, 1724, 2163, 2615, 3119]
+t10: async adc1 gpio3 3422
+t10: done

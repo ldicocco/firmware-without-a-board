@@ -1,0 +1,9 @@
+ch13_alarm_tone: on the esp32s3
+sampler: alarm raised at 28.11 °C (sampled at 3400 ms)
+speaker: AlarmRaised, 1500 ms
+speaker: chime queued
+sampler: alarm cleared at 26.83 °C (sampled at 6300 ms)
+speaker: AlarmCleared, 350 ms
+speaker: chime queued
+speaker: 122000 frames queued
+ch13_alarm_tone: done

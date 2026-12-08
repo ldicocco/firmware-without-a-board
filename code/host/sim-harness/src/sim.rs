@@ -6,6 +6,7 @@ use std::fs;
 use std::path::Path;
 use std::time::Duration;
 
+use esp_periph::AnalogSource;
 use esp_soc::board::{ConfigurableBoard, DeviceSpec};
 use esp_soc::{Machine, Soc, SocBus, Stop};
 
@@ -77,6 +78,14 @@ trait Emulated {
     fn display(&self) -> Option<Frame>;
     /// The colors of the board's LED ring or strip, if it has one.
     fn leds(&self) -> Option<Vec<[u8; 3]>>;
+    /// Puts `volts` on ADC pad `pin`. `false` if the chip has no ADC model there.
+    fn set_voltage(&mut self, pin: u8, volts: f32) -> bool;
+    /// Queues stereo frames for I2S controller `port` to receive; how many it took.
+    fn push_microphone(&mut self, port: usize, frames: &[[i16; 2]]) -> Option<usize>;
+    /// Keeps every sample the I2S transmitters send from now on.
+    fn keep_audio(&mut self);
+    /// The samples an I2S transmitter sent (the left slot) and their rate.
+    fn audio(&self) -> Audio;
     fn reboots(&self) -> u64;
     /// esp32sim's end-of-run report on the board and the chip's model.
     fn report(&self) -> String;
@@ -151,12 +160,57 @@ where
         Some(colors.to_vec())
     }
 
+    fn set_voltage(&mut self, pin: u8, volts: f32) -> bool {
+        if self.bus.adc_observation(pin).is_none() {
+            return false;
+        }
+        self.bus.analog_set(pin, AnalogSource::Const(volts));
+        true
+    }
+
+    fn push_microphone(&mut self, port: usize, frames: &[[i16; 2]]) -> Option<usize> {
+        self.bus.i2s_input(port).map(|input| input.push(frames))
+    }
+
+    fn keep_audio(&mut self) {
+        self.bus.keep_audio();
+    }
+
+    fn audio(&self) -> Audio {
+        let (samples, rate_hz) = self.bus.audio();
+        Audio {
+            rate_hz,
+            samples: samples.to_vec(),
+        }
+    }
+
     fn reboots(&self) -> u64 {
         self.reboots
     }
 
     fn report(&self) -> String {
         self.bus.report()
+    }
+}
+
+/// Sound an I2S transmitter sent: one sample per frame, from the left slot.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Audio {
+    pub rate_hz: u32,
+    pub samples: Vec<i16>,
+}
+
+impl Audio {
+    /// The samples from `start` for `length`, as far as the capture reaches.
+    pub fn between(&self, start: Duration, length: Duration) -> &[i16] {
+        let index = |at: Duration| {
+            let samples = at.as_micros() * u128::from(self.rate_hz) / 1_000_000;
+            usize::try_from(samples)
+                .unwrap_or(usize::MAX)
+                .min(self.samples.len())
+        };
+        let from = index(start);
+        &self.samples[from..index(start + length).max(from)]
     }
 }
 
@@ -269,6 +323,8 @@ impl SimBuilder<'_> {
         };
         // Whatever the ROM printed before the first instruction (nothing, normally).
         let console = machine.take_console();
+        // Keep the whole run's sound for `Sim::audio`, not only its last seconds.
+        machine.keep_audio();
         let mut sim = Sim {
             chip,
             machine,
@@ -585,6 +641,39 @@ impl Sim {
         self.machine.leds().ok_or(SimError::NoLeds)
     }
     // ANCHOR_END: leds
+
+    // ANCHOR: analog
+    /// Puts `volts` on the ADC pad on GPIO `pin` from now on, until a script or the
+    /// next call changes it. On the S3, GPIO 1 to 10 are ADC1's pads, 11 to 20 ADC2's.
+    pub fn set_voltage(&mut self, pin: u8, volts: f32) -> Result<(), SimError> {
+        if self.machine.set_voltage(pin, volts) {
+            Ok(())
+        } else {
+            Err(SimError::Setup(format!(
+                "GPIO {pin} is no ADC pad the {}'s model has",
+                self.chip
+            )))
+        }
+    }
+
+    /// Queues stereo frames, at the rate the firmware set, for I2S controller `port`
+    /// to receive, as a microphone would send them. Each sample becomes the top 16
+    /// bits of the firmware's word. Returns how many the queue took (it holds 65,536).
+    pub fn push_microphone(
+        &mut self,
+        port: usize,
+        frames: &[[i16; 2]],
+    ) -> Result<usize, SimError> {
+        self.machine.push_microphone(port, frames).ok_or_else(|| {
+            SimError::Setup(format!("the {} has no I2S{port}", self.chip))
+        })
+    }
+
+    /// Everything an I2S transmitter sent since power-on, as `--wav` saves it.
+    pub fn audio(&self) -> Audio {
+        self.machine.audio()
+    }
+    // ANCHOR_END: analog
 
     /// esp32sim's report on the run so far: among other things the registers the chip's
     /// model refused, where a gap in the model shows first.

@@ -15,6 +15,9 @@ maps counts to millivolts. (Chapter 13)
 **Alarm.** A hardware timer's compare value: when the counter reaches it, the timer
 raises an interrupt. Embassy's time driver is built on alarms. (Chapter 4)
 
+**Aliasing.** A signal faster than half the sample rate appearing, after sampling, as
+a slower one that is not there. (Chapter 13)
+
 **`alloc`.** The part of Rust's standard library that needs a heap: `Box`, `Vec`,
 `String`, `Rc`. A `no_std` program can use it once it provides a global allocator,
 such as esp-alloc's. (Chapter 8)
@@ -31,6 +34,9 @@ size; you meet the word in older code. (Chapter 5, Appendix C)
 **Atomics.** Instructions that read and update a memory word in one indivisible step,
 exposed in Rust as `core::sync::atomic`. They share simple values between tasks,
 interrupts and cores without a lock. (Chapter 4)
+
+**Attenuation (ADC).** The scaling in front of an ADC that sets its input range: on
+the S3, from about 950 mV at 0 dB to about 3.1 V at 12 dB. (Chapter 13)
 
 **Backpressure.** What a bounded queue does when it is full: the sender waits, or its
 message is refused, instead of memory growing without limit. (Chapter 6)
@@ -73,6 +79,9 @@ section may reach. (Chapter 4)
 **D/C (data/command).** A display's extra pin beside SPI's: low, the byte is a
 command; high, a parameter or a pixel. QSPI panels such as the CO5300 have none and
 put the command in the transaction's address phase instead. (Chapter 11)
+
+**dBFS.** Decibels relative to full scale: `20 log10(level / full scale)`. Doubling an
+amplitude adds about 6 dB. (Chapter 13)
 
 **DCS (Display Command Set).** MIPI's set of commands shared by most small panel
 controllers: sleep out, display on, the window (CASET, RASET), memory write (RAMWR),
@@ -128,6 +137,9 @@ delays, I²C, SPI. `embedded-hal-async` adds their async forms. (Chapter 9)
 has executed, not from the host's clock. A run with `--realtime` or `--web` paces it
 to wall time. (Chapter 7)
 
+**Envelope.** A gain that shapes a tone over time, rising from zero at its start and
+falling at its end, so the speaker does not click. (Chapter 13)
+
 **esp-alloc.** The crate that provides the global heap allocator for esp-hal
 programs, with regions in internal RAM and PSRAM. (Chapter 8)
 
@@ -149,6 +161,9 @@ with `esp_rtos::start` or `#[esp_rtos::main]`. Formerly part of esp-hal-embassy.
 
 **Executor.** The loop that runs futures: it polls those that are ready and waits for
 a wake-up when none is. (Chapter 5)
+
+**Exponential moving average.** A filter that moves its output a fixed fraction of the
+way towards each new sample; with a fraction of `1 / 2^n`, a shift. (Chapter 13)
 
 **Fault injection.** Testing how a program handles a failure by causing it on
 purpose: in the book, device models a test writes that miss their address or answer
@@ -244,6 +259,12 @@ esp32sim runs the real ROM. (Chapter 2)
 **MCPWM.** The motor-control PWM peripheral, for motor and power-stage signals with
 dead time and synchronization. (Chapter 12)
 
+**Median filter.** A filter that outputs the middle value of the last few samples, so
+a single spike never gets through. (Chapter 13)
+
+**MEMS microphone.** A small silicon microphone with a digital output: I²S (24-bit
+samples in 32-bit slots, such as the INMP441) or PDM. (Chapter 13)
+
 **MMU (memory management unit).** Here, the table that maps pages of external flash
 and PSRAM into the chip's address space behind the cache. (Chapter 2)
 
@@ -273,9 +294,17 @@ into named partitions: applications, data, OTA slots. (Chapters 2 and 21)
 **PCNT (pulse counter).** A peripheral that counts edges on its inputs in hardware,
 including the two phases of a rotary encoder. (Chapter 12)
 
+**PDM (pulse-density modulation).** A one-bit stream whose density of ones follows the
+signal, sent by many microphones; a filter turns it into samples, in hardware on the
+S3's I2S0. (Chapter 13)
+
 **Peripheral singleton.** A value that stands for one peripheral and exists exactly
 once, handed out by `esp_hal::init` in `Peripherals`. Owning it is the right to use
 the hardware. (Chapter 3)
+
+**Phase accumulator.** A counter whose range is one turn of a circle, advanced by a
+fixed step per sample; its top bits index a sine table, giving a tone at any
+frequency. (Chapter 13)
 
 **PIE.** The SIMD instruction extension of Espressif's cores, used by esp-dsp and
 esp-dl. (Appendix D)
@@ -318,8 +347,18 @@ which the chip records and the firmware reads at start-up. (Chapter 23)
 **RGB565.** A pixel format with 5 bits of red, 6 of green and 5 of blue, two bytes
 per pixel, sent to SPI panels high byte first. (Chapters 11 and 14)
 
+**RMS (root mean square).** The square root of the mean of the squares of a block of
+samples: the level of a steady signal of the same power. For a sine, its peak over √2.
+(Chapter 13)
+
 **RMT (remote control transceiver).** A peripheral that sends and receives precisely
 timed pulse trains, used for WS2812 LEDs. (Chapter 12)
+
+**Sample rate.** How many samples a second a converter or a stream takes; it can
+represent only frequencies below its half. (Chapter 13)
+
+**SAR ADC.** A successive-approximation converter, which finds a voltage one bit at a
+time by comparing it with halves of the remaining range. (Chapter 13)
 
 **Script (esp32sim).** A file of actions at emulated times, such as `press`,
 `knob` and `touch`, passed with `--script`. (Chapter 3, Appendix E)

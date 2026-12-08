@@ -436,6 +436,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "ch13-adc-i2s"
+version = "0.1.0"
+dependencies = [
+ "ch06-sensor-pipeline-logic",
+ "ch13-adc-i2s-logic",
+ "embassy-executor",
+ "embassy-sync 0.8.0",
+ "embassy-time",
+ "esp-backtrace",
+ "esp-bootloader-esp-idf",
+ "esp-hal",
+ "esp-println",
+ "esp-rtos",
+]
+
+[[package]]
+name = "ch13-adc-i2s-logic"
+version = "0.1.0"
+dependencies = [
+ "ch06-sensor-pipeline-logic",
+ "libm",
+ "proptest",
+]
+
+[[package]]
 name = "chacha20"
 version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2277,6 +2302,19 @@ dependencies = [
  "embassy-executor",
  "embassy-time",
  "esp-alloc",
+ "esp-backtrace",
+ "esp-bootloader-esp-idf",
+ "esp-hal",
+ "esp-println",
+ "esp-rtos",
+]
+
+[[package]]
+name = "t10-audio-adc"
+version = "0.1.0"
+dependencies = [
+ "embassy-executor",
+ "embassy-time",
  "esp-backtrace",
  "esp-bootloader-esp-idf",
  "esp-hal",

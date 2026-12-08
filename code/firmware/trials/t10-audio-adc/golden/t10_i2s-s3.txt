@@ -1,0 +1,4 @@
+t10: on the esp32s3
+t10: tx pushed 10000 frames in 500086 us
+t10: rx 1773 frames in 110911 us, peak 16384, 48 rising zero crossings
+t10: done

@@ -698,11 +698,13 @@ git, at the revision the book pins:
 esp-soc = { git = "https://github.com/mikroverk/esp32sim.git", rev = "50efed94549a6abed64fd161f4b1232a82b5ee82" }
 esp32sim-s3 = { package = "esp32s3", git = "https://github.com/mikroverk/esp32sim.git", rev = "50efed94549a6abed64fd161f4b1232a82b5ee82" }
 esp32sim-s31 = { package = "esp32s31", git = "https://github.com/mikroverk/esp32sim.git", rev = "50efed94549a6abed64fd161f4b1232a82b5ee82" }
+esp-periph = { git = "https://github.com/mikroverk/esp32sim.git", rev = "50efed94549a6abed64fd161f4b1232a82b5ee82" }
 ```
 
 Both chip crates are renamed, since esp-hal's register crates are called `esp32s3`
 and `esp32s31` too, and a reader who has both in one editor should not wonder which
-is which. The workspace also builds every dependency with `opt-level = 3` even in the
+is which. `esp-periph`, the crate of esp32sim's peripheral models, joined them in
+Chapter 13, whose tests set the ADC's analog inputs through it. The workspace also builds every dependency with `opt-level = 3` even in the
 dev profile. An unoptimized emulator runs firmware many times slower, and tests build
 in the dev profile.
 

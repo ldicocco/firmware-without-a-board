@@ -1,0 +1,60 @@
+[package]
+name = "ch13-adc-i2s"
+description = "Chapter 13: analog and sound, the Lab Monitor's supply logger, alarm tone and sound-level meter"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# S3 only: esp32sim has no S31 ADC model, and esp-hal 1.2.3 no S31 I²S driver.
+[[bin]]
+name = "ch13_adc_logger"
+path = "src/bin/ch13_adc_logger.rs"
+test = false
+bench = false
+required-features = ["s3"]
+
+[[bin]]
+name = "ch13_alarm_tone"
+path = "src/bin/ch13_alarm_tone.rs"
+test = false
+bench = false
+required-features = ["s3"]
+
+[[bin]]
+name = "ch13_sound_level"
+path = "src/bin/ch13_sound_level.rs"
+test = false
+bench = false
+required-features = ["s3"]
+
+[dependencies]
+esp-hal = { workspace = true }
+esp-rtos = { workspace = true }
+esp-bootloader-esp-idf = { workspace = true }
+esp-println = { workspace = true }
+esp-backtrace = { workspace = true }
+embassy-executor = { workspace = true }
+embassy-time = { workspace = true }
+embassy-sync = { workspace = true }
+ch06-sensor-pipeline-logic = { path = "../ch06-sensor-pipeline-logic" }
+ch13-adc-i2s-logic = { path = "../ch13-adc-i2s-logic" }
+
+# The chip: the S3. The `s31` feature exists so that the workspace builds for both
+# chips; none of the programs does.
+[features]
+s3 = [
+    "esp-hal/esp32s3",
+    "esp-rtos/esp32s3",
+    "esp-bootloader-esp-idf/esp32s3",
+    "esp-println/esp32s3",
+    "esp-backtrace/esp32s3",
+]
+s31 = [
+    "esp-hal/esp32s31",
+    "esp-rtos/esp32s31",
+    "esp-bootloader-esp-idf/esp32s31",
+    "esp-println/esp32s31",
+    "esp-backtrace/esp32s31",
+]

@@ -45,6 +45,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ch13-adc-i2s-logic"
+version = "0.1.0"
+dependencies = [
+ "ch06-sensor-pipeline-logic",
+ "libm",
+]
+
+[[package]]
 name = "embedded-graphics"
 version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -123,6 +131,7 @@ version = "0.1.0"
 dependencies = [
  "ch11-spi-dma-display-logic",
  "ch12-leds-pwm-encoders-logic",
+ "ch13-adc-i2s-logic",
  "embedded-graphics",
  "sim-harness",
 ]
@@ -156,6 +165,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "libm"
+version = "0.2.16"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
+
+[[package]]
 name = "micromath"
 version = "2.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -182,6 +197,7 @@ dependencies = [
 name = "sim-harness"
 version = "0.1.0"
 dependencies = [
+ "esp-periph",
  "esp-soc",
  "esp32s3",
  "esp32s31",

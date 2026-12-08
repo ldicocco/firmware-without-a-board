@@ -1,0 +1,22 @@
+[package]
+name = "ch13-adc-i2s-logic"
+description = "Chapter 13: supply voltages, filters, tones and sound levels, tested on the host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# No chip features: this crate builds for the host (`cargo +stable test -p
+# ch13-adc-i2s-logic`) and for the S3, as a dependency of the firmware.
+[dependencies]
+ch06-sensor-pipeline-logic = { path = "../ch06-sensor-pipeline-logic" }
+# `log10f` for decibels: `core` has no floating-point logarithms.
+libm = "0.2.16"
+
+[dev-dependencies]
+proptest = { workspace = true }
+
+# The emulated tests in code/host build this crate too, inside a workspace whose
+# lints are not this crate's: keep the defaults wherever it builds.
+[lints]
