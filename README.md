@@ -11,9 +11,13 @@ networking and robust firmware, and every program in it runs in
 family written in Rust. The image you run in the emulator is the image you would flash;
 a board is optional.
 
-The book is being written. Chapters not yet written are sketches that say so on their
-first lines; the plan is in [`planning/book-plan.md`](planning/book-plan.md) and the
-conventions in [`tools/AUTHORING.md`](tools/AUTHORING.md).
+All 26 chapters, the preface and the eight appendices are written. The programs run in
+the emulator on the ESP32-S3 (the Bluetooth LE firmware, which esp32sim cannot run yet,
+is built for a board and tested on the host) and, wherever esp-hal and esp32sim allow,
+on the ESP32-S31. Every output in the book comes from a real emulated run, and golden
+files check the programs' output again whenever the code changes. The plan, with every decision and the trials behind each
+chapter, is in [`planning/book-plan.md`](planning/book-plan.md); the conventions are in
+[`tools/AUTHORING.md`](tools/AUTHORING.md).
 
 - **Read the whole book:** [`book/Firmware-Without-a-Board.pdf`](book/Firmware-Without-a-Board.pdf) (generated)
 - **Read chapter by chapter:** every chapter as Markdown, code included, in [`book/chapters/`](book/chapters/) (generated)
@@ -97,11 +101,16 @@ Rust with the ESP32-S31's target, Espressif's toolchain `esp-1.98` for the ESP32
 espflash 4.5 or newer, esp32sim at the pinned revision, and the mask ROMs. Then:
 
 ```sh
-. ~/export-esp-1.98.sh                    # the ESP32-S3's GCC on PATH
+git clone https://github.com/ldicocco/firmware-without-a-board
+cd firmware-without-a-board
+. ~/export-esp-1.98.sh                    # the ESP32-S3's GCC on PATH (or ~/export-esp.sh)
 tools/fw.py s3  run -p ch01-hello --bin ch01_hello -- --exit-on "ch01_hello: done" --max-seconds 5
 tools/fw.py s31 run -p ch01-hello --bin ch01_hello -- --exit-on "ch01_hello: done" --max-seconds 5
-tools/run_examples.py                     # every program, both chips, in the emulator
+tools/run_examples.py --tests             # every program on its chips, then the host tests
 ```
+
+`tools/fw.py s3 flash -p ch01-hello --bin ch01_hello` writes a program to a board
+instead (Chapter 26).
 
 ## Rebuilding the book
 

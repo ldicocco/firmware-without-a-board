@@ -9,4 +9,8 @@ checking. You will test that logic on your computer, test drivers against mocks,
 boot whole firmware images in the emulator from `cargo test`.
 
 The sensors and outputs of this part become the Lab Monitor's: its environment
-readings, its first screen, its status lights and its alarm tone.
+readings, its first screen, its status lights and its alarm tone. Here the two chips
+part ways for the first time. The ESP32-S31 follows through memory, I²C, testing and
+SPI, but esp-hal 1.2.3 has no drivers for its PWM, pulse counter and I²S blocks, and
+the emulator models neither its ADC nor its RMT, so the LED, encoder and sound
+chapters run mostly on the ESP32-S3, and each says what the S31 can do instead.

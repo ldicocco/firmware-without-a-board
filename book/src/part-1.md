@@ -11,4 +11,6 @@ the tools you will use for the rest of the book: logging, panics and the emulato
 debugging aids.
 
 Every program in this part runs on both chips, the ESP32-S3 and the ESP32-S31, in the
-emulator and unchanged on a board.
+emulator and unchanged on a board. The one exception is a preview of a shared I²C bus
+in Chapter 6, which needs sensors that only the S3's emulator can wire from the command
+line.

@@ -36,7 +36,8 @@ Usage:
     tools/run_examples.py --tests              # also the host tests: the chip-independent crates,
                                                # then code/host (the harness and the emulated tests)
 
-The ESP32-S3's builds need the Xtensa GCC on PATH (`. ~/export-esp-1.98.sh`).
+The ESP32-S3's builds need the Xtensa GCC on PATH (`. ~/export-esp-1.98.sh`, or
+`. ~/export-esp.sh` if espup wrote its default file; Appendix A).
 """
 
 from __future__ import annotations
@@ -311,9 +312,8 @@ def main() -> int:
     a = ap.parse_args()
 
     progs = [p for p in discover() if not a.only or p.name.startswith(a.only)]
-    if any("s3" in p.chips for p in progs) and a.chip != "s31" and not shutil.which("xtensa-esp32s3-elf-gcc"):
-        print("note: xtensa-esp32s3-elf-gcc is not on PATH; load it with `. ~/export-esp-1.98.sh`",
-              file=sys.stderr)
+    if any("s3" in p.chips for p in progs) and a.chip != "s31" and not shutil.which(fw.XTENSA_GCC):
+        print(f"note: {fw.XTENSA_GCC} is not on PATH; {fw.EXPORT_HINT}", file=sys.stderr)
     failed = passed = 0
     for p in progs:
         for chip in p.chips:

@@ -2,17 +2,23 @@
 
 This appendix collects the APIs the book uses, grouped the way you reach for them while
 writing firmware: setting up a crate, starting the chip, pins, time, the scheduler,
-tasks and their messages, memory, the console, the two buses, DMA and the application
-descriptor. Each entry names the type or function, shows its shape, and says where the
+tasks and their messages, memory, the console, the buses and DMA, then the chapters'
+own subjects (displays, touch, LVGL, sound, the network, storage, robustness), the
+emulator as a test bench and as a library, the application descriptor, and a board on
+your desk. Each entry names the type or function, shows its shape, and says where the
 book explains it.
 
-Every name here was checked against the crate sources on 7 December 2026: esp-hal 1.2.3,
-esp-rtos 0.4.0, esp-alloc 0.11.0, esp-println 0.18.0, esp-backtrace 0.20.0,
+Every name here was checked against the crate sources, on 7 December 2026 for the core
+crates and on 8 December 2026 for the later chapters' sections: esp-hal 1.2.3, esp-rtos
+0.4.0, esp-alloc 0.11.0, esp-println 0.18.0, esp-backtrace 0.20.0,
 esp-bootloader-esp-idf 0.6.0, embassy-executor 0.10.0, embassy-time 0.5.2 (the version the
 firmware's `Cargo.lock` resolves `0.5.1` to), embassy-sync 0.8.0, embassy-futures 0.1.2,
-embassy-embedded-hal 0.6.0 and static_cell 2.1.1. The code fences are fragments, marked
-`rust,ignore`: they show the shape of a call, not a program that compiles on its own. The
-chapters' programs are the compiled versions.
+embassy-embedded-hal 0.6.0 and static_cell 2.1.1; then oxivgl 0.9.2, esp-radio
+1.0.0-beta.1, embassy-net 0.9.1, edge-dhcp 0.8.1, the protocol and storage crates of
+Chapters 19 to 21, esp32sim's library at `50efed94`, and the book's own `sim-harness`
+and `lab-board`. The code fences are fragments, marked `rust,ignore`: they show the
+shape of a call, not a program that compiles on its own. The chapters' programs are the
+compiled versions.
 
 Two labels recur. **unstable** means the item needs esp-hal's `unstable` feature, which
 the book enables for every crate (Chapter 1). **S31** marks a place where the ESP32-S31
@@ -40,7 +46,10 @@ release. What the script runs for each chip:
 | run | `esp32sim --chip s3 --boot rom --rom esp32s3_rev0_rom.elf ...` | `esp32sim --chip s31 --boot rom --rom esp32s31_rev0_rom.elf ...` |
 
 Both runs add `--flash-mb 4 --flash-image <bin> --elf <elf> --console usb`, and
-`--board none` unless you pass a `--board` of your own. Each toolchain builds into its
+`--board none` unless you pass a `--board` of your own (`--flash-mb 4` is left out when
+you give a size or `--board mosaico`). When the crate has a `partitions.csv` beside its
+`Cargo.toml`, the image step adds `--partition-table` with it, and `--flash-size` when
+the table reaches past 4 MiB (Chapters 21 and 25). Each toolchain builds into its
 own target directory, `code/firmware/target/esp-1.98` or `code/firmware/target/stable`.
 A chapter's crate is `chNN-<slug>` and its programs are `chNN_<name>`; the names are in
 each chapter's examples.
@@ -55,7 +64,20 @@ cd code/host && cargo +stable test -p firmware-tests --test ch10_alarm
 cd code/host && SIM_BLESS=1 cargo +stable test  # rewrite the tests' golden files
 ```
 
-To flash a real board instead (Chapter 26):
+Two more actions of `fw.py` (Chapter 26 and Appendix E):
+
+```sh
+tools/fw.py s3  flash -p ch01-hello --bin ch01_hello                  # to a board, then its monitor
+tools/fw.py s31 flash -p lab-monitor --bin lab_monitor -- --port /dev/ttyACM0
+tools/fw.py s3  parts -p ch01-hello --bin ch01_hello                  # for esp32sim's browser page
+```
+
+`flash` builds the program as `run` does and runs `espflash flash --monitor` with the
+crate's `partitions.csv`, so the board gets the layout the emulator booted; arguments
+after `--` go to espflash. `parts` cuts the merged image into `bootloader.bin`,
+`partition-table.bin` and `app.bin`, in a folder beside the image, the three files the
+browser page's form takes. The same flash without `fw.py`, for a program already
+built:
 
 ```sh
 espflash flash --monitor --chip esp32s3 code/firmware/target/esp-1.98/xtensa-esp32s3-none-elf/release/ch01_hello
@@ -316,6 +338,25 @@ let executor = HIGH.init(InterruptExecutor::new(peripherals.FROM_CPU_INTR2));
 let spawner = executor.start(esp_hal::interrupt::Priority::Priority2); // a SendSpawner
 ```
 
+The second core (Chapter 22), with a stack of its own and an executor that runs there:
+
+```rust,ignore
+use esp_hal::system::{Cpu, Stack};
+
+static STACK: StaticCell<Stack<8192>> = StaticCell::new();
+esp_rtos::start_second_core(peripherals.CPU_CTRL, peripherals.FROM_CPU_INTR1,
+    STACK.init(Stack::new()), || {
+        static EXECUTOR: StaticCell<Executor> = StaticCell::new();  // esp_rtos::embassy
+        EXECUTOR.init(Executor::new()).run(|spawner| spawner.spawn(ui().unwrap()))
+    });
+println!("on {:?}", Cpu::current());       // ProCpu or AppCpu
+```
+
+The closure must be `Send + 'static`. Data both cores touch needs a
+`CriticalSectionRawMutex` (which takes a lock across cores) or an atomic: a load and a
+store of a shared counter lose increments between cores, `fetch_add` does not
+(Chapter 22).
+
 `FROM_CPU_INTR0` belongs to `start` and `FROM_CPU_INTR1` to `start_second_core`, so
 interrupt executors use `FROM_CPU_INTR2` and `FROM_CPU_INTR3` (and `FROM_CPU_INTR1` in a
 firmware that leaves the second core alone). `InterruptExecutor::<N>` takes
@@ -513,6 +554,27 @@ println!("{}", esp_alloc::HEAP.stats());
 
 `ESP_LOG` takes a level and per-module filters in the style of `RUST_LOG`; the book sets
 `ESP_LOG = "info"` in `.cargo/config.toml`. Changing it rebuilds esp-println.
+
+defmt (Chapter 7): `defmt` 1.2.0 and esp-println's `defmt-espflash` feature; the build
+script links defmt's table and sets a level, since defmt compiles out what `DEFMT_LOG`
+does not allow (only errors without it). The host decodes the frames with the exact
+ELF:
+
+```rust,ignore
+// build.rs
+println!("cargo::rustc-link-arg=-Tlinkall.x");
+println!("cargo::rustc-link-arg=-Tdefmt.x");          // keeps the format strings in the ELF
+println!("cargo::rerun-if-env-changed=DEFMT_LOG");
+```
+
+```sh
+tools/fw.py s3 build -p ch07-debugging --bin ch07_defmt   # first: defmt-print reads the ELF at start
+tools/fw.py s3 run -p ch07-debugging --bin ch07_defmt -- --exit-on "ch07_defmt: done" 2>/dev/null \
+  | defmt-print -e code/firmware/target/esp-1.98/xtensa-esp32s3-none-elf/release/ch07_defmt
+```
+
+On a board, `espflash monitor --elf ELF` (or `flash --monitor`) decodes them too, with
+`-L defmt` if it does not pick defmt from the ELF by itself (Chapter 26).
 
 > [!NOTE]
 > **S31:** esp-println's default `auto` mode prints on USB-Serial-JTAG on the S31, where
@@ -730,6 +792,99 @@ if let Some(gesture) = recognizer.update(report.sample()) { /* Tap, LongPress, S
 - Tests: `TouchScript::new().stroke(at, &circle(c, r, n)).press(at, p, hold)
   .swipe(at, from, to, duration).text()` writes a script.
 
+## LVGL through oxivgl (Chapters 16 and 17)
+
+oxivgl `=0.9.2` and `oxivgl-sys` `=0.2.6` (LVGL 9.5.0), both chips:
+
+```toml
+oxivgl = { workspace = true, features = ["esp-hal", "rtos-sem"] }  # no chip feature
+esp-rtos = { workspace = true, features = ["esp-radio"] }         # its semaphores
+```
+
+```toml
+# code/firmware/.cargo/config.toml: the folder with lv_conf.h, for oxivgl-sys
+[env]
+DEP_LV_CONFIG_PATH = { value = "lv-conf", relative = true }
+```
+
+The glue, once per board (`ch16-lvgl`): a `DisplayOutput` that puts each strip LVGL
+rendered on the panel, run by oxivgl's flush task on an interrupt executor, and the
+touch task feeding LVGL's pointer:
+
+```rust,ignore
+use oxivgl::display::{Buffers, COLOR_BUF_LINES, LvglBuffers};
+use oxivgl::flush_pipeline::{DisplayOutput, SemaphoreFlushSync, UiError,
+    flush_frame_buffer, set_flush_sync};
+
+struct Panel(Screen);
+impl DisplayOutput for Panel {
+    async fn show_raw_data(&mut self, x: u16, y: u16, w: u16, h: u16, data: &[u8])
+        -> Result<(), UiError> { /* RGB565, high byte first */ }
+}
+
+static BUFFERS: ConstStaticCell<LvglBuffers<{ 480 * COLOR_BUF_LINES * 2 }>> = ...; // 40 rows
+static POINTER: PointerState = PointerState::new();          // oxivgl::indev
+
+let executor = DEVICES.init(InterruptExecutor::new(peripherals.FROM_CPU_INTR1))
+    .start(Priority::Priority2);
+set_flush_sync(SemaphoreFlushSync::leak_isr());     // before the flush task starts
+executor.spawn(devices(parts).unwrap());           // join(flush_frame_buffer(Panel(..)),
+                                                   //      touch → POINTER.touch(x, y) / release())
+let ui = Ui::init(480, 480, Buffers::partial(BUFFERS.take()));
+let pointer = PointerIndev::new(&POINTER)?;        // keep it: dropped, touches are ignored
+ui.run(view, RenderConfig::default()).await        // -> !, on the one UI task
+```
+
+A view (`oxivgl::view::View`) builds its widgets once and never waits:
+
+| Method | Called | Note |
+| --- | --- | --- |
+| `create(&mut self, screen: &Obj<'static>)` | once | keep every widget you change later in a field |
+| `on_event(&mut self, event: &Event) -> NavAction` | per event that reaches the screen | `event.matches(&button, EventCode::CLICKED)` |
+| `update(&mut self) -> Result<NavAction, WidgetError>` | every refresh period | `try_take` and `try_send` only |
+
+```rust,ignore
+let mut large = StyleBuilder::new();
+large.text_font(MONTSERRAT_28);
+let large = large.build();                            // a Style: keep it beside its widgets
+let label = Label::new(screen)?;
+label.text("Lab Monitor").add_style(&large, Selector::DEFAULT).align(Align::Center, 0, -120);
+let button = Button::new(screen)?;
+button.size(160, 70).center();
+button.bubble_events();                               // its events reach the screen's handler
+let caption = Child::new(Label::new(&button)?);       // owned by the button: never deleted twice
+```
+
+- Widgets the book uses: `Label`, `Button`, `Bar`, `Led`, `Slider`, `Switch`, `Arc`
+  (`set_range_raw`), `Tabview` (`add_tab`, `set_tab_bar_position(DdDir::Bottom)`,
+  `set_tab_bar_size`), `Chart` (`add_series`, `set_point_count`, `set_next_value`),
+  `Scale` (`set_mode`, `set_range`), `List` (`add_button`), `Textarea`, `Keyboard`
+  (`set_mode(KeyboardMode::Number)`, `set_textarea`), `Image` (`set_src` with a static
+  `lv_image_dsc_t`) and `Line`.
+- Layout: `set_grid_dsc_array(&COLUMNS, &ROWS)` with `grid_fr(n)` and
+  `GRID_TEMPLATE_LAST`, then `set_grid_cell` per child. LVGL keeps pointers to the
+  arrays: make them `static`.
+- Styles: build them once in a theme and add them with a selector (`Part::Indicator`,
+  `ObjState::CHECKED`); the inline setters on widgets are deprecated in 0.9.2. A font
+  of your own is C (`tools/lv_font.py`), compiled by a build script with LVGL's headers
+  (`DEP_LV_SRC_DIR`) and declared as an `extern` static wrapped in `Font::from_raw`.
+- Memory: LVGL's pool is `LV_MEM_SIZE` in `lv_conf.h`, 64 KiB on the chips (512 KiB on
+  the desktop); `lv_mem_monitor` reads it. Two 40-row draw buffers of 37.5 KiB in
+  internal RAM; a 32 KiB heap for oxivgl's own allocations.
+- Building: `tools/fw.py` sets `CC_<target>` and `AR_<target>` to Espressif's GCC and
+  archiver (and bindgen's sysroot on the S3); without them, LVGL fails to compile or
+  links empty. `pip install pypng lz4` for oxivgl's build script.
+- Desktop (`code/desktop`, nightly Rust, SDL2): `LvglDriver::sdl(480, 480).title(c"..").build()`,
+  then `create` and `register_view_events` on the active screen, and a loop of
+  `update` and `timer_handler()`. Its `.cargo/config.toml` points `DEP_LV_CONFIG_PATH`
+  at the firmware's `lv-conf`.
+- `lv_conf.h` makes LVGL use its own string functions: esp-rom-sys's `strnlen` takes a
+  signed limit and cut every text LVGL copies (scale labels) to one character, on the
+  emulator as on a board (Chapter 17).
+- Boards: `waveshare-lcd4b` on the S3 (strips copied into the RGB panel's framebuffer,
+  bytes swapped) and `mosaico` on the S31 (strips straight to the CO5300); the
+  dashboard is S3 only, the round instrument runs on both chips.
+
 ## LEDs, PWM and encoders (Chapter 12, S3)
 
 LEDC, PWM in hardware (`esp_hal::ledc`, **unstable**; not on the S31 in 1.2.3):
@@ -821,6 +976,67 @@ stream.push_with(|free| fill(free));                // returns bytes written
 - Emulator: scripts `adc <gpio> <volts>`, `adcwave <gpio> <file> <rate_hz>`; flags
   `--adc PIN`, `--adc-raw PIN=COUNT`, `--wav FILE`, `--i2s-tone PORT:HZ:AMPLITUDE`,
   `--mic-wav PORT:FILE`.
+
+## Wi-Fi and embassy-net (Chapter 18)
+
+esp-radio `=1.0.0-beta.1` (no init call: start esp-rtos and add a heap first) and
+embassy-net 0.9.1 on smoltcp 0.13.1. esp-rtos needs its `esp-radio` and `esp-alloc`
+features.
+
+```rust,ignore
+use esp_radio::wifi::{AuthenticationMethodConfig, Config, Interface, WifiController};
+use esp_radio::wifi::sta::StationConfig;
+
+esp_alloc::heap_allocator!(#[esp_hal::ram(reclaimed)] size: 64 * 1024); // the radio's heap
+esp_alloc::heap_allocator!(size: 32 * 1024);
+let mut controller = WifiController::new(peripherals.WIFI, Default::default())?;
+let station = StationConfig::default()
+    .with_ssid("lab".try_into()?)                                     // at most 32 bytes
+    .with_authentication(AuthenticationMethodConfig::Wpa2Personal(
+        "lab-pass-2026".try_into()?));                               // 8 to 63 characters
+controller.set_config(&Config::Station(station))?;
+let info = controller.connect_async().await?;                        // ConnectionError::Failed(info)
+let heard = controller.scan_async(&ScanConfig::default()).await?;    // a Vec: needs the heap
+controller.wait_for_disconnect_async().await;                        // .reason: DisconnectReason
+
+static RESOURCES: StaticCell<StackResources<4>> = StaticCell::new(); // one per socket, DNS's too
+let rng = esp_hal::rng::Rng::new();
+let seed = u64::from(rng.random()) << 32 | u64::from(rng.random());
+let (stack, runner) = embassy_net::new(Interface::station(),
+    embassy_net::Config::dhcpv4(Default::default()), RESOURCES.init(StackResources::new()), seed);
+spawner.spawn(net_task(runner).unwrap());                           // runner.run().await, -> !
+stack.wait_config_up().await;                                       // DHCP done
+let address = stack.config_v4().map(|c| c.address.address());
+```
+
+| Item | Shape | Note |
+| --- | --- | --- |
+| `TcpSocket::new(stack, &mut rx, &mut tx)` | `connect(endpoint)`, `accept(port)`, `read`, `write_all`, `split()` | `set_timeout(Some(d))`; no deadline before the SYN: wrap `connect` in `with_timeout` |
+| `UdpSocket::new(stack, &mut rx_meta, &mut rx, &mut tx_meta, &mut tx)` | `bind(0)`, `send_to`, `recv_from` | SNTP: one 48-byte exchange, by hand in `ch18-wifi-logic` |
+| `stack.dns_query(name, DnsQueryType::A)` | `Result<Vec<IpAddress, _>, dns::Error>` | feature `dns` |
+| `Watch<CriticalSectionRawMutex, LinkState, 4>` | the link's state for every task | the connection task owns the controller |
+
+A setup access point (`ch18_setup_ap`): `Config::AccessPoint(AccessPointConfig::default()
+.with_ssid(..).with_channel(6).with_authentication(..))`, `Interface::access_point()`,
+`embassy_net::Config::ipv4_static(StaticConfigV4 { address: Ipv4Cidr::new(ip, 24), .. })`,
+and a DHCP server from edge-dhcp, since embassy-net has a client only:
+`edge_dhcp::io::server::run(&mut Server::<_, 4>::new(now, ip), &ServerOptions::new(ip,
+Some(&mut gateway)), &mut socket, &mut buffer)` over an `edge_nal_embassy::Udp` socket.
+`wait_for_access_point_connected_event_async` reports stations that join and leave.
+
+- Credentials at build time: `option_env!("LAB_SSID")` and friends (Chapter 21 moves
+  them to flash).
+- Emulator: `--wifi ssid=lab,psk=...` (the station gets 10.0.2.15), `--net none,epoch=S`
+  for reproducible runs, `--pcap F`; `--wifi-nearby` is ignored on the S31.
+- **S31** without a board: its eFuse holds no MAC address, so a firmware that serves
+  ports sets one before the radio starts (Chapter 19):
+  `esp_hal::efuse::override_mac_address(MacAddress::new_eui48(mac))` when
+  `efuse::base_mac_address()` is all zeros. `--board mosaico` has one.
+- Tests: `Air::new().access_point("ssid=lab,psk=lab-pass-2026").network(Network::Collector(
+  collector.clone()))` with `Sim::builder(&fw).air(air)`; `sim.clear_air()` and
+  `sim.set_air(&air)` take the network away and back; `Collector::new(7878)` has
+  `lines()`, `connections()`, `refused()`, `set_refusing(bool)` and `close_all()`.
+  `Network::Offline`, `Host` (the real network) and `Lan` are the other choices.
 
 ## Protocols (Chapter 19)
 
@@ -1028,6 +1244,60 @@ table.booted_partition()?;                            // the running slot
   `esp_rtos::sleep::configure(LPWR)` and `esp_rtos::start_with_idle_hook`, held off by a
   `WakeLock`.
 
+## Boards of your own (Chapter 24)
+
+A board model is a type that implements esp32sim's `esp_soc::BoardModel` (in
+`esp-soc/src/board.rs`). Every method but `name` has a default, so a board writes only
+what it uses:
+
+```rust,ignore
+impl BoardModel for LabBoard {
+    fn name(&self) -> &'static str { "lab-board" }
+    fn i2c_devices(&mut self) -> Vec<(u8, u8, Box<dyn I2cDevice>)> { /* (bus, address, model) */ }
+    fn uses_gpio_edges(&self) -> bool { true }      // the S3 calls advance_to only then
+    fn advance_to(&mut self, cycle: VirtualCycle) { /* the chip's time, in the board's clock */ }
+    fn report(&self) -> String { /* lines for the end of the run */ }
+    // gpio_changes, gpio_output_at, take_edges, input_levels, rmt_frame, uart_tx,
+    // uart_rx, touch_at, lcd_frame, leds, display, guest_reset, …
+}
+```
+
+| Item | What it is | Note |
+| --- | --- | --- |
+| `VirtualCycle` | a `u64` of the chip's clock | `Chip::board_clock_hz()`: 240 MHz on the S3, nanoseconds (1 GHz) on the S31 |
+| `SimBuilder::board_model(model)` | boots the chip on your model | `.board(..)` still names the carrier, which sets flash, PSRAM and the S31's flash part |
+| `SharedDevice<D>` | a device model a test holds | is itself an `I2cDevice`, so a board can put it on the bus |
+| `esp32sim_s3::board::make_board(name)` | `Option<esp_soc::Board>`, a `Box<dyn BoardModel>` of esp32sim's | wrap it and forward every call to keep the carrier's parts; `esp32sim_s31::board` on the S31 |
+| `Chip::soc_name()` | `"esp32s3"`, `"esp32s31"` | what a socket peer is told |
+
+`lab-board` (`code/host`) is the Lab Monitor's: the carrier as esp32sim models it, with
+the sensor board's AHT20, BMP280, INA226 (0x41), TCS34725 and AMG8833 (0x68) added:
+
+```rust,ignore
+let board = LabBoard::new(Chip::S3)?                     // waveshare-lcd4b; S31: mosaico
+    .with_environment(Environment::steady(Conditions::default())
+        .then(Duration::from_secs(6), |lab| Conditions { air: 30.0, ..lab }))
+    .with_extras(Extras::LCD4B)?;                        // Chapter 25: the ring, an MPU-6500
+let sensors = board.sensors();                           // SharedDevice handles to the five
+let mut sim = Sim::builder(&firmware).board(board.base()).board_model(board).boot()?;
+```
+
+A board in another process: `--board socket:PATH` (or `tcp:HOST:PORT`), one JSON
+object per line in each direction (`docs/socket-board.md`). The peer says in its
+`hello` which pins and UARTs it wants, and promises `quiet_until` and `latency`; the
+emulator sends `sync` and waits for `done`. GPIOs and UARTs cross, I²C and SPI do not.
+The book's peer is `lab-heater`; a harness line's `peer=lab-heater` makes
+`run_examples.py` start it on a socket and pass `--board socket:...`.
+
+- **S31:** its bus calls `advance_to` (in nanoseconds), `i2c_devices`, `gpio_changes`
+  and the input hooks, but not `gpio_output_at`, `uart_tx`, `uart_rx`,
+  `released_inputs`, `touch_at` or `lcd_frame`; the CLI refuses `socket:` on it.
+- esp-hal's `Uart::new` never returns in esp32sim `50efed94` (the S3's UARTs, the S31's
+  UART1), which is why the heater rig talks through GPIOs only (Trial T14).
+- The CLI cannot load a board of your own: `--board` takes esp32sim's boards and
+  `socket:`. A model called at every tick wants `opt-level = 3` in the host's dev
+  profile (Chapter 25).
+
 ## One firmware, two boards (Chapter 25)
 
 ```toml
@@ -1045,8 +1315,14 @@ ble = ["bsp-lcd4b?/ble", "esp-radio/ble", ...]   # `?`: only if the crate is on
 #[cfg(feature = "s3")] pub use bsp_lcd4b as bsp;   // the only cfg: the board is `bsp`
 #[cfg(feature = "s31")] pub use bsp_mosaico as bsp;
 
-esp_alloc::heap_allocator!(#[esp_hal::ram(reclaimed)] size: 72 * 1024); // the bootloader's RAM
-let board = LabBoard::new(chip)?.with_extras(Extras::LCD4B)?;   // ring and tilt sensor
+// The board crate says how much internal RAM the heap takes: 72 KiB of the
+// bootloader's RAM on the S3; 64 KiB there and 16 KiB of main RAM on the S31.
+esp_alloc::heap_allocator!(#[esp_hal::ram(reclaimed)] size: bsp::RECLAIMED_HEAP);
+if bsp::DRAM_HEAP != 0 {
+    esp_alloc::heap_allocator!(size: bsp::DRAM_HEAP);
+}
+// In a host test, the product's board: the ring and the tilt sensor on the S3 only.
+let board = LabBoard::new(chip)?.with_extras(Extras::LCD4B)?;
 ```
 
 - The S3's main stack is whatever main RAM leaves after the statics: read `_stack_end`
@@ -1054,7 +1330,15 @@ let board = LabBoard::new(chip)?.with_extras(Extras::LCD4B)?;   // ring and tilt
   25).
 - Host tests of a board model called every tick: `[profile.dev.package.NAME]
   opt-level = 3` in the host workspace.
-- A partition table past 4 MiB: espflash's `--flash-size` (`fw.py` passes it).
+- A partition table past 4 MiB: espflash's `--flash-size` (`fw.py` passes it). The
+  capstone's has two 3 MiB slots, `settings`, `log` and a one-sector `marker`.
+- The update marker (`lab_core::update`): the updater writes `Marker::new(slot)` to its
+  own sector before `activate_next_partition`, and the boot decides with
+  `AtBoot::decide(running_is_selected, selected_state, marked)`: `Trial`, `RollBack`,
+  `RolledBack`, `Settled` or `NeverStarted`. A selected, marked slot that was never
+  claimed (the power went off between the activation's two `otadata` writes) counts as
+  `Trial`; `NeverStarted` is a marked slot the bootloader skipped, whose activation the
+  firmware finishes.
 
 ## The application descriptor
 
@@ -1072,6 +1356,64 @@ image and stops with an error if it is missing, unless you pass
 
 The same crate reads the partition table and handles OTA updates (Chapters 21 and 23).
 In 0.6.0, `PartitionEntry::as_flash_region` replaces `as_embedded_storage`.
+
+Reading it back, as `ch26_version` does (Chapter 26):
+
+```rust,ignore
+let desc = &ESP_APP_DESC;                               // in flash, as espflash left it
+println!("{} {}", desc.project_name(), desc.version()); // Cargo.toml's name and version
+println!("built {} {}", desc.date(), desc.time());      // when esp-bootloader-esp-idf was built
+let digest: &[u8; 32] = desc.app_elf_sha256();          // written by espflash after the link
+let secure = desc.secure_version();                     // ESP_BOOTLOADER_ESP_IDF_CONFIG_SECURE_VERSION
+let counter: u16 = esp_hal::efuse::read_field_le(esp_hal::efuse::SECURE_VERSION);
+let secure_boot = esp_hal::efuse::read_bit(esp_hal::efuse::SECURE_BOOT_EN);
+```
+
+- The date is that of the crate's last build in the target directory, not the
+  program's; `SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)` makes it the commit's, and
+  the build reproducible byte for byte.
+- A commit from `build.rs`: run `git rev-parse --short=12 HEAD`, pass it with
+  `cargo::rustc-env=NAME=...`, and `cargo::rerun-if-changed` on `.git/HEAD` and the
+  branch's ref.
+- Keep every ELF you ship under its SHA-256: only the matching ELF turns a device's
+  backtrace into names (`espflash monitor --elf`).
+
+## On a board (Chapter 26)
+
+espflash 4.7.0 (S31 from 4.5.0). `tools/fw.py s3|s31 flash` runs the first line with
+the crate's partition table; every chapter's checklist starts from it.
+
+```sh
+espflash flash --monitor --chip esp32s3 --partition-table partitions.csv ELF
+espflash monitor --elf ELF                 # Ctrl-R resets, Ctrl-C leaves; -L defmt
+espflash board-info --chip esp32s3         # chip, revision, flash size, MAC, security eFuses
+```
+
+| Flag | Effect |
+| --- | --- |
+| `--port /dev/ttyACM0` | the port (also `ESPFLASH_PORT`, or `espflash_ports.toml`) |
+| `--before no-reset` | after a manual reset into download mode: hold BOOT, press RESET, release BOOT |
+| `--erase-parts LABELS`, `--erase-data-parts` | erase named partitions, or partitions by subtype, on the way; `flash` never touches `otadata` or the data partitions by itself |
+| `--no-skip`, `--no-verify` | write unchanged regions too; skip the check after writing |
+| `--bootloader FILE` | another second-stage bootloader (one built with rollback, Chapter 23) |
+| `--ignore-app-descriptor` | accept an image without `esp_app_desc!` |
+| `--non-interactive` | for scripts: no questions |
+
+- After an update has selected `ota_1`, a fresh flash writes `ota_0` and the
+  bootloader still starts `ota_1`: `tools/fw.py s3 flash -p lab-monitor --bin
+  lab_monitor -- --erase-parts otadata,marker` (the marker is Chapter 25's).
+- Size: espflash's `App/part. size` line for the image against its slot;
+  `xtensa-esp32s3-elf-size -A ELF` (or `riscv32-esp-elf-size`) for the sections;
+  `cargo bloat --crates` (cargo-bloat 0.12.1, with fw.py's target directory and C
+  variables) or `xtensa-esp32s3-elf-nm --size-sort -S -C` for what is large.
+- A debugger on the S3's built-in USB-JTAG: `openocd -f board/esp32s3-builtin.cfg`
+  (Espressif's fork), then `xtensa-esp32s3-elf-gdb -ex "target extended-remote :3333"
+  ELF`; probe-rs 0.29.1 supports the S3 too.
+
+> [!NOTE]
+> **S31:** espflash 4.7.0 flashes it with a stub and a bundled bootloader built as an
+> ESP-IDF preview target; the book has not tried it on an ESP-Mosaico. No OpenOCD
+> configuration and no probe-rs target for the S31 yet.
 
 ## Tests (Chapter 10)
 
@@ -1105,6 +1447,25 @@ sim.set_voltage(3, 1.8)?;                           // push_microphone(1, &frame
 golden::check(&path, &sim.program_lines())?;        // SIM_BLESS=1 rewrites
 ```
 
+What later chapters added to `sim-harness`, beside the sections above that use them:
+
+| Item | Chapter | What it does |
+| --- | --- | --- |
+| `Firmware::esp32sim_demo(chip, name)`, `Firmware::built(chip, bin)` | 17 | a demo image from esp32sim's browser page; an image `fw.py image` already wrote, without building |
+| `SimBuilder::board(Board::WaveshareLcd4b)`, `.flash_mb(n)`, `.script(text)`, `.imu_motion(1)` | 10, 14, 17 | the board, flash size, a script and the motion script, as the CLI's flags |
+| `sim.frame()?` | 11, 14 | `Frame`: `pixel(x, y)`, `rows()`, `save_png(path)` |
+| `sim.press(pin, hold)`, `sim.turn_knob(n)`, `sim.leds()?` | 12 | buttons, the encoder, the board's LEDs as `[r, g, b]` |
+| `sim.set_voltage(pin, v)`, `sim.push_microphone(port, &frames)`, `sim.audio()` | 13, 25 | ADC input, I²S input, captured audio (`Audio::between`) |
+| `TouchScript`, `touch::{circle, line, polyline}` | 15 | touch strokes as script text |
+| `.air(Air)`, `sim.set_air`, `sim.clear_air`, `Collector`, `Lan`, `TlsServer`, `Broker` | 18, 19 | the network around the chip |
+| `sim.power_off()`, `.flash(image)`, `.sd_card(&card)` | 21 | power cuts and SD cards |
+| `sim.now()`, `sim.reboots()` | 10, 23 | emulated time; resets since power-on |
+| `.board_model(model)`, `Chip::board_clock_hz`, `Chip::soc_name` | 24 | boards of your own |
+
+`firmware-tests` holds every chapter's emulated tests, one file per chapter
+(`tests/chNN_*.rs`); `cargo +stable test -p firmware-tests --test ch24_board_models`
+runs one.
+
 ## Where the two chips differ
 
 | Topic | ESP32-S3 | ESP32-S31 |
@@ -1119,6 +1480,10 @@ golden::check(&path, &sim.program_lines())?;        // SIM_BLESS=1 rewrites
 | radio (esp-radio 1.0.0-beta.1) | Wi-Fi and BLE | Wi-Fi, no BLE |
 | sleep (esp-hal 1.2.3) | `LowPower`: light and deep sleep | no sleep driver |
 | in esp32sim (Chapter 23) | RTC watchdog at half time; sleep never ends | watchdogs do not count; a reset clears LP memory |
+| MAC address in esp32sim (Chapter 19) | in the eFuse | none on a bare chip: set one before the radio starts; `--board mosaico` has one |
+| a board of your own (Chapter 24) | the hooks Chapter 24 uses; `socket:` boards | fewer hooks (no UART, no `gpio_output_at`); no `socket:` |
 | the Lab Monitor (Chapter 25) | chime on the ES8311, WS2812 ring on the RMT, tilt sensor, BLE build | on-screen ring and alarm only |
+| flashing (espflash 4.7.0, Chapter 26) | supported | supported, with a preview bootloader; not tried on a board |
+| debugger (Chapter 26) | OpenOCD on the built-in USB-JTAG; probe-rs 0.29.1 | none yet in either |
 
 Appendix D compares the chips themselves; Appendix E lists what esp32sim models on each.

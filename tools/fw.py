@@ -13,8 +13,9 @@ The chip decides the toolchain, the target and the crate feature (Trial T1, 7 De
     s31  cargo +stable   --target riscv32imafc-unknown-none-elf               --features s31
 
 The S3's toolchain is Espressif's fork, installed by `espup install --toolchain-version 1.98.1.0`
-(its GCC must be on PATH: `. ~/export-esp-1.98.sh`). esp-1.99 and esp-1.100 link esp-hal 1.2.3
-firmware that faults at start-up in esp32sim.
+(its GCC must be on PATH: `. ~/export-esp-1.98.sh`, the file Appendix A has espup write, or
+`. ~/export-esp.sh`, espup's default). esp-1.99 and esp-1.100 link esp-hal 1.2.3 firmware that
+faults at start-up in esp32sim.
 
 `image` writes a merged flash image (bootloader, partition table, app) with espflash, which
 must be 4.5.0 or newer for the S31; `run` boots it in esp32sim from the chip's mask ROM.
@@ -39,6 +40,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 FIRMWARE = ROOT / "code" / "firmware"
 TOOLS = ROOT / ".tools"
+XTENSA_GCC = "xtensa-esp32s3-elf-gcc"
+# espup's export file puts the Xtensa GCC on PATH: the one Appendix A names, or espup's
+# default when it was installed without `--export-file`.
+EXPORT_HINT = "load it with `. ~/export-esp-1.98.sh` (or `. ~/export-esp.sh`, espup's default)"
 
 CHIPS = {
     "s3": {
@@ -127,6 +132,8 @@ def c_env(chip: str) -> dict[str, str]:
 
 def build(chip: str, crate: str, binary: str, release: bool) -> Path:
     c = CHIPS[chip]
+    if chip == "s3" and not shutil.which(XTENSA_GCC):
+        print(f"fw.py: note: {XTENSA_GCC} is not on PATH; {EXPORT_HINT}", file=sys.stderr)
     cmd = ["cargo", f"+{c['toolchain']}", "build", "-p", crate, "--bin", binary,
            "--target", c["target"], "--features", chip, *c["extra"]]
     if release:

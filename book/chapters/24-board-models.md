@@ -614,7 +614,7 @@ pub struct Sensors {
 ```
 
 All five models come from `esp-soc/src/devices/`, the same ones that `--board custom
---device ina226@0x41` puts on a bus. Two of them convert on a schedule, the INA226 and
+--device 0:0x41:ina226` puts on a bus. Two of them convert on a schedule, the INA226 and
 the AMG8833, and need to know the time. They read it from an `ImuMotion`, a pair of
 atomics that esp32sim's boards share with their models (its name comes from the IMUs
 that were its first users); the board stores the chip's time in it, at the rate it is

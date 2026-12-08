@@ -6,8 +6,18 @@ anything version-specific, the documentation of the version you use is the autho
 and the crate's source in `~/.cargo/registry/src/` is the last word. Appendix C helps
 with code written for older releases.
 
+## This book's code
+
+- **The book's repository**, <https://github.com/ldicocco/firmware-without-a-board>.
+  Every program in the book, the host workspace with `sim-harness`, the board models and
+  the emulated tests, the golden files, and the tools that build and run them
+  (`tools/fw.py`, `tools/run_examples.py`). Appendix A sets it up.
+
 ## Embedded Rust
 
+- **The Rust Programming Language**, <https://doc.rust-lang.org/book/>. The book this
+  one assumes you know: ownership, traits and generics, error handling, closures,
+  iterators and modules.
 - **The Embedded Rust Book**, <https://docs.rust-embedded.org/book/>. The Rust
   Embedded Working Group's introduction: `no_std`, peripherals as owned values,
   static guarantees, interrupts and concurrency. It uses an ARM microcontroller, but
@@ -26,7 +36,13 @@ with code written for older releases.
   general model of futures, `poll` and wakers that Chapter 5 applies to a
   microcontroller.
 - **defmt**, <https://defmt.ferrous-systems.com/>. The book of the logging framework
-  Chapter 7 compares with `log`.
+  Chapter 7 compares with `log`. Its repository, <https://github.com/knurling-rs/defmt>,
+  holds `defmt-print`, the decoder Chapter 7 installs.
+- **proptest**, <https://proptest-rs.github.io/proptest/>. The book of the
+  property-testing crate of Chapter 10: strategies, shrinking, and how failing cases are
+  kept so they run again.
+- **embedded-hal-mock**, <https://docs.rs/embedded-hal-mock>. The mock buses, pins and
+  delays that Chapter 10's driver tests check transactions against.
 
 ## The esp-rs ecosystem
 
@@ -64,7 +80,96 @@ with code written for older releases.
   releases.
 - **The Embassy repository**, <https://github.com/embassy-rs/embassy>, whose examples
   for other chip families show the same APIs in other settings.
-- **TrouBLE**, <https://embassy.dev/trouble>, the Bluetooth LE host of Chapter 20.
+- **smoltcp**, <https://github.com/smoltcp-rs/smoltcp>. The TCP/IP stack under
+  embassy-net (Chapter 18). Its documentation explains sockets, their buffers and the
+  limits a small stack sets.
+- **edge-net**, <https://github.com/ivmarkov/edge-net>. The home of `edge-dhcp` and
+  `edge-nal`, which serve addresses on the Lab Monitor's setup access point, since
+  embassy-net has a DHCP client only (Chapter 18).
+
+## Displays and user interfaces
+
+- **embedded-graphics**, <https://github.com/embedded-graphics/embedded-graphics>, with
+  its documentation at <https://docs.rs/embedded-graphics>. Its README lists display
+  drivers and companion crates (Appendix F).
+- **mipidsi**, <https://github.com/almindor/mipidsi>. The panel driver of Chapter 11,
+  with the list of controllers it supports and their options.
+- **LVGL 9.5 documentation**, <https://docs.lvgl.io/9.5/>. The reference for LVGL's
+  widgets, styles, layouts and drivers, for the release that oxivgl-sys 0.2.6 builds.
+  Pages for other releases describe other APIs.
+- **lv_font_conv**, <https://github.com/lvgl/lv_font_conv>. LVGL's own font converter,
+  a Node.js program, for the cases beyond the simple one that the book's
+  `tools/lv_font.py` covers (Chapter 17).
+- **oxivgl**, <https://crates.io/crates/oxivgl>. The crate's page links its
+  repository and documentation; Chapter 16 pins its version.
+- **Slint**, <https://github.com/slint-ui/slint>. The Rust-native toolkit Appendix F
+  compares with LVGL.
+
+## Networking and protocols
+
+The standards behind Chapters 18 and 19, and the repositories of the crates that
+implement them. Read each where a chapter points into it, rather than cover to cover.
+
+- **RFC 8446, TLS 1.3**, <https://www.rfc-editor.org/rfc/rfc8446>. The handshake that
+  Chapter 19 walks through and Chapter 22 measures: key shares, the server's
+  certificate, and the keys both sides derive.
+- **RFC 6455, The WebSocket Protocol**, <https://www.rfc-editor.org/rfc/rfc6455>. The
+  upgrade handshake and frame header that `ch19-protocols-logic` implements, with the
+  examples its tests use as they are.
+- **RFC 4330, SNTP version 4**, <https://www.rfc-editor.org/rfc/rfc4330>. The packet
+  that Chapter 18's hand-written client sends, and the rule that carries its timestamps
+  past 2036.
+- **MQTT Version 5.0**, <https://docs.oasis-open.org/mqtt/mqtt/v5.0/mqtt-v5.0.html>.
+  OASIS's standard: QoS, retained messages, the will, sessions, and the reason codes
+  a broker answers with (Chapter 19).
+- **Eclipse Mosquitto**, <https://mosquitto.org/>. An MQTT 5 broker to run on your
+  computer, which the Lab Monitor's firmware works with as it does with the tests'
+  broker (Chapter 19).
+- **Wireshark**, <https://www.wireshark.org/>. Opens the captures that esp32sim's
+  `--pcap` writes (Chapter 18).
+- **The protocol crates**: embedded-tls, <https://github.com/drogue-iot/embedded-tls>;
+  picoserve, <https://github.com/sammhicks/picoserve>; reqwless,
+  <https://github.com/drogue-iot/reqwless>; and rust-mqtt,
+  <https://github.com/obabec/rust-mqtt>. Their READMEs and examples show the options
+  Chapter 19 leaves out. The book pins each exactly, so read the release it uses.
+- **serde**, <https://serde.rs/>, with **postcard**,
+  <https://github.com/jamesmunns/postcard>, and **serde-json-core**,
+  <https://github.com/rust-embedded-community/serde-json-core>.
+  serde's book explains the derives and their attributes; postcard's repository
+  documents the wire format that Chapter 19 sends and Chapter 21 stores.
+
+## Bluetooth LE
+
+- **TrouBLE**, <https://embassy.dev/trouble>, and its repository,
+  <https://github.com/embassy-rs/trouble>. The BLE host of Chapter 20, with examples for
+  other chips that use the same API.
+- **Bluetooth Core Specification**,
+  <https://www.bluetooth.com/specifications/specs/core-specification/>. The standard
+  itself: advertising, HCI, ATT and GATT. It is long; read the parts Chapter 20 names
+  when a trace surprises you.
+- **Assigned Numbers** and the **GATT Specification Supplement**,
+  <https://www.bluetooth.com/specifications/assigned-numbers/> and
+  <https://www.bluetooth.com/specifications/gss/>. The 16-bit UUIDs of services and
+  characteristics (Environmental Sensing `0x181A`, Temperature `0x2A6E`) and the
+  format of each value, such as Temperature's `sint16` in 0.01 °C (Chapter 20).
+- **Web Bluetooth**, <https://webbluetoothcg.github.io/web-bluetooth/>. The draft
+  specification of the browser API of Chapter 20's exercise, which needs a secure
+  context such as `localhost`.
+- **nRF Connect for Mobile**,
+  <https://www.nordicsemi.com/Products/Development-tools/nRF-Connect-for-mobile>. A
+  phone app that scans, connects, reads characteristics and subscribes to them: the
+  quickest check of a BLE device on a board (Chapter 20).
+
+## Storage
+
+- **sequential-storage**, <https://github.com/tweedegolf/sequential-storage>. The
+  crate behind the Lab Monitor's settings and event log (Chapter 21). Its README
+  describes the layout on flash and what survives a power cut.
+- **embedded-sdmmc**, <https://github.com/rust-embedded-community/embedded-sdmmc-rs>.
+  The FAT library of Chapter 21's SD card.
+- **SD Association, simplified specifications**,
+  <https://www.sdcard.org/downloads/pls/>. The Physical Layer Simplified Specification describes the card's commands and its
+  start at 400 kHz, which `sdio` follows over esp-hal's SDMMC driver (Chapter 21).
 
 ## The chips
 
@@ -86,8 +191,9 @@ These links are the ones esp-hal 1.2.3's README gives. Datasheets of the devices
 book drives (the TMP102, the AHT20, the CO5300 and the others) come from their
 manufacturers; Chapter 9 shows how to read one.
 
-- **ESP-IDF Programming Guide.** Espressif's C framework, which the book does not use.
-  Its documentation is still worth knowing: it explains the boot process, the
+- **ESP-IDF Programming Guide**,
+  <https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/>. Espressif's C
+  framework, which the book does not use. Its documentation is still worth knowing: it explains the boot process, the
   partition table, OTA updates and many peripherals in more prose than the TRMs.
 - **esp-mosaico-bsp**, <https://github.com/esp-mosaico/esp-mosaico-bsp>. The board
   support package for the ESP-Mosaico, the S31 board of the book, and the source of
@@ -133,8 +239,9 @@ previews while ESP-IDF supports it as one.
   the emulator's manual: `quick-start.md` and `getting-started.md` to begin,
   `cli.md` for every flag, `boards.md` for every board, `peripherals.md` and
   `esp32s31.md` for what each chip models, `architecture.md` for how it is built,
-  `socket-board.md` for boards in another process, and `adding.md` for adding a
-  board or a device. The book pins `main` at `50efed94` (Appendix E).
+  `socket-board.md` for boards in another process, `networking-howto.md` for the
+  virtual access points and the NAT, and `adding.md` for adding a board or a
+  device. The book pins `main` at `50efed94` (Appendix E).
   `hardware-testing.md` describes how its S3 model is compared with silicon, instruction
   by instruction over JTAG (Chapter 26).
 - **The browser page**, <https://mikroverk.github.io/esp32sim/>. The emulator in a tab,
@@ -144,19 +251,11 @@ previews while ESP-IDF supports it as one.
   line (Chapter 7).
 - **esp-rom-elfs**, <https://github.com/espressif/esp-rom-elfs>. Espressif's mask ROM
   images, which esp32sim boots.
-
-## Displays and user interfaces
-
-- **embedded-graphics**, <https://github.com/embedded-graphics/embedded-graphics>, with
-  its documentation at <https://docs.rs/embedded-graphics>. Its README lists display
-  drivers and companion crates (Appendix F).
-- **LVGL documentation.** The reference for LVGL's widgets, styles, layouts and
-  drivers, on LVGL's own site. Pick the documentation for LVGL 9, the version oxivgl
-  binds.
-- **oxivgl**, <https://crates.io/crates/oxivgl>. The crate's page links its
-  repository and documentation; Chapter 16 pins its version.
-- **Slint**, <https://github.com/slint-ui/slint>. The Rust-native toolkit Appendix F
-  compares with LVGL.
+- **GTKWave**, <https://github.com/gtkwave/gtkwave>, and **PulseView**,
+  <https://sigrok.org/wiki/PulseView>. Waveform viewers for the VCD files that
+  esp32sim's `--vcd` writes (Chapters 1 and 3).
+- **Other emulators.** Espressif's fork of QEMU, <https://github.com/espressif/qemu>,
+  and Wokwi, <https://wokwi.com/>, which Chapter 1 compares with esp32sim.
 
 ## From the same author
 

@@ -226,7 +226,7 @@ can choose among several real boards (`--board`):
 | `--board` | Chip | What is on it | Used in |
 | --- | --- | --- | --- |
 | `none` | both | a bare module: flash, PSRAM, the console | most of Part I |
-| `atech14` | S3 | buttons, an encoder, WS2812 LEDs, a small display, audio | Chapters 3 to 5, 12, 13 |
+| `atech14` | S3 | buttons, an encoder, WS2812 LEDs, a small display, audio | Chapters 3, 5, 12, 13 |
 | `custom` | S3 | sensors and displays you pick, on the buses you pick | Chapters 6, 9 to 11 |
 | `waveshare-lcd4b` | S3 | a 480×480 touch display, audio | Chapters 14, 17, 25 |
 | `mosaico` | S31 | a round touch display, IMU, compass, battery gauge | Chapters 9, 14 to 17, 25 |

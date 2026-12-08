@@ -6,8 +6,9 @@ architectures, plus espflash to write flash images, esp32sim to run them, and th
 chips' mask ROMs. A board is optional; the last section says what to add if you have
 one.
 
-Everything here was checked on 7 December 2026 on macOS (Apple silicon) with the
-versions named. The steps are the same on Linux. On Windows, use WSL 2.
+Everything here was checked on 7 and 8 December 2026 on macOS (Apple silicon) with the
+versions named, as each chapter that needs a piece was written. The steps are the same
+on Linux. On Windows, use WSL 2.
 
 ## The pieces and why each is needed
 
@@ -19,10 +20,12 @@ versions named. The steps are the same on Linux. On Windows, use WSL 2.
 | espflash | 4.7.0 (4.5.0 or newer) | flash images for both chips |
 | esp32sim | `main` at `50efed94` | running the firmware |
 | mask ROMs | esp-rom-elfs 20260528 | booting the emulated chips as silicon boots |
-| Python 3 | any recent | `tools/fw.py` |
+| Python 3 | 3.11 or newer | `tools/fw.py`, `tools/run_examples.py` |
 | Espressif's RISC-V GCC | esp-14.2.0 or newer | compiling LVGL's C for the ESP32-S31 (Chapters 16 and 17) |
 | Python packages `pypng` and `lz4` | any recent | oxivgl's build script (Chapters 16 and 17) |
 | Nightly Rust, SDL2 and a libclang | nightly 1.101.0, SDL2 2.32 | LVGL on the desktop (`code/desktop`, Chapter 16) |
+| defmt-print (optional) | 1.2.0 | decoding defmt logs (Chapter 7) |
+| cargo-bloat (optional) | 0.12.1 | what takes space in an image (Chapter 26) |
 
 Why two toolchains? The ESP32-S31 has RISC-V cores, and upstream Rust supports its
 target, `riscv32imafc-unknown-none-elf`, on the stable channel with a prebuilt `core`
@@ -47,7 +50,7 @@ pinned crates accept. The book was produced with 1.100.0.
 
 ## The Xtensa toolchain for the ESP32-S3
 
-espup installs Espressif's Rust fork and its GCC:
+espup installs Espressif's Rust fork and its GCC (the book used espup 0.17.1):
 
 ```sh
 cargo install espup --locked
@@ -60,13 +63,25 @@ espup install --name esp-1.98 --toolchain-version 1.98.1.0 \
 `esp`, replacing the previous one, and a project that says `+esp` builds with
 whichever version you installed last. The book names the version for that reason.
 
-The export file puts the Xtensa GCC on your `PATH`. Load it in every shell that
-builds for the ESP32-S3, or from your shell's profile:
+The export file puts the Xtensa GCC on your `PATH`, and sets `LIBCLANG_PATH` to the
+libclang that espup installed beside the fork. Load it in every shell that builds for
+the ESP32-S3, or from your shell's profile:
 
 ```sh
 . ~/export-esp-1.98.sh
 rustc +esp-1.98 --version    # rustc 1.98.1-nightly (...) (1.98.1.0)
+xtensa-esp32s3-elf-gcc --version
 ```
+
+**Which export file.** espup writes an export file on every install. Without
+`--export-file` it is `~/export-esp.sh` (`export-esp.ps1` on Windows), and each install
+overwrites it, which is why the command above names a file of its own. If you
+installed the fork without `--export-file`, or another project's espup run wrote the
+default file later, load `~/export-esp.sh` instead: the book's tools need nothing from
+the file but the Xtensa GCC on your `PATH` (and, for LVGL, the libclang), and they do
+not care which file put it there. espup 0.17.1 installs the same GCC,
+esp-15.2.0_20250920, whichever Rust version it installs, and the book's builds used it.
+Wherever the book writes `. ~/export-esp-1.98.sh`, read the name of your own file.
 
 > [!NOTE]
 > **Why 1.98.1.0 and not a newer fork?** With esp-hal 1.2.3, the forks 1.99.0.0 and
@@ -181,8 +196,10 @@ finds SDL2 through `pkg-config`; if another `pkg-config` comes first on your `PA
 
 ## Getting and running the book's code
 
+The book's code is at <https://github.com/ldicocco/firmware-without-a-board>:
+
 ```sh
-git clone <the book's repository> firmware-without-a-board
+git clone https://github.com/ldicocco/firmware-without-a-board
 cd firmware-without-a-board
 . ~/export-esp-1.98.sh
 tools/fw.py s3  run -p ch01-hello --bin ch01_hello -- --exit-on "ch01_hello: done" --max-seconds 5
@@ -215,7 +232,39 @@ ch01_hello: done
    everything you write after `--`. Pass your own `--board` to replace `none`.
 
 `build` and `image` stop after the first and second step. `--debug` uses the dev
-profile, which the workspace also optimizes for size.
+profile, which the workspace also optimizes for size. Two more actions use the same
+build: `parts` cuts the merged image into the three files esp32sim's browser page
+takes (below), and `flash` writes the program to a board (the last section).
+
+## Every check at once
+
+`tools/run_examples.py` builds every program of the book for the chips its first lines
+name, runs it in esp32sim and compares its console with its golden file. With
+`--tests` it then runs the host tests: `cargo test` on the chip-independent crates of
+the firmware workspace, then on the whole host workspace (Chapter 10):
+
+```sh
+. ~/export-esp-1.98.sh
+python3 tools/run_examples.py --tests          # everything; add --only ch05 or --chip s31
+cd code/host && cargo +stable test             # the harness and the emulated tests only
+```
+
+The host workspace needs nothing beyond stable Rust and what the sections above put in
+place. Its first build fetches esp32sim's crates from GitHub at the pinned revision, as
+libraries; its tests find the mask ROMs in `.tools/roms` (or `ESP32SIM_ROM_DIR`), and
+they build the firmware they boot through `tools/fw.py`, so the S3's tests need the
+export file loaded too. A first run of everything takes a while, most of it building
+firmware for two chips; later runs reuse the builds.
+
+## The browser page
+
+esp32sim also runs in a browser tab at <https://mikroverk.github.io/esp32sim/>, with
+nothing installed. The book publishes no images for it, but you can load your own:
+`tools/fw.py s3 parts -p ch01-hello --bin ch01_hello` (or `s31`) writes the
+bootloader, partition table and application into a folder beside the merged image, and
+Chapter 1 walks through the page's form. The page offers esp32sim's own boards only,
+so a program built for a board of the book's own (Chapters 24 and 25) runs there on
+the plain carrier board. Appendix E lists its other limits.
 
 ## Troubleshooting
 
@@ -233,6 +282,9 @@ profile, which the workspace also optimizes for size.
 | `undefined reference to 'lv_init'` | LVGL's archive was written by the system's `ar`; build through `tools/fw.py`, which sets `AR_<target>` |
 | `ModuleNotFoundError: No module named 'png'` while building oxivgl | `python3 -m pip install pypng lz4` |
 | `Package sdl2 was not found` in `code/desktop` | install SDL2, or set `PKG_CONFIG_PATH` (see above) |
+| `No such file or directory: ~/export-esp-1.98.sh` | espup wrote its default file: `. ~/export-esp.sh` (see "Which export file" above) |
+| `ModuleNotFoundError: No module named 'tomllib'` | `run_examples.py` needs Python 3.11 or newer |
+| `no mask ROMs in ... or ESP32SIM_ROM_DIR` from a host test | the harness looks where fw.py does: fetch the ROMs into `.tools/roms` or set `ESP32SIM_ROM_DIR` |
 
 ## With a board
 
@@ -254,7 +306,11 @@ espflash flash --monitor --chip esp32s3 code/firmware/target/esp-1.98/xtensa-esp
 ```
 
 If espflash cannot reset the board into download mode, hold its BOOT button, press and
-release RESET, release BOOT, and add `--before no-reset`. On Linux, your user needs
+release RESET, release BOOT, and add `--before no-reset`. espflash never writes the
+`otadata` partition, so on a board that has installed an update (Chapters 23 and 25), a
+fresh flash is not the image that boots; erase the selection on the way with
+`tools/fw.py s3 flash -p lab-monitor --bin lab_monitor -- --erase-parts otadata,marker`
+(Chapter 26). On Linux, your user needs
 access to serial ports (usually the `dialout` group). Chapter 26 covers flashing, the
 differences to expect on silicon, and what to do when the emulator and the board
 disagree.

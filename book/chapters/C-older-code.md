@@ -16,9 +16,11 @@ section explains what changed and why, then gives a table of old and new names.
 The version facts here come from the changelogs and migration guides inside the crates'
 published sources (esp-rtos, esp-radio, esp-alloc, esp-println, esp-backtrace,
 esp-bootloader-esp-idf, embassy-executor, embassy-time, embassy-sync and embedded-hal),
-and from the book's plan. esp-hal's own changelog and migration guides live in its
-repository, not in the published crate, so for esp-hal 0.x the tables show the shapes
-that older code typically has, without naming the release in which each one changed.
+and from the book's plan. esp-hal's own changelog and migration guides are not in the
+published crate; they live in its repository (`esp-hal/CHANGELOG.md` and
+`esp-hal/MIGRATING-*.md`), where the guides from 0.20 to 1.2 were read for this
+appendix. Since 1.0, the repository's `main` keeps only the 1.x guides; the older ones
+are at the release tags, such as `v0.23.1` and `esp-hal-v1.0.0`.
 
 ## Dating a piece of code
 
@@ -45,7 +47,7 @@ The crates that were renamed or merged:
 | `esp-hal-embassy` | `esp-rtos` with the `embassy` feature | esp-rtos 0.1.0, 13 October 2025 | "merged into `esp-rtos`" (#4172) |
 | `esp-wifi` | `esp-radio` | esp-radio 0.16.0, 13 October 2025 | renamed (#3858) |
 | `esp-ieee802154` | part of `esp-radio` | esp-radio 0.16.0 | folded in (#3861) |
-| `esp-hal-smartled` | to be settled by Trial T11 | — | see "WS2812 LEDs" below |
+| `esp-hal-smartled` | still a companion crate, now in `esp-hal-community`; 0.18.0 requires esp-hal ~1.2 | — | the book writes its own encoder; see "WS2812 LEDs" below |
 
 ## esp-hal before 1.0
 
@@ -64,27 +66,28 @@ impossible. Most drivers start blocking and become async with `into_async()`. An
 API is split into a stable part and an `unstable` part that may still change between
 minor releases; the book enables `unstable` (Chapter 1).
 
-| Typical older code | esp-hal 1.2.3 | Note |
-| --- | --- | --- |
-| `Peripherals::take()`, `SystemControl::new(...)`, `ClockControl::max(...).freeze()` | `esp_hal::init(Config::default().with_cpu_clock(CpuClock::max()))` | returns `Peripherals`; no `clocks` value anywhere |
-| `#[entry] fn main() -> !` | `#[esp_hal::main] fn main() -> !` | async programs use `#[esp_rtos::main]` |
-| `use esp_hal::prelude::*;` | explicit imports | there is no prelude |
-| `Io::new(peripherals.GPIO, peripherals.IO_MUX)`, then `io.pins.gpio2` | `peripherals.GPIO2` | `Io::new(peripherals.IO_MUX)` remains, for a GPIO interrupt handler (**unstable**) |
-| `Output::new(pin, Level::Low)` | `Output::new(pin, Level::Low, OutputConfig::default())` | drive mode, strength and pull are in `OutputConfig` |
-| `Input::new(pin, Pull::Up)` | `Input::new(pin, InputConfig::default().with_pull(Pull::Up))` | |
-| `impl Peripheral<P = T> + 'd`, `into_ref()`, `PeripheralRef` | the peripheral type with a lifetime, `reborrow()` | no `Peripheral` trait in 1.2.3 |
-| `I2C::new(i2c, sda, scl, 100.kHz(), &clocks)` | `I2c::new(i2c, Config::default())?.with_sda(sda).with_scl(scl)` | fallible; the type is now spelled `I2c` |
-| `Spi::new(spi, 100.kHz(), SpiMode::Mode0, &clocks)` and pin arguments | `Spi::new(spi, Config::default().with_frequency(..).with_mode(Mode::_0))?.with_sck(..)` | pins through `with_*` |
-| `fugit` rates (`100.kHz()`, `HertzU32`) | `esp_hal::time::Rate::from_khz(100)` | esp-hal has its own `Rate`, `Instant` and `Duration` |
-| `Delay::new(&clocks)` | `Delay::new()` | |
-| a DMA channel obtained from a `Dma` driver and configured first | `.with_dma(peripherals.DMA_CH0)` (S31: `DMA_AXI_CH0`) | buffers through `dma_buffers!` and `with_buffers` |
-| `Rtc::new(peripherals.LPWR)`, then `rtc.rwdt` | `Rtc::new(peripherals.RTC_TIMER)`, then `rtc.rwdt` | sleep has its own driver on `LPWR` (Chapter 23) |
-| `rtc.sleep_deep(&[&timer_wakeup])` with a `TimerWakeupSource` of a duration | `LowPower::new(peripherals.LPWR)`, `set_wakeup_deadline(instant)`, `sleep_deep(RtcSleepConfig::deep())` | each driver arms its own wake source; the timer's is an absolute deadline (**unstable**) |
-| `#[ram(rtc_fast, persistent)]` | `#[esp_hal::ram(unstable(rtc_fast, persistent))]` | only for `esp_hal::Persistable` types (Chapter 23) |
+| Typical older code | esp-hal 1.2.3 | Changed in | Note |
+| --- | --- | --- | --- |
+| `Peripherals::take()`, `SystemControl::new(...)`, `ClockControl::max(...).freeze()` | `esp_hal::init(Config::default().with_cpu_clock(CpuClock::max()))` | 0.21.0 | returns `Peripherals`; no `clocks` value anywhere |
+| `#[entry] fn main() -> !` | `#[esp_hal::main] fn main() -> !` | 0.23.0 | async programs use `#[esp_rtos::main]` |
+| `use esp_hal::prelude::*;` | explicit imports | 0.23.0 | there is no prelude |
+| `Io::new(peripherals.GPIO, peripherals.IO_MUX)`, then `io.pins.gpio2` | `peripherals.GPIO2` | 0.22.0 | `Io::new(peripherals.IO_MUX)` remains, for a GPIO interrupt handler (**unstable**) |
+| `Output::new(pin, Level::Low)` | `Output::new(pin, Level::Low, OutputConfig::default())` | 1.0.0-beta.0 | drive mode, strength and pull are in `OutputConfig` |
+| `Input::new(pin, Pull::Up)` | `Input::new(pin, InputConfig::default().with_pull(Pull::Up))` | 1.0.0-beta.0 | |
+| `impl Peripheral<P = T> + 'd`, `into_ref()`, `PeripheralRef` | the peripheral type with a lifetime, `reborrow()` | 1.0.0-beta.1 | no `Peripheral` trait in 1.2.3 |
+| `I2C::new(i2c, sda, scl, 100.kHz(), &clocks)` | `I2c::new(i2c, Config::default())?.with_sda(sda).with_scl(scl)` | 0.21.0 to 0.23.0 | renamed `I2c` in 0.21.0; a `Config` and `with_sda`/`with_scl` in 0.22.0; a `Result` in 0.23.0 |
+| `Spi::new(spi, 100.kHz(), SpiMode::Mode0, &clocks)` and pin arguments | `Spi::new(spi, Config::default().with_frequency(..).with_mode(Mode::_0))?.with_sck(..)` | 0.22.0 to 0.23.0 | pins through `with_*` |
+| `fugit` rates (`100.kHz()`, `HertzU32`) | `esp_hal::time::Rate::from_khz(100)` | 1.0.0-beta.0 | esp-hal has its own `Rate`, `Instant` and `Duration` |
+| `Delay::new(&clocks)` | `Delay::new()` | | no `clocks` value to pass |
+| a DMA channel obtained from a `Dma` driver and configured first | `.with_dma(peripherals.DMA_CH0)` (S31: `DMA_AXI_CH0`) | 0.23.0 | buffers through `dma_buffers!` and `with_buffers` |
+| `Rtc::new(peripherals.LPWR)`, then `rtc.rwdt` | `Rtc::new(peripherals.RTC_TIMER)`, then `rtc.rwdt` | 1.2.0 | sleep has its own driver on `LPWR` (Chapter 23) |
+| `sleep_deep(&[&timer_wakeup])` with a `TimerWakeupSource` of a duration | `LowPower::new(peripherals.LPWR)`, `set_wakeup_deadline(instant)`, `sleep_deep(RtcSleepConfig::deep())` | 1.2.0 | each driver arms its own wake source; the timer's is an absolute deadline (**unstable**) |
+| `#[ram(rtc_fast, persistent)]` | `#[esp_hal::ram(unstable(rtc_fast, persistent))]` | 1.0.0-rc.1 | only for `esp_hal::Persistable` types (Chapter 23) |
 
-A short example of the difference. The first fragment shows the older shape, as
-tutorials wrote it; it does not compile against any release in this book, and it was not
-checked against a specific older one:
+"Changed in" names the esp-hal release whose migration guide records the change; a
+blank means the guides do not mention it. A short example of the difference. The first
+fragment shows the older shape, as esp-hal 0.20's guide and the tutorials of that time
+wrote it; it does not compile against any release in this book:
 
 ```rust
 // Older shape, illustrative.
@@ -172,15 +175,16 @@ Older examples drive WS2812 ("NeoPixel") LEDs with a small companion crate,
 implements the `smart-leds` traits. Such code ties itself to the esp-hal release the
 companion crate was built against, so it is the first thing to break when esp-hal moves.
 
-Two things are different in the book. On the S3, Chapter 12 uses esp-hal 1.2.3's RMT
-driver (**unstable**) for the `atech14` board's ring, with whichever smart-LED crate Trial
-T11 finds compatible with esp-hal 1.2. On the S31, esp-hal 1.2.3 does have an RMT driver,
-but esp32sim models no RMT on that chip, so the book sends the same bit pattern through
-SPI, as cube-exploration does (plan, Section 5.2).
-
-> [!NOTE]
-> To check in Trial T11: whether a release of `esp-hal-smartled`, or another smart-LED
-> crate, builds against esp-hal 1.2.3, and under what name and version.
+The crate still exists: `esp-hal-smartled` 0.18.0, now published from the
+`esp-hal-community` repository, requires esp-hal `~1.2` with its unstable API and
+wraps an RMT channel behind the `smart-leds` traits. The book does not use it, for the
+reasons Chapter 12 gives. On the S3, Chapter 12 drives the `atech14` board's ring with
+esp-hal 1.2.3's RMT driver (**unstable**) and an encoder of thirty lines in a logic
+crate, which tests on the host. On the S31, esp-hal 1.2.3 does have an RMT driver, but
+esp32sim models no RMT on that chip, so the same colors go out as an SPI bit stream,
+four SPI bits per LED bit at 3.2 MHz. When you meet `esp-hal-smartled` in older code,
+check its `Cargo.toml` for the esp-hal it requires: each release follows one esp-hal
+minor version.
 
 ## embedded-hal 0.2 to 1.0, and embedded-hal-async
 
@@ -272,13 +276,15 @@ three ways that cause trouble:
 | --- | --- | --- |
 | an image without an app descriptor | `esp_app_desc!()` in the firmware, or `--ignore-app-descriptor` | espflash 4 checks for the descriptor when it flashes or saves an image |
 | `--chip` values without `esp32s31` | `--chip esp32s31` | needs espflash 4.5.0 or newer (plan, Section 5.2) |
-| `--format` with a value other than `esp-idf` | `--format esp-idf`, the default and the only format in 4.7.0 | older scripts with another format fail |
+| `--format direct-boot` | `--format esp-idf`, the default and the only format in 4.7.0 | direct boot was removed in espflash 3.0; older scripts that name it fail |
 
 Older tutorials often run the flasher through Cargo, as `cargo espflash flash --monitor`
 (a separate crate from the same project), or set `espflash flash --monitor` as the
 `runner` in `.cargo/config.toml` so that `cargo run` flashes the board. The book does
-neither, because the firmware runs in the emulator: `tools/fw.py` calls
-`espflash save-image --merge` and hands the image to esp32sim (Appendix A).
+neither, because the firmware runs in the emulator first: `tools/fw.py` calls
+`espflash save-image --merge` and hands the image to esp32sim (Appendix A), and for a
+board, `fw.py flash` calls `espflash flash --monitor` with the same partition table
+(Chapter 26).
 
 Check which espflash runs before you trust an error message. The machine the book was
 produced on had espflash 4.1.0 installed globally, which does not know the S31; the book
@@ -363,10 +369,8 @@ These are the differences the book's code met. Read the release notes in oxivgl'
    check Appendix B's table of chip differences for anything the S31 lacks.
 
 > [!NOTE]
-> To check: the "Typical older code" column of the esp-hal table shows patterns from
-> pre-1.0 tutorials, not checked against specific esp-hal releases, because esp-hal's
-> migration guides are not in the published crate. Compare them with the
-> `MIGRATING-*.md` files in esp-hal's repository before the book is final. The same holds
-> for the `cargo espflash` subcommand, the formats that espflash offered before 4.x, the
-> nightly-and-`build-std` setup of older RISC-V templates, and the esp-idf-* crate names
-> and build behavior described above (no esp-idf-* source was available to check).
+> Three descriptions in this appendix come from how older tutorials and templates look
+> rather than from a source the book could check line by line: the `cargo espflash`
+> subcommand, the nightly-and-`build-std` setup of older RISC-V templates, and the
+> esp-idf-* crates' names and build behavior. When you port such code, the release notes
+> of the crate it names are the authority.

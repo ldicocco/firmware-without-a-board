@@ -5,11 +5,13 @@ hides the differences, and that is the point of a HAL. When it cannot, because a
 address, a toolchain or a driver differs, the chapter says so in an **S31:** note. This
 appendix collects those differences in one place: the cores and clocks, the memory
 maps, the peripherals, the toolchains, what esp-hal and esp32sim support on each chip,
-and the boards the emulator models for each. It ends with the rest of the ESP32 family.
+what runs where chapter by chapter, each chip's path to a real board, and the boards
+the emulator models for each. It ends with the rest of the ESP32 family.
 
 Everything here was checked on 7 December 2026 against esp-hal 1.2.3 (its linker
 scripts, its `README.md` and the generated chip metadata of `esp-metadata-generated`
-0.5.3) and esp32sim's `main` at `50efed94` (its `README.md` and `docs/`). Both move
+0.5.3) and esp32sim's `main` at `50efed94` (its `README.md` and `docs/`), and brought up
+to date on 8 December with what the chapters found as they were written. Both move
 quickly, the S31 most of all, so treat the support columns as a snapshot.
 
 ## At a glance
@@ -166,11 +168,13 @@ the S3, and `docs/esp32s31.md` and `docs/boards.md` for the S31.
 > no sleep (Chapter 23).
 
 > [!NOTE]
-> Which S31 drivers of esp-hal 1.2.3 run against esp32sim's models is trial T2 (I²C,
-> quad SPI with DMA, UART, USB-Serial-JTAG, RNG, PSRAM). The LEDC row above is worth a
-> look: esp32sim models the S31's LEDC, but esp-hal 1.2.3 does not compile its LEDC
-> driver for the chip. The watchdog, RTC memory and sleep rows are Trial T8's results
-> (Chapter 23).
+> **Emulator:** on the emulated S31, esp-hal 1.2.3's I²C master (the Mosaico's sensors,
+> Chapter 9), GPIO and its interrupts, USB-Serial-JTAG, PSRAM (Chapter 8), quad SPI with
+> DMA (Chapters 11 and 14) and flash (Chapter 21) all run. Its random number generator
+> runs but returns the same word twice in a row, which matters for TLS (Chapter 19). The
+> LEDC row is worth a look: esp32sim models the S31's LEDC, but esp-hal 1.2.3 does not
+> compile its LEDC driver for the chip, and the reverse holds for the RMT and the ADC.
+> The watchdog, RTC memory and sleep rows are Trial T8's results (Chapter 23).
 
 ## Toolchains and targets
 
@@ -181,7 +185,9 @@ the S3, and `docs/esp32s31.md` and `docs/boards.md` for the S31.
 | `core` and `alloc` | built from source: `-Zbuild-std=core,alloc` | prebuilt: `rustup target add` |
 | Linker | Espressif's Xtensa GCC (from espup) | Rust's own |
 | espflash | any 4.x | 4.5.0 or newer |
-| `ch01_hello` app size (T1) | 87 KiB | 45 KiB |
+| `ch01_hello` app image | 87,504 bytes | 45,280 bytes |
+| the capstone's app image (Chapter 26) | 1,453,456 bytes | 1,526,128 bytes |
+| a clean release build of the capstone (Chapter 26) | 78.7 s | 77.2 s |
 
 Upstream LLVM does not support Xtensa yet, which is why the S3 needs a fork of the
 compiler, and why that fork must build `core` itself. The S31's target is a stock
@@ -197,29 +203,50 @@ esp32sim.
 
 ## What runs where, chapter by chapter
 
-`yes`: runs in the emulator on that chip. `trial`: expected, and confirmed or refuted
-by the named trial before the chapter is written. `no`: not possible today; the
-chapter explains why.
+`yes`: runs in the emulator on that chip. `partial`: some of the chapter's programs run
+there, and the chapter says what the others need. `no`: not possible today; the
+chapter explains why. "On a board only" means the program is built and meant for
+silicon, but does not run in the emulator.
 
 | Chapter | Topic | S3 | S31 |
 | --- | --- | --- | --- |
-| 1–7 | Part I | yes | yes |
-| 8 | Memory, heap, PSRAM | yes | yes (the Mosaico's PSRAM; T2) |
-| 9 | I²C drivers | yes (`custom`) | trial T2 (the Mosaico's BMI270, BMM150, BQ27220) |
+| 1–7 | Part I | yes | yes, except Chapter 6's shared-bus preview (the `custom` board's sensors are on the S3's command line only) |
+| 8 | Memory, heap, PSRAM | yes | yes (the Mosaico's PSRAM) |
+| 9 | I²C drivers | yes (`custom`) | yes (the Mosaico's BMI270, BMM150 and BQ27220) |
 | 10 | Testing | yes | yes |
-| 11 | SPI, DMA, first display | yes (`custom` ILI9341) | trial T3 (the Mosaico's CO5300) |
-| 12 | LEDs, PWM, encoders, motors | yes (`atech14`; T11, T12) | partial: the Mosaico's motor as a plain GPIO (no LEDC, PCNT or MCPWM driver in esp-hal 1.2.3); WS2812 over SPI needs a board model (T14) |
-| 13 | ADC and I²S | trial T10 | no: no ADC model, no I²S in esp-hal 1.2.3 |
-| 14 | Framebuffers, large panels | trial T3 | trial T3 |
-| 15 | Touch | yes | yes (CST9220) |
-| 16–17 | LVGL | yes (`waveshare-lcd4b`) | yes (`mosaico`; oxivgl's flush pipeline runs on RISC-V, Trial T4) |
-| 18–19 | Wi-Fi, protocols | yes (T5: Chapter 18; TLS 1.3 in Chapter 19) | yes (`--wifi-nearby` is ignored, T5; a server needs the firmware to set a MAC address, Chapter 19) |
-| 20 | Bluetooth LE | no: board only (T6: `--ble` needs ESP-IDF's controller interface; the logic is tested on the host) | no: neither esp32sim nor esp-radio |
-| 21 | Storage | yes (T7; SD cards with `--sd`) | yes (T7; no SD card model) |
-| 22 | Two cores | yes (T9) | yes (T9) |
-| 23 | Power, watchdogs, updates | yes for watchdogs, crash records and updates; sleep on a board only (T8) | yes for updates; watchdog program built only; no sleep driver (T8) |
-| 24 | Board models | yes: `lab-board`, and the heater rig through `socket:` (T14) | yes: `lab-board`; the heater rig built only (T14) |
-| 25 | Capstone | `waveshare-lcd4b` plus sensors | `mosaico` plus sensors |
+| 11 | SPI, DMA, first display | yes (`custom`'s ILI9341) | yes (the Mosaico's CO5300 over quad SPI) |
+| 12 | LEDs, PWM, encoders, motors | yes (`atech14`: RMT, LEDC, PCNT) | partial: the motor as a plain GPIO; WS2812s as an SPI bit stream, whose colors need a board model to show (Chapter 24); no LEDC, PCNT or MCPWM driver, and no RMT model |
+| 13 | ADC and I²S | yes (`atech14`: ADC1, I2S0 out, I2S1 in) | no: no ADC model in esp32sim, no I²S driver in esp-hal 1.2.3 |
+| 14 | Framebuffers, large panels | yes (`waveshare-lcd4b`'s RGB panel from PSRAM; `waveshare-amoled18-v2`'s CO5300 with TE) | partial: the Mosaico's CO5300 with TE; no LCD_CAM driver and no RGB panel |
+| 15 | Touch | yes (GT911, CST820, FT5x06) | yes (CST9220) |
+| 16 | LVGL | yes (`waveshare-lcd4b`) | yes (`mosaico`) |
+| 17 | A touch dashboard | yes (the dashboard on `waveshare-lcd4b`, the round instrument on `waveshare-amoled18-v2`) | partial: the round instrument; the dashboard is for a square panel by design |
+| 18–19 | Wi-Fi, protocols, TLS | yes | yes (`--wifi-nearby` is ignored; without a board, a server needs the firmware to set a MAC address, since the eFuse holds none) |
+| 20 | Bluetooth LE | on a board only: esp32sim's `--ble` expects ESP-IDF's controller interface; the GATT server is tested on the host | no: neither esp-radio nor esp32sim has BLE for the S31 |
+| 21 | Storage | yes (flash; SD cards with `--sd`) | yes (flash; no SD card model) |
+| 22 | Two cores | yes | yes (an idle second core spins in the emulator, so runs take longer in wall time) |
+| 23 | Power, watchdogs, updates | yes for the watchdog, crash record, safe mode and updates with rollback; sleep on a board only (the emulated S3 never wakes) | yes for updates with rollback; the watchdog program is built only (the RTC watchdog does not count, and a reset clears LP memory); no sleep driver |
+| 24 | Board models | yes (`lab-board` on `waveshare-lcd4b`; a heater rig in another process through `socket:`) | yes (`lab-board` on `mosaico`); `socket:` carries GPIO inputs only through the library, and the CLI refuses it |
+| 25 | Capstone | yes (`waveshare-lcd4b` on `lab-board`: chime, LED ring, tilt sensor, watchdog, updates, configuration page; BLE built only) | yes (`mosaico` on `lab-board`: the round face with an on-screen ring and alarm, updates, configuration page); no chime, no LED ring |
+| 26 | From emulator to silicon | yes (`ch26_version`) | yes (`ch26_version`) |
+
+Both chips run the capstone on one core: the S3's main RAM has no room for a second
+core's stack beside the product's statics, and on the S31, LVGL on core 1 beside
+esp-radio hung in the emulator (Chapter 25).
+
+## On a board
+
+No output from a board appears in the book (Chapter 26). What the chapters established
+about each chip's path to silicon:
+
+| | ESP32-S3 | ESP32-S31 |
+| --- | --- | --- |
+| Flashing | espflash 4.7.0, `fw.py s3 flash` | espflash 4.7.0 recognizes the chip and bundles a bootloader built with ESP-IDF v6.1's preview support; `fw.py s31 flash`; not tried on an ESP-Mosaico |
+| Bootloader at | 0x0 | 0x2000 |
+| Debugger | the built-in USB-JTAG adapter (GPIO 19 and 20) with Espressif's OpenOCD (`board/esp32s3-builtin.cfg`) and GDB; probe-rs 0.29.1 lists the chip | none yet: the OpenOCD build checked (v0.12.0-esp32-20250707) has no S31 configuration, and probe-rs 0.29.1 does not list it |
+| Strapping pins | GPIO 0, 46 (boot mode), 45 (flash voltage) and 3 (JTAG source) | GPIO 27, 28, 36 to 40, 60 and 61 (esp-hal's metadata); their meaning is in the preliminary datasheet |
+| esp32sim against silicon | compared instruction by instruction over JTAG | not compared: written from ESP-IDF v6.1's headers |
+| Security features | secure boot, flash encryption and anti-rollback through ESP-IDF's tools (Appendix H) | esp-hal 1.2.3 has the eFuse fields, but ESP-IDF supports the S31 as a preview target: burn no security eFuses on an ESP-Mosaico |
 
 ## The boards
 
@@ -230,9 +257,9 @@ pins, wired as on the real board. The book uses these.
 
 | Board (`--board`) | Real board | What it models | Chapters |
 | --- | --- | --- | --- |
-| `atech14` (the default) | Atech 14-port kit with Pocket Synth | two buttons (GPIO 17, 16), a rotary encoder (CLK 5, DT 4, SW 9), a 12-LED WS2812 ring (GPIO 8), two 3×3 light grids, an ST7735 160×80, a MAX98357A on I2S0 | 3, 4, 5, 12, 13 |
-| `custom` with `--device` | a bare module | only the parts you wire on it (Appendix E) | 6, 9, 10, 11, 17 |
-| `waveshare-lcd4b` | Waveshare ESP32-S3-Touch-LCD-4B | ST7701S 480×480 on LCD_CAM RGB, its init through a TCA9554 expander, GT911 touch, ES8311 | 14–17, 25 |
+| `atech14` (the default) | Atech 14-port kit with Pocket Synth | two buttons (GPIO 17, 16), a rotary encoder (CLK 5, DT 4, SW 9), a 12-LED WS2812 ring (GPIO 8), two 3×3 light grids, an ST7735 160×80, a MAX98357A on I2S0 | 3, 5, 12, 13 |
+| `custom` with `--device` | a bare module | only the parts you wire on it (Appendix E) | 6, 9, 10, 11, 15 |
+| `waveshare-lcd4b` | Waveshare ESP32-S3-Touch-LCD-4B | ST7701S 480×480 on LCD_CAM RGB, its init through a TCA9554 expander, GT911 touch, ES8311 | 14–17, 24, 25 |
 | `waveshare-amoled18-v2` | Waveshare ESP32-S3-Touch-AMOLED-1.8 V2 | CO5300 368×448 over QSPI with TE on GPIO 13, CST820 touch, QMI8658 IMU | 14, 15, 17 |
 | `socket:PATH`, `tcp:HOST:PORT` | yours, in another process | whatever the peer implements | 24 |
 | none: `lab-board` through the library | the Lab Monitor: `waveshare-lcd4b` with a sensor board | the carrier plus AHT20, BMP280, INA226 (0x41), TCS34725, AMG8833 (0x68) on its I²C bus; with the product's extras, an MPU-6500 (0x69) and a 12-LED WS2812 ring on GPIO 15, driven by the RMT | 24, 25 |
@@ -246,7 +273,7 @@ of flash and 2 MiB of PSRAM.
 
 | Board (`--board`) | Real board | What it models | Chapters |
 | --- | --- | --- | --- |
-| `mosaico` | Espressif ESP-Mosaico v1.2 | CO5300 480×480 round AMOLED on GP-SPI2 in quad mode (TE on GPIO 43), CST9220 touch, BMI270, two BMM150, BQ27220, ES8311 on I2S0, the AI key (GPIO 7) and Boot key (GPIO 61), a vibration motor (GPIO 8), SPI NAND | 3, 5, 9, 12, 14, 15, 17, 25 |
+| `mosaico` | Espressif ESP-Mosaico v1.2 | CO5300 480×480 round AMOLED on GP-SPI2 in quad mode (TE on GPIO 43), CST9220 touch, BMI270, two BMM150, BQ27220, ES8311 on I2S0, the AI key (GPIO 7) and Boot key (GPIO 61), a vibration motor (GPIO 8), SPI NAND | 3, 5, 8, 9, 11, 12, 14–17, 24, 25 |
 | none: `lab-board` through the library | the Lab Monitor: `mosaico` with a sensor board | the carrier plus the same five sensors as on the S3 | 24, 25 |
 
 `--board mosaico` sets 16 MiB of flash and the board's 16 MiB of in-package PSRAM. A
@@ -255,9 +282,9 @@ LVGL 9.5 from C on ESP-IDF v6.1, runs on this board and is the reference for the
 book's LVGL chapters on the S31.
 
 > [!NOTE]
-> **On a board:** esp32sim compares its S3 model with silicon in JTAG lock-step. Its
-> S31 models are written from ESP-IDF v6.1's register headers and are not
-> silicon-qualified, and the Mosaico demo has not been run on a physical board. A
+> **On a board:** esp32sim compares its S3 model with silicon in JTAG lock-step
+> (Appendix E). Its S31 models are written from ESP-IDF v6.1's register headers and are
+> not silicon-qualified, and the Mosaico demo has not been run on a physical board. A
 > difference you see between the emulated S31 and a real one is worth reporting
 > (Chapter 26).
 

@@ -83,7 +83,9 @@ property that would have made it the S31's UI stack if LVGL had not followed the
 What to weigh:
 
 - **A heap.** Slint uses `alloc` for its element tree and strings, so it needs
-  esp-alloc, as LVGL does (check how much for the dashboard in the trial).
+  esp-alloc. How much depends on the interface; the book has not measured it, so
+  measure your own screens with esp-alloc's statistics (Chapter 8) before you size the
+  heap.
 - **Flash size.** A toolkit with a compiled UI language costs more flash than
   embedded-graphics. Measure it with `cargo bloat` (Chapter 26) before you commit.
 - **The license.** Slint is offered under several licenses, and their terms for
@@ -92,7 +94,7 @@ What to weigh:
 - **Tooling.** Slint has its own language, a live preview and editor support, which
   helps a team where someone other than the firmware author designs the screens.
 
-The version on crates.io when this was written was 1.19.1. The book has not built
+The version on crates.io when this was written (December 2026) was 1.19.1. The book has not built
 Slint for either chip; a project that does should pin it exactly, as the book pins
 oxivgl, and check the names of the software renderer's API against that release.
 
