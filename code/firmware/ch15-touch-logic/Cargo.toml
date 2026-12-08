@@ -1,0 +1,28 @@
+[package]
+name = "ch15-touch-logic"
+description = "Chapter 15: four touch controllers behind one trait, coordinate transforms, gestures and touch traces, tested on the host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# No chip features: this crate builds for the host (`cargo +stable test -p
+# ch15-touch-logic`) and for both chips, as a dependency of the firmware. The
+# drivers need only the `embedded-hal-async` traits.
+[dependencies]
+ch11-spi-dma-display-logic = { path = "../ch11-spi-dma-display-logic" }
+ch14-large-panels-logic = { path = "../ch14-large-panels-logic" }
+embedded-graphics = { workspace = true }
+embedded-hal-async = { workspace = true }
+heapless = { workspace = true }
+libm = { workspace = true }
+
+[dev-dependencies]
+embassy-futures = { workspace = true }
+embedded-hal-mock = { workspace = true }
+proptest = { workspace = true }
+
+# The emulated tests in code/host build this crate too, inside a workspace whose
+# lints are not this crate's: keep the defaults wherever it builds.
+[lints]

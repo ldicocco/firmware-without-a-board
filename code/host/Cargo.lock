@@ -65,6 +65,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "ch15-touch-logic"
+version = "0.1.0"
+dependencies = [
+ "ch11-spi-dma-display-logic",
+ "ch14-large-panels-logic",
+ "embedded-graphics",
+ "embedded-hal-async",
+ "heapless",
+ "libm",
+]
+
+[[package]]
 name = "embedded-graphics"
 version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -154,6 +166,7 @@ dependencies = [
  "ch12-leds-pwm-encoders-logic",
  "ch13-adc-i2s-logic",
  "ch14-large-panels-logic",
+ "ch15-touch-logic",
  "embedded-graphics",
  "sim-harness",
 ]

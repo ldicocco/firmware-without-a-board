@@ -60,6 +60,11 @@ from a framebuffer in PSRAM to an RGB panel, because the panel cannot wait for P
 source for a target that has no prebuilt copy. The S3's Xtensa target needs it; the
 S31's RISC-V target does not. (Chapter 1, Appendix A)
 
+**Capacitive touch controller.** A chip under a panel's glass that measures the
+glass's capacitance at a grid of electrodes, finds the fingers on it and reports
+their positions over I²C, such as the GT911, CST820, CST9220 and FT5x06.
+(Chapter 15)
+
 **Chip select (CS).** The SPI line that tells one device on a shared bus that the
 transfer is for it. (Chapter 11)
 
@@ -198,6 +203,10 @@ characteristics that a client can read, write and subscribe to. (Chapter 20)
 **GDMA.** The S3's and S31's general DMA controller, shared by peripherals such as
 SPI, I²S and LCD_CAM through channels. (Chapter 11)
 
+**Gesture recognizer.** A state machine that turns a stream of touch samples, a
+point or none at a time, into gestures such as a tap, a long press or a swipe.
+(Chapter 15)
+
 **GRAM.** A display controller's own frame memory, which holds the picture and shows
 it until it is overwritten, so a program need send only what changed. (Chapter 11)
 
@@ -230,6 +239,10 @@ data. (Chapter 13)
 
 **Interrupt.** A hardware signal that stops what a core is doing to run a handler,
 then resumes it. (Chapter 4)
+
+**Interrupt line (touch).** A touch controller's INT output, which it pulls low
+when it has a report, so the program can wait on the pin instead of polling the
+bus. (Chapter 15)
 
 **Interrupt executor.** An Embassy executor that runs its tasks from a software
 interrupt at a chosen priority, so they preempt tasks on the ordinary executor.
@@ -377,7 +390,9 @@ represent only frequencies below its half. (Chapter 13)
 time by comparing it with halves of the remaining range. (Chapter 13)
 
 **Script (esp32sim).** A file of actions at emulated times, such as `press`,
-`knob` and `touch`, passed with `--script`. (Chapter 3, Appendix E)
+`knob` and `touch x y 1|0`, passed with `--script`. `sim-harness`'s `TouchScript`
+writes touch scripts from strokes, presses and swipes. (Chapters 3 and 15,
+Appendix E)
 
 **Spawner.** The handle with which code starts Embassy tasks on an executor.
 (Chapter 5)
@@ -411,6 +426,14 @@ and part of a new one. (Chapter 14)
 
 **Timer group (TIMG).** A peripheral with general-purpose timers and a watchdog.
 esp-rtos runs Embassy's time on TIMG0 in the book's programs. (Chapters 4 and 5)
+
+**Touch slop.** How far a finger may drift from where it landed and still count as
+in place, so that a tap or a long press survives the jitter of a real finger.
+(Chapter 15)
+
+**Touch transform.** The scaling, axis swap and mirroring that turn a touch
+controller's coordinates into the display's, for its resolution and the picture's
+rotation. (Chapter 15)
 
 **Typestate.** Encoding a peripheral's state in its type, so using it in the wrong
 state is a compile error rather than a runtime bug. (Chapter 3)

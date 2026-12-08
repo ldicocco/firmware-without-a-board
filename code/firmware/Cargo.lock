@@ -497,6 +497,44 @@ dependencies = [
 ]
 
 [[package]]
+name = "ch15-touch"
+version = "0.1.0"
+dependencies = [
+ "allocator-api2",
+ "ch11-spi-dma-display-logic",
+ "ch14-large-panels",
+ "ch14-large-panels-logic",
+ "ch15-touch-logic",
+ "embassy-executor",
+ "embassy-sync 0.8.0",
+ "embassy-time",
+ "embedded-graphics",
+ "esp-alloc",
+ "esp-backtrace",
+ "esp-bootloader-esp-idf",
+ "esp-hal",
+ "esp-println",
+ "esp-rtos",
+ "heapless 0.9.4",
+ "static_cell",
+]
+
+[[package]]
+name = "ch15-touch-logic"
+version = "0.1.0"
+dependencies = [
+ "ch11-spi-dma-display-logic",
+ "ch14-large-panels-logic",
+ "embassy-futures",
+ "embedded-graphics",
+ "embedded-hal-async",
+ "embedded-hal-mock",
+ "heapless 0.9.4",
+ "libm",
+ "proptest",
+]
+
+[[package]]
 name = "chacha20"
 version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"

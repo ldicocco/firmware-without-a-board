@@ -673,6 +673,48 @@ let running = dpi.send(true, ring).map_err(|(error, _, _)| error)?; // continuou
   a frame that misses a TE period halves the rate.
 - `waveshare-lcd4b` and `waveshare-amoled18-v2` need `--flash-mb 16 --psram-mb 8`.
 
+## Touch (Chapter 15)
+
+The book's drivers, in `ch15-touch-logic`, over `embedded-hal-async`'s `I2c`:
+
+```rust,ignore
+let gt911 = Gt911::new(i2c, Address::IntHigh).await?;     // 0x14; IntLow: 0x5D
+let cst820 = Cst820::new(i2c, (368, 448)).await?;          // 0x15, chip ID 0xB7 at 0xA7
+let cst9220 = Cst9220::new(i2c).await?;                    // 0x5A, chip 0x9220
+let ft5x06 = Ft5x06::new(i2c, ft5x06::ADDRESS, (320, 480)).await?; // 0x38, vendor 0x11
+let touches = controller.read().await?;    // TouchController: heapless::Vec<TouchPoint, 5>
+let transform = Transform::new(controller.resolution(), display_size);
+// Transform::rotated(resolution, panel_size, Rotation::Deg90); Round::inscribed(size)
+let point = transform.apply(touch);        // Option<Point>: None off the display
+```
+
+Waiting for a touch, in `ch15-touch`'s `Sampler`:
+
+```rust,ignore
+let int = Input::new(pin, InputConfig::default().with_pull(Pull::Up)); // low while touched
+let mut touch = Sampler::new(controller, Wake::Interrupt(int), transform);
+// Wake::poll(): no line, read every SAMPLE_PERIOD (15 ms)
+let mut recognizer = Recognizer::default();               // Thresholds::DEFAULT
+let report = touch.next().await?;                         // wait(), then read()
+if let Some(gesture) = recognizer.update(report.sample()) { /* Tap, LongPress, Swipe */ }
+```
+
+| Controller | Report | Note |
+| --- | --- | --- |
+| GT911 | status 0x814E (bit 7 ready, count), 8-byte points from 0x814F | write 0 to the status after reading |
+| CST820 | 5 bytes from 0x02: count, then X and Y as a high nibble and a low byte | one finger; the ID in Y's high byte |
+| CST9220 | D000: record 0, count, 0xAB, more records | `D1 09` for normal mode; ack `D0 00 AB` |
+| FT5x06 | TD_STATUS 0x02, 6-byte records from 0x03 | event 1 or 3 is not a finger |
+
+- Thresholds: slop 12 px, long press 600 ms, swipe 80 px within 500 ms, along an axis
+  at least twice the other.
+- Emulator: scripts `<secs> touch x y 1|0`; `--web PORT` turns page clicks into
+  touches. The GT911 and CST820 models keep a touch until it is read; the CST9220 does
+  not. `waveshare-lcd4b`'s GT911 has no INT line; `custom`'s FT5x06 takes no script
+  input at `50efed94`.
+- Tests: `TouchScript::new().stroke(at, &circle(c, r, n)).press(at, p, hold)
+  .swipe(at, from, to, duration).text()` writes a script.
+
 ## LEDs, PWM and encoders (Chapter 12, S3)
 
 LEDC, PWM in hardware (`esp_hal::ledc`, **unstable**; not on the S31 in 1.2.3):

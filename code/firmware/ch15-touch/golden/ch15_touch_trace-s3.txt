@@ -1,0 +1,9 @@
+ch15_touch_trace: on the esp32s3
+touch: CST820 (firmware 0x2), 368 × 448, interrupt on GPIO 21
+ready: draw on the panel
+stroke 1: 28 points from (224, 134) to (224, 134)
+stroke 2: 14 points from (84, 324) to (174, 234)
+stroke 3: 12 points from (144, 234) to (174, 264)
+stroke 4: 4 points from (224, 184) to (224, 184)
+trace: 4 strokes from 62 reports, 0 errors
+ch15_touch_trace: done

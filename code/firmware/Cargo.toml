@@ -31,6 +31,8 @@ members = [
     "ch13-adc-i2s-logic",
     "ch14-large-panels",
     "ch14-large-panels-logic",
+    "ch15-touch",
+    "ch15-touch-logic",
     "trials/t1-embassy",
     "trials/t2-drivers",
     "trials/t3-displays",

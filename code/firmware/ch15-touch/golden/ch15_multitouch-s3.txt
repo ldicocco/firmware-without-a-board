@@ -1,0 +1,5 @@
+ch15_multitouch: on the esp32s3
+touch: FT5x06 family, chip 0x55, polled
+ready: 3 s
+multitouch: 200 reports, 0 strokes
+ch15_multitouch: done

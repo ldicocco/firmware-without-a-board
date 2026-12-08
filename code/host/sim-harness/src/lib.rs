@@ -31,6 +31,7 @@ mod firmware;
 pub mod golden;
 pub mod paths;
 mod sim;
+pub mod touch;
 
 pub use board::{Board, Memory, UnknownBoard};
 pub use chip::{Chip, UnknownChip};
@@ -43,3 +44,4 @@ pub use esp_soc::devices;
 pub use esp32sim_s3::i2c::I2cDevice;
 pub use firmware::Firmware;
 pub use sim::{Audio, Frame, Sim, SimBuilder};
+pub use touch::TouchScript;
