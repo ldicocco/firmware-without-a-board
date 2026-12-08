@@ -211,7 +211,7 @@ found the core inside `SHA1Transform`: WPA2's key derivation, 4,096 rounds of
 HMAC-SHA1 over the passphrase, which esp-radio's supplicant runs in a thread of higher
 priority than the executor. On the emulated S3 that holds the only core for 515 ms
 (21,722 SHA blocks, by the emulator's count); what it takes on a real S3 is one of
-Chapter 26's measurements. So the supervisor starts once the start-up is over:
+Chapter 26's checks for a board. So the supervisor starts once the start-up is over:
 
 ```rust
 {{#include ../../code/firmware/lab-monitor/src/app.rs:guard}}
@@ -497,10 +497,10 @@ test and the day in the lab, alarms included, the S3's main stack reached 19,880
 below its top, of 25,176, so 5,232 bytes (5.1 KiB) were never touched. That fits with
 the overflow earlier in the chapter, where 19 KiB was not enough on the lab board. It
 is room enough in the emulator. On a board, where esp-hal's stack guard works and
-LVGL's draws may go deeper with other data, Chapter 26 measures it again. If the stack
-ever needs more, the next step is the buffers in the S3's 8 MiB of PSRAM; it is not
-free, because the board's task adds PSRAM to the heap only once it starts, after the
-page's tasks, and TCP's buffers in PSRAM go through the cache.
+LVGL's draws may go deeper with other data, it needs measuring again (Chapter 26 says
+how). If the stack ever needs more, the next step is the buffers in the S3's 8 MiB
+of PSRAM; it is not free, because the board's task adds PSRAM to the heap only once
+it starts, after the page's tasks, and TCP's buffers in PSRAM go through the cache.
 
 The S31 has six times the S3's stack, and runs the same page with the same numbers.
 

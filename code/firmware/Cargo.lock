@@ -1139,6 +1139,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ch26-silicon"
+version = "1.4.0"
+dependencies = [
+ "esp-backtrace",
+ "esp-bootloader-esp-idf",
+ "esp-hal",
+ "esp-println",
+]
+
+[[package]]
 name = "chacha20"
 version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"

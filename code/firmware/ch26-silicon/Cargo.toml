@@ -1,0 +1,38 @@
+[package]
+name = "ch26-silicon"
+description = "Chapter 26: a firmware that says which build it is, from its app descriptor and the commit it was built from"
+# Its own version, not the workspace's: `esp_app_desc!()` copies this one into
+# the image's descriptor, which the bootloader, espflash and Chapter 23's
+# updater read.
+version = "1.4.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "ch26_version"
+path = "src/bin/ch26_version.rs"
+test = false
+bench = false
+
+[dependencies]
+esp-hal = { workspace = true }
+esp-bootloader-esp-idf = { workspace = true }
+esp-println = { workspace = true }
+esp-backtrace = { workspace = true }
+
+# The chip: exactly one.
+[features]
+s3 = [
+    "esp-hal/esp32s3",
+    "esp-bootloader-esp-idf/esp32s3",
+    "esp-println/esp32s3",
+    "esp-backtrace/esp32s3",
+]
+s31 = [
+    "esp-hal/esp32s31",
+    "esp-bootloader-esp-idf/esp32s31",
+    "esp-println/esp32s31",
+    "esp-backtrace/esp32s31",
+]

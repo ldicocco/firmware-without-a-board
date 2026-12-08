@@ -5,6 +5,7 @@
     tools/fw.py s3|s31 image -p CRATE --bin BIN [--debug]
     tools/fw.py s3|s31 run   -p CRATE --bin BIN [--debug] [-- ESP32SIM ARGS...]
     tools/fw.py s3|s31 parts -p CRATE --bin BIN [--debug]
+    tools/fw.py s3|s31 flash -p CRATE --bin BIN [--debug] [-- ESPFLASH ARGS...]
 
 The chip decides the toolchain, the target and the crate feature (Trial T1, 7 December 2026):
 
@@ -19,6 +20,10 @@ firmware that faults at start-up in esp32sim.
 must be 4.5.0 or newer for the S31; `run` boots it in esp32sim from the chip's mask ROM.
 `parts` cuts the merged image into the three files esp32sim's browser page takes
 (bootloader.bin, partition-table.bin, app.bin), in a folder beside the image.
+`flash` writes the program to a board on a serial port with `espflash flash --monitor`
+(Chapter 26), with the partition table `image` uses, so the board gets the layout the
+emulator booted; arguments after `--` go to espflash then, for example
+`-- --port /dev/ttyACM0` or `-- --erase-parts otadata`.
 Tools are found in `.tools/` first (`.tools/bin/espflash`, `.tools/roms/`), then through
 ESPFLASH, ESP32SIM and ESP32SIM_ROM_DIR, then on PATH. Extra arguments after `--` go to
 esp32sim, for example `-- --board atech14 --exit-on "done" --max-seconds 5`.
@@ -213,6 +218,18 @@ def parts(chip: str, flash: Path) -> Path:
     return out
 
 
+# ANCHOR: flash
+def flash_board(chip: str, elf: Path, crate: str, extra: list[str]) -> None:
+    """Writes the program to a board with espflash and opens its monitor: the same
+    bootloader and partition table as the image the emulator boots. The flash size is
+    left to espflash, which reads it from the board's flash chip and refuses a table
+    that does not fit."""
+    espflash = tool(TOOLS / "bin" / "espflash", "ESPFLASH", "espflash")
+    run([espflash, "flash", "--monitor", "--chip", CHIPS[chip]["espflash_chip"],
+         *partition_table(crate), *extra, str(elf)])
+# ANCHOR_END: flash
+
+
 def board_defaults(extra: list[str]) -> list[str]:
     """The flags `extra` leaves to us: `--board none` without a board, and 4 MiB of
     flash (the size `espflash save-image --merge` writes) unless `extra` gives a size or
@@ -238,7 +255,7 @@ def emulate(chip: str, flash: Path, elf: Path, extra: list[str]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("chip", choices=CHIPS)
-    parser.add_argument("action", choices=["build", "image", "run", "parts"])
+    parser.add_argument("action", choices=["build", "image", "run", "parts", "flash"])
     parser.add_argument("-p", "--package", required=True)
     parser.add_argument("--bin", required=True)
     parser.add_argument("--debug", action="store_true", help="dev profile instead of release")
@@ -249,6 +266,9 @@ def main() -> None:
 
     elf = build(args.chip, args.package, args.bin, release=not args.debug)
     if args.action == "build":
+        return
+    if args.action == "flash":
+        flash_board(args.chip, elf, args.package, extra)
         return
     flash = image(args.chip, elf, args.package)
     if args.action == "run":

@@ -27,6 +27,11 @@ a slower one that is not there. (Chapter 13)
 `String`, `Rc`. A `no_std` program can use it once it provides a global allocator,
 such as esp-alloc's. (Chapter 8)
 
+**Anti-rollback.** A secure bootloader's refusal to start an image whose secure version,
+a field of its app descriptor, is below a counter in the chip's eFuses, which the
+application raises once a new version has proven itself. It stops an attacker
+installing an old, signed but vulnerable image. (Chapter 26)
+
 **App descriptor.** A small structure at a fixed place in the application image that
 ESP-IDF's second-stage bootloader reads and checks (version, chip, build data).
 `esp_bootloader_esp_idf::esp_app_desc!()` emits it. (Chapter 2)
@@ -95,6 +100,10 @@ the power. Dimming along it looks even; dimming in even duty steps does not.
 **CLIC.** The Core-Local Interrupt Controller of the S31's RISC-V cores, with
 interrupt levels and a threshold below which interrupts wait. (Chapter 4)
 
+**Codegen unit.** A piece of a crate that the compiler optimizes and generates code
+for on its own, in parallel with the others. More units build faster; one unit lets
+the optimizer see the whole crate, for smaller and faster code. (Chapter 26)
+
 **Crash record.** A note of what ended the last run (a panic, a stalled task, its
 boot and time), written to memory that a reset keeps and read at the next boot. (Chapter
 23)
@@ -150,6 +159,10 @@ scattered buffers. (Chapter 11)
 and swapping the two between scans, so the panel only ever shows finished frames.
 (Chapter 14)
 
+**Download mode.** The mask ROM's mode for writing flash: started when GPIO 0 is low
+at reset on the S3 (the BOOT button), it takes espflash's commands over a serial port
+instead of running the firmware. (Chapter 26)
+
 **DPI (RGB) panel.** A display driven by a parallel bus of color lines plus clock and
 sync signals, refreshed continuously from a framebuffer, as on `waveshare-lcd4b`. The
 S3 drives it with LCD_CAM. (Chapter 14)
@@ -166,6 +179,10 @@ that one is rendered while the other goes to the panel. (Chapter 16)
 and in the emulator. (Chapter 9)
 
 **Duty cycle.** The fraction of each PWM period that the output is high. (Chapter 12)
+
+**eFuse.** A one-time programmable bit inside the chip, 0 until burned to 1 and never
+back. eFuses hold the MAC address, the chip's revision and calibration, and the
+settings of secure boot and flash encryption, with their keys. (Chapter 26)
 
 **Embassy executor.** The part of Embassy that runs async tasks: it polls a task when
 its waker says it can make progress and sleeps the core when no task can. (Chapter 5)
@@ -214,6 +231,10 @@ way towards each new sample; with a fraction of `1 / 2^n`, a shift. (Chapter 13)
 **Fault injection.** Testing how a program handles a failure by causing it on
 purpose: in the book, device models a test writes that miss their address or answer
 wrongly, or that it unplugs while the firmware runs. (Chapter 10)
+
+**Flash encryption.** A chip feature that keeps the flash's contents encrypted, with a key
+in an eFuse that software cannot read, and decrypts them on the fly as the cache reads
+them. A flash chip read off the board gives nothing useful. (Chapter 26)
 
 **Flash XIP (execute in place).** Running code, and reading constants, straight from
 external flash through the cache and the MMU, instead of copying them into RAM first.
@@ -311,8 +332,16 @@ and peripherals kept; a wake source resumes the program where it stopped. (Chapt
 which sections of the program go into each. esp-hal provides one per chip.
 (Chapter 2)
 
+**Lock-step comparison.** Running the same program on a chip and in an emulator one
+instruction at a time and comparing the registers after each, to find the first
+instruction where they disagree. esp32sim does it for the S3 over JTAG. (Chapter 26)
+
 **Logic crate.** A `no_std` crate with a chapter's chip-independent code, built for
 the chip and tested on the host. (Chapter 10)
+
+**LTO (link-time optimization).** Optimizing across crates when the program is linked,
+so a function from one crate can be inlined into another and unused code dropped. The
+book's release profile uses `lto = "fat"`. (Chapter 26)
 
 **LVGL.** A C library for embedded user interfaces: a widget tree, styles, layouts,
 input devices and a renderer that draws only what changed. (Chapter 16)
@@ -430,6 +459,10 @@ application runs: about 72 KiB on the S3 and 64 KiB on the S31.
 **Repeated start.** An I²C start condition sent without a stop before it, so a
 register address write and the following read form one transaction. (Chapter 9)
 
+**Reproducible build.** A build that gives the same bytes from the same source, whenever
+and wherever it runs. Timestamps stand in the way; the `SOURCE_DATE_EPOCH` convention
+fixes them. (Chapter 26)
+
 **Reset reason.** The cause of the last reset (power-on, watchdog, software, panic),
 which the chip records and the firmware reads at start-up. (Chapter 23)
 
@@ -470,6 +503,10 @@ time by comparing it with halves of the remaining range. (Chapter 13)
 writes touch scripts from strokes, presses and swipes. (Chapters 3 and 15,
 Appendix E)
 
+**Secure boot.** A chip feature that starts only signed software: the mask ROM checks the
+bootloader's signature and the bootloader the application's, against a digest of a
+public key burned into eFuses. (Chapter 26)
+
 **Socket board.** esp32sim's `--board socket:PATH` (or `tcp:HOST:PORT`): a board
 implemented by a program in another process, which exchanges GPIO levels and UART
 bytes with the emulator over newline-separated JSON and promises how long it will stay
@@ -492,6 +529,11 @@ below. esp-hal sets one with a watchpoint by default. (Chapter 25)
 
 **`static_cell`.** A crate whose `StaticCell` gives a value a `'static` lifetime,
 initialized once at run time, without `unsafe` in your code. (Chapter 5)
+
+**Strapping pin.** A pin whose level the chip samples at reset to decide how to boot: on
+the S3, GPIO 0 and GPIO 46 choose between flash and download mode, and GPIO 45 the
+flash's supply voltage. Anything connected to one takes part in every boot.
+(Chapter 26)
 
 **Stride.** The number of bytes from the start of one row of a framebuffer to the
 start of the next: the width times the bytes per pixel, or more if rows are padded.

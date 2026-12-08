@@ -238,11 +238,23 @@ profile, which the workspace also optimizes for size.
 
 You do not need a board for any chapter. If you have one, an ESP32-S3 development
 board with USB is the most useful, and any of the boards esp32sim models lets you
-compare the emulated run with the real one. To flash and watch the console:
+compare the emulated run with the real one. To build a program, flash it with the
+same partition table the emulator booted, and watch the console:
+
+```sh
+tools/fw.py s3 flash -p ch01-hello --bin ch01_hello
+tools/fw.py s3 flash -p ch01-hello --bin ch01_hello -- --port /dev/ttyACM0
+```
+
+`fw.py flash` runs `espflash flash --monitor` on the program it built; arguments after
+`--` go to espflash. Without fw.py, the same for a program already built:
 
 ```sh
 espflash flash --monitor --chip esp32s3 code/firmware/target/esp-1.98/xtensa-esp32s3-none-elf/release/ch01_hello
 ```
 
-Chapter 26 covers flashing, the differences to expect on silicon, and what to do when
-the emulator and the board disagree.
+If espflash cannot reset the board into download mode, hold its BOOT button, press and
+release RESET, release BOOT, and add `--before no-reset`. On Linux, your user needs
+access to serial ports (usually the `dialout` group). Chapter 26 covers flashing, the
+differences to expect on silicon, and what to do when the emulator and the board
+disagree.

@@ -52,6 +52,7 @@ members = [
     "ch23-robust-logic",
     "ch24-board-models",
     "ch24-board-models-logic",
+    "ch26-silicon",
     "lab-core",
     "lab-drivers",
     "lab-ui",

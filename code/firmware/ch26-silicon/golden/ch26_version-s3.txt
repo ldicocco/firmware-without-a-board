@@ -1,0 +1,4 @@
+ch26_version: ch26-silicon 1.4.0 on the esp32s3
+descriptor's secure version 0
+secure boot off, flash encryption off, eFuse secure version 0
+ch26_version: done

@@ -93,6 +93,40 @@ manufacturers; Chapter 9 shows how to read one.
   support package for the ESP-Mosaico, the S31 board of the book, and the source of
   the pins and devices esp32sim models for it.
 
+## On a board
+
+What Chapter 26 points to. Espressif's ESP-IDF guides describe the chip's security
+features in full; the esp-rs tools do not configure them, so these pages are the
+authority before any eFuse is burned. The links are for the S3; the S31's pages are
+previews while ESP-IDF supports it as one.
+
+- **Security overview**,
+  <https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/security/security.html>.
+  Secure boot, flash encryption, eFuses and download mode, and how they fit together.
+- **Secure Boot v2**,
+  <https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/security/secure-boot-v2.html>.
+  Signing keys, the order of steps, and what cannot be undone.
+- **Flash encryption**,
+  <https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/security/flash-encryption.html>.
+  Development and release modes, and reflashing an encrypted board.
+- **Anti-rollback**,
+  <https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/api-reference/system/ota.html#anti-rollback>.
+  The app descriptor's secure version against the eFuse counter.
+- **esptool**, <https://docs.espressif.com/projects/esptool/en/latest/esp32s3/>, with
+  `espsecure` (signing and encryption of images) and `espefuse` (reading and burning
+  eFuses).
+- **JTAG debugging**,
+  <https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/api-guides/jtag-debugging/index.html>,
+  and Espressif's OpenOCD, <https://github.com/espressif/openocd-esp32>. The S3's
+  built-in USB-JTAG adapter with OpenOCD and GDB. **probe-rs**, <https://probe.rs>, is
+  a debugger written in Rust that supports the S3 as well.
+- **espflash's README**, <https://github.com/esp-rs/espflash>. Ports, configuration
+  files (`espflash.toml`, `espflash_ports.toml`) and the WSL notes.
+- **cargo-bloat**, <https://github.com/RazrFalcon/cargo-bloat>. What takes space in a
+  binary, by function or by crate.
+- **SOURCE_DATE_EPOCH**, <https://reproducible-builds.org/docs/source-date-epoch/>. The
+  convention for timestamps in reproducible builds.
+
 ## esp32sim
 
 - **The repository**, <https://github.com/mikroverk/esp32sim>. Its `docs/` folder is
@@ -101,6 +135,8 @@ manufacturers; Chapter 9 shows how to read one.
   `esp32s31.md` for what each chip models, `architecture.md` for how it is built,
   `socket-board.md` for boards in another process, and `adding.md` for adding a
   board or a device. The book pins `main` at `50efed94` (Appendix E).
+  `hardware-testing.md` describes how its S3 model is compared with silicon, instruction
+  by instruction over JTAG (Chapter 26).
 - **The browser page**, <https://mikroverk.github.io/esp32sim/>. The emulator in a tab,
   with demos and a form for your own firmware.
 - **Issues**, <https://github.com/mikroverk/esp32sim/issues>. Where to report a

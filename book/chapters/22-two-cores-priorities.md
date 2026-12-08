@@ -270,7 +270,8 @@ Why is the S31 more than twice as fast? Two reasons multiply. The emulator clock
 S31 at 320 MHz and the S3 at 240 MHz, and it counts one cycle per instruction. And the
 S31's build of the curve arithmetic needs fewer instructions: about 41 million for a
 handshake, against about 75 million on the S3. On silicon the ratio will differ, since
-real instructions take different numbers of cycles; Chapter 26 compares.
+real instructions take different numbers of cycles; Chapter 26's checklist includes
+measuring it on a board.
 
 ### One executor, one long computation
 
