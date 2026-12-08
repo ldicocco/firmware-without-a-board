@@ -1,0 +1,10 @@
+# The Lab Monitor's flash (Chapter 21): espflash's default table, with the
+# application 64 KiB smaller to make room for two data partitions of the
+# book's own. Offsets and sizes are multiples of 4 KiB, a sector; the
+# application starts on a 64 KiB boundary, as the flash MMU's pages require.
+# Name,     Type, SubType,   Offset,   Size
+nvs,        data, nvs,       0x9000,   0x6000
+phy_init,   data, phy,       0xf000,   0x1000
+factory,    app,  factory,   0x10000,  0x3E0000
+settings,   data, undefined, 0x3F0000, 0x4000
+log,        data, undefined, 0x3F4000, 0xC000

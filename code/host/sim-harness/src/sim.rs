@@ -7,6 +7,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use esp_periph::AnalogSource;
+use esp_periph::sdmmc::{SdCardConfig, SdStore};
 use esp_soc::board::{ConfigurableBoard, DeviceSpec};
 use esp_soc::wifi::StationLink;
 use esp_soc::{Machine, Soc, SocBus, Stop};
@@ -17,6 +18,7 @@ use esp32sim_s31::soc::BoardInputs;
 use crate::air::{Air, AirParts};
 use crate::device::{Connected, OnBus};
 use crate::error::tail;
+use crate::storage::{FlashImage, SdCard};
 use crate::{Board, Chip, Firmware, Memory, SharedDevice, SimError, golden, paths};
 
 /// The MAC addresses esp32sim's CLI gives each chip, so a run here and a run of
@@ -41,11 +43,14 @@ enum Ended {
     Reset,
 }
 
-/// The chip's I²C controllers and its Wi-Fi MAC's air, which the two chips' buses
-/// keep in different places.
+/// The chip's I²C controllers, its Wi-Fi MAC's air and its flash, which the two
+/// chips' buses keep in different places.
 trait ChipParts {
     fn i2c(&mut self, bus: u8) -> Option<&mut I2c>;
     fn station_link(&mut self) -> &mut StationLink;
+    /// The flash's bytes, as the last reset left them on the S31: its model keeps
+    /// what the firmware writes in the cache's copy until a reset.
+    fn flash(&self) -> &[u8];
 }
 
 impl ChipParts for esp32sim_s3::bus::SocBus {
@@ -56,6 +61,10 @@ impl ChipParts for esp32sim_s3::bus::SocBus {
     fn station_link(&mut self) -> &mut StationLink {
         &mut self.periph.wifi.link
     }
+
+    fn flash(&self) -> &[u8] {
+        &self.flash
+    }
 }
 
 impl ChipParts for esp32sim_s31::soc::SocBus {
@@ -65,6 +74,10 @@ impl ChipParts for esp32sim_s31::soc::SocBus {
 
     fn station_link(&mut self) -> &mut StationLink {
         &mut self.inner.wifi_mac.link
+    }
+
+    fn flash(&self) -> &[u8] {
+        &self.flash
     }
 }
 
@@ -103,6 +116,11 @@ trait Emulated {
     fn report(&self) -> String;
     /// Puts `air` on the radio's air in place of what was there, or empties it.
     fn set_air(&mut self, air: Option<AirParts>) -> Result<(), String>;
+    /// Puts `card` in the SD slot. An error on a chip without an SD host.
+    fn insert_sd_card(&mut self, card: Box<dyn SdStore>) -> Result<(), String>;
+    /// The flash's bytes after the power went off. A reset first, which brings
+    /// the S31's writes from its cache to its flash and changes nothing else.
+    fn power_off(&mut self) -> Vec<u8>;
 }
 
 impl<S: Soc> Emulated for Machine<S>
@@ -224,6 +242,17 @@ where
             None => Ok(()),
         }
     }
+
+    fn insert_sd_card(&mut self, card: Box<dyn SdStore>) -> Result<(), String> {
+        self.bus
+            .attach_sd_card(card, SdCardConfig::default())
+            .map(drop)
+    }
+
+    fn power_off(&mut self) -> Vec<u8> {
+        self.reboot();
+        self.bus.flash().to_vec()
+    }
 }
 
 /// Sound an I2S transmitter sent: one sample per frame, from the left slot.
@@ -293,6 +322,8 @@ pub struct SimBuilder<'a> {
     imu_motion: Option<u32>,
     devices: Vec<Connected>,
     air: Option<Air>,
+    flash: Option<FlashImage>,
+    sd_card: Option<SdCard>,
 }
 
 impl SimBuilder<'_> {
@@ -357,6 +388,25 @@ impl SimBuilder<'_> {
     }
     // ANCHOR_END: builder_air
 
+    // ANCHOR: builder_storage
+    /// Boots from `flash`, which [`Sim::power_off`] returned, in place of the
+    /// firmware's image: what the firmware stored is still there. The flash size
+    /// must be the same as the run that made it.
+    #[must_use]
+    pub fn flash(mut self, flash: FlashImage) -> Self {
+        self.flash = Some(flash);
+        self
+    }
+
+    /// Puts `card` in the S3's SD slot, on the pins the firmware routes the slot's
+    /// clock to, as `--sd-rw` does (Chapter 21).
+    #[must_use]
+    pub fn sd_card(mut self, card: &SdCard) -> Self {
+        self.sd_card = Some(card.clone());
+        self
+    }
+    // ANCHOR_END: builder_storage
+
     /// Powers the chip on: mask ROM, image in flash, board attached, reset to the ROM's
     /// reset vector. Nothing runs until [`Sim::run_for`] or [`Sim::run_until_console`].
     pub fn boot(self) -> Result<Sim, SimError> {
@@ -382,6 +432,11 @@ impl SimBuilder<'_> {
         if let Some(air) = &self.air {
             machine
                 .set_air(Some(air.parts()?))
+                .map_err(SimError::Setup)?;
+        }
+        if let Some(card) = &self.sd_card {
+            machine
+                .insert_sd_card(card.in_slot())
                 .map_err(SimError::Setup)?;
         }
         let mut sim = Sim {
@@ -429,7 +484,7 @@ impl SimBuilder<'_> {
         if let Some(mb) = memory.psram_mb {
             m.bus.set_psram_size(mb << 20).map_err(SimError::Setup)?;
         }
-        load(&mut m, self.firmware, self.script.as_deref())?;
+        load(&mut m, self)?;
         Ok(m)
     }
 
@@ -456,7 +511,7 @@ impl SimBuilder<'_> {
         m.bus.attach_board_devices();
         self.set_imu_motion(m.bus.board.as_mut())?;
         m.bus.set_strap(STRAP_FLASH_BOOT);
-        load(&mut m, self.firmware, self.script.as_deref())?;
+        load(&mut m, self)?;
         Ok(m)
     }
 }
@@ -485,20 +540,25 @@ fn custom_board(specs: &[String], clock_hz: u64) -> Result<esp_soc::Board, SimEr
     Ok(Box::new(ConfigurableBoard::new(specs, clock_hz)))
 }
 
-/// The part of booting that is the same on both chips: ROM, image, symbols, script,
-/// reset.
-fn load<S: Soc>(
-    m: &mut Machine<S>,
-    firmware: &Firmware,
-    script: Option<&str>,
-) -> Result<(), SimError> {
+/// The part of booting that is the same on both chips: ROM, image (or the flash of
+/// an earlier run), symbols, script, reset.
+fn load<S: Soc>(m: &mut Machine<S>, builder: &SimBuilder<'_>) -> Result<(), SimError> {
+    let firmware = builder.firmware;
+    let script = builder.script.as_deref();
     let rom_path = paths::rom(firmware.chip)?;
     let rom = fs::read(&rom_path).map_err(SimError::io(&rom_path))?;
     m.load_rom(&rom).map_err(SimError::Setup)?;
-    let image = fs::read(&firmware.image).map_err(SimError::io(&firmware.image))?;
-    esp_soc::load::check_flash_image::<S>(&image)
-        .map_err(|e| SimError::Setup(format!("{}: {e}", firmware.image.display())))?;
-    m.write_flash(0, &image).map_err(SimError::Setup)?;
+    match &builder.flash {
+        Some(flash) => m.write_flash(0, flash.bytes()).map_err(SimError::Setup)?,
+        None => {
+            let image =
+                fs::read(&firmware.image).map_err(SimError::io(&firmware.image))?;
+            esp_soc::load::check_flash_image::<S>(&image).map_err(|e| {
+                SimError::Setup(format!("{}: {e}", firmware.image.display()))
+            })?;
+            m.write_flash(0, &image).map_err(SimError::Setup)?;
+        }
+    }
     if let Some(path) = &firmware.elf {
         let elf = fs::read(path).map_err(SimError::io(path))?;
         m.add_symbols(&elf).map_err(SimError::Setup)?;
@@ -555,6 +615,8 @@ impl Sim {
             imu_motion: None,
             devices: Vec::new(),
             air: None,
+            flash: None,
+            sd_card: None,
         }
     }
 
@@ -574,6 +636,16 @@ impl Sim {
     pub fn reboots(&self) -> u64 {
         self.machine.reboots()
     }
+
+    // ANCHOR: power_off
+    /// Cuts the power, wherever the firmware is: in the middle of a flash write,
+    /// if the run stopped there. What the flash holds afterwards is what a board
+    /// would keep; boot from it with [`SimBuilder::flash`].
+    #[must_use]
+    pub fn power_off(mut self) -> FlashImage {
+        FlashImage::new(self.machine.power_off())
+    }
+    // ANCHOR_END: power_off
 
     /// Runs the chip for `duration` of emulated time.
     pub fn run_for(&mut self, duration: Duration) -> Result<(), SimError> {
@@ -825,6 +897,11 @@ impl Sim {
                             *address,
                             Box::new(device.clone()),
                         );
+                    }
+                    // The text may have come just before the reset, too late for
+                    // the emulator to stop on it: the run ends here, at the reset.
+                    if stop_on.is_some_and(|text| self.find(text).is_some()) {
+                        return Ok(Ended::Printed);
                     }
                 }
                 Ok(ended) => return Ok(ended),

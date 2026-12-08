@@ -1,0 +1,15 @@
+[package]
+name = "lab-card"
+description = "Chapter 21's SD card images: formats one as the Lab Monitor's card (an MBR and a FAT16 volume), and lists and reads its files."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Without chrono, its default: files get a fixed date, and the workspace needs no
+# crates for other platforms.
+fatfs = { version = "0.3.6", default-features = false, features = ["std", "alloc"] }
+
+[lints]
+workspace = true

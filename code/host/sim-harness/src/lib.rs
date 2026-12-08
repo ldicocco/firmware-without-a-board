@@ -33,6 +33,7 @@ pub mod golden;
 mod lan;
 pub mod paths;
 mod sim;
+mod storage;
 mod tls;
 pub mod touch;
 
@@ -50,5 +51,6 @@ pub use firmware::Firmware;
 pub use lab_broker::{Broker, Message};
 pub use lan::{HttpFiles, HttpRequest, HttpResponse, Lan, Peer};
 pub use sim::{Audio, Frame, Sim, SimBuilder};
+pub use storage::{FlashImage, SdCard};
 pub use tls::TlsServer;
 pub use touch::TouchScript;

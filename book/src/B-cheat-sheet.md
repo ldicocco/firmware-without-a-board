@@ -881,6 +881,41 @@ match client.poll_body(header).await? {                // not cancel-safe
   with `publish`, `drop_next_publish`, `messages`, `retained` and `log`;
   `Air::new().access_point(..).network(Network::Lan(lan.clone())).epoch(secs)`.
 
+## Storage (Chapter 21)
+
+Flash (esp-storage 0.10, `embedded-storage`), partitions found by label
+(esp-bootloader-esp-idf 0.6), and `sequential-storage` =8.0.2 on top:
+
+```rust,ignore
+let mut flash = FlashStorage::new(peripherals.FLASH).multicore_auto_park();
+let mut buf = [0; PARTITION_TABLE_MAX_LEN];
+let table = partitions::read_partition_table(&mut flash, &mut buf)?;
+let entry = table.iter().find(|e| e.label_as_str() == "settings").ok_or(..)?;
+let mut region = entry.as_flash_region(&mut flash);    // addresses from 0
+let nor = BlockingAsync::new(region.as_nor_flash()?);  // async traits, blocking inside
+
+let config = MapConfig::try_new(0..size)?;             // whole pages, at least two
+let mut map = MapStorage::new(nor, config, Cache::new_uncached());
+map.store_item(&mut buf, &KEY, &value).await?;         // Key, Value traits
+let value: Option<T> = map.fetch_item(&mut buf, &KEY).await?;
+
+let mut log = QueueStorage::new(nor, QueueConfig::try_new(0..size)?, Cache::new_uncached());
+log.push(bytes, true).await?;                          // true: drop the oldest when full
+let mut entries = log.iter().await?;                   // next(&mut buf), oldest first
+```
+
+- `FlashStorage::new` alone returns `OtherCoreRunning` while the second core runs;
+  `multicore_auto_park()` parks it for each write (Chapter 22).
+- espflash takes the table as `--partition-table partitions.csv`; `tools/fw.py` passes
+  a crate's own.
+- SD cards (S3 in esp32sim): esp-hal's `SdHostController::new(SDHOST, ..)?.slot::<0>(..)`,
+  the pins, `into_async()`; `sdio::BlockDevice::new_sd_card(slot, hz, Delay).await`; then
+  embedded-sdmmc's `VolumeManager::new(device, clock)`, `open_volume(VolumeIdx(0))`,
+  `open_root_dir()`, `open_file_in_dir(name, Mode::ReadWriteCreateOrAppend)`.
+- Tests: `sim.power_off()` returns a `FlashImage`, `Sim::builder(&fw).flash(image)`
+  boots with it, `SdCard::new(lab_card::format(32)?)` and `.sd_card(&card)` put a card
+  in the slot, `lab_card::read(&card.image(), name)` reads a file back.
+
 ## The application descriptor
 
 ```rust,ignore

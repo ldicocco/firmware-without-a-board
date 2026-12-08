@@ -131,12 +131,31 @@ def build(chip: str, crate: str, binary: str, release: bool) -> Path:
     return target_dir(chip) / c["target"] / ("release" if release else "debug") / binary
 
 
-def image(chip: str, elf: Path) -> Path:
+def crate_dir(crate: str) -> Path | None:
+    """The folder of the firmware crate named `crate`: `code/firmware/<crate>/`, or
+    `code/firmware/trials/<crate>/` for a trial's."""
+    for folder in (FIRMWARE / crate, FIRMWARE / "trials" / crate):
+        if (folder / "Cargo.toml").exists():
+            return folder
+    return None
+
+
+# ANCHOR: partition_table
+def partition_table(crate: str) -> list[str]:
+    """espflash's flag for the crate's own partition table, `partitions.csv` beside its
+    Cargo.toml (Chapter 21); without one, espflash writes its default table."""
+    folder = crate_dir(crate)
+    table = folder / "partitions.csv" if folder else None
+    return ["--partition-table", str(table)] if table and table.exists() else []
+# ANCHOR_END: partition_table
+
+
+def image(chip: str, elf: Path, crate: str) -> Path:
     out = target_dir(chip) / "images" / f"{elf.name}-{chip}.bin"
     out.parent.mkdir(parents=True, exist_ok=True)
     espflash = tool(TOOLS / "bin" / "espflash", "ESPFLASH", "espflash")
     run([espflash, "save-image", "--chip", CHIPS[chip]["espflash_chip"], "--merge",
-         str(elf), str(out)])
+         *partition_table(crate), str(elf), str(out)])
     return out
 
 
@@ -212,7 +231,7 @@ def main() -> None:
     elf = build(args.chip, args.package, args.bin, release=not args.debug)
     if args.action == "build":
         return
-    flash = image(args.chip, elf)
+    flash = image(args.chip, elf, args.package)
     if args.action == "run":
         emulate(args.chip, flash, elf, extra)
     elif args.action == "parts":

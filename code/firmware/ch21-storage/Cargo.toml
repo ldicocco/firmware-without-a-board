@@ -1,0 +1,85 @@
+[package]
+name = "ch21-storage"
+description = "Chapter 21: flash partitions, settings and an event log with sequential-storage on both chips, and a FAT file on an SD card on the S3"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# The storage of the Lab Monitor (partitions, settings, the log), the reset
+# reason, and on the S3 the SD card, shared by the programs.
+[lib]
+test = false
+bench = false
+
+[[bin]]
+name = "ch21_flash"
+path = "src/bin/ch21_flash.rs"
+test = false
+bench = false
+
+[[bin]]
+name = "ch21_settings"
+path = "src/bin/ch21_settings.rs"
+test = false
+bench = false
+
+[[bin]]
+name = "ch21_event_log"
+path = "src/bin/ch21_event_log.rs"
+test = false
+bench = false
+
+[[bin]]
+name = "ch21_sd_log"
+path = "src/bin/ch21_sd_log.rs"
+required-features = ["s3"]
+test = false
+bench = false
+
+[dependencies]
+esp-hal = { workspace = true }
+esp-rtos = { workspace = true }
+# `embedded-storage` gives a partition embedded-storage's `NorFlash` traits.
+esp-bootloader-esp-idf = { workspace = true, features = ["embedded-storage"] }
+esp-println = { workspace = true }
+esp-backtrace = { workspace = true }
+esp-storage = { workspace = true }
+embedded-storage = { workspace = true }
+sequential-storage = { workspace = true }
+embassy-embedded-hal = { workspace = true }
+embassy-executor = { workspace = true }
+embassy-time = { workspace = true }
+embassy-sync = { workspace = true }
+embassy-futures = { workspace = true }
+static_cell = { workspace = true }
+ch21-storage-logic = { path = "../ch21-storage-logic" }
+# The SD card, S3 only (see `s3` below).
+sdio = { workspace = true, optional = true }
+block-device-driver = { workspace = true, optional = true }
+aligned = { workspace = true, optional = true }
+embedded-sdmmc = { workspace = true, optional = true }
+
+# The chip: exactly one.
+[features]
+s3 = [
+    "esp-hal/esp32s3",
+    "esp-rtos/esp32s3",
+    "esp-bootloader-esp-idf/esp32s3",
+    "esp-println/esp32s3",
+    "esp-backtrace/esp32s3",
+    "esp-storage/esp32s3",
+    "dep:sdio",
+    "dep:block-device-driver",
+    "dep:aligned",
+    "dep:embedded-sdmmc",
+]
+s31 = [
+    "esp-hal/esp32s31",
+    "esp-rtos/esp32s31",
+    "esp-bootloader-esp-idf/esp32s31",
+    "esp-println/esp32s31",
+    "esp-backtrace/esp32s31",
+    "esp-storage/esp32s31",
+]

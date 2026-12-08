@@ -6,6 +6,7 @@ resolver = "3"
 members = [
     "firmware-tests",
     "lab-broker",
+    "lab-card",
     "lab-certs",
     "lab-collector",
     "lab-server",

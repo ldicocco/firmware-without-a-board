@@ -492,6 +492,20 @@ embedded-tls = { version = "=0.19.0", default-features = false }
 rand_core = { version = "0.6.4", default-features = false }
 # SHA-1 for the WebSocket handshake's accept key, written by hand in Chapter 19.
 sha1_smol = "1.0.1"
+# Storage (Chapter 21). esp-storage reads and writes the flash chip; 0.11 needs
+# esp-hal 1.3 and Rust 1.100, so the book stays on 0.10. sequential-storage keeps
+# a key-value map and a queue on any NOR flash, through the async traits of
+# embedded-storage-async (embassy-embedded-hal's `BlockingAsync` adapts the
+# blocking flash). The SD card: esp-hal's SDMMC host under the `sdio` crate's
+# card, and embedded-sdmmc's FAT on top.
+esp-storage = { version = "0.10.0", features = ["embedded-storage"] }
+embedded-storage = "0.3.1"
+embedded-storage-async = "0.4.1"
+sequential-storage = "=8.0.2"
+sdio = "0.5.4"
+block-device-driver = "0.2.0"
+aligned = "0.4.3"
+embedded-sdmmc = { version = "0.10.0", default-features = false }
 ```
 
 The `features` section is how the crate chooses its chip. Every Espressif crate needs

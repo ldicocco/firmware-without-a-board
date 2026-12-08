@@ -5,7 +5,7 @@ Adapted from *Bevy Beyond Games*' runner. Each firmware program (a `[[bin]]` of 
 code/firmware/) carries a directive on one of its first 15 lines:
 
     // harness: emulate [chips=s3,s31] [exit-on="TEXT"] [max-seconds=N] [args="..."]
-                    [args-s3="..."] [args-s31="..."] [screen=NAME]
+                    [args-s3="..."] [args-s31="..."] [screen=NAME] [sd-card]
     // harness: build-only [chips=s3,s31]
 
 `emulate` builds the program for each chip (tools/fw.py's toolchains), writes its flash
@@ -14,6 +14,8 @@ image, boots it in esp32sim and passes if the emulator exits with status 0 (with
 book/images/screens/NAME-<chip>.png when --screens is given (esp32sim's --tft-png).
 `args` go to esp32sim on every chip, `args-s3`/`args-s31` on that chip only (such as
 its board); esp32sim runs in the repository's root, so paths in them start there.
+`sd-card` puts a blank FAT16 card in the S3's SD slot (Chapter 21): an image that
+code/host's lab-card makes once, given as `--sd`, so each run writes to a copy of it.
 
 Golden files: when code/firmware/<crate>/golden/<bin>-<chip>.txt exists, its lines must
 appear in the run's console in that order (other lines may come between them).
@@ -118,15 +120,28 @@ def build(p: Program, chip: str) -> tuple[Path | None, str]:
     return fw.target_dir(chip) / c["target"] / "release" / p.name, ""
 
 
-def image(chip: str, elf: Path) -> tuple[Path | None, str]:
+def image(chip: str, elf: Path, crate: str) -> tuple[Path | None, str]:
     out = fw.target_dir(chip) / "images" / f"{elf.name}-{chip}.bin"
     out.parent.mkdir(parents=True, exist_ok=True)
     espflash = fw.tool(fw.TOOLS / "bin" / "espflash", "ESPFLASH", "espflash")
     res = subprocess.run([espflash, "save-image", "--chip", fw.CHIPS[chip]["espflash_chip"],
-                          "--merge", str(elf), str(out)], capture_output=True, text=True)
+                          "--merge", *fw.partition_table(crate), str(elf), str(out)],
+                         capture_output=True, text=True)
     if res.returncode != 0:
         return None, "image failed: " + (res.stdout + res.stderr).strip()[-300:]
     return out, ""
+
+
+def sd_card() -> tuple[Path | None, str]:
+    """The blank card image of programs with `sd-card`, made by lab-card if missing."""
+    card = BOOK.firmware / "target" / "cards" / "blank.img"
+    if not card.exists():
+        card.parent.mkdir(parents=True, exist_ok=True)
+        res = subprocess.run(["cargo", "+stable", "run", "-q", "-p", "lab-card", "--", "new",
+                              str(card)], cwd=BOOK.host, capture_output=True, text=True)
+        if res.returncode != 0:
+            return None, "lab-card failed: " + res.stderr.strip()[-300:]
+    return card, ""
 
 
 def program_lines(console: str) -> list[str]:
@@ -159,6 +174,11 @@ def emulate(p: Program, chip: str, flash: Path, elf: Path, screens: bool, bless:
            "--max-seconds", p.opts.get("max-seconds", "10"), *fw.board_defaults(args)]
     if p.opts.get("exit-on"):
         cmd += ["--exit-on", p.opts["exit-on"]]
+    if "sd-card" in p.opts:
+        card, err = sd_card()
+        if card is None:
+            return False, err
+        cmd += ["--sd", str(card)]
     if screens and p.opts.get("screen"):
         BOOK.screens.mkdir(parents=True, exist_ok=True)
         cmd += ["--tft-png", str(BOOK.screens / f"{p.opts['screen']}-{chip}.png")]
@@ -191,7 +211,7 @@ def check(p: Program, chip: str, screens: bool, bless: bool) -> tuple[bool, str]
         return False, err
     if p.mode == "build-only":
         return True, "built"
-    flash, err = image(chip, elf)
+    flash, err = image(chip, elf, p.package)
     if flash is None:
         return False, err
     return emulate(p, chip, flash, elf, screens, bless)
