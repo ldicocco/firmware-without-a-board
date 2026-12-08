@@ -155,6 +155,10 @@ sdio = "0.5.4"
 block-device-driver = "0.2.0"
 aligned = "0.4.3"
 embedded-sdmmc = { version = "0.10.0", default-features = false }
+# Two cores and priorities (Chapter 22). p256 is the curve of Chapter 19's TLS
+# handshakes, from the crate embedded-tls computes with: here it is the
+# handshake's work without the network.
+p256 = { version = "0.13.2", default-features = false, features = ["ecdh", "ecdsa"] }
 ```
 
 Every Espressif crate needs to know the chip, through a Cargo feature named after it
@@ -399,15 +403,30 @@ esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
 use esp_rtos::embassy::InterruptExecutor;
 use static_cell::StaticCell;
 
-static HIGH: StaticCell<InterruptExecutor<1>> = StaticCell::new();
-let executor = HIGH.init(InterruptExecutor::new(peripherals.FROM_CPU_INTR1));
+static HIGH: StaticCell<InterruptExecutor<2>> = StaticCell::new();
+let executor = HIGH.init(InterruptExecutor::new(peripherals.FROM_CPU_INTR2));
 let spawner = executor.start(esp_hal::interrupt::Priority::Priority2); // a SendSpawner
 ```
 
-`FROM_CPU_INTR0` belongs to `start`, so interrupt executors use `FROM_CPU_INTR1` to
-`FROM_CPU_INTR3`. Tasks spawned through a `SendSpawner` must have `Send` arguments, and
-esp-hal's async drivers are not `Send`: hand such a task the driver in blocking mode and
-let it call `into_async()` itself.
+`FROM_CPU_INTR0` belongs to `start` and `FROM_CPU_INTR1` to `start_second_core`, so
+interrupt executors use `FROM_CPU_INTR2` and `FROM_CPU_INTR3` (and `FROM_CPU_INTR1` in a
+firmware that leaves the second core alone). `InterruptExecutor::<N>` takes
+`FROM_CPU_INTR<N>`, and `start` binds it on the calling core. Tasks spawned through a
+`SendSpawner` must have `Send` arguments, and esp-hal's async drivers are not `Send`:
+hand such a task the driver in blocking mode and let it call `into_async()` itself.
+`into_async()` binds the driver's interrupt at `Priority1`;
+`esp_hal::interrupt::enable(Interrupt::UART0, Priority::Priority2)` (**unstable**)
+raises it to its task's priority.
+
+A thread-mode executor of your own, with callbacks that measure its load (Chapter 22):
+
+```rust
+static EXECUTOR: StaticCell<Executor> = StaticCell::new();   // esp_rtos::embassy
+EXECUTOR.init(Executor::new()).run_with_callbacks(
+    |spawner| spawner.spawn(ui().expect("one ui task")),
+    Meter(&CORE1),                  // impl Callbacks { before_poll, on_idle }
+)                                   // -> !
+```
 
 ## Embassy tasks and the `Spawner`
 

@@ -1,0 +1,62 @@
+[package]
+name = "ch22-cores"
+description = "Chapter 22: late frames on a cooperative executor and an interrupt executor's fix, the second core, and data shared between cores, on both chips"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# The display loop, the executors' load meter and the time in microseconds,
+# shared by the programs.
+[lib]
+test = false
+bench = false
+
+[[bin]]
+name = "ch22_late_frames"
+path = "src/bin/ch22_late_frames.rs"
+test = false
+bench = false
+
+[[bin]]
+name = "ch22_split_cores"
+path = "src/bin/ch22_split_cores.rs"
+test = false
+bench = false
+
+[[bin]]
+name = "ch22_shared"
+path = "src/bin/ch22_shared.rs"
+test = false
+bench = false
+
+[dependencies]
+esp-hal = { workspace = true }
+esp-rtos = { workspace = true }
+esp-bootloader-esp-idf = { workspace = true }
+esp-println = { workspace = true }
+esp-backtrace = { workspace = true }
+embassy-executor = { workspace = true }
+embassy-time = { workspace = true }
+embassy-sync = { workspace = true }
+critical-section = { workspace = true }
+static_cell = { workspace = true }
+ch22-cores-logic = { path = "../ch22-cores-logic" }
+
+# The chip: exactly one.
+[features]
+s3 = [
+    "esp-hal/esp32s3",
+    "esp-rtos/esp32s3",
+    "esp-bootloader-esp-idf/esp32s3",
+    "esp-println/esp32s3",
+    "esp-backtrace/esp32s3",
+]
+s31 = [
+    "esp-hal/esp32s31",
+    "esp-rtos/esp32s31",
+    "esp-bootloader-esp-idf/esp32s31",
+    "esp-println/esp32s31",
+    "esp-backtrace/esp32s31",
+]

@@ -506,6 +506,10 @@ sdio = "0.5.4"
 block-device-driver = "0.2.0"
 aligned = "0.4.3"
 embedded-sdmmc = { version = "0.10.0", default-features = false }
+# Two cores and priorities (Chapter 22). p256 is the curve of Chapter 19's TLS
+# handshakes, from the crate embedded-tls computes with: here it is the
+# handshake's work without the network.
+p256 = { version = "0.13.2", default-features = false, features = ["ecdh", "ecdsa"] }
 ```
 
 The `features` section is how the crate chooses its chip. Every Espressif crate needs

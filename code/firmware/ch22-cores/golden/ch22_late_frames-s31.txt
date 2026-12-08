@@ -1,0 +1,10 @@
+late_frames: one handshake computes for 128 ms on the esp32s31
+late_frames: thread mode: frame 13 woke 99 ms late
+late_frames: thread mode: frame 14 woke 66 ms late
+late_frames: thread mode: frame 15 woke 33 ms late
+late_frames: thread mode: frame 29 woke 99 ms late
+late_frames: thread mode: frame 30 woke 66 ms late
+late_frames: thread mode: frame 31 woke 33 ms late
+late_frames: thread mode: 60 frames, 6 late, worst 99118 us
+late_frames: interrupt executor: 60 frames, 0 late, worst 6 us
+late_frames: done

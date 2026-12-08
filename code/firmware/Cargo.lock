@@ -945,6 +945,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "ch22-cores"
+version = "0.1.0"
+dependencies = [
+ "ch22-cores-logic",
+ "critical-section",
+ "embassy-executor",
+ "embassy-sync 0.8.0",
+ "embassy-time",
+ "esp-backtrace",
+ "esp-bootloader-esp-idf",
+ "esp-hal",
+ "esp-println",
+ "esp-rtos",
+ "static_cell",
+]
+
+[[package]]
+name = "ch22-cores-logic"
+version = "0.1.0"
+dependencies = [
+ "p256",
+ "proptest",
+]
+
+[[package]]
 name = "chacha20"
 version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"

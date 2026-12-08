@@ -44,6 +44,8 @@ members = [
     "ch19-protocols-logic",
     "ch21-storage",
     "ch21-storage-logic",
+    "ch22-cores",
+    "ch22-cores-logic",
     "trials/t1-embassy",
     "trials/t2-drivers",
     "trials/t3-displays",
@@ -161,6 +163,12 @@ block-device-driver = "0.2.0"
 aligned = "0.4.3"
 embedded-sdmmc = { version = "0.10.0", default-features = false }
 # ANCHOR_END: storage
+# ANCHOR: cores
+# Two cores and priorities (Chapter 22). p256 is the curve of Chapter 19's TLS
+# handshakes, from the crate embedded-tls computes with: here it is the
+# handshake's work without the network.
+p256 = { version = "0.13.2", default-features = false, features = ["ecdh", "ecdsa"] }
+# ANCHOR_END: cores
 # ANCHOR_END: versions
 # ANCHOR: test_versions
 # For host tests only (Chapter 10): mocks of the embedded-hal traits, async

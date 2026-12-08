@@ -70,9 +70,10 @@ Plan:
 ## Tasks, executors and memory
 
 Plan:
-- The task map from Chapter 22 as a table: display and touch on an interrupt executor
-  (or the second core, per T9), sensors and storage on the thread-mode executor, network
-  and TLS beneath them, the supervisor feeding the watchdog.
+- The task map from Chapter 22 as a table: display and touch on the second core, with
+  LVGL's flush on an interrupt executor there (`FROM_CPU_INTR2`, since the second core
+  takes `FROM_CPU_INTR1`); sensors on an interrupt executor on core 0; network, TLS and
+  storage on core 0's thread-mode executor; the supervisor feeding the watchdog.
 - Messages from Chapter 6: readings through `Watch`es, commands through `Channel`s,
   alarms through a `PubSubChannel` (the UI, MQTT, BLE and the log all subscribe).
 - Memory per plan Section 7: framebuffers and LVGL's draw buffers in PSRAM (the
