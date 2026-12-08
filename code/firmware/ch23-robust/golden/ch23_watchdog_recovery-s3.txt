@@ -1,0 +1,26 @@
+recovery: boot 1 after a PowerOn reset: the power came on
+recovery: the sensors task goes wrong: Hang
+supervisor: the sensors task has been silent for 1250 ms (its limit is 1000 ms); the watchdog is no longer fed
+recovery: boot 2 after a Watchdog reset: the sensors task stopped reporting 2506 ms into boot 1
+recovery: the display task goes wrong: Spin
+recovery: boot 3 after a Watchdog reset: the watchdog reset the chip; the display task was the last to start a step
+recovery: the network task goes wrong: Panic
+[31m
+====================== PANIC ======================
+panicked at ch23-robust/src/bin/ch23_watchdog_recovery.rs:63:29:
+the network task found no reading to send
+[0m
+Backtrace:
+0x4201cbf9
+0x4201d631
+0x4201d617
+0x42019d3f
+0x42019ab9
+0x42019911
+0x4201b845
+0x403787c2
+panic: written down; restarting
+recovery: boot 4 after a Software reset: the network task panicked 1506 ms into boot 3
+recovery: 3 crashes in a row: safe mode, sensors off, waiting for an update
+recovery: 3 s in safe mode, every watched task on time
+recovery: done

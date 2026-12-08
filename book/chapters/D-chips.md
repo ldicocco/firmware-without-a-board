@@ -137,7 +137,8 @@ that chip, so the module is not compiled for it.
 | I²C master | yes | full | yes | yes (the Mosaico's sensors) |
 | SPI master | yes | partial: no RX DMA | yes | GP-SPI2 in quad mode, GP-SPI3 |
 | DMA | partial | GDMA, partial | partial | AHB-GDMA |
-| Timer groups, SYSTIMER | partial | partial; watchdogs never fire | partial | yes (timer groups since #392) |
+| Timer groups, SYSTIMER | partial | partial; watchdogs never fire | partial | yes (timer groups since #392); watchdogs do not count (T8) |
+| RTC watchdog, RTC memory | yes | stages fire at half time; no interrupt; memory kept through resets (T8) | yes | registers only: nothing counts; a reset clears LP memory (T8) |
 | LEDC | partial | partial | no | LEDC0 and LEDC1: duty and fades |
 | RMT | partial | partial: TX only | partial | no |
 | PCNT | partial | partial | no | no |
@@ -147,7 +148,7 @@ that chip, so the module is not compiled for it.
 | LCD_CAM (RGB panels, camera) | partial | partial: RGB/DPI and camera | no | no |
 | PSRAM | partial | octal PSRAM, full | partial | serial PSRAM and its MMU window |
 | SD/MMC host | partial | partial: `--sd`, `--sd-rw` | partial | not listed |
-| Light and deep sleep | partial | not listed | no | not listed |
+| Light and deep sleep | partial | registers only: a sleep never ends (T8) | no | not listed |
 | Wi-Fi | partial | virtual access points | see the note below | virtual access points |
 | Bluetooth LE | partial | virtual controller (`--ble`) | no | no |
 
@@ -166,9 +167,10 @@ the S3, and `docs/esp32s31.md` and `docs/boards.md` for the S31.
 
 > [!NOTE]
 > Which S31 drivers of esp-hal 1.2.3 run against esp32sim's models is trial T2 (I²C,
-> quad SPI with DMA, UART, USB-Serial-JTAG, RNG, PSRAM). The LEDC and sleep rows above
-> are worth a look in T2 and T8: esp32sim models the S31's LEDC, but esp-hal 1.2.3 does
-> not compile its LEDC driver for the chip.
+> quad SPI with DMA, UART, USB-Serial-JTAG, RNG, PSRAM). The LEDC row above is worth a
+> look: esp32sim models the S31's LEDC, but esp-hal 1.2.3 does not compile its LEDC
+> driver for the chip. The watchdog, RTC memory and sleep rows are Trial T8's results
+> (Chapter 23).
 
 ## Toolchains and targets
 
@@ -213,9 +215,9 @@ chapter explains why.
 | 16–17 | LVGL | yes (`waveshare-lcd4b`) | yes (`mosaico`; oxivgl's flush pipeline runs on RISC-V, Trial T4) |
 | 18–19 | Wi-Fi, protocols | yes (T5: Chapter 18; TLS 1.3 in Chapter 19) | yes (`--wifi-nearby` is ignored, T5; a server needs the firmware to set a MAC address, Chapter 19) |
 | 20 | Bluetooth LE | no: board only (T6: `--ble` needs ESP-IDF's controller interface; the logic is tested on the host) | no: neither esp32sim nor esp-radio |
-| 21 | Storage | trial T7 | trial T7 |
-| 22 | Two cores | trial T9 | trial T9 |
-| 23 | Power, watchdogs, updates | trial T8 | trial T8 |
+| 21 | Storage | yes (T7; SD cards with `--sd`) | yes (T7; no SD card model) |
+| 22 | Two cores | yes (T9) | yes (T9) |
+| 23 | Power, watchdogs, updates | yes for watchdogs, crash records and updates; sleep on a board only (T8) | yes for updates; watchdog program built only; no sleep driver (T8) |
 | 24 | Board models | yes (also `socket:`) | yes (library only) |
 | 25 | Capstone | `waveshare-lcd4b` plus sensors | `mosaico` plus sensors |
 

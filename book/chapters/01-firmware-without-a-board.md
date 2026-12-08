@@ -520,6 +520,12 @@ embedded-sdmmc = { version = "0.10.0", default-features = false }
 # handshakes, from the crate embedded-tls computes with: here it is the
 # handshake's work without the network.
 p256 = { version = "0.13.2", default-features = false, features = ["ecdh", "ecdsa"] }
+# Power, watchdogs and updates (Chapter 23). SHA-256 in software, to check an
+# update image as it arrives, on the host as on the chip.
+sha2 = { version = "0.10.9", default-features = false }
+# Atomics that esp-hal lets live in RTC memory that a reset keeps
+# (`#[esp_hal::ram(unstable(rtc_fast, persistent))]`).
+portable-atomic = { version = "1.15.0", default-features = false }
 ```
 
 The `features` section is how the crate chooses its chip. Every Espressif crate needs

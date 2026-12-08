@@ -78,6 +78,9 @@ minor releases; the book enables `unstable` (Chapter 1).
 | `fugit` rates (`100.kHz()`, `HertzU32`) | `esp_hal::time::Rate::from_khz(100)` | esp-hal has its own `Rate`, `Instant` and `Duration` |
 | `Delay::new(&clocks)` | `Delay::new()` | |
 | a DMA channel obtained from a `Dma` driver and configured first | `.with_dma(peripherals.DMA_CH0)` (S31: `DMA_AXI_CH0`) | buffers through `dma_buffers!` and `with_buffers` |
+| `Rtc::new(peripherals.LPWR)`, then `rtc.rwdt` | `Rtc::new(peripherals.RTC_TIMER)`, then `rtc.rwdt` | sleep has its own driver on `LPWR` (Chapter 23) |
+| `rtc.sleep_deep(&[&timer_wakeup])` with a `TimerWakeupSource` of a duration | `LowPower::new(peripherals.LPWR)`, `set_wakeup_deadline(instant)`, `sleep_deep(RtcSleepConfig::deep())` | each driver arms its own wake source; the timer's is an absolute deadline (**unstable**) |
+| `#[ram(rtc_fast, persistent)]` | `#[esp_hal::ram(unstable(rtc_fast, persistent))]` | only for `esp_hal::Persistable` types (Chapter 23) |
 
 A short example of the difference. The first fragment shows the older shape, as
 tutorials wrote it; it does not compile against any release in this book, and it was not

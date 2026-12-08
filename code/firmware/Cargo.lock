@@ -1015,6 +1015,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "ch23-robust"
+version = "0.1.0"
+dependencies = [
+ "ch18-wifi",
+ "ch21-storage",
+ "ch21-storage-logic",
+ "ch23-robust-logic",
+ "embassy-executor",
+ "embassy-net",
+ "embassy-sync 0.8.0",
+ "embassy-time",
+ "embedded-io-async 0.7.0",
+ "esp-alloc",
+ "esp-backtrace",
+ "esp-bootloader-esp-idf",
+ "esp-hal",
+ "esp-println",
+ "esp-radio",
+ "esp-rtos",
+ "esp-storage",
+ "heapless 0.9.4",
+ "portable-atomic",
+ "reqwless",
+ "static_cell",
+]
+
+[[package]]
+name = "ch23-robust-logic"
+version = "0.1.0"
+dependencies = [
+ "ch21-storage-logic",
+ "heapless 0.9.4",
+ "proptest",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "chacha20"
 version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4269,6 +4306,21 @@ dependencies = [
  "esp-storage",
  "sdio",
  "sequential-storage",
+]
+
+[[package]]
+name = "t8-power"
+version = "0.1.0"
+dependencies = [
+ "embassy-executor",
+ "embassy-time",
+ "esp-backtrace",
+ "esp-bootloader-esp-idf",
+ "esp-hal",
+ "esp-println",
+ "esp-rtos",
+ "esp-storage",
+ "portable-atomic",
 ]
 
 [[package]]

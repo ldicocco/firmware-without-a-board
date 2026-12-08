@@ -73,7 +73,10 @@ Plan:
 - The task map from Chapter 22 as a table: display and touch on the second core, with
   LVGL's flush on an interrupt executor there (`FROM_CPU_INTR2`, since the second core
   takes `FROM_CPU_INTR1`); sensors on an interrupt executor on core 0; network, TLS and
-  storage on core 0's thread-mode executor; the supervisor feeding the watchdog.
+  storage on core 0's thread-mode executor; the supervisor feeding the RTC watchdog
+  (Chapter 23's `ch23-robust`: heartbeats from the sensors, display and network tasks,
+  a breadcrumb after each `.await`, a 2 s timeout). The display task on core 1 reports
+  its heartbeat through the same atomics.
 - Messages from Chapter 6: readings through `Watch`es, commands through `Channel`s,
   alarms through a `PubSubChannel` (the UI, MQTT, BLE and the log all subscribe).
 - Memory per plan Section 7: framebuffers and LVGL's draw buffers in PSRAM (the
@@ -81,7 +84,8 @@ Plan:
   its package), esp-radio's and LVGL's heaps in internal RAM, everything else static.
   A heap and stack report printed at start-up and kept in the golden files.
 - The flash layout: bootloader, partition table, `otadata`, two app slots, the settings
-  and log partitions, sized for 16 MiB on both boards.
+  and log partitions, sized for 16 MiB on both boards. Chapter 23's slots are 1.875 MiB
+  in a 4 MiB flash; the capstone with LVGL needs larger ones.
 
 ## What the firmware does
 
@@ -96,7 +100,13 @@ Plan:
 - Connects: Wi-Fi, SNTP, MQTT telemetry, the configuration page with its live view, and
   on the S3 the BLE Environmental Sensing service.
 - Keeps itself safe: settings and calibration in flash, the event log, the supervised
-  watchdog, the crash record, safe defaults and updates over the air with rollback.
+  watchdog, the crash record and boot history in RTC fast memory (logged to the event log
+  at each boot, the last crash on the dashboard's status line), safe mode after three
+  crashes in a row (sensors off, outputs in safe states, network and updater on), and
+  updates over the air from Chapter 23: checked while they download, confirmed once
+  online and the sensors have answered, rolled back by the application (espflash's
+  bootloader has no rollback, T8; open decision 9 of the plan), with a page on the
+  configuration site showing both slots.
 
 ## Testing the product
 
@@ -105,8 +115,10 @@ Plan:
 - Emulator, through the harness and `LabBoard`, on each chip: boot, a scripted day in a
   few emulated minutes (a lab warming up, a supply drawing too much, the network lost and
   back, a settings change from the page), the alarm lines, panel frames read through
-  the library (as `--tft-png` writes them), an update with a rollback. Golden files per
-  chip.
+  the library (as `--tft-png` writes them), an update with a rollback served by the
+  test (as `firmware-tests/tests/ch23_robust.rs` does). Golden files per chip. On the
+  S31, the watchdog and crash-record tests stay out: in esp32sim its RTC watchdog does
+  not count and a reset clears LP memory (T8).
 - CI: builds both chips with their toolchains (`fw.py`), runs the host tests and the
   emulated runs, and keeps the images as artifacts.
 - What the tests cannot catch, carried from each chapter's "Emulator" notes into one
@@ -132,7 +144,8 @@ Plan: a table of what each chip needed, with the chapter that explains it.
 | LEDs | RMT | SPI bit stream | 12 |
 | Sound or touch feedback | I²S tone | haptic motor; no I²S in esp-hal 1.2.3 | 12, 13 |
 | Bluetooth LE | board only (T6); tested on the host | no | 20 |
-| Sleep | esp-hal driver (T8) | none in esp-hal 1.2.3 | 23 |
+| Watchdog and crash record | RTC watchdog and RTC fast memory, emulated (T8) | same code; built, not emulated (T8) | 23 |
+| Sleep | esp-hal driver; board only (the emulated S3 never wakes, T8) | none in esp-hal 1.2.3 | 23 |
 | LVGL binding | oxivgl, RGB565 swapped into the framebuffer | oxivgl, strips straight to the CO5300 | 16, 17 |
 
 ## The code
@@ -150,7 +163,9 @@ Plan: a table of what each chip needed, with the chapter that explains it.
 
 > [!IMPORTANT]
 > **Open questions.** T6 failed: BLE runs on a board only, so the emulated runs leave
-> the BLE task out (Chapter 20). Depends on T8 (OTA and the watchdog) and T14
+> the BLE task out (Chapter 20). T8 is done (Chapter 23: updates on both chips, the
+> watchdog emulated on the S3 only; whether to ship a bootloader with rollback is open
+> decision 9). Depends on T14
 > (`lab-board` on both chips). Check: the ES8311's bring-up for the alarm tone on
 > `waveshare-lcd4b` (Chapter 13 used `atech14`'s amplifier, which needs no codec);
 > whether the S3 board keeps a tilt sensor for the leveling page (`waveshare-lcd4b` has

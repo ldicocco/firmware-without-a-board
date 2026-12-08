@@ -169,6 +169,12 @@ embedded-sdmmc = { version = "0.10.0", default-features = false }
 # handshakes, from the crate embedded-tls computes with: here it is the
 # handshake's work without the network.
 p256 = { version = "0.13.2", default-features = false, features = ["ecdh", "ecdsa"] }
+# Power, watchdogs and updates (Chapter 23). SHA-256 in software, to check an
+# update image as it arrives, on the host as on the chip.
+sha2 = { version = "0.10.9", default-features = false }
+# Atomics that esp-hal lets live in RTC memory that a reset keeps
+# (`#[esp_hal::ram(unstable(rtc_fast, persistent))]`).
+portable-atomic = { version = "1.15.0", default-features = false }
 ```
 
 Every Espressif crate needs to know the chip, through a Cargo feature named after it
@@ -1089,6 +1095,47 @@ let mut entries = log.iter().await?;                   // next(&mut buf), oldest
   boots with it, `SdCard::new(lab_card::format(32)?)` and `.sd_card(&card)` put a card
   in the slot, `lab_card::read(&card.image(), name)` reads a file back.
 
+## Watchdogs, kept memory and updates (Chapter 23)
+
+```rust
+let mut rwdt = Rtc::new(peripherals.RTC_TIMER).rwdt;   // esp_hal::rtc_cntl
+rwdt.set_timeout(RwdtStage::Stage0, esp_hal::time::Duration::from_millis(2000));
+rwdt.enable();                                         // stage 0 ResetSystem, others Off
+rwdt.set_stage_action(RwdtStage::Stage1, RwdtStageAction::ResetCpu); // after enable
+rwdt.feed();
+let reason: Option<SocResetReason> = esp_hal::system::reset_reason();
+let cause = esp_hal::system::wakeup_cause();          // after a sleep (S3)
+
+#[esp_hal::ram(unstable(rtc_fast, persistent))]       // zeroed after a power-on only
+static KEPT: [portable_atomic::AtomicU32; 7] = [const { AtomicU32::new(0) }; 7];
+
+#[unsafe(no_mangle)] pub fn custom_pre_backtrace() { /* write a record */ }
+#[unsafe(no_mangle)] pub fn custom_halt() -> ! { esp_hal::system::software_reset() }
+
+let mut buf = [0; PARTITION_TABLE_MAX_LEN];
+let mut ota = OtaUpdater::new(&mut flash, &mut buf)?;  // esp_bootloader_esp_idf::ota_updater
+let (mut slot, which) = ota.next_partition()?;        // FlashRegion of the other slot
+slot.write(offset, &sector)?;                         // read, merge, erase, program
+ota.activate_next_partition()?;                       // otadata selects it
+ota.set_current_ota_state(OtaImageState::New)?;       // then a reset
+ota.selected_partition()?; ota.current_ota_state()?;  // the selected slot, not the running one
+table.booted_partition()?;                            // the running slot
+```
+
+- `RwdtStageAction`: `Off`, `Interrupt`, `ResetCpu`, `ResetCore`, `ResetSystem`; reset
+  reasons on the S3 `CpuRtcWdt`, `CoreRtcWdt`, `SysRtcWdt`; `software_reset` gives
+  `CoreSw` on the S3 and `CpuSw` on the S31.
+- The timer groups' watchdogs: `TimerGroup::new(TIMG1).wdt`, with `MwdtStage`.
+- esp-backtrace features `custom-pre-backtrace` and `custom-halt` call the two functions
+  by name; link the crate that defines them (`use that_crate as _;`).
+- `OtaImageState`: `New`, `PendingVerify`, `Valid`, `Invalid`, `Aborted`, `Undefined`.
+  espflash 4.7.0's bootloader skips `Invalid` slots but does not roll back by itself.
+- Sleep (S3, esp-hal 1.2.3): `LowPower::new(peripherals.LPWR)`,
+  `set_wakeup_deadline(Instant)`, `sleep_light(RtcSleepConfig::default())`,
+  `sleep_deep(RtcSleepConfig::deep()) -> !`; automatic light sleep through
+  `esp_rtos::sleep::configure(LPWR)` and `esp_rtos::start_with_idle_hook`, held off by a
+  `WakeLock`.
+
 ## The application descriptor
 
 ```rust
@@ -1150,5 +1197,7 @@ golden::check(&path, &sim.program_lines())?;        // SIM_BLESS=1 rewrites
 | esp-println `auto` output | UART0 and USB-Serial-JTAG | USB-Serial-JTAG |
 | missing in esp-hal 1.2.3 | — | I²S, LEDC, MCPWM, PCNT, LCD_CAM, temperature sensor |
 | radio (esp-radio 1.0.0-beta.1) | Wi-Fi and BLE | Wi-Fi, no BLE |
+| sleep (esp-hal 1.2.3) | `LowPower`: light and deep sleep | no sleep driver |
+| in esp32sim (Chapter 23) | RTC watchdog at half time; sleep never ends | watchdogs do not count; a reset clears LP memory |
 
 Appendix D compares the chips themselves; Appendix E lists what esp32sim models on each.

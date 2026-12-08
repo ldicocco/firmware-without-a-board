@@ -1,0 +1,11 @@
+# The Lab Monitor's flash with two application slots (Chapter 23): the OTA
+# data, which says which slot to start, and two slots of 1.875 MiB each, on
+# 64 KiB boundaries. Without a factory slot, espflash writes the application
+# into ota_0. Chapter 21's settings and log partitions would follow at
+# 0x3d0000 on a board; this chapter's programs do not use them.
+# Name,   Type, SubType, Offset,   Size
+nvs,      data, nvs,     0x9000,   0x4000
+otadata,  data, ota,     0xd000,   0x2000
+phy_init, data, phy,     0xf000,   0x1000
+ota_0,    app,  ota_0,   0x10000,  0x1e0000
+ota_1,    app,  ota_1,   0x1f0000, 0x1e0000

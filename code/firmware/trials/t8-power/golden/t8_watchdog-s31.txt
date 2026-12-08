@@ -1,0 +1,103 @@
+t8: phase 0xffffffff on the esp32s31, reset Some(ChipPowerOn), RTC memory at 0x2e000000: boot 1, 0 panics
+t8: software reset
+t8: phase 0x1 on the esp32s31, reset Some(CpuSw), RTC memory at 0x2e000000: boot 1, 0 panics
+t8: rwdt fed 5 times at 500 ms, now it is not
+t8: spinning, 100 ms
+t8: spinning, 200 ms
+t8: spinning, 300 ms
+t8: spinning, 400 ms
+t8: spinning, 500 ms
+t8: spinning, 600 ms
+t8: spinning, 700 ms
+t8: spinning, 800 ms
+t8: spinning, 900 ms
+t8: spinning, 1000 ms
+t8: spinning, 1100 ms
+t8: spinning, 1200 ms
+t8: spinning, 1300 ms
+t8: spinning, 1400 ms
+t8: spinning, 1500 ms
+t8: spinning, 1600 ms
+t8: spinning, 1700 ms
+t8: spinning, 1800 ms
+t8: spinning, 1900 ms
+t8: spinning, 2000 ms
+t8: spinning, 2100 ms
+t8: spinning, 2200 ms
+t8: spinning, 2300 ms
+t8: spinning, 2400 ms
+t8: spinning, 2500 ms
+t8: spinning, 2600 ms
+t8: spinning, 2700 ms
+t8: spinning, 2800 ms
+t8: spinning, 2900 ms
+t8: spinning, 3000 ms
+t8: nothing reset the chip in 3000 ms
+t8: moving on with a software reset
+t8: phase 0x2 on the esp32s31, reset Some(CpuSw), RTC memory at 0x2e000000: boot 1, 0 panics
+t8: rwdt interrupt at 200 ms, CPU reset 300 ms later
+t8: no reset in 2000 ms (interrupt status seen: false)
+t8: moving on with a software reset
+t8: phase 0x3 on the esp32s31, reset Some(CpuSw), RTC memory at 0x2e000000: boot 1, 0 panics
+t8: rwdt core reset at 250 ms
+t8: spinning, 100 ms
+t8: spinning, 200 ms
+t8: spinning, 300 ms
+t8: spinning, 400 ms
+t8: spinning, 500 ms
+t8: spinning, 600 ms
+t8: spinning, 700 ms
+t8: spinning, 800 ms
+t8: spinning, 900 ms
+t8: spinning, 1000 ms
+t8: spinning, 1100 ms
+t8: spinning, 1200 ms
+t8: spinning, 1300 ms
+t8: spinning, 1400 ms
+t8: spinning, 1500 ms
+t8: spinning, 1600 ms
+t8: spinning, 1700 ms
+t8: spinning, 1800 ms
+t8: spinning, 1900 ms
+t8: spinning, 2000 ms
+t8: nothing reset the chip in 2000 ms
+t8: moving on with a software reset
+t8: phase 0x4 on the esp32s31, reset Some(CpuSw), RTC memory at 0x2e000000: boot 1, 0 panics
+t8: timg1 wdt at 300 ms
+t8: spinning, 100 ms
+t8: spinning, 200 ms
+t8: spinning, 300 ms
+t8: spinning, 400 ms
+t8: spinning, 500 ms
+t8: spinning, 600 ms
+t8: spinning, 700 ms
+t8: spinning, 800 ms
+t8: spinning, 900 ms
+t8: spinning, 1000 ms
+t8: spinning, 1100 ms
+t8: spinning, 1200 ms
+t8: spinning, 1300 ms
+t8: spinning, 1400 ms
+t8: spinning, 1500 ms
+t8: nothing reset the chip in 1500 ms
+t8: a panic next
+[31m
+====================== PANIC ======================
+panicked at trials/t8-power/src/bin/t8_watchdog.rs:41:19:
+a planted panic
+[0m
+Backtrace:
+0x400091e4
+0x400043a4
+0x40006afe
+0x40004162
+0x40003fc4
+0x40006f86
+0x40003f88
+0x40003a4a
+0x40003a4a
+0x40003a4a
+t8: custom_halt, software reset
+t8: phase 0x6 on the esp32s31, reset Some(CpuSw), RTC memory at 0x2e000000: boot 1, 0 panics
+t8: rtc time since power-up 4 ms
+t8: done

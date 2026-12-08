@@ -1,0 +1,30 @@
+t8 ota: phase 0xffffffff on the esp32s31, reset Some(ChipPowerOn), version 0.1.0
+t8 ota: booted ota_0 at 0x10000
+t8 ota: otadata at +0x0: seq 0x1, state 0x2
+t8 ota: otadata at +0x1000: seq 0xffffffff, state 0xffffffff
+t8 ota: selected Ok(Ota0), state Ok(Valid)
+t8 ota: image of 91344 bytes at 0x10000
+t8 ota: writing Ota1, 1572864 bytes
+t8 ota: copied and activated in 7 ms
+t8 ota: sha256 of ota_0: Ok(145)
+t8 ota: sha256 of ota_1: Ok(145)
+t8 ota: booted ota_0 at 0x10000
+t8 ota: otadata at +0x0: seq 0x1, state 0x2
+t8 ota: otadata at +0x1000: seq 0x2, state 0x0
+t8 ota: phase 0x1 on the esp32s31, reset Some(CpuSw), version 0.1.0
+t8 ota: booted ota_1 at 0x190000
+t8 ota: otadata at +0x0: seq 0x1, state 0x2
+t8 ota: otadata at +0x1000: seq 0x2, state 0x0
+t8 ota: selected Ok(Ota1), state Ok(New)
+t8 ota: phase 0x2 on the esp32s31, reset Some(CpuSw), version 0.1.0
+t8 ota: booted ota_1 at 0x190000
+t8 ota: otadata at +0x0: seq 0x1, state 0x2
+t8 ota: otadata at +0x1000: seq 0x2, state 0x0
+t8 ota: selected Ok(Ota1), state Ok(New)
+t8 ota: marked Invalid
+t8 ota: phase 0x3 on the esp32s31, reset Some(CpuSw), version 0.1.0
+t8 ota: booted ota_0 at 0x10000
+t8 ota: otadata at +0x0: seq 0x1, state 0x2
+t8 ota: otadata at +0x1000: seq 0x2, state 0x3
+t8 ota: selected Ok(Ota1), state Ok(Invalid)
+t8 ota: done

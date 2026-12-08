@@ -115,7 +115,7 @@ you stop it.
 | `--elf F` | symbols for traces, profiles and backtraces (repeatable) | 2, 7 |
 | `--board NAME` | the board model (below) | 3 |
 | `--device SPEC` | with `--board custom`, wire one device on the bare S3 (below) | 9 |
-| `--no-reboot` | stop at the first chip reset instead of rebooting from the ROM | 23 |
+| `--no-reboot` | stop at the first chip reset instead of rebooting from the ROM | (not used) |
 
 ### Running and ending
 
@@ -179,6 +179,25 @@ you stop it.
 
 Two environment variables matter: `ESP32SIM_ROM_DIR` (where the ROMs are) and
 `ESP_EMU_DEBUG=a,b`, which acts as `--debug a,b` for every run.
+
+### Resets
+
+A software reset or a watchdog reset does not end a run: esp32sim logs it (`[emu] chip
+reset at t=3.256s: cause 0x10 (RTCWDT_RTC_RESET)`) and boots again from the mask ROM,
+through the bootloader, within the same emulated time. The flash keeps what the
+firmware wrote. What else survives differs by chip at the pinned revision (Trial T8,
+Chapter 23):
+
+| | ESP32-S3 | ESP32-S31 |
+| --- | --- | --- |
+| RAM and RTC (LP) memory | kept, as on silicon | cleared: each reset builds a fresh chip |
+| RTC timer | keeps counting | starts again from zero |
+| RTC watchdog | stages fire at half the programmed time; no interrupt status | does not count |
+| Timer-group watchdogs | never fire | do not count |
+| Light and deep sleep | never end | no driver in esp-hal 1.2.3 |
+
+The bootloader is the real one in the image, so OTA slot choices after a reset are the
+same as on a board.
 
 ## Script commands
 

@@ -48,6 +48,8 @@ members = [
     "ch21-storage-logic",
     "ch22-cores",
     "ch22-cores-logic",
+    "ch23-robust",
+    "ch23-robust-logic",
     "trials/t1-embassy",
     "trials/t2-drivers",
     "trials/t3-displays",
@@ -55,6 +57,7 @@ members = [
     "trials/t5-wifi",
     "trials/t6-ble",
     "trials/t7-storage",
+    "trials/t8-power",
     "trials/t9-cores",
     "trials/t10-audio-adc",
     "trials/t11-t12-atech14",
@@ -183,6 +186,14 @@ embedded-sdmmc = { version = "0.10.0", default-features = false }
 # handshake's work without the network.
 p256 = { version = "0.13.2", default-features = false, features = ["ecdh", "ecdsa"] }
 # ANCHOR_END: cores
+# ANCHOR: updates
+# Power, watchdogs and updates (Chapter 23). SHA-256 in software, to check an
+# update image as it arrives, on the host as on the chip.
+sha2 = { version = "0.10.9", default-features = false }
+# Atomics that esp-hal lets live in RTC memory that a reset keeps
+# (`#[esp_hal::ram(unstable(rtc_fast, persistent))]`).
+portable-atomic = { version = "1.15.0", default-features = false }
+# ANCHOR_END: updates
 # ANCHOR_END: versions
 # ANCHOR: test_versions
 # For host tests only (Chapter 10): mocks of the embedded-hal traits, async

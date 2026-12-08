@@ -56,6 +56,10 @@ memory through the MMU. The book uses the one espflash writes. (Chapter 2)
 from a framebuffer in PSRAM to an RGB panel, because the panel cannot wait for PSRAM.
 (Chapter 14)
 
+**Brown-out.** A dip in the supply voltage that the chip detects and answers with a
+reset, before its logic misbehaves. The reset reason says so (`SysBrownOut`); a weak
+USB supply under Wi-Fi's bursts is the usual cause. (Chapter 23)
+
 **`build-std`.** Cargo's `-Zbuild-std` option, which compiles `core` and `alloc` from
 source for a target that has no prebuilt copy. The S3's Xtensa target needs it; the
 S31's RISC-V target does not. (Chapter 1, Appendix A)
@@ -75,6 +79,14 @@ the power. Dimming along it looks even; dimming in even duty steps does not.
 
 **CLIC.** The Core-Local Interrupt Controller of the S31's RISC-V cores, with
 interrupt levels and a threshold below which interrupts wait. (Chapter 4)
+
+**Crash record.** A note of what ended the last run (a panic, a stalled task, its
+boot and time), written to memory that a reset keeps and read at the next boot. (Chapter
+23)
+
+**CRC (cyclic redundancy check).** A checksum computed by polynomial division, which
+catches every single-bit error and every burst of errors up to its width. CRC-32 is the
+one of Ethernet and zip files. (Chapter 23)
 
 **Critical section.** A stretch of code during which nothing else can run on the data
 it touches: interrupts are masked, and on two cores a lock is taken as well. The
@@ -100,6 +112,9 @@ four counts when every edge of both lines is counted. (Chapter 12)
 
 **defmt.** A logging framework that sends compact indexes instead of formatted
 strings and formats them on the host. Smaller and faster than `log`. (Chapter 7)
+
+**Deep sleep.** A power state in which everything but the RTC domain is off, drawing
+microamps; the wake is a reset, after which `main` starts over. (Chapter 23)
 
 **Determinism.** In the emulator, the property that the same image, flags and script
 produce the same output, down to the instruction count. Golden files rely on it.
@@ -235,6 +250,9 @@ types and functions, so programs use drivers instead of addresses. (Chapter 1)
 **`heapless`.** A crate of fixed-capacity collections (`Vec`, `String`, queues) that
 live in static memory and need no allocator. (Chapter 8)
 
+**Heartbeat.** A sign of progress that a task reports after each piece of useful work,
+which a supervisor collects before it feeds the watchdog. (Chapter 23)
+
 **Host test.** A test that runs on your computer with `cargo test`, for the logic
 crates and for whole firmware booted in esp32sim as a library. (Chapter 10)
 
@@ -270,6 +288,9 @@ cameras. esp-hal 1.2.3 has no such driver for the S31. (Chapter 14)
 
 **LEDC.** The LED controller: PWM channels with configurable frequency and
 resolution, and hardware fades. (Chapter 12)
+
+**Light sleep.** A power state in which the clocks stop and the CPU pauses, with RAM
+and peripherals kept; a wake source resumes the program where it stopped. (Chapter 23)
 
 **Linker script.** The file that tells the linker which memory regions exist and
 which sections of the program go into each. esp-hal provides one per chip.
@@ -309,6 +330,14 @@ points and wait for without blocking the executor. (Chapter 6)
 
 **`no_std`.** A Rust crate that uses `core` (and perhaps `alloc`) but not `std`,
 because there is no operating system to provide files, threads or a heap. (Chapter 2)
+
+**OTA (over-the-air) update.** A new firmware received over the network and written
+into the other of two application slots, which the bootloader starts at the next
+boot once the OTA data selects it. (Chapter 23)
+
+**OTA data (`otadata`).** The partition that tells ESP-IDF's bootloader which OTA slot
+to start: two entries, each with a sequence number, a state and a CRC; the valid entry
+with the higher sequence number wins. (Chapter 23)
 
 **oxivgl.** The Rust bindings to LVGL 9 the book uses, with a flush pipeline for
 esp-hal on both chips and an SDL2 backend for the desktop. (Chapter 16)
@@ -394,6 +423,18 @@ samples: the level of a steady signal of the same power. For a sine, its peak ov
 **RMT (remote control transceiver).** A peripheral that sends and receives precisely
 timed pulse trains, used for WS2812 LEDs. (Chapter 12)
 
+**Rollback.** Going back to the previous firmware when a new one fails: an image on
+trial that does not confirm itself is marked invalid, and the bootloader starts the
+other slot. (Chapter 23)
+
+**RTC fast memory.** A few kilobytes of RAM in the RTC domain (LP memory on the S31).
+esp-hal's start-up code clears what is placed there with
+`#[esp_hal::ram(unstable(rtc_fast, persistent))]` only after a power-on, so it keeps
+data through a reset. (Chapter 23)
+
+**Safe mode.** A reduced start that a device chooses after repeated crashes: it leaves
+out the part that keeps failing and keeps what it needs to receive a fix. (Chapter 23)
+
 **Sample rate.** How many samples a second a converter or a stream takes; it can
 represent only frequencies below its half. (Chapter 13)
 
@@ -421,6 +462,9 @@ initialized once at run time, without `unsafe` in your code. (Chapter 5)
 **Stride.** The number of bytes from the start of one row of a framebuffer to the
 start of the next: the width times the bytes per pixel, or more if rows are padded.
 (Chapter 14)
+
+**Supervisor (watchdog).** The one task that feeds the watchdog, and only while every
+watched task has reported a heartbeat within its limit. (Chapter 23)
 
 **SYSTIMER.** The system timer of the newer ESP32 chips: a 52-bit counter with alarm
 comparators. (Chapter 4)
@@ -471,7 +515,8 @@ interrupt handler, which calls it to tell the executor to poll the task again.
 fills, set with CASET and RASET. (Chapter 11)
 
 **Watchdog.** A timer that resets the chip unless the firmware feeds it in time, so
-a stuck program recovers. (Chapter 23)
+a stuck program recovers. The RTC watchdog has four stages, each with a timeout and an
+action, from an interrupt to a reset of the whole chip. (Chapter 23)
 
 **WS2812.** An addressable RGB LED that takes its color as a timed pulse train,
 chained so one pin drives many. (Chapter 12)

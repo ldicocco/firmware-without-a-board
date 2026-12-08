@@ -1,0 +1,4 @@
+ota: ch23-robust 1.0.0 in Ota0: a confirmed image
+link: online at 10.0.2.15 after 969 ms
+ota: no update: HTTP: Network(ConnectionReset)
+ota: done

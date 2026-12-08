@@ -1,0 +1,49 @@
+t8: phase 0xffffffff on the esp32s3, reset Some(ChipPowerOn), RTC memory at 0x600fe000: boot 1, 0 panics
+t8: software reset
+t8: phase 0x1 on the esp32s3, reset Some(CoreSw), RTC memory at 0x600fe000: boot 2, 0 panics
+t8: rwdt fed 5 times at 505 ms, now it is not
+t8: spinning, 100 ms
+t8: spinning, 200 ms
+t8: phase 0x2 on the esp32s3, reset Some(SysRtcWdt), RTC memory at 0x600fe000: boot 3, 0 panics
+t8: rwdt interrupt at 200 ms, CPU reset 300 ms later
+t8: phase 0x3 on the esp32s3, reset Some(CpuRtcWdt), RTC memory at 0x600fe000: boot 4, 0 panics
+t8: rwdt core reset at 250 ms
+t8: spinning, 100 ms
+t8: phase 0x4 on the esp32s3, reset Some(CoreRtcWdt), RTC memory at 0x600fe000: boot 5, 0 panics
+t8: timg1 wdt at 300 ms
+t8: spinning, 100 ms
+t8: spinning, 200 ms
+t8: spinning, 300 ms
+t8: spinning, 400 ms
+t8: spinning, 500 ms
+t8: spinning, 600 ms
+t8: spinning, 700 ms
+t8: spinning, 800 ms
+t8: spinning, 900 ms
+t8: spinning, 1000 ms
+t8: spinning, 1100 ms
+t8: spinning, 1200 ms
+t8: spinning, 1300 ms
+t8: spinning, 1400 ms
+t8: spinning, 1500 ms
+t8: nothing reset the chip in 1500 ms
+t8: a panic next
+[31m
+====================== PANIC ======================
+panicked at trials/t8-power/src/bin/t8_watchdog.rs:41:19:
+a planted panic
+[0m
+Backtrace:
+0x42013f21
+0x42014921
+0x42014907
+0x42010e5b
+0x42013360
+0x42010c9d
+0x42010af5
+0x42013709
+0x40378792
+t8: custom_halt, software reset
+t8: phase 0x6 on the esp32s3, reset Some(CoreSw), RTC memory at 0x600fe000: boot 6, 1 panics
+t8: rtc time since power-up 2656 ms
+t8: done

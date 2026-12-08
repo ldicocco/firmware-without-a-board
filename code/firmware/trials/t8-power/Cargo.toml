@@ -1,0 +1,67 @@
+[package]
+name = "t8-power"
+description = "Trial T8: watchdogs, reset reasons, RTC memory, panic hooks, OTA slots and sleep on both emulated chips"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+test = false
+bench = false
+
+[[bin]]
+name = "t8_watchdog"
+path = "src/bin/t8_watchdog.rs"
+test = false
+bench = false
+
+[[bin]]
+name = "t8_ota"
+path = "src/bin/t8_ota.rs"
+test = false
+bench = false
+
+[[bin]]
+name = "t8_sleep"
+path = "src/bin/t8_sleep.rs"
+required-features = ["s3"]
+test = false
+bench = false
+
+[[bin]]
+name = "t8_auto_sleep"
+path = "src/bin/t8_auto_sleep.rs"
+required-features = ["s3"]
+test = false
+bench = false
+
+[dependencies]
+esp-hal = { workspace = true }
+esp-rtos = { workspace = true }
+esp-bootloader-esp-idf = { workspace = true }
+esp-println = { workspace = true }
+esp-backtrace = { workspace = true, features = ["custom-pre-backtrace", "custom-halt"] }
+esp-storage = { workspace = true }
+embassy-executor = { workspace = true }
+embassy-time = { workspace = true }
+portable-atomic = { workspace = true }
+
+[features]
+s3 = [
+    "esp-hal/esp32s3",
+    "esp-rtos/esp32s3",
+    "esp-bootloader-esp-idf/esp32s3",
+    "esp-println/esp32s3",
+    "esp-backtrace/esp32s3",
+    "esp-storage/esp32s3",
+]
+s31 = [
+    "esp-hal/esp32s31",
+    "esp-rtos/esp32s31",
+    "esp-bootloader-esp-idf/esp32s31",
+    "esp-println/esp32s31",
+    "esp-backtrace/esp32s31",
+    "esp-storage/esp32s31",
+]

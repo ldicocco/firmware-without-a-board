@@ -1,0 +1,22 @@
+[package]
+name = "ch23-robust-logic"
+description = "Chapter 23: a supervisor that decides when to feed the watchdog, a crash record with a checksum, safe mode after repeated crashes, an update image checked as it arrives, and a power budget, tested on the host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# No chip features: this crate builds for the host (`cargo +stable test -p
+# ch23-robust-logic`) and for both chips, as a dependency of the firmware.
+[dependencies]
+heapless = { workspace = true }
+sha2 = { workspace = true }
+ch21-storage-logic = { path = "../ch21-storage-logic" }
+
+[dev-dependencies]
+proptest = { workspace = true }
+
+# The emulated tests in code/host build this crate too, inside a workspace whose
+# lints are not this crate's: keep the defaults wherever it builds.
+[lints]

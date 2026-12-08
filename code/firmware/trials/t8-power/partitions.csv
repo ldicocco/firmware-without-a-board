@@ -1,0 +1,9 @@
+# Trial T8: two application slots and their OTA data, as ESP-IDF lays them
+# out, and a sector where the trial keeps its phase across resets.
+# Name,     Type, SubType,   Offset,   Size
+nvs,        data, nvs,       0x9000,   0x4000
+otadata,    data, ota,       0xd000,   0x2000
+phy_init,   data, phy,       0xf000,   0x1000
+ota_0,      app,  ota_0,     0x10000,  0x180000
+ota_1,      app,  ota_1,     0x190000, 0x180000
+trial,      data, undefined, 0x310000, 0x10000
