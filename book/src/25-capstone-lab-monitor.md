@@ -106,7 +106,12 @@ Plan:
   updates over the air from Chapter 23: checked while they download, confirmed once
   online and the sensors have answered, rolled back by the application (espflash's
   bootloader has no rollback, T8; decision 9 of the plan keeps it so), with a page on the
-  configuration site showing both slots.
+  configuration site showing both slots. The capstone closes the window that Chapter 23
+  left open between `activate_next_partition`'s two `otadata` writes: before it
+  activates, the updater writes a marker of its own to a sector that says an update was
+  just selected, and the boot decision treats a selected image with that marker as
+  `New` (Chapter 23's Exercise 4). The window before a new image claims itself stays
+  open.
 
 ## Testing the product
 
@@ -116,7 +121,10 @@ Plan:
   few emulated minutes (a lab warming up, a supply drawing too much, the network lost and
   back, a settings change from the page), the alarm lines, panel frames read through
   the library (as `--tft-png` writes them), an update with a rollback served by the
-  test (as `firmware-tests/tests/ch23_robust.rs` does). Golden files per chip. On the
+  test (as `firmware-tests/tests/ch23_robust.rs` does), and power cut at many moments
+  around `activate_next_partition`, each next boot starting either the old version or
+  the new one on trial (the marker's test, as Chapter 21 cut around a save). Golden
+  files per chip. On the
   S31, the watchdog and crash-record tests stay out: in esp32sim its RTC watchdog does
   not count and a reset clears LP memory (T8).
 - CI: builds both chips with their toolchains (`fw.py`), runs the host tests and the
