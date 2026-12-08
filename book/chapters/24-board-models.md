@@ -14,8 +14,8 @@ The Lab Monitor needs one. Its sensors sit on a small board of their own that pl
 into one of two carriers: Waveshare's ESP32-S3-Touch-LCD-4B, or Espressif's
 ESP-Mosaico with an ESP32-S31. esp32sim models both carriers, with their panels, touch
 controllers and codecs, but neither has an AHT20, a BMP280, an INA226, a TCS34725 or an
-AMG8833 on its bus. The `custom` board of Chapter 9 has those parts, but not the
-carriers' panels, touch controllers and codecs. So
+AMG8833 on its bus. The `custom` board of Chapter 9 can carry parts like these through
+`--device`, but it has none of the carriers' panels, touch controllers and codecs. So
 the book builds the board the product will have: `lab-board`, a host crate that wraps
 esp32sim's model of each carrier, keeps everything on it, and adds the sensor board's
 five parts at the addresses the hardware gives them. The same crate scripts what the
@@ -415,12 +415,13 @@ pub fn start(bus: SensorBus) -> Result<I2c<'static, Async>, StartError> {
 ```
 
 `check_pins` returns a `PinMismatch` that names the board, the signal and both
-numbers. A program that takes the wrong pin stops at its first line with "mosaico: SCL
-is wired to GPIO 3, the program took GPIO 9", instead of scanning an empty bus.
+numbers. A program that takes the wrong pin stops as soon as it starts the bus, with
+the panic "sensor bus: mosaico: SCL is wired to GPIO 3, the program took GPIO 9",
+instead of scanning an empty bus.
 
 ## The Lab Monitor's board
 
-`lab-board` is a library crate in `code/host/`. Its one type, `LabBoard`, is a
+`lab-board` is a library crate in `code/host/`. Its main type, `LabBoard`, is a
 `BoardModel` built from three things: esp32sim's own model of the carrier, the five
 sensor models, and a clock with a script of what the lab is like.
 
@@ -665,7 +666,8 @@ pub(crate) fn on_bus(
 ```rust
 /// Every call goes to the carrier's model, so the panel, the touch screen and
 /// the rest work as they do on the carrier alone. The board adds to three:
-/// its I²C devices, its clock, and its report.
+/// its I²C devices, its clock, and its report. (The product's extras, which
+/// Chapter 25 adds with [`LabBoard::with_extras`], take a few calls first.)
 impl BoardModel for LabBoard {
     fn name(&self) -> &'static str {
         "lab-board"
@@ -721,16 +723,21 @@ impl BoardModel for LabBoard {
         }
     }
 
-    // Every other method goes to the carrier's model unchanged, as the last
-    // one, `guest_reset`, does.
+    // Every other method goes to the carrier's model, as the last one,
+    // `guest_reset`, does; the ring's and the tilt sensor's look at the
+    // product's extras first.
     fn guest_reset(&mut self, cycle: VirtualCycle, cause: u32) {
         self.inner.guest_reset(cycle, cause);
     }
 }
 ```
 
-That is the whole trait implementation that matters. The other 48 methods forward to
-the carrier's model, one line each, as `guest_reset` does. `uses_gpio_edges` returns
+That is the whole trait implementation that matters. The other 48 methods go to the
+carrier's model, as `guest_reset` does, most of them in one line. The `tilt` in
+`i2c_devices`, and the checks that four of the forwarding methods (`rmt_frame`, `leds`,
+`set_imu_motion`, `imu_motion`) make before they pass a call on, are for the parts
+Chapter 25's product adds to the carrier; a board made with `new` has none of them.
+`uses_gpio_edges` returns
 `true` because the S3 calls `advance_to` only for boards that say so, and the lab
 board needs the calls for its clock; `waveshare-lcd4b` already says so, and the
 Mosaico's model, which says `false`, gets its `advance_to` on the S31 regardless. Both
@@ -741,8 +748,8 @@ reset of the chip, as a sensor board with its own supply does.
 ### What the sensors measure
 
 A sensor model has setters in the units its part measures in, and they are not all
-friendly. The AHT20 takes degrees and percent. The INA226 takes the bus voltage and
-the shunt voltage in millivolts. The TCS34725 takes counts per 2.4 ms integration
+friendly. The AHT20 takes degrees and percent. The INA226 takes the bus voltage in volts
+and the shunt voltage in millivolts. The TCS34725 takes counts per 2.4 ms integration
 cycle. The BMP280 takes the raw counts of its converters, which the firmware's driver
 turns into degrees and pascals with the calibration stored in the part. A test should
 not have to know any of that. It should say what the lab is like:
@@ -828,7 +835,8 @@ impl Environment {
     /// The conditions at `t` since power-on.
     pub fn at(&self, t: Duration) -> Conditions {
         let next = self.points.partition_point(|&(at, _)| at <= t);
-        match (self.points.get(next.wrapping_sub(1)), self.points.get(next)) {
+        let before = next.checked_sub(1).and_then(|i| self.points.get(i));
+        match (before, self.points.get(next)) {
             (Some(&(from_at, from)), Some(&(to_at, to))) => {
                 let fraction =
                     (t - from_at).as_secs_f64() / (to_at - from_at).as_secs_f64();
@@ -1336,9 +1344,10 @@ fn the_carriers_panel_and_touch_still_work_on_the_lab_board()
 }
 ```
 
-It passes on both chips, line for line. T14 timed the pair: the gestures program's 20
-s of emulated time on both chips took 25.4 s of wall time on `lab-board` and 24.3 s on
-the plain carriers, about 4 % for a board that forwards every call and updates five
+It passes on both chips, line for line. T14 timed the pair: the gestures program's
+runs on both chips, about 17 s of emulated time each, took 25.4 s of wall time on
+`lab-board` and 24.3 s on the plain carriers, about 4 % for a board that forwards
+every call and updates five
 models a hundred times per emulated second.
 
 > [!NOTE]
@@ -1380,7 +1389,7 @@ the transfer, which no exchange over a socket can do at the chip's speed.
 
 ### What Trial T14 found
 
-The sketch of this chapter planned a serial temperature probe on UART1. T14 tried it,
+The first plan for this chapter was a serial temperature probe on UART1. T14 tried it,
 and the program never got past starting the UART. On the S3, esp-hal 1.2.3's `Uart::new`
 writes the UART's `REG_UPDATE` bit (bit 31 of `UART_ID_REG`, offset 0x80) to move the
 new settings into the UART's clock domain, and waits for the hardware to clear it.
@@ -1806,7 +1815,7 @@ fn sync(&mut self, now: Duration) -> Vec<Value> {
 pub fn high_time(celsius: f64) -> Duration {
     let ratio = (TMP05_OFFSET as f64 - celsius) / TMP05_SLOPE as f64;
     let nanos = (LOW_TIME.as_nanos() as f64 * ratio).round();
-    // A block between -40 and 150 °C gives 21 to 40 ms.
+    // The part's range, -40 to 150 °C, gives high times of 47 to 27 ms.
     Duration::from_nanos(nanos as u64)
 }
 ```
@@ -2014,7 +2023,7 @@ would be hard to run on a bench, where the fault means a burnt heater.
 > S3 and the C6. Through the library, T14 connected a `SocketBoard` to the S31 with a
 > nanosecond clock: the peer's drives reached the chip (GPIO 6 read low, and five
 > periods of the TMP05 measured within 2 µs of the S3's), but the chip's outputs did
-> not reach the peer, since the S31's bus does not call `gpio_output_at`, and the
+> not reach the peer, since the S31's bus does not call `gpio_output_at`, and T14's
 > program stopped at starting UART1. `ch24_heater` therefore runs on the S3 only.
 
 ## Contributing a model upstream
@@ -2040,8 +2049,9 @@ A pull request is easier to take with evidence: a test in the emulator's own sui
 the run of an unchanged program (an Arduino library, an esp-hal example) against the
 model, and a check that nothing else got slower or different, since every board and
 every firmware shares the bus. For the gaps the book finds, its policy (decision 14 of
-its plan) is an issue first, with a small program that shows the problem, and a
-fallback in the chapter until a fix is released; the UART's `REG_UPDATE` above is one.
+its plan) is an issue or a pull request on esp32sim, with the author's approval, and a
+fallback in the chapter until the change is merged; the UART's `REG_UPDATE` above is
+one such gap.
 
 ## Putting it together: the Lab Monitor's board
 
@@ -2053,8 +2063,8 @@ What Chapter 25 takes from this chapter:
   access to the models, and `base()` for the harness.
 - **The wiring** in `ch24-board-models-logic`: the sensor board's addresses, each
   carrier's own parts, the connector's pins, and the checks. The capstone's
-  board-support crates take their pins from it and check them at start, as `start`
-  does here.
+  board-support crates take each carrier's description from it; they name their pins
+  as esp-hal's pin types and do not repeat `start`'s check.
 - **Scripted conditions** (`Conditions`, `Environment`) for a day in the lab, and the
   board's report of how often each sensor was addressed.
 - **Two drivers**, the TCS34725's and the AMG8833's, tested on the host.
@@ -2146,7 +2156,8 @@ for the S3, and the heater rig, which stays an example of a board in another pro
    given time, and make `ch24_lab_sensors` say so once and go on with the others.
    *Hint:* `Counted` already sits between the bus and each model. A flag in it that
    makes `start_address` return `false` is an unplugged part. The firmware needs to
-   remember which sensors failed, as Chapter 10's alarm program did.
+   remember which sensors failed, so that it says so once, as Chapter 10's alarm
+   program did for its one sensor.
 
 3. **Notice a stuck heater.** In the stuck-heater run, the program switched the heater
    off at 45.6 °C and then watched the block heat for five more seconds. Make it

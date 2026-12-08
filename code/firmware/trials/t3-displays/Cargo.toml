@@ -12,12 +12,14 @@ name = "t3_ili9341"
 path = "src/bin/t3_ili9341.rs"
 test = false
 bench = false
+required-features = ["s3"]
 
 [[bin]]
 name = "t3_co5300"
 path = "src/bin/t3_co5300.rs"
 test = false
 bench = false
+required-features = ["s31"]
 
 [[bin]]
 name = "t3_dpi"
@@ -41,10 +43,11 @@ esp-println = { workspace = true }
 esp-backtrace = { workspace = true }
 embassy-executor = { workspace = true }
 embassy-time = { workspace = true }
-mipidsi = { workspace = true }
-embedded-graphics = { workspace = true }
 embedded-hal = { workspace = true }
-embedded-hal-bus = { workspace = true }
+# The ILI9341 on the S3 only.
+mipidsi = { workspace = true, optional = true }
+embedded-graphics = { workspace = true, optional = true }
+embedded-hal-bus = { workspace = true, optional = true }
 static_cell = { workspace = true }
 critical-section = { workspace = true }
 
@@ -55,6 +58,9 @@ s3 = [
     "esp-bootloader-esp-idf/esp32s3",
     "esp-println/esp32s3",
     "esp-backtrace/esp32s3",
+    "dep:mipidsi",
+    "dep:embedded-graphics",
+    "dep:embedded-hal-bus",
 ]
 s31 = [
     "esp-hal/esp32s31",

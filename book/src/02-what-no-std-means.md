@@ -155,7 +155,8 @@ after the start-up code, and esp-hal 1.2.3's `src/lib.rs` shows what it does, in
   (both come back later in this chapter);
 - takes the `Peripherals` singleton and sets the clocks as the `Config` asks;
 - turns off the RTC and timer-group watchdogs, so a long-running program is not reset;
-- starts the time driver behind `Instant` and installs default interrupt handlers.
+- starts the time driver behind `Instant` and binds a default handler for GPIO
+  interrupts.
 
 ## The panic handler
 
@@ -304,9 +305,9 @@ backtraces.
 **`newest_mean` is missing.** Its last act is to call `mean` and return what `mean`
 returns. On RISC-V the compiler turns such a call into a jump (a *tail call*):
 `newest_mean`'s frame is gone before `mean` starts, so `mean` returns straight to
-`report`. The program is correct; the backtrace has a hole. Xtensa's register windows make tail calls awkward, so the S3 keeps every
-frame. When a backtrace skips a function you are sure was called, a tail call is the
-usual reason.
+`report`. The program is correct; the backtrace has a hole. Xtensa's register windows
+make tail calls awkward, so the S3 keeps every frame. When a backtrace skips a function
+you are sure was called, a tail call is the usual reason.
 
 **The last address repeats.** `0x40002f4c` is esp-hal's `hal_main` inlined into
 riscv-rt's `_start_rust`, and `0x40002a0e` lies in riscv-rt's `_abs_start`, the first
@@ -882,9 +883,9 @@ them back. The 4 and 8 are the size of the spilled frame's call (`call4` or `cal
 
 The arrow shows whose handlers ran. 82 of the 105 went to `0x4000_00xx`, the mask
 ROM's vectors, used by the ROM and the bootloader before your program started (the
-`--break` at `Reset` above counted 82 too). The other 23 went to `0x4037_80xx`, the vectors at
-`_init_start` that `Reset` installed: a few while `esp_hal::init` set up the clocks
-(`addr2line` names `configure_cpu_clk` and two clock-tree functions at those
+`--break` at `Reset` above counted 82 too). The other 23 went to `0x4037_80xx`, the
+vectors at `_init_start` that `Reset` installed: a few while `esp_hal::init` set up the
+clocks (`addr2line` names `configure_cpu_clk` and two clock-tree functions at those
 addresses), the rest while `println!` formatted numbers and handed characters to the
 ROM's output routines, call chains deep enough to fill the window.
 
@@ -1011,8 +1012,8 @@ book has not run this on silicon yet; if you do, compare the two outcomes.
 4. **Read a different panic.** In `ch02_panic`'s `newest_mean`, replace the
    `saturating_sub` with a plain subtraction, `&readings[readings.len() - count..]`,
    and change the loop in `main` to ask for windows of 4, 2 and 7. Run it on both
-   chips, symbolize the backtraces, and compare them with the chapter's. Which frames are there now, and which message does `core`
-   print?
+   chips, symbolize the backtraces, and compare them with the chapter's. Which frames
+   are there now, and which message does `core` print?
    *Hint:* in release builds, overflow checks are off, so `6 - 7` does not panic where
    you might expect; the slice does.
 
@@ -1020,7 +1021,7 @@ book has not run this on silicon yet; if you do, compare the two outcomes.
    starts with `let buf = black_box([0_u8; 1024]);`, returns `u32::from(buf[0])` when
    `n` is 0 and `deeper(n - 1) + u32::from(buf[1])` otherwise. Call it with
    `black_box(1000)` after `esp_hal::init`, and run it with `--max-seconds 1` on both
-   chips. What does the console show, and what do the
-   exception count and the `last bus fault` line of the end-of-run report tell you?
+   chips. What does the console show, and what do the exception count and the
+   `last bus fault` line of the end-of-run report tell you?
    *Hint:* 1000 frames of more than 1 KiB do not fit in 429 KiB; the chapter's
    **Emulator** note on the stack guard explains why no message appears.

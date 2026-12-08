@@ -585,8 +585,9 @@ if let Some(mut rx) = LATEST.receiver() {
 `ThreadModeRawMutex` is compiled only for Cortex-M and with embassy-sync's `std`
 feature; it does not exist on these chips.
 
-**Sharing a bus** (Chapters 6 and 9): `embassy_embedded_hal::shared_bus::asynch::i2c::I2cDevice::new(&BUS)`
-and `...::spi::SpiDevice::new(&BUS, cs)` wrap a bus kept in an
+**Sharing a bus** (Chapters 6 and 9):
+`embassy_embedded_hal::shared_bus::asynch::i2c::I2cDevice::new(&BUS)` and
+`...::spi::SpiDevice::new(&BUS, cs)` wrap a bus kept in an
 `embassy_sync::mutex::Mutex<M, Bus>`, and each implements the device trait of
 `embedded-hal-async`. The `WithConfig` variants apply a different bus configuration per
 device.
@@ -631,8 +632,8 @@ println!("{}", esp_alloc::HEAP.stats());
   nightly's `allocator_api`), `Vec::new_in(esp_alloc::ExternalMemory)` allocates from
   PSRAM only and `InternalMemory` from internal RAM only. 0.11 adds
   `DmaCompatibleInternalMemory` and `DmaCompatibleExternalMemory`, which align for DMA.
-- PSRAM is configured at run time through `esp_hal::psram::PsramConfig` (**unstable**); on the S3 its
-  default mode tries octal PSRAM, then quad. `size: PsramSize::AutoDetect` reads the
+- PSRAM is configured at run time through `esp_hal::psram::PsramConfig`
+  (**unstable**); on the S3 its default mode tries octal PSRAM, then quad. `size: PsramSize::AutoDetect` reads the
   size from the PSRAM chip's MR2; `PsramSize::Size(n)` names it. In the emulator the
   S3's PSRAM size comes from `--psram-mb`: pass 4, 8 or 16, since the default 2 MiB is
   detected as 8 (Chapter 8).
@@ -789,10 +790,11 @@ spi.write_async(&frame).await?;
   compute how many.
 - esp-hal notes that copy buffers (`with_buffers`) larger than 32,736 bytes are wasted,
   because no single DMA transfer of the SPI driver is longer.
-- Buffers outside DMA-capable memory, or misaligned ones, are copied through the driver's
-  buffers. PSRAM framebuffers need alignment and a cache write-back (Chapter 14). A slice from flash (a constant)
-  with no copy buffers fails with `DmaError(BufferTooSmall)`; the slice
-  `half_duplex_write` copies always, and fails with `Overflow` past its copy buffer.
+- Buffers outside DMA-capable memory, or misaligned ones, are copied through the
+  driver's buffers. PSRAM framebuffers need alignment and a cache write-back (Chapter
+  14). A slice from flash (a constant) with no copy buffers fails with
+  `DmaError(BufferTooSmall)`; the slice `half_duplex_write` copies always, and fails
+  with `Overflow` past its copy buffer.
 
 > [!NOTE]
 > **S31:** SPI's DMA engine is the AXI GDMA, so the channel is `DMA_AXI_CH0`, not

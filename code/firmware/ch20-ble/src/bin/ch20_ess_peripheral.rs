@@ -51,9 +51,9 @@ async fn sensors() {
 /// Where Chapter 21's settings keeper would save the new limits to flash.
 #[embassy_executor::task]
 async fn keeper() {
-    let Some(mut changes) = SETTINGS.receiver() else {
-        panic!("the Watch has room for the keeper's receiver");
-    };
+    let mut changes = SETTINGS
+        .receiver()
+        .expect("the Watch has room for the keeper's receiver");
     loop {
         let settings = changes.changed().await;
         println!(

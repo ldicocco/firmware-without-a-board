@@ -204,12 +204,12 @@ impl fmt::Debug for Collector {
     }
 }
 
-/// esp32sim's gateway, which every name resolves to on the collector's network.
-const GATEWAY: [u8; 4] = [10, 0, 2, 2];
+/// esp32sim's gateway, which every name resolves to on a network in the test.
+pub(crate) const GATEWAY: [u8; 4] = [10, 0, 2, 2];
 /// esp32sim's resolver.
-const RESOLVER: [u8; 4] = [10, 0, 2, 3];
+pub(crate) const RESOLVER: [u8; 4] = [10, 0, 2, 3];
 /// DNS's query type of an IPv4 address.
-const DNS_A: u16 = 1;
+pub(crate) const DNS_A: u16 = 1;
 
 impl NatTransport for Collector {
     fn tcp_connect(&mut self, dst: SocketAddrV4) -> Option<FlowId> {

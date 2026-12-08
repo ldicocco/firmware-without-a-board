@@ -300,17 +300,15 @@ impl<I2C: I2c> TouchController for Cst820<I2C> {
             .write_read(ADDRESS, &[FINGERS], &mut report)
             .await?;
         let [fingers, x_high, x_low, y_high, y_low] = report;
-        let mut touches = Touches::new();
-        if fingers & 0x0f != 0 {
-            let point = TouchPoint {
-                // The touch ID shares a byte with y's high nibble.
-                id: y_high >> 4,
-                x: u16::from(x_high & 0x0f) << 8 | u16::from(x_low),
-                y: u16::from(y_high & 0x0f) << 8 | u16::from(y_low),
-            };
-            touches.push(point).map_err(|_| Error::BadReport)?;
-        }
-        Ok(touches)
+        // Only the count says whether a finger is down: the coordinates keep the
+        // last position after it lifts.
+        let point = (fingers & 0x0f != 0).then(|| TouchPoint {
+            // The touch ID shares a byte with y's high nibble.
+            id: y_high >> 4,
+            x: u16::from(x_high & 0x0f) << 8 | u16::from(x_low),
+            y: u16::from(y_high & 0x0f) << 8 | u16::from(y_low),
+        });
+        Ok(collect(point))
     }
 
     fn resolution(&self) -> (u16, u16) {
@@ -457,9 +455,8 @@ marker.
 
 FocalTech's FT5x06 family is the fourth, and the one that reports more than one finger.
 None of esp32sim's boards for the book's two chips has one built in, but the `custom`
-board can carry one
-(`--device 0:0x38:ft5x06`), and it is on many panels sold for hobby boards. TD_STATUS
-at 0x02 holds the count, and five records of six bytes follow:
+board can carry one (`--device 0:0x38:ft5x06`), and it is on many panels sold for hobby
+boards. TD_STATUS at 0x02 holds the count, and five records of six bytes follow:
 
 ```rust
 /// TD_STATUS: the number of points, in bits 3 to 0. The records follow.
@@ -599,8 +596,8 @@ them onto the display.
 Notice what the trait leaves out. It says nothing about waiting for a touch, because
 waiting depends on the board: whether the controller's interrupt line is wired, to
 which pin, and what the line does. It says nothing about the display either. Keeping
-the trait to "what is down now" lets the four drivers stay small, under 150 lines each,
-and keeps the board's wiring out of them.
+the trait to "what is down now" lets the four drivers stay small, under 170 lines each
+with their comments, and keeps the board's wiring out of them.
 
 ## Interrupt or poll
 
@@ -708,17 +705,17 @@ finger stays down, the sampler reads every 15 ms on a timer, because the line st
 and has nothing more to say. When a read finds no finger, the sampler goes back to the
 line.
 
-The two lines before the wait handle a detail of the Mosaico's controller. Its line is
-low while a finger is down and for a millisecond after it lifts, so that the host is
-sure to read the release. If the sampler waited for "low" right after reading the
-release, it would find the line still low and read again, for a millisecond's worth of
-pointless reads. Waiting for "high" first skips that. On the AMOLED board, whose line
+The `wait_for_high` before `wait_for_low` handles a detail of the Mosaico's controller.
+Its line is low while a finger is down and for a millisecond after it lifts, so that the
+host is sure to read the release. If the sampler waited for "low" right after reading
+the release, it would find the line still low and read again, for a millisecond's worth
+of pointless reads. Waiting for "high" first skips that. On the AMOLED board, whose line
 rises as soon as the finger lifts, `wait_for_high` returns at once.
 
 The waiting and the reading are two methods for a reason. A program that wants to stop
 after a while without touches puts a timeout on the wait, as the next sections do with
-`with_timeout`. Cancelling a wait is harmless: the GPIO driver stops listening and that
-is all. Cancelling a read halfway through an I²C transaction would leave the bus driver
+`with_timeout`. Canceling a wait is harmless: the GPIO driver stops listening and that
+is all. Canceling a read halfway through an I²C transaction would leave the bus driver
 in the middle of a transfer. With the two apart, a timeout can only ever cut a wait.
 
 The boards wire it like this:
@@ -892,7 +889,8 @@ pub async fn start(parts: Parts) -> Result<Board, Error> {
 From then on, the touch task owns the GT911 and with it the bus, and Rust's ownership
 says so: nothing else can reach the bus without the driver's `release`. When the Lab
 Monitor later reads the codec or sensors on the same bus, they will come to this task
-with their requests, or the bus will move behind a mutex. That choice is Chapter 25's.
+with their requests, or the bus will move behind a mutex. Chapter 25, where the codec
+and the sensors join the touch controller, chooses the mutex.
 
 ## Coordinates, rotation and offsets
 
@@ -1354,8 +1352,8 @@ fn swipe(&self, from: Point, to: Point, duration_ms: u64) -> Option<Gesture> {
 ```
 
 "At least twice as far along one axis as along the other" keeps diagonal strokes out:
-a stroke up to about 26° from an axis counts, one at 30° does not. A
-stroke that fails any test is a drag: the recognizer reports nothing, which is the
+a stroke up to about 26° from an axis counts, one at 30° does not. A stroke that fails
+any test is a drag: the recognizer reports nothing, which is the
 right answer for a recognizer of discrete gestures. Dragging a slider is a different
 job, done with the raw points, and in Chapter 16 by LVGL.
 
@@ -1535,8 +1533,8 @@ premise (a "short" touch that happens to last over 600 ms), so the property stat
 what it means to.
 
 The third property is the most useful of the three, because it states something about
-the design rather than a case: every contact ends in `Idle`, and no path through the
-`match` produces two gestures between a landing and a lift. If a later change made a
+the design rather than a case: no path through the `match` produces two gestures
+between a landing and a lift. If a later change made a
 long press followed by a swipe report both, this property would find a contact that
 shows it.
 
@@ -1990,9 +1988,9 @@ impl Pages {
 
 A swipe to the left shows the next page, as on a phone: the finger pushes the page out
 to the left. A long press locks the pages, so that a sleeve brushing a wall panel does
-not turn them; another unlocks them. A tap leaves a ring where it landed, for now: in
-Chapter 17 a tap on a tile will open it. `apply` returns what happened as a value with a
-`Display`, which the program prints:
+not turn them; another unlocks them. A tap leaves a ring where it landed; from Chapter
+16 on, taps go to LVGL's buttons, switches and tabs. `apply` returns what happened as a
+value with a `Display`, which the program prints:
 
 ```rust
 /// What a gesture did to the pages.
@@ -2516,8 +2514,9 @@ board, and a gesture recognizer whose events travel through a channel to the tas
 owns the display. Chapter 16 hands the same sampler's points to LVGL as a pointer input
 device; LVGL does its own gesture recognition for its widgets, and the recognizer here
 stays for what LVGL does not know about, such as locking the pages. The touch task
-owning the bus is the pattern Chapter 25 extends when the board's sensors join the
-touch controller on I2C0.
+owns the bus only while it is the bus's one user: when the board's sensors join the
+touch controller on I2C0 in Chapter 25, the bus moves behind a mutex, with an
+`I2cDevice` for each driver.
 
 ## On a board
 
@@ -2565,7 +2564,7 @@ touch controller on I2C0.
 - **Holding the bus across an `.await` that waits for the panel.** Another task that
   needs the bus waits for the panel too. Keep a bus's lock, or its owner's attention, to
   the transaction.
-- **Cancelling a read.** A timeout belongs on the wait, not on the I²C transfer.
+- **Canceling a read.** A timeout belongs on the wait, not on the I²C transfer.
 - **A scene that asks its target for its size.** Under `flush`, the target is a strip.
 - **Drawing over stale strips.** `flush` writes every pixel of its area; draw everything
   in the area, or send it from a canvas.
@@ -2612,8 +2611,9 @@ touch controller on I2C0.
    each other. What happens to the first tap: is it reported at once, or held back until
    the double tap is ruled out?
    *Hint:* both designs exist, and each has a cost: a delay on every tap, or a tap
-   that a double tap must undo. Write the case tests first, including a tap followed by a swipe, and extend the property that a
-   contact is at most one gesture to two contacts.
+   that a double tap must undo. Write the case tests first, including a tap followed
+   by a swipe, and extend the property that a contact is at most one gesture to two
+   contacts.
 
 4. **Interrupt and poll, in numbers.** Count the I²C transactions each sampler makes in
    ten seconds without a touch and in ten seconds of a finger held down, on the 4-inch

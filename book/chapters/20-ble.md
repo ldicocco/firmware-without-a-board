@@ -22,8 +22,8 @@ chapter draws its line where BLE itself draws one. The controller is a closed li
 that handles the radio. The host, the part you write and configure, talks to it over a
 standard interface called HCI. The Lab Monitor's GATT server and the loop that serves
 it run on your computer against a virtual controller, byte for byte as they would talk
-to esp-radio's. A test plays the phone. The firmware builds for the S3, and the
-sections marked *On a board* say what to check with a real radio.
+to esp-radio's. A test plays the phone. The firmware builds for the S3, and the section
+"On a board" says what to check with a real radio.
 
 **In this chapter you will learn:**
 
@@ -1588,13 +1588,14 @@ order phones do. It also includes the order a radio occasionally produces.
 
 ## The Lab Monitor
 
-In Chapter 25, the capstone's S3 build runs a BLE task that calls `serve`, with the
-readings `Watch` of the sensor pipeline and the settings `Watch` of Chapter 21. When a
-phone writes new limits, the keeper saves them a second later, and the dashboard's
-alarm thresholds move. On the S31 the task does not exist: the board-support crate has
-no Bluetooth to give it, and the settings page says so. Since esp32sim cannot start
-esp-radio's controller, the capstone's emulated runs leave the BLE task out, and this
-chapter's tests remain what checks it.
+In Chapter 25, the capstone's Bluetooth LE build for the S3, `lab_monitor_ble`, runs a
+BLE task that calls `serve`. The lab task feeds it each reading and the settings, and a
+high limit that a phone writes goes back to the lab task as a command, which checks it
+and has the keeper save it, as it does for the panel's and the network's. The S31 has
+no such build: neither esp-radio nor esp32sim gives it Bluetooth, and the firmware
+refuses the `ble` feature without the S3. Since esp32sim cannot start esp-radio's
+controller, `lab_monitor_ble` is built and not run, the capstone's emulated runs leave
+the BLE task out, and this chapter's tests remain what checks it.
 
 ## On a board
 

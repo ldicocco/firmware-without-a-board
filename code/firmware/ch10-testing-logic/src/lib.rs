@@ -129,11 +129,9 @@ mod tests {
             assert_eq!(monitor.measured(at_ms, celsius(25)).alarm, None);
         }
         // The window fills with 30 °C: 26.25, 27.50, 28.75 °C.
-        let alarms: Vec<_> = [1250, 1500, 1750]
-            .map(|at_ms| monitor.measured(at_ms, celsius(30)).alarm)
-            .into_iter()
-            .collect();
-        let [None, None, Some(alarm)] = alarms[..] else {
+        let alarms =
+            [1250, 1500, 1750].map(|at_ms| monitor.measured(at_ms, celsius(30)).alarm);
+        let [None, None, Some(alarm)] = alarms else {
             panic!("expected an alarm on the third read: {alarms:?}");
         };
         assert_eq!(alarm.transition, Transition::Raised);
@@ -166,12 +164,12 @@ mod tests {
     #[test]
     fn after_an_outage_the_filter_starts_afresh() {
         let mut monitor = monitor();
-        (0..4).for_each(|n| {
+        for n in 0..4 {
             monitor.measured(n * 250, celsius(20));
-        });
-        (0..3).for_each(|_| {
+        }
+        for _ in 0..3 {
             monitor.missed();
-        });
+        }
         // Without the restart the mean would still remember 20 °C: 21.25 °C.
         let measured = monitor.measured(2000, celsius(25));
         assert!(measured.recovered);
@@ -181,13 +179,13 @@ mod tests {
     #[test]
     fn the_alarm_survives_an_outage() {
         let mut monitor = monitor();
-        (0..4).for_each(|n| {
+        for n in 0..4 {
             monitor.measured(n * 250, celsius(30));
-        });
+        }
         assert!(monitor.threshold().is_raised());
-        (0..3).for_each(|_| {
+        for _ in 0..3 {
             monitor.missed();
-        });
+        }
         let measured = monitor.measured(2000, celsius(30));
         assert!(measured.recovered && measured.alarm.is_none());
         assert!(monitor.threshold().is_raised());

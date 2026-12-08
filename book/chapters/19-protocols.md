@@ -47,12 +47,12 @@ module (`--board none`), as in Chapter 18.
 | `ch19_mqtt_telemetry` | yes | yes | MQTT 5 telemetry, commands, reconnecting |
 | `ch19_config_page` | yes | yes | picoserve: a page, a form, an API, a WebSocket |
 
-Both chips run the same code. TLS on the emulated S3 is new here: Trial T5 (Appendix B)
-confirmed Wi-Fi, DHCP and TCP on it, and this chapter's handshake confirms the rest. One
-line of `ch19_config_page` exists for the emulated S31 alone: its eFuse holds no MAC
-address, and a server needs one, as the section on the page explains.
+Both chips run the same code. TLS on the emulated S3 is new here: Trial T5 (the plan's
+Appendix B) confirmed Wi-Fi, DHCP and TCP on it, and this chapter's handshake confirms
+the rest. One line of `ch19_config_page` exists for the emulated S31 alone: its eFuse
+holds no MAC address, and a server needs one, as the section on the page explains.
 
-Four crates hold the code:
+These crates hold the code:
 
 - `ch19-protocols-logic` has no chip and no network in it: the report and its three
   encodings, the settings the network may change, the lab's profile, the MQTT topics,
@@ -514,11 +514,7 @@ async fn over_http(stack: Stack<'static>) -> Result<(), FetchError> {
     let mut client = HttpClient::new(&tcp, &dns);
 
     let mut url = heapless::String::<64>::new();
-    fmt::write(
-        &mut url,
-        format_args!("http://{SERVER}:{HTTP_PORT}{PROFILE}"),
-    )
-    .expect("the URL fits");
+    write!(url, "http://{SERVER}:{HTTP_PORT}{PROFILE}").expect("the URL fits");
     let mut buffer = [0; 1024];
     let mut request = client.request(Method::GET, &url).await?;
     let response = request.send(&mut buffer).await?;
@@ -587,7 +583,7 @@ server: https 127.0.0.1:53146 "GET /profile.json HTTP/1.1" (TLSv1_3, TLS13_AES_1
 The heap's peak is the radio's: neither reqwless nor embedded-tls is built with an
 allocator. The emulator's summary counts the traffic: `[emu] nat: 2 TCP connections (0
 failed), 4 UDP flows (0 evicted, 0 send errors), 508 bytes out, 1585 bytes in`. The
-second line of the console is the next section's subject.
+console's TLS line is the subject of the section on TLS, after the tests.
 
 The golden run, with `--net none`, has no server to reach, and records the errors
 instead:
@@ -1182,8 +1178,8 @@ impl TlsServer {
     }
 
     /// What happened to each session: `handshake: TLSv1_3,
-    /// TLS13_AES_128_GCM_SHA256`; `failed: ...` with rustls's reason; or `ended
-    /// during the handshake` when the client closed without a word.
+    /// Some(TLS13_AES_128_GCM_SHA256)`; `failed: ...` with rustls's reason; or
+    /// `ended during the handshake` when the client closed without a word.
     pub fn log(&self) -> Vec<String> {
         self.log.borrow().clone()
     }
@@ -1511,8 +1507,8 @@ const FALLBACK_MAC: [u8; 6] = [0x02, 0x4c, 0x41, 0x42, 0x00, 0x03];
 
 /// Gives the radio an address if the eFuse has none, before the radio starts.
 /// A chip from the factory always has one, and this leaves it alone; the
-/// emulated S31 has none, and without one esp32sim's NAT cannot bring it a
-/// connection.
+/// emulated S31 without a board has none, and without one esp32sim's NAT
+/// cannot bring it a connection.
 fn ensure_mac() {
     use esp_hal::efuse::{self, MacAddress};
     if efuse::base_mac_address().as_bytes() == [0; 6] {
@@ -1524,7 +1520,8 @@ fn ensure_mac() {
 ```
 
 > [!NOTE]
-> **Emulator:** the emulated S31's eFuse holds no MAC address: esp-hal reads
+> **Emulator:** without a board, as this chapter runs it, the emulated S31's eFuse
+> holds no MAC address (on `--board mosaico` it has one, Chapter 25): esp-hal reads
 > 00:00:00:00:00:00, and the station sends its frames from that address. Connections
 > the firmware opens still work, since esp32sim's NAT answers the frames it receives,
 > but a connection from outside needs the NAT to send the first frame, and it learns
@@ -2152,7 +2149,7 @@ fn the_page_changes_settings_and_streams_readings() -> Result<(), SimError> {
         assert!(state.messages.len() >= 3, "{chip}: {:?}", state.messages);
         for message in &state.messages {
             let report: Report = serde_json::from_str(message).expect("a report");
-            assert!(report.time > 1_796_083_200, "{chip}: {report:?}");
+            assert!(u64::from(report.time) > EPOCH, "{chip}: {report:?}");
         }
         assert!(state.close_received, "{chip}");
 
@@ -3166,9 +3163,10 @@ on:
 - **serde-json-core** for every message, and postcard for what only the device reads.
 
 The settings that the page and MQTT change live in RAM here, and are lost at a reset.
-Chapter 21 stores them in flash with postcard, and the page writes through it. The late
-frames that the handshake causes are Chapter 22's case study, which fixes them. Chapter
-23's firmware update downloads its image over this chapter's HTTP, streamed.
+Chapter 21 stores the Lab Monitor's settings in flash with postcard, and in Chapter 25
+the page writes through it. The late frames that the handshake causes are Chapter 22's
+case study, which fixes them. Chapter 23's firmware update downloads its image over
+this chapter's HTTP, streamed.
 
 ## On a board
 
@@ -3186,7 +3184,7 @@ frames that the handshake causes are Chapter 22's case study, which fixes them. 
   handshake, and decide what the device does when SNTP is unreachable.
 - **The handshake's duration.** Measure it on the board, at 240 MHz on the S3 and 320
   MHz on the S31, with the same line of `ch19_fetch`, and compare it with the emulated
-  132 and 319 ms. The ticker's lateness is the number Chapter 22 must beat.
+  319 and 132 ms. The ticker's lateness is the number Chapter 22 must beat.
 - **A real broker.** Mosquitto and the cloud brokers keep sessions and retained
   messages as `lab-broker` does, but they enforce limits it does not: a maximum packet
   size, a maximum keep-alive, and client names unique per broker. A second device with
@@ -3201,7 +3199,7 @@ frames that the handshake causes are Chapter 22's case study, which fixes them. 
 - **Dropping a socket.** embassy-net's `TcpSocket` sends nothing when it is dropped,
   neither a FIN nor a reset, and the other side keeps a half-open connection. Call
   `close` or `abort`, then `flush`, before the socket goes out of scope.
-- **Cancelling a read that is not cancel-safe.** In a `select`, the losing future is
+- **Canceling a read that is not cancel-safe.** In a `select`, the losing future is
   dropped. rust-mqtt's `poll_header` survives that, and its `poll_body` does not;
   embedded-tls does not promise it for its reads at all. Put only cancel-safe futures in
   a `select`, and finish the rest outside it.
@@ -3230,8 +3228,9 @@ frames that the handshake causes are Chapter 22's case study, which fixes them. 
   subscription and the message in flight. Ask for it once, the first time.
 - **Too few server tasks.** Each open WebSocket holds one of picoserve's tasks for as
   long as the page is open, and a connection that finds no listening task is refused.
-- **No address in the emulated S31's eFuse.** Inbound connections need a MAC address
-  the NAT can send to; set one before the radio starts, only when the eFuse has none.
+- **No address in the emulated S31's eFuse.** Without a board it holds none, and
+  inbound connections need a MAC address the NAT can send to; set one before the radio
+  starts, only when the eFuse has none.
 
 ## Summary
 

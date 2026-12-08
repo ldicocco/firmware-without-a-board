@@ -33,7 +33,7 @@ tcs34725 at 0x29: ready
 amg8833 at 0x68: ready
 speaker: es8311 ready, 16 kHz
 status: blue: offline
-link: online at 10.0.2.15 after 1202 ms
+link: online at 10.0.2.15 after 1203 ms
 supervisor: watching 2 tasks
 bench: level (0.0°)
 time: set at 2204 ms
@@ -68,12 +68,12 @@ panicked at lab-monitor/src/app.rs:121:29:
 the lab task found no reading
 [0m
 Backtrace:
-0x420c978d
-0x420ca789
-0x420ca76f
-0x420dc964
-0x420dc5a6
-0x420db73f
+0x420c97bd
+0x420ca7b9
+0x420ca79f
+0x420dc974
+0x420dc5b6
+0x420db76f
 0x420a015e
 0x4209ffb5
 0x420ab34d

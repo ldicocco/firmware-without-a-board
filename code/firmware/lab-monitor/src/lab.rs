@@ -54,16 +54,17 @@ pub async fn lab(lab: Lab) {
     let mut beat = Ticker::every(BEAT);
     // The board's task says which sensors answered once it has started them;
     // until then, and in safe mode for good, no alarm has a sensor.
-    let present = match lab.sense {
-        true => loop {
+    let present = if lab.sense {
+        loop {
             match select(PRESENT.wait(), beat.next()).await {
                 Either::First(present) => break present,
                 Either::Second(()) => {
                     let _ = heartbeat();
                 }
             }
-        },
-        false => Present::default(),
+        }
+    } else {
+        Present::default()
     };
     SENSED.signal(());
     #[cfg(feature = "ble")]

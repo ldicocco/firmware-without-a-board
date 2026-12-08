@@ -1,10 +1,10 @@
 // harness: emulate chips=s3 exit-on="recovery: done" max-seconds=30
-//! Three tasks under a supervisor that feeds the RTC watchdog, and a fault
-//! planted in each of the first three boots: the sensors task waits forever,
-//! the display task spins without yielding, the network task panics. Each
-//! boot reads what ended the last one from RTC memory; the fourth, after three
-//! crashes in a row, starts in safe mode. The S3 only: the emulated S31's RTC
-//! watchdog does not run, and its resets clear its RTC memory.
+// harness: build-only chips=s31
+//! Three tasks under a supervisor that feeds the RTC watchdog, and a fault planted in
+//! each of the first three boots: the sensors task waits forever, the display task
+//! spins without yielding, the network task panics. Each boot reads what ended the last
+//! one from RTC memory; the fourth, after three crashes in a row, starts in safe mode.
+//! S3 only (the S31 just builds it): its emulated RTC watchdog does not run.
 
 #![no_std]
 #![no_main]

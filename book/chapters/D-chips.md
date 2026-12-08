@@ -43,11 +43,12 @@ are the toolchain (below) and interrupt handling: on the S3 the interrupt matrix
 each peripheral's source to one of the core's interrupt lines, and on the S31 it routes
 them to a CLIC, a RISC-V interrupt controller with levels and a threshold (Chapter 4).
 
-esp-hal starts each chip at a conservative clock unless you ask for more. Every program
-in the book asks for the maximum:
+esp-hal starts each chip at a conservative clock unless you ask for more. Most of the
+book's programs ask for the maximum; those of Chapters 21 and 22, and Chapter 23's
+watchdog and sleep programs, keep the default:
 
 ```rust
-// Illustrative: the first line of every main in the book.
+// Illustrative: the first line of most mains in the book.
 let peripherals = esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
 ```
 

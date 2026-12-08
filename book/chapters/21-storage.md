@@ -304,10 +304,10 @@ println!(
 );
 ```
 
-A write one byte past the end returns `OutOfBounds`, and an erase that is not on a
-sector boundary returns the flash's own alignment error, wrapped as `StorageError`. A
-bug in the log's code can at worst damage the log. That is the reason to hand a
-library a region and never the whole `FlashStorage`.
+A write that starts at the partition's end returns `OutOfBounds`, and an erase that is
+not on a sector boundary returns the flash's own alignment error, wrapped as
+`StorageError`. A bug in the log's code can at worst damage the log. That is the reason
+to hand a library a region and never the whole `FlashStorage`.
 
 ### Blocking under an async API
 
@@ -487,9 +487,9 @@ room.
 Power cuts are harmless by construction. An item that was only partly programmed fails
 its CRC and is ignored. An item counts only once it is completely written, and the old
 value is still there until then. A page left in a state that makes no sense, such as
-half erased, is found and repaired by the next operation. The README says it plainly: "The
-system is always fine or fully recoverable." The section on power cuts tests that
-claim instead of trusting it.
+half erased, is found and repaired by the next operation. The crate's README says it
+plainly: "The system is always fine or fully recoverable." The section on power cuts
+tests that claim instead of trusting it.
 
 ### What a save costs
 
@@ -761,11 +761,11 @@ same code runs on the chip's partition and on a vector in a test.
 
 ### When to save
 
-The configuration page of Chapter 19 sends new settings whenever a field changes. A
-slider dragged from 80 % to 40 % sends twenty values in 0.6 s. Saving each one would
-cost twenty items in flash for one decision, and, on a board, twenty blocking writes in
-a fraction of a second. Not saving at all until the page is closed could lose them all
-if the power goes.
+Settings do not always change one at a time. A configuration page with a brightness
+slider that sends each new value while you drag it sends twenty values in 0.6 s on the
+way from 80 % to 40 %. Saving each one would cost twenty items in flash for one
+decision, and, on a board, twenty blocking writes in a fraction of a second. Not saving
+at all until the page is closed could lose them all if the power goes.
 
 The rule the Lab Monitor uses is to save a second after the last change, but never later
 than five seconds after the first unsaved one. A pure value holds the rule:
@@ -1179,10 +1179,10 @@ cut those reads by more than half; Exercise 1 adds one.
 
 ## Pulling the plug
 
-The README promises that a power cut cannot corrupt the store. A promise like that
-deserves a test, and it gets two: one on the host that cuts the power after every
-single flash operation of a save, and one in the emulator that cuts it in the middle of
-the real firmware.
+`sequential-storage`'s README promises that a power cut cannot corrupt the store. A
+promise like that deserves a test, and it gets two: one on the host that cuts the power
+after every single flash operation of a save, and one in the emulator that cuts it in
+the middle of the real firmware.
 
 ### On the host, after every operation
 
@@ -1416,7 +1416,7 @@ pub fn sd_card(mut self, card: &SdCard) -> Self {
 ```
 
 ```rust
-/// The flash chip's contents when the power went off: the boot loader, the
+/// The flash chip's contents when the power went off: the bootloader, the
 /// partition table, the application, and whatever the firmware wrote. A test
 /// gets one from [`Sim::power_off`](crate::Sim::power_off) and boots from it again
 /// with [`SimBuilder::flash`](crate::SimBuilder::flash).
@@ -1667,7 +1667,8 @@ println!("sd: card ready in {} us", start.elapsed().as_micros());
 
 Initialization starts at 400 kHz, as the SD specification demands, asks the card for
 its conditions, waits until it is ready, reads its identity and size, and then switches
-to four data lines, if the slot and the card both have them, at the 20 MHz asked for. In the emulator it takes 1.3 ms.
+to four data lines, if the slot and the card both have them, at the 20 MHz asked for.
+In the emulator it takes 1.3 ms.
 
 ### Joining two block traits
 
@@ -1947,16 +1948,20 @@ fn readings_on_the_sd_card_can_be_read_on_a_computer() -> Result<(), SimError> {
 
 ## The Lab Monitor
 
-The Lab Monitor gets one storage task: the keeper of `ch21_settings`, which owns
-`Storage`, follows the settings' `Watch`, and saves after a quiet second. It also
-appends events to the log, from a channel that the alarm logic, the network task and
-`main` send to, so the flash still has a single owner. Chapter 19's configuration page
-sends its changes to the same `Watch`; it never touches the flash itself. Chapter 23
-adds a crash record and the state of an update, in partitions next to these two.
+In the capstone of Chapter 25, the settings and the log have one writer once the
+tasks run: a keeper task, as in `ch21_settings`. The lab task hands it each change of
+settings and each event worth logging over a channel, and the keeper saves or appends
+them one at a time, so the lab task never waits for the flash. The panel, MQTT and
+Chapter 19's configuration page never touch the flash: they send commands to the lab
+task, which checks them first. The keeper shares the flash chip only with Chapter 23's
+updater, behind a mutex, and waits while an update holds it. The capstone's settings
+change one command at a time, not in a stream, so the keeper saves each change as it
+comes; the quiet second of this chapter is for a control such as the slider.
 
-On the S3 with a card socket, the capstone in Chapter 25 adds a logger task that
-writes a CSV line every ten seconds to the card, if one is there, and carries on without
-it if not.
+Chapter 23 adds two application slots and their OTA data to the partition table, and
+keeps its crash record in RTC memory rather than in flash. Chapter 25 adds one sector
+for an update marker. The SD card stays in this chapter: the capstone logs to flash
+only.
 
 ## On a board
 
@@ -1990,7 +1995,7 @@ it if not.
 - **No partition table in the image.** Without `--partition-table`, espflash writes its
   default table and `Storage::new` reports "no partition named settings". The book's
   tools pass the flag when a crate has a `partitions.csv`.
-- **Cancelling a write.** A `sequential-storage` future dropped halfway leaves work for
+- **Canceling a write.** A `sequential-storage` future dropped halfway leaves work for
   the next operation, and the value may or may not have been stored. Never put a save
   inside a `select` with something that can win.
 - **Changing a stored struct.** postcard keeps no field names. Add a variant to the

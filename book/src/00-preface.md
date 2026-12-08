@@ -63,13 +63,14 @@ but it does not design one.
 
 ## Two chips
 
-Every program is written once and built for two chips.
+Every program is written once, with the chip as a Cargo feature, and built for each
+chip that can run it.
 
-The **ESP32-S3** has two Xtensa LX7 cores. It is the main target: esp-hal has drivers for
-nearly all of its peripherals, esp32sim rates its model "mature" and compares it with silicon
-instruction by instruction, and the emulator models more of its boards than any other
-chip's. It needs Espressif's fork of the Rust compiler, because upstream Rust does not
-support Xtensa yet.
+The **ESP32-S3** has two Xtensa LX7 cores. It is the main target: esp-hal has drivers
+for nearly all of its peripherals, esp32sim rates its model "mature" and compares it
+with silicon instruction by instruction, and the emulator models more of its boards
+than any other chip's. It needs Espressif's fork of the Rust compiler, because upstream
+Rust does not support Xtensa yet.
 
 The **ESP32-S31** has two RISC-V cores and is Espressif's newest chip. It builds with
 stable Rust, but everything around it is young: esp-hal says its support is "in early
@@ -110,7 +111,8 @@ command for a board against espflash's source and help and says what a board sho
 print, but it shows no board's output, and it says so. Where the book met a question
 only a board can settle, the text says what was found and how far it was checked. One
 such question is still open: images built with Espressif's newer Rust toolchains fault
-at start-up in esp32sim, and nobody has run them on silicon yet (Chapter 26).
+at start-up in esp32sim, and whether they fail on silicon too is not yet known
+(Chapter 26).
 
 ## The Lab Monitor
 
@@ -153,9 +155,9 @@ framebuffers in PSRAM, touch and gestures, and LVGL from Rust, up to the Lab Mon
 dashboard.
 
 **Part IV, Connected and Robust Devices** (Chapters 18–23), joins Wi-Fi, speaks HTTP,
-MQTT and WebSockets over TLS, offers a Bluetooth LE service, stores settings and logs
-in flash, spreads work across two cores and interrupt priorities, and recovers from
-faults and updates itself.
+MQTT and WebSockets, secures a connection with TLS 1.3, offers a Bluetooth LE service,
+stores settings and logs in flash, spreads work across two cores and interrupt
+priorities, and recovers from faults and updates itself.
 
 **Part V, Putting It Together** (Chapters 24–26), turns to the emulator as a library
 and boards of your own, assembles the Lab Monitor on both chips, and takes the

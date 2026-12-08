@@ -90,7 +90,8 @@ impl TouchScript {
 }
 // ANCHOR_END: script
 
-/// `count` points from `from` to `to`, both included, evenly spaced.
+/// `count` points from `from` to `to`, both included, evenly spaced (at least
+/// the two ends).
 pub fn line(from: (u16, u16), to: (u16, u16), count: usize) -> Vec<(u16, u16)> {
     let last = count.max(2) - 1;
     let along = |a: u16, b: u16, i: usize| {
@@ -104,8 +105,8 @@ pub fn line(from: (u16, u16), to: (u16, u16), count: usize) -> Vec<(u16, u16)> {
         .collect()
 }
 
-/// `count` points round a circle of `radius` about `center`, from 12 o'clock,
-/// clockwise, ending where it started.
+/// A circle of `radius` about `center` in `count` equal steps, from 12 o'clock,
+/// clockwise: `count + 1` points, the last where the first is.
 pub fn circle(center: (u16, u16), radius: u16, count: usize) -> Vec<(u16, u16)> {
     let (cx, cy, r) = (f64::from(center.0), f64::from(center.1), f64::from(radius));
     (0..=count)

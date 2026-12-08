@@ -115,7 +115,7 @@ impl fmt::Display for LastEnd {
             Self::Crash(record) => {
                 match (record.cause, record.task) {
                     (Cause::Panic, Some(task)) => {
-                        write!(f, "the {task} task panicked")?
+                        write!(f, "the {task} task panicked")?;
                     }
                     (Cause::Panic, None) => f.write_str("a panic")?,
                     (Cause::Stall, Some(task)) => {

@@ -59,7 +59,7 @@ use lab_core::board::{CODEC, RING, TILT};
 use lab_core::links::{CueChannel, RingSignal};
 use lab_core::wiring::LCD4B;
 use lab_core::{BoardInfo, Extras, Ring, Shape, Tilt, thermal};
-use lab_drivers::{Es8311, Found, Mpu6500, SensorBoard};
+use lab_drivers::{Es8311, Mpu6500, SensorBoard};
 use lab_ui::BoardLinks;
 use oxivgl::display::{Buffers, COLOR_BUF_LINES, LvglBuffers};
 use oxivgl::flush_pipeline::{
@@ -315,7 +315,9 @@ async fn sense(bus: &'static Bus, links: &BoardLinks) {
         return;
     }
     let (mut sensors, found) = SensorBoard::start(|| I2cDevice::new(bus), Delay).await;
-    found.iter().for_each(|found: &Found| println!("{found}"));
+    for found in &found {
+        println!("{found}");
+    }
     links.present.signal(sensors.present());
     let mut tilt = match Mpu6500::new(I2cDevice::new(bus), TILT.address).await {
         Ok(mpu6500) => Some(Bench::new(mpu6500)),

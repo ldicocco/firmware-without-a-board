@@ -6,7 +6,8 @@
 //! slow subscriber learns how many messages it missed.
 //!
 //! From the repository's root:
-//! `tools/fw.py s31 run -p ch06-sensor-pipeline --bin ch06_backpressure -- --max-seconds 10`
+//! `tools/fw.py s31 run -p ch06-sensor-pipeline --bin ch06_backpressure --
+//! --exit-on "ch06_backpressure: done" --max-seconds 10` (or `s3` for the ESP32-S3).
 
 #![no_std]
 #![no_main]

@@ -1,6 +1,6 @@
 //! The channels and signals between the Lab Monitor's tasks, as statics: the
-//! tasks that use them run on both cores and live as long as the firmware. As
-//! in Chapter 6, an event that counts goes in a `Channel`, a state in a
+//! tasks that use them run on two executors and live as long as the firmware.
+//! As in Chapter 6, an event that counts goes in a `Channel`, a state in a
 //! `Signal`.
 
 use ch17_lab_model::{LabState, Readings};

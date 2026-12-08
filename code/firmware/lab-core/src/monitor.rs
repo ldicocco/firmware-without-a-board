@@ -95,10 +95,13 @@ impl Monitor {
     /// flash would refuse to keep.
     pub fn apply(&mut self, command: Command) -> Applied {
         match command {
-            Command::Acknowledge(id) => match self.alarms.acknowledge(id) {
-                true => Applied::Changed,
-                false => Applied::Unchanged,
-            },
+            Command::Acknowledge(id) => {
+                if self.alarms.acknowledge(id) {
+                    Applied::Changed
+                } else {
+                    Applied::Unchanged
+                }
+            }
             Command::Armed(armed) if armed == self.alarms.armed() => Applied::Unchanged,
             Command::Armed(armed) => {
                 self.alarms.set_armed(armed);
@@ -108,12 +111,14 @@ impl Monitor {
                 let Ok(alarm_high) = i16::try_from(above) else {
                     return Applied::Refused;
                 };
+                if alarm_high == self.settings.alarm_high {
+                    return Applied::Unchanged;
+                }
                 let wanted = Settings {
                     alarm_high,
                     ..self.settings.clone()
                 };
-                match wanted.clone().checked() {
-                    _ if wanted == self.settings => Applied::Unchanged,
+                match wanted.checked() {
                     (checked, repairs) if repairs.is_empty() => {
                         self.settings = checked.clone();
                         self.set_limits();

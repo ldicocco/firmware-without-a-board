@@ -377,7 +377,7 @@ fn the_page_changes_settings_and_streams_readings() -> Result<(), SimError> {
         assert!(state.messages.len() >= 3, "{chip}: {:?}", state.messages);
         for message in &state.messages {
             let report: Report = serde_json::from_str(message).expect("a report");
-            assert!(report.time > 1_796_083_200, "{chip}: {report:?}");
+            assert!(u64::from(report.time) > EPOCH, "{chip}: {report:?}");
         }
         assert!(state.close_received, "{chip}");
 

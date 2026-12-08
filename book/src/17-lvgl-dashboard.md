@@ -78,10 +78,10 @@ Chapter 6's convention for temperatures applied to all of them:
 by `Quantity` through `Index` and `IndexMut`, so `readings[Quantity::Current]` reads
 like what it means.
 
-Waveshare's 4-inch board has none of these sensors; Chapter 25 connects real ones
-through a board model. Until then, a simulated lab gives the dashboard a morning worth
-watching. Each quantity follows a profile, linear between its points, with a little
-noise from Chapter 6's `XorShift32`:
+Waveshare's 4-inch board has none of these sensors; Chapter 24 adds them through a
+board model of the book's own, and Chapter 25 puts this dashboard on it. Until then, a
+simulated lab gives the dashboard a morning worth watching. Each quantity follows a
+profile, linear between its points, with a little noise from Chapter 6's `XorShift32`:
 
 ```rust
 {{#include ../../code/firmware/ch17-lab-model/src/lab.rs:profiles}}
@@ -129,8 +129,8 @@ the lab task publishes back, are two small types:
 says whether it changed anything; `state` makes the copy the panel shows. The
 temperature's limit is the user's, with a margin of one degree; the supply current's
 is fixed at 400 mA, cleared below 350 mA. `backfill` fills the chart's history with the
-hour before the program starts, which is what a panel that saves its history in flash
-(Chapter 21) would read back at boot.
+hour before the program starts, which is what a panel that kept its history across a
+restart would read back at boot.
 
 None of this needs a chip, so it is tested where tests are fast. One of the 32 tests
 pins the whole morning with the seed the programs use:
@@ -166,7 +166,7 @@ within a frame. After every change the task publishes the new state:
 ```
 
 The thermal task computes a frame five times a second. The scene is a bench at 22 °C,
-a little warmer towards the front, and a soldering iron's hot tip that moves around a
+a little warmer toward the front, and a soldering iron's hot tip that moves around a
 square every eight seconds. esp32sim has a model of the AMG8833, an 8 × 8 thermal
 sensor, but only on its `custom` board; Waveshare's board does not carry one, so the
 frames are computed here, in the AMG8833's shape.
@@ -274,7 +274,7 @@ The font file is the Montserrat that LVGL ships for its own built-in fonts, unde
 SIL Open Font License, whose text sits beside the C file. Fifteen characters at 72
 pixels and four bits a pixel come to 11,590 bytes of glyphs in flash. Converted at 14
 pixels, the script's boxes and advances match those of LVGL's own `montserrat_14`,
-which `lv_font_conv` made; the pixels differ by a level of grey here and there,
+which `lv_font_conv` made; the pixels differ by a level of gray here and there,
 because the two rasterizers hint differently.
 
 The C file needs LVGL's headers and the book's `lv_conf.h`, which is what LVGL itself
@@ -294,8 +294,8 @@ On the Rust side, the font is an `extern` static that oxivgl's `Font` wraps:
 ```
 
 A character the font does not have does not stop LVGL: it draws a placeholder box, a
-rectangle where the glyph should be (`LV_USE_FONT_PLACEHOLDER`). Chapter 16 met that
-with the degree sign, and this font would show one for a `%`. The overview uses the
+rectangle where the glyph should be (`LV_USE_FONT_PLACEHOLDER`). Chapter 16 warned of it
+for a µ or an umlaut in the built-in fonts, and this font would show one for a `%`. The overview uses the
 big font for the temperature only.
 
 ## The overview and its view model
@@ -341,9 +341,9 @@ a new state, it builds the new overview, compares, and touches only what changed
 ```
 
 A minute in which the temperature moves by less than a tenth changes the clock and
-nothing else. The model's tests say so on the host: `a_change_too_small_to_see_changes_
-nothing_but_the_clock`, `a_new_value_changes_its_tile_only`, and one that raises and
-clears an alarm and checks that the tile's color and the badge change apart. Those
+nothing else. The model's tests say so on the host:
+`a_change_too_small_to_see_changes_nothing_but_the_clock`,
+`a_new_value_changes_its_tile_only`, and one that raises and clears an alarm and checks that the tile's color and the badge change apart. Those
 tests check the dashboard's behavior with no LVGL, no chip and no emulator.
 
 The overview also reports LVGL's pool after each update, through `PoolSignal`, for the
@@ -438,7 +438,7 @@ pixels around a point, in 256ths of a pixel, with integers only:
 ```
 
 `render` interpolates first and colors second. Interpolating colors would blend, say,
-dark blue and yellow into grey, a color no temperature on the scale has; interpolating
+dark blue and yellow into gray, a color no temperature on the scale has; interpolating
 temperatures and coloring each pixel keeps every pixel on the color map. The map is
 the "iron" palette of thermal cameras, dark blue through purple and red to pale
 yellow, stretched from the frame's coolest pixel to its warmest:
@@ -559,12 +559,13 @@ the placeholder in the empty text area, the status line and the switch all come 
 {{#include ../../code/firmware/ch17-lab-ui/src/dashboard/settings.rs:show}}
 ```
 
-> **Emulator:** The plan for this chapter had a hardware keyboard, the CardKB2, an I²C
-> keyboard, as an LVGL keypad input device. esp32sim models it at 0x5F, but its command
-> line attaches it only to the `custom` board and cannot type into it: keys reach the
-> model only from a host test that holds it and calls its `press`. oxivgl 0.9.2 has the
-> input device for it, `KeypadIndev`, which an exercise below uses. The touch keypad
-> works on every board, so the dashboard uses it.
+> [!NOTE]
+> **Emulator:** a hardware keyboard would also do: the CardKB2, an I²C keyboard, as an
+> LVGL keypad input device. esp32sim models it at 0x5F, but its command line attaches
+> it only to the `custom` board and cannot type into it: keys reach the model only from
+> a host test that holds it and calls its `press`. oxivgl 0.9.2 has the input device
+> for it, `KeypadIndev`, which an exercise below uses. The touch keypad works on every
+> board, so the dashboard uses it.
 
 ## Running the dashboard
 
@@ -603,11 +604,12 @@ new limit of 26 °C when the user disarms, and disarming does not clear an alarm
 stops new ones.
 
 The pool's peak, 33,948 bytes, is the dashboard with all five tabs built and visited,
-against Chapter 16's 9,048 for a counter and a button. It is half of the 64 KiB that
+against Chapter 16's 9,048 for a counter and a button. It is about half of the 64 KiB that
 `lv_conf.h` gives LVGL, with room for the exercises. The thermal image's pixels are
 not in it: they are the book's own static.
 
-The test saves each tab as the user left it:
+The test saves each tab just before the user leaves it, the settings tab just before
+the switch is tapped:
 
 ![The overview tab at 09:00, before any alarm: a large tile at the top with Temperature 22.5 °C in big digits and the clock 09:00, and three smaller tiles below: Humidity 43 %, Pressure 1012 hPa, and Supply current 119 mA under an orange arc that is a fifth full. The tab bar along the bottom has Overview highlighted.](../images/screens/ch17-tab-overview-s3.png)
 
@@ -617,7 +619,7 @@ The test saves each tab as the user left it:
 
 ![The alarms tab: a list with two rows, 09:07 Temperature 29.2 °C in red with a warning icon, and 09:03 Supply current 458 mA, cleared, in white with a check mark.](../images/screens/ch17-tab-alarms-s3.png)
 
-![The settings tab: Alarm above, an empty text field with the placeholder 26.0, °C, and a blue switch labelled Armed; the line Alarm above 26.00 °C; and a number keypad with 1 to 9, 0, a point, plus and minus, cursor keys, backspace and a check mark.](../images/screens/ch17-tab-settings-s3.png)
+![The settings tab: Alarm above, an empty text field with the placeholder 26.0, °C, and a blue switch labeled Armed; the line Alarm above 26.00 °C; and a number keypad with 1 to 9, 0, a point, plus and minus, cursor keys, backspace, a key with a keyboard on it, and a check mark.](../images/screens/ch17-tab-settings-s3.png)
 
 And back on the overview at the end of the run, with the temperature in alarm:
 
@@ -625,7 +627,8 @@ And back on the overview at the end of the run, with the temperature in alarm:
 
 ### The emulated test
 
-`firmware-tests` gained `ch17_lvgl.rs`. The dashboard's layout is repeated there,
+The emulated tests are in `firmware-tests/tests/ch17_lvgl.rs`. The dashboard's layout
+is repeated there,
 because `ch17-lab-ui` needs LVGL's C, which the host workspace does not build. The
 tabs' buttons are computed from their index; the rest are coordinates read from the
 screens:
@@ -787,7 +790,7 @@ QMI8658's axis turn: the motion script moves the board, and each board's model r
 it in its own sensor's frame. Had the turn been wrong, the S3's bubble would have
 rolled sideways at rest.
 
-![The round instrument on the ESP-Mosaico after eight seconds: a black face with a ring of cyan major ticks and grey minor ticks, the heading 193° S in white at the top, a cyan level ring in the middle with its bubble low on the left, a needle whose red north end points down and to the right towards a red N, a grey south end, a light hub, the title Lab Monitor in cyan, and ESP32-S31 • up 7 s in grey at the bottom.](../images/screens/ch17-round-instrument-s31.png)
+![The round instrument on the ESP-Mosaico after eight seconds: a black face with a ring of cyan major ticks and gray minor ticks, the heading 193° S in white at the top, a cyan level ring in the middle with its bubble low on the left, a needle whose red north end points down and to the right toward a red N, a gray south end, a light hub, the title Lab Monitor in cyan, and ESP32-S31 • up 7 s in gray at the bottom.](../images/screens/ch17-round-instrument-s31.png)
 
 ![The same face on the Waveshare AMOLED 1.8's 368 × 448 panel from the ESP32-S3: the ring of ticks, the roll -60° at the top, the bubble low on the left of its ring, no needle, Lab Monitor, and ESP32-S3 • up 8 s.](../images/screens/ch17-round-instrument-s3.png)
 
@@ -796,6 +799,7 @@ pixels, and the heading and title sit at the same fraction of the ring's radius 
 the Mosaico, not at the C demo's 146 pixels, which on the smaller ring would cross the
 ticks.
 
+> [!NOTE]
 > **On a board:** the Mosaico's screen says "up 7 s" although the console has printed
 > its eighth second. The screen shows the last frame LVGL finished, and the motion task
 > runs ahead of it by up to a refresh and a flush. Render time on silicon decides how
@@ -814,8 +818,8 @@ the command line, and refuses a board without motion sensors. Second, the demo i
 esp32sim's repository ships its three images, bootloader, partition table and
 application, for its browser page, without an ELF. `Firmware::esp32sim_demo` finds the
 checkout Cargo made of esp32sim, through `cargo metadata`, and merges the three into one
-flash image at the offsets the chip's ROM and ESP-IDF expect; the ELF became optional
-for this:
+flash image at the offsets the chip's ROM and ESP-IDF expect. The `Firmware` it
+returns has no ELF:
 
 ```rust
 {{#include ../../code/host/sim-harness/src/firmware.rs:demo}}
@@ -866,9 +870,8 @@ latency, not their drawing.
 The Lab Monitor now has its dashboard. `ch17-lab-model` is the state behind it, with
 the alarms, the commands and the view model, tested on the host; `ch17-lab-ui` is the
 two views, which build for both chips and the desktop. Chapter 21 saves the settings
-and the history in flash, so that a reboot keeps the limit and the chart; Chapter 25
-replaces the simulated lab with real sensors on `waveshare-lcd4b`, and runs the round
-face on `mosaico`.
+in flash, so that a reboot keeps the limit; Chapter 25 replaces the simulated lab with
+real sensors on `waveshare-lcd4b`, and runs the round face on `mosaico`.
 
 ## On a board
 
@@ -966,8 +969,8 @@ face on `mosaico`.
    show that the creases along the sensor's pixels are gone.
    *Hint:* do it in `ch17-lab-model`, where a test can compare the slope of the
    temperature on both sides of a sensor pixel's boundary, which jumps with bilinear
-   and should not with bicubic. Keep integers, and check that `pixel_centers_are_the_
-   sensor_values` still passes.
+   and should not with bicubic. Keep integers, and check that
+   `pixel_centers_are_the_sensor_values` still passes.
 
 4. **A calmer needle.** The motion script's shakes make the needle jitter. Smooth the
    attitude before it reaches the face.

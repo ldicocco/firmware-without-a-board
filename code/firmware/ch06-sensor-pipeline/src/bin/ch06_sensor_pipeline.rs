@@ -7,8 +7,9 @@
 //! every alarm.
 //!
 //! From the repository's root:
-//! `tools/fw.py s3 run -p ch06-sensor-pipeline --bin ch06_sensor_pipeline -- --max-seconds 15`
-//! (or `s31` for the ESP32-S31).
+//! `tools/fw.py s3 run -p ch06-sensor-pipeline --bin ch06_sensor_pipeline --
+//! --exit-on "ch06_sensor_pipeline: done" --max-seconds 15` (or `s31` for the
+//! ESP32-S31).
 
 #![no_std]
 #![no_main]

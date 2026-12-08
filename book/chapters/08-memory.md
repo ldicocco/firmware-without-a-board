@@ -125,7 +125,8 @@ Chapter 5 explained that an `async fn` compiles to a state machine: a value that
 everything the function needs between one `.await` and the next. Locals that live
 across an `.await` become fields of that value, the future. Embassy keeps every task's
 future in a static pool with room for `pool_size` instances, so the room exists before
-the task is spawned, and the future never moves once it is there. `#[esp_rtos::main]` makes `main` a task too.
+the task is spawned, and the future never moves once it is there. `#[esp_rtos::main]`
+makes `main` a task too.
 
 So the local in `main` is a field of `main`'s future, inside `main`'s pool, inside
 `.bss`. The compiler kept it in the future because its scope runs to the end of `main`,
@@ -379,10 +380,10 @@ wrapped in `unstable(...)` (the book enables esp-hal's `unstable` feature):
 | `#[ram(unstable(rtc_fast, zeroed))]` | `.rtc_fast.bss` | zeroed at start-up, whatever the initializer says |
 | `#[ram(reclaimed)]` | `.dram2_uninit` | internal RAM the bootloader used, for uninitialized data |
 
-`persistent` needs a type that any bit pattern is valid for, and `zeroed` one for which
-zero is (esp-hal checks with `bytemuck`'s traits at compile time). Chapter 23 uses
-`persistent` for a crash record that survives the reset, and asks there whether the
-emulator keeps such memory across a reset.
+`persistent` needs a type that any bit pattern is valid for (esp-hal's `Persistable`
+trait), and `zeroed` one for which zero is (`bytemuck`'s `Zeroable`); esp-hal checks
+both at compile time. Chapter 23 uses `persistent` for a crash record that survives the
+reset, and shows which chip's emulator keeps such memory across a reset.
 
 ### The bootloader's RAM
 
@@ -734,11 +735,11 @@ Chapter 6's profile reaches in its first ten seconds. Side by side:
 Read the last row twice. The `Vec` is the only one of the three whose failure depends
 on how long the device has been running. A Lab Monitor that keeps every reading at
 10 Hz needs another 8 KiB every 100 seconds, and the 64 KiB heap here runs out after
-4,096 readings, under seven minutes: growing past them needs a 64 KiB buffer while the
-old 32 KiB one still exists. On a desktop that would be a slow leak; on the chip it is a panic at
-an unpredictable moment. The peak line adds a second lesson: the heap needed 12,800
-bytes at one point to hold 8,704, because the old 4 KiB buffer and the new 8 KiB one
-existed together during the last growth. A heap must be sized for its peaks, not its
+4,096 readings, under seven minutes: growing past them needs a 64 KiB buffer, the size
+of the whole heap, while the old 32 KiB one still exists. On a desktop that would be a slow leak; on the chip it is a
+panic at an unpredictable moment. The peak line adds a second lesson: the heap needed
+12,800 bytes at one point to hold 8,704, because the old 4 KiB buffer and the new 8 KiB
+one existed together during the last growth. A heap must be sized for its peaks, not its
 averages.
 
 The last lines show the heap shrinking when the `Vec` is dropped, and the static
@@ -788,7 +789,7 @@ really varies in size, or where a crate needs one:
 | Where | Why a heap |
 | --- | --- |
 | Wi-Fi and BLE (Chapters 18–20) | esp-radio's drivers require one |
-| LVGL (Chapters 16–17) | its widget tree is built and changed at run time |
+| LVGL (Chapters 16–17) | oxivgl's callbacks and flush pipeline, a few hundred bytes; LVGL's widgets live in a static pool of its own |
 | Large panels (Chapter 14) | a framebuffer is too large for internal RAM, so it goes to PSRAM |
 | JSON and MQTT (Chapter 19) | `serde_json` with `alloc`, compared with `serde-json-core` without it; rust-mqtt's buffer for each packet it receives |
 
@@ -928,9 +929,9 @@ it is reset. Chapter 23 shows how to reset and record why.
 Fallible allocation is spread over the collections' methods: `try_reserve` and
 `try_reserve_exact` on `Vec`, `VecDeque` and `String`, and the like. `Box::try_new`
 and its relatives are still unstable in Rust 1.100, so to box a value fallibly, reserve
-a `Vec` and convert it, as `try_buffer` does. Use the fallible
-forms where running out is an expected condition, such as a request from the network
-whose size you do not control. Where running out means a bug in your sizing, the panic
+a `Vec` and convert it, as `try_buffer` does. Use the fallible forms where running out
+is an expected condition, such as a request from the network whose size you do not
+control. Where running out means a bug in your sizing, the panic
 is the right answer, and a test that finds it before the device does is better still.
 
 `black_box` in the snippet is there because of something the S31's build did in the
@@ -1049,9 +1050,10 @@ here. You cannot tell flash from PSRAM by the window on the S3, which is why
 > of which 2 exist: in the book's check, a 3 MiB allocation ended in a
 > `StoreProhibited` exception. Pass `--psram-mb 8`. With 32, esp-hal 1.2.3 panics in
 > its mapping code (`cache_dbus_mmu_set failed`): the S3's 32 MiB data window cannot
-> hold 32 MiB of PSRAM next to the flash's pages. On the S31, esp32sim refuses the accesses through which esp-hal talks to
-> the PSRAM chip's mode registers (`MEMSPI3`, at `0x2050_3000`): seven with
-> `AutoDetect`, six with a size given, and the end-of-run report lists them. The PSRAM
+> hold 32 MiB of PSRAM next to the flash's pages. On the S31, esp32sim refuses the
+> accesses through which esp-hal talks to the PSRAM chip's mode registers (`MEMSPI3`,
+> at `0x2050_3000`): seven with `AutoDetect`, six with a size given, and the
+> end-of-run report lists them. The PSRAM
 > works regardless, but the size read from MR2 is 8 MiB, so the program names the
 > Mosaico's 16 MiB. Without `--board mosaico` the emulated S31 has no PSRAM, and the
 > first store to `0x5000_0000` faults.
@@ -1072,7 +1074,7 @@ let checksum = frame
     .fold(0_u32, |sum, &pixel| sum.wrapping_add(u32::from(pixel)));
 println!(
     "frame: {} bytes at {}, checksum {checksum:#010x}",
-    frame.len() * 2,
+    size_of_val(frame.as_slice()),
     map.place(frame.as_slice())
 );
 ```
@@ -1153,10 +1155,10 @@ Measure on your board, with this program.
 
 > [!NOTE]
 > **Emulator:** esp32sim models the caches functionally: the MMU maps pages and PSRAM
-> holds its data. It does not model cache lines or
-> their timing (its `docs/esp32s31.md` says so for the S31: "functional caches, no
-> cache-line timing"), so emulated time charges an instruction the same whether its
-> data is in internal RAM or in PSRAM. Use the emulator to check where buffers are and
+> holds its data. It does not model cache lines or their timing (its
+> `docs/esp32s31.md` says so for the S31: "functional caches, no cache-line timing"),
+> so emulated time charges an instruction the same whether its data is in internal RAM
+> or in PSRAM. Use the emulator to check where buffers are and
 > that they hold the right data; use a board for anything about speed.
 
 The S31 ran the same code in 282 µs on both buffers, against 512 µs on the S3. Do not
@@ -1234,7 +1236,7 @@ This chapter gives it a budget to fill, with the numbers measured above:
 | Memory | ESP32-S3 | ESP32-S31 (Mosaico) | Holds |
 | --- | --- | --- | --- |
 | Main RAM | 333.75 KiB | 435.9 KiB | statics, task pools, driver state, and the stack: whatever is left |
-| Reclaimed RAM | 72 KiB | 64 KiB | the internal heap: radio and LVGL objects, small buffers |
+| Reclaimed RAM | 72 KiB | 64 KiB | the internal heap: the radio's buffers, oxivgl's callbacks, small buffers |
 | PSRAM | 8 MiB (module dependent) | 16 MiB | framebuffers (450 KiB each at 480 × 480), large histories, images |
 | Flash | 4 MiB in the book's images | 4 MiB in the book's images | code, constant tables, fonts, settings (Chapter 21) |
 
@@ -1253,16 +1255,17 @@ and a policy for each piece:
 - **Fallible allocation** where sizes come from outside; panics where they come from
   the code.
 
-Chapters 11, 14 and 16 to 18 fill in this table, each with a sentence on why it
-allocates.
+The chapters that follow fill in this table, and each one that adds a heap says why it
+allocates and how much.
 
 ## On a board
 
 Check what your board has before you size anything. Espressif's S3 modules carry it in
 their names: an ESP32-S3-WROOM-1-N16R8 has 16 MB of flash and 8 MB of PSRAM. Run
 `ch08_psram` with `AutoDetect` and compare the size it prints with the module's
-datasheet. The S3's octal PSRAM uses GPIO 35, 36 and 37, so those pins are not free on
-such a module; the board's schematic shows which pins the PSRAM takes.
+datasheet. The S3's octal PSRAM bus takes GPIO 33 to 37 (Espressif's module datasheets
+list 35, 36 and 37 as unavailable on such modules), so those pins are not free; the
+board's schematic shows which pins the PSRAM takes.
 
 Then measure what the emulator cannot: run `ch08_psram` and compare the two timing
 lines. Change `time_fill` to visit the words in a scattered order (a step of 1,031

@@ -121,9 +121,9 @@ s31 = [
     "ch21-storage/s31",
     "ch23-robust/s31",
 ]
-# Bluetooth LE beside Wi-Fi, which needs esp-radio's coexistence. The S3 only:
-# esp-radio 1.0.0-beta.1 has no Bluetooth for the S31.
-# Bluetooth LE, on the S3: its RAM comes out of the board's draw buffers.
+# Bluetooth LE beside Wi-Fi, which needs esp-radio's coexistence, on the S3
+# only (esp-radio 1.0.0-beta.1 has no Bluetooth for the S31): its RAM comes out
+# of the board's draw buffers.
 ble = [
     "bsp-lcd4b?/ble",
     "esp-radio/ble",

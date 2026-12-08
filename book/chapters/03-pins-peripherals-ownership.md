@@ -594,8 +594,8 @@ Why does a busy core matter, if the program is correct? For three reasons.
   between two looks: `blinky: saw the button pressed 0 times`.
 - **Power.** A core that executes instructions draws current. A core that waits for
   an interrupt stops executing and draws less, and a chip whose cores all wait can
-  enter light sleep (Chapter 23). A battery-powered device that busy-waits empties its battery
-  doing nothing.
+  enter light sleep (Chapter 23). A battery-powered device that busy-waits empties its
+  battery doing nothing.
 
 > [!NOTE]
 > **Emulator:** esp32sim counts instructions and cycles, not watts. It shows you how

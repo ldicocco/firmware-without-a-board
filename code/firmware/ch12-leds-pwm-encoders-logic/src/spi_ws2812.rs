@@ -92,7 +92,7 @@ mod tests {
 
     proptest! {
         #[test]
-        fn the_colors_come_back(colors in prop::collection::vec(any::<(u8, u8, u8)>(), 0..16)) {
+        fn the_colors_come_back(colors in prop::collection::vec(any::<(u8, u8, u8)>(), 0..=16)) {
             let colors: Vec<Rgb> = colors.into_iter().map(|(r, g, b)| Rgb::new(r, g, b)).collect();
             let mut out = vec![0; encoded_len(colors.len())];
             let len = encode(&colors, &mut out).expect("sized to fit");

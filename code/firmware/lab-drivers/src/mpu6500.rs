@@ -74,8 +74,8 @@ impl<I2C: I2c> Mpu6500<I2C> {
         self.i2c
             .write_read(self.address, &[ACCEL], &mut bytes)
             .await?;
-        let (axes, _) = bytes.as_chunks::<2>();
-        Ok([0, 1, 2].map(|axis| i16::from_be_bytes(axes[axis])))
+        let [x0, x1, y0, y1, z0, z1] = bytes;
+        Ok([[x0, x1], [y0, y1], [z0, z1]].map(i16::from_be_bytes))
     }
 }
 // ANCHOR_END: driver
@@ -119,17 +119,14 @@ mod tests {
                     Operation::Write(bytes) => {
                         if let Some((register, values)) = bytes.split_first() {
                             at = usize::from(*register);
-                            for value in values {
-                                self.registers[at] = *value;
-                                at += 1;
-                            }
+                            self.registers[at..at + values.len()]
+                                .copy_from_slice(values);
+                            at += values.len();
                         }
                     }
                     Operation::Read(buffer) => {
-                        for byte in buffer.iter_mut() {
-                            *byte = self.registers[at];
-                            at += 1;
-                        }
+                        buffer.copy_from_slice(&self.registers[at..at + buffer.len()]);
+                        at += buffer.len();
                     }
                 }
             }

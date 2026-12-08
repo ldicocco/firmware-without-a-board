@@ -127,23 +127,45 @@ impl fmt::Display for Temperature {
 // ANCHOR: configuration
 /// How often the TMP102 converts in continuous mode (bits CR1 and CR0).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[repr(u16)]
 pub enum ConversionRate {
-    QuarterHertz = 0,
-    OneHertz = 1,
-    FourHertz = 2,
-    EightHertz = 3,
+    QuarterHertz,
+    OneHertz,
+    FourHertz,
+    EightHertz,
+}
+
+/// The two bits of CR1 and CR0.
+impl From<ConversionRate> for u16 {
+    fn from(rate: ConversionRate) -> Self {
+        match rate {
+            ConversionRate::QuarterHertz => 0,
+            ConversionRate::OneHertz => 1,
+            ConversionRate::FourHertz => 2,
+            ConversionRate::EightHertz => 3,
+        }
+    }
 }
 
 /// How many conversions in a row must cross a limit before the alert changes
 /// (bits F1 and F0).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[repr(u16)]
 pub enum FaultQueue {
-    One = 0,
-    Two = 1,
-    Four = 2,
-    Six = 3,
+    One,
+    Two,
+    Four,
+    Six,
+}
+
+/// The two bits of F1 and F0.
+impl From<FaultQueue> for u16 {
+    fn from(queue: FaultQueue) -> Self {
+        match queue {
+            FaultQueue::One => 0,
+            FaultQueue::Two => 1,
+            FaultQueue::Four => 2,
+            FaultQueue::Six => 3,
+        }
+    }
 }
 
 /// The level of the ALERT pin while the alert is active (bit POL).
@@ -233,11 +255,11 @@ impl From<Configuration> for u16 {
         u16::from(config.one_shot) << 15
             // R1 and R0, read-only: the resolution is always 12 bits.
             | 0b11 << 13
-            | (config.fault_queue as u16) << 11
+            | u16::from(config.fault_queue) << 11
             | u16::from(active_high) << 10
             | u16::from(config.alert_mode == AlertMode::Interrupt) << 9
             | u16::from(config.shutdown) << 8
-            | (config.conversion_rate as u16) << 6
+            | u16::from(config.conversion_rate) << 6
             // AL, read-only: written as it would read.
             | u16::from(config.alert == active_high) << 5
             | u16::from(config.extended) << 4

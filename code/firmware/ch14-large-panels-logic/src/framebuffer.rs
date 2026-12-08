@@ -162,8 +162,8 @@ impl<'a> Framebuffer<'a> {
     /// The color at `point`, if it is on the frame.
     pub fn pixel(&self, point: Point) -> Option<Rgb565> {
         let at = self.offset(point)?;
-        let pair = self.bytes.get(at..at + 2)?;
-        Some(self.order.decode([pair[0], pair[1]]))
+        let pair = self.bytes.get(at..)?.first_chunk::<2>()?;
+        Some(self.order.decode(*pair))
     }
 
     // ANCHOR: offset

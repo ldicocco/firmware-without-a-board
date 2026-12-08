@@ -85,7 +85,8 @@ impl Bench {
     }
 
     /// Fills `history` with the minutes before the program started, without
-    /// alarms: what a panel that saves its history (Chapter 21) reads back.
+    /// alarms: what a panel that kept its history across a restart would read
+    /// back.
     pub fn backfill<const N: usize>(&mut self, history: &mut History<N>) {
         for _ in 0..N {
             history.push(self.lab.sample(self.now));

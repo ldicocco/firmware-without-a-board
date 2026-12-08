@@ -139,7 +139,7 @@ mod tests {
         assert_eq!(command("armed", b"false"), Ok(Command::Armed(false)));
         assert_eq!(command("armed", b"maybe"), Err(CommandError::BadValue));
         assert_eq!(command("armed", &[0xff]), Err(CommandError::BadValue));
-        assert_eq!(command("colour", b"red"), Err(CommandError::UnknownSetting));
+        assert_eq!(command("color", b"red"), Err(CommandError::UnknownSetting));
         assert_eq!(
             command("limit", b"hot"),
             Err(CommandError::Limit(LimitError::NotANumber))

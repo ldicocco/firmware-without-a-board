@@ -79,8 +79,8 @@ fn the_lab_monitor_starts_and_reports_on_both_chips() -> Result<(), Box<dyn Erro
         let firmware = Firmware::build(chip, "lab-monitor", "lab_monitor")?;
         let broker = Broker::new();
         let board = lab_board(chip, Environment::steady(Conditions::default()))?;
-        // On the S3, the tilt sensor rides esp32sim's handling script: the
-        // bench is picked up, tipped and set down again.
+        // On the S3, the tilt sensor rides esp32sim's handling script, which
+        // holds the board upright, then swings and turns it: never level.
         let mut sim = Sim::builder(&firmware)
             .board(board.base())
             .board_model(board)

@@ -69,7 +69,8 @@ mod tests {
 
     #[test]
     fn smooths_noise() {
-        // A constant 25 °C with noise: the filtered values spread less than the raw ones.
+        // A constant 25 °C with noise: the filtered values spread less than the raw
+        // ones.
         const FLAT: [(u32, Temperature); 1] = [(0, Temperature::from_centi(2500))];
         let mut sensor = SimulatedSensor::new(&FLAT, 30, 3);
         let mut filter = MovingAverage::<4>::new();

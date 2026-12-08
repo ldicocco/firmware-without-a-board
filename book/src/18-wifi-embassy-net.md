@@ -53,8 +53,8 @@ model is needed.
 
 Both chips run the same code. esp-radio wraps the same closed Wi-Fi libraries on both,
 and esp32sim's models of the two Wi-Fi MACs are close enough that nothing in the
-programs depends on the chip. Trial T5 (Appendix B) confirmed the S3, where esp-radio
-had not been tried in esp32sim before.
+programs depends on the chip. Trial T5 (the plan's Appendix B) confirmed the S3, where
+esp-radio had not been tried in esp32sim before.
 
 Three crates hold the code:
 
@@ -176,7 +176,7 @@ and no strength; a spec such as `ssid=lab,chan=11,rssi=-60` changes both.
 > **S31:** at `50efed94`, the S31 ignores `--wifi-nearby` without a word, so its scan
 > lists only `lab` and `guest`. The S31's machine does not pass the nearby networks
 > to its Wi-Fi model, which the S3's does. It is one of the emulator gaps that Trial
-> T5 recorded, to be reported upstream; nothing else in the chapter depends on it.
+> T5 recorded; nothing else in the chapter depends on it.
 
 ## Joining a network
 
@@ -190,8 +190,9 @@ that matches the book's runs:
 ```
 
 `LAB_SSID=workshop LAB_PASSPHRASE=... tools/fw.py s3 run -p ch18-wifi --bin
-ch18_scan_join` builds for another network. Chapter 21 moves the settings to flash,
-where the setup page at the end of this chapter can write them.
+ch18_scan_join` builds for another network. Chapter 21 keeps settings in flash, and
+its Exercise 2 adds the network's name and passphrase to them, where a setup page like
+the one at the end of this chapter can write them.
 
 A station's configuration is a `StationConfig`, made with builder methods, inside
 `Config::Station`. The SSID and the passphrase have limits that the types check: an
@@ -261,9 +262,9 @@ scan_join: lab: the network was not found after 1740 ms
 
 A refused passphrase takes seven seconds to report, a missing network under two: the
 station waits through several rounds of the handshake before it gives up, as it
-should, since a lost frame looks the same as a wrong passphrase for a while. Both runs are an emulated
-test in `firmware-tests`, which boots the firmware with the access point it describes
-and waits for the line:
+should, since a lost frame looks the same as a wrong passphrase for a while. Both runs
+are an emulated test in `firmware-tests`, which boots the firmware with the access
+point it describes and waits for the line:
 
 ```rust
 {{#include ../../code/host/firmware-tests/tests/ch18_wifi.rs:wrong_passphrase}}
@@ -342,8 +343,9 @@ scan_join: done
 The address came in under a millisecond. esp32sim's DHCP server is inside the
 emulator and answers at once; a router takes a few milliseconds, and a busy one longer,
 which is why the program gives it ten seconds. A capture of the run (`--pcap`, later
-in the chapter) holds the whole exchange: a DISCOVER and an OFFER, twice, then a REQUEST and the
-ACK, all within one millisecond of emulated time.
+in the chapter) holds the whole exchange: a DISCOVER, an OFFER, a REQUEST and the ACK
+(on the S31, the DISCOVER and the OFFER twice), all within one millisecond of emulated
+time.
 
 The heap barely moved: from 46,844 bytes with the radio on to 47,752 with the network
 up. embassy-net allocated nothing; the difference is the driver's own.
@@ -460,7 +462,7 @@ The Lab Monitor sends one line of text per reading to a collector on your comput
 ```
 
 Text lines over TCP are about the simplest telemetry there is. They are readable with
-any tool, and a ten-line server on the computer can collect them. Chapter 19 moves
+any tool, and a short server on the computer can collect them. Chapter 19 moves
 the same readings to MQTT; this chapter is about what every protocol over TCP must get
 right first: not losing readings when the network does not cooperate.
 
@@ -642,9 +644,10 @@ collector: 127.0.0.1:64187 connected
 collector: 127.0.0.1:64187 closed
 ```
 
-The time came from pool.ntp.org this time, and your computer resolved its name. The first reading, taken a second before the clock was set, still has its
-right time, 11:29:06, one second before "the time is". That is `WallClock` at work:
-the reading kept its uptime, and the time was worked out when it was sent.
+The time came from pool.ntp.org this time, and your computer resolved its name. The
+first reading, taken a second before the clock was set, still has its right time,
+11:29:06, one second before "the time is". That is `WallClock` at work: the reading
+kept its uptime, and the time was worked out when it was sent.
 
 > [!NOTE]
 > **Emulator:** the collector's address, 127.0.0.1, works only in the emulator.
@@ -793,7 +796,7 @@ pitfalls). None of them shows on a desk where the router never restarts.
 > told. A real station's driver notices the missing beacons within a few seconds and
 > reports `BeaconTimeout` (reason 200), and an access point that comes back answers a
 > stranger's data with a deauthentication (reason 7), which the station reports too.
-> esp32sim does neither yet; Trial T5 recorded both as gaps to report upstream. On a
+> esp32sim does neither yet; Trial T5 recorded both as gaps in the emulator. On a
 > board, the connection task's `wait_for_disconnect_async` ends long before the
 > sender's deadline, and the recovery is faster. The `UNREACHABLE` path is still worth
 > having there: an access point whose uplink is down beacons happily and passes
@@ -819,7 +822,7 @@ What is behind the access points is `--net`'s choice:
   Every golden file in this chapter comes from such a run.
 
 At the end of a run, esp32sim prints what happened on the air and on the network. The
-scan-and-join run with two access points and a capture:
+S31's scan-and-join run, with its two access points:
 
 ```text
 [emu] wifi: 26 frames sent by the station, 65 received (0 dropped: no descriptor); AP 'lab': 11 beacons, 19 probe responses, 3 data frames from the station, state Associated; AP 'guest': 10 beacons, 19 probe responses, 0 data frames from the station, state Idle
@@ -970,15 +973,15 @@ build on:
 
 - the **connection task**, which owns the radio and keeps the station on the network,
   with a backoff and a way for other tasks to report that nothing gets through;
-- the **`LINK` watch**, through which the dashboard of Chapter 17 will show
-  "offline", "joining" or the address, without knowing about radios (Chapter 25 wires
-  it into the status bar);
+- the **`LINK` watch**, through which the rest of the firmware learns whether the
+  network is up without knowing about radios (Chapter 25 turns it into the status
+  color on the panel and the LEDs);
 - the **wall clock** from SNTP, which the history chart's time axis needs;
 - the **backlog** and the rule that a reading leaves it only when the other end has it.
 
-The settings move to flash in Chapter 21, where the setup page writes them. Chapter 19
-replaces the text lines with MQTT. And the rule of the backlog becomes stricter there:
-TCP's acknowledgment proves that the collector's computer has the bytes, not that the
+The settings can move to flash with Chapter 21's (its Exercise 2), where a setup page
+writes them. Chapter 19 replaces the text lines with MQTT. And the rule of the backlog
+becomes stricter there: TCP's acknowledgment proves that the collector's computer has the bytes, not that the
 collector stored them. A collector that crashes after the acknowledgment loses them,
 and only an acknowledgment from the application, such as MQTT's at quality of service
 1, closes that gap.
@@ -1001,8 +1004,8 @@ and only an acknowledgment from the application, such as MQTT's at quality of se
   station that rejoins too often; mesh systems move the station between access points
   with the same name. Leave the backoff in.
 - **Power.** The radio dominates the current draw: tens of milliamps while
-  connected and idle, hundreds while transmitting. Chapter 23 measures it and puts the
-  radio to sleep between readings.
+  connected and idle, hundreds while transmitting. Chapter 23 gives the datasheet's
+  figures and shows how a node on a battery sleeps between readings.
 - **The collector's address.** Build with `LAB_COLLECTOR=<your computer's
   address>:7878`, start `lab-collector` on `0.0.0.0:7878`, and check that your
   computer's firewall lets the connection in.

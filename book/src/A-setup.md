@@ -117,6 +117,10 @@ cargo install defmt-print --locked
 defmt-print --version        # defmt-print 1.2.0
 ```
 
+cargo-bloat, which Chapter 26 uses to see what takes space in an image, installs the
+same way when you need it: `cargo install cargo-bloat --version 0.12.1 --locked`
+(add `--root .tools` to keep it out of your global tools).
+
 ## esp32sim
 
 esp32sim is not on crates.io. Its releases carry prebuilt binaries for macOS and
@@ -275,7 +279,7 @@ the plain carrier board. Appendix E lists its other limits.
 | `can't find crate for 'core'` on the S31 | the target is missing: `rustup target add riscv32imafc-unknown-none-elf` |
 | espflash rejects `--chip esp32s31` | espflash older than 4.5.0; check which one runs with `espflash --version` |
 | `fw.py: no mask ROMs` | fetch them into `.tools/roms` or set `ESP32SIM_ROM_DIR` |
-| the S3 stops right after the bootloader, `stop: Simcall` and a bus fault | the firmware was built by a newer fork than 1.98.1.0 (see the note above) |
+| the S3 app prints nothing; the run stops some 850,000 instructions after the bootloader's jump with `stop: Simcall`, `last bus fault` and `exccause=29`, a nested exception in esp-hal's exception handler | the firmware was built by a newer fork than 1.98.1.0 (see the note above; Chapter 26 shows the run) |
 | every line printed twice on the S3 | `--console all` shows both UART0 and USB-Serial-JTAG, and the program prints on both; `fw.py` uses `--console usb` |
 | a run never ends | give esp32sim `--max-seconds N` or `--exit-on TEXT`; without them it runs until you stop it |
 | `failed to find tool "riscv32-unknown-elf-gcc"` | Espressif's RISC-V GCC is missing, or the build did not go through `tools/fw.py`, which names it in `CC_riscv32imafc_unknown_none_elf` |

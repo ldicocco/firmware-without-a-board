@@ -10,7 +10,7 @@
 
 extern crate alloc;
 
-use core::fmt;
+use core::fmt::{self, Write as _};
 use core::sync::atomic::{AtomicU32, Ordering};
 
 use embassy_executor::Spawner;
@@ -123,11 +123,7 @@ async fn over_http(stack: Stack<'static>) -> Result<(), FetchError> {
     let mut client = HttpClient::new(&tcp, &dns);
 
     let mut url = heapless::String::<64>::new();
-    fmt::write(
-        &mut url,
-        format_args!("http://{SERVER}:{HTTP_PORT}{PROFILE}"),
-    )
-    .expect("the URL fits");
+    write!(url, "http://{SERVER}:{HTTP_PORT}{PROFILE}").expect("the URL fits");
     let mut buffer = [0; 1024];
     let mut request = client.request(Method::GET, &url).await?;
     let response = request.send(&mut buffer).await?;

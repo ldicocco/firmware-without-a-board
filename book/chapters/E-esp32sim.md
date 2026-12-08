@@ -374,7 +374,8 @@ The same emulator, compiled to WebAssembly, runs in a browser tab at
 <https://mikroverk.github.io/esp32sim/>, with demos one click away. To run your own
 firmware, press *Configure a machine*. The form takes a board (`none` for a bare S3,
 `esp32s31` for a bare S31, or a named board), flash and PSRAM sizes (choosing a board
-fills in its own; give 4 MB of flash for `fw.py`'s images), an optional Wi-Fi spec as
+fills in its own; give 4 MB of flash for `fw.py`'s images, 8 MB for Chapter 25's Lab
+Monitor, whose partitions end at 6.1 MiB), an optional Wi-Fi spec as
 `--wifi` writes it, and files: the mask ROM ELF, `bootloader.bin`,
 `partition-table.bin`, `app.bin`, the app's ELF for symbols, and a script. Only the app
 is required. Leave the ROM empty and the page uses the site's copy of the chip's ROM.

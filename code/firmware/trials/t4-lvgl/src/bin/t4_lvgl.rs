@@ -7,6 +7,7 @@
 #![no_std]
 #![no_main]
 
+use core::fmt::Write;
 use core::sync::atomic::{AtomicU32, Ordering};
 
 #[cfg(feature = "s3")]
@@ -148,7 +149,7 @@ impl View for Hello {
             self.taps += 1;
             println!("ui: tap {}", self.taps);
             let mut text = heapless::String::<16>::new();
-            let _ = core::fmt::write(&mut text, format_args!("{} taps", self.taps));
+            let _ = write!(text, "{} taps", self.taps);
             if let Some(count) = &self.count {
                 count.text(&text);
             }

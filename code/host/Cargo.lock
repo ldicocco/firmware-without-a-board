@@ -688,7 +688,6 @@ dependencies = [
 name = "lab-heater"
 version = "0.1.0"
 dependencies = [
- "ch06-sensor-pipeline-logic",
  "ch24-board-models-logic",
  "serde_json",
 ]

@@ -58,8 +58,8 @@ impl TlsServer {
     }
 
     /// What happened to each session: `handshake: TLSv1_3,
-    /// TLS13_AES_128_GCM_SHA256`; `failed: ...` with rustls's reason; or `ended
-    /// during the handshake` when the client closed without a word.
+    /// Some(TLS13_AES_128_GCM_SHA256)`; `failed: ...` with rustls's reason; or
+    /// `ended during the handshake` when the client closed without a word.
     pub fn log(&self) -> Vec<String> {
         self.log.borrow().clone()
     }

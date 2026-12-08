@@ -11,8 +11,8 @@ service you are used to is either part of your own program or part of the short 
 of code that runs before it.
 
 This book teaches you to write that kind of program in Rust, for Espressif's ESP32-S3
-and its newer sibling, the ESP32-S31, and you need neither of them on your desk. Every
-program in the book runs in esp32sim, an open-source emulator of the ESP32 family
+and its newer sibling, the ESP32-S31, and you need neither of them on your desk. Nearly
+every program in the book runs in esp32sim, an open-source emulator of the ESP32 family
 written in Rust. It boots the chip's own mask ROM, the real second-stage bootloader and
 your unmodified firmware, and it models the board around the chip: buttons, LEDs,
 displays, sensors, a Wi-Fi access point. The image you run in the emulator is the image
@@ -141,7 +141,7 @@ PSRAM. Up close they differ where it matters to a compiler.
 | Rust target | `xtensa-esp32s3-none-elf` | `riscv32imafc-unknown-none-elf` |
 | Toolchain | Espressif's fork of Rust (`esp-1.98`), with `-Zbuild-std` | stable Rust |
 | esp-hal support | the full driver set | a growing subset (Appendix D) |
-| esp32sim support | mature | young, and growing fast |
+| esp32sim support | mature | draft, and growing fast |
 
 The **ESP32-S3** has been on the market since 2021 and is the best-supported chip in
 both esp-hal and esp32sim: displays, audio, cameras and every board esp32sim models.
@@ -175,11 +175,10 @@ on every update. The book names a version instead: `esp-1.98`, Espressif's Rust
 1.98.1.0. It matters more than it should. In the trial that set up the book's
 workspace, toolchains `esp-1.98`, `esp-1.99` and `esp-1.100` all compiled and linked
 this chapter's program, but only the image from `esp-1.98` ran. The images from the two
-newer toolchains stopped a few hundred thousand instructions after the bootloader
-jumped to them, inside esp-hal's exception handler, with a stack pointer that was
-already garbage. Whether a real S3 fails the same way has not been checked yet. Until
-it has, the book builds the S3 with `esp-1.98`; the plan records the finding, and the
-book will say when it changes.
+newer toolchains stopped some 850,000 instructions after the bootloader jumped to
+them, inside esp-hal's exception handler, with a stack pointer that was already
+garbage. Whether a real S3 fails the same way has not been checked yet. Until it has,
+the book builds the S3 with `esp-1.98`, and Chapter 26 comes back to the question.
 
 ### One workspace, two toolchains
 
@@ -193,7 +192,7 @@ never mix:
 
 ```sh
 tools/fw.py s3  build -p ch01-hello --bin ch01_hello
-#   cargo +esp-1.98 build ... --target xtensa-esp32s3-none-elf -Zbuild-std=core,alloc --features s3
+#   cargo +esp-1.98 build ... --target xtensa-esp32s3-none-elf --features s3 -Zbuild-std=core,alloc
 tools/fw.py s31 build -p ch01-hello --bin ch01_hello
 #   cargo +stable build ... --target riscv32imafc-unknown-none-elf --features s31
 ```
@@ -227,9 +226,9 @@ can choose among several real boards (`--board`):
 | --- | --- | --- | --- |
 | `none` | both | a bare module: flash, PSRAM, the console | most of Part I |
 | `atech14` | S3 | buttons, an encoder, WS2812 LEDs, a small display, audio | Chapters 3, 5, 12, 13 |
-| `custom` | S3 | sensors and displays you pick, on the buses you pick | Chapters 6, 9 to 11 |
-| `waveshare-lcd4b` | S3 | a 480×480 touch display, audio | Chapters 14, 17, 25 |
-| `mosaico` | S31 | a round touch display, IMU, compass, battery gauge | Chapters 9, 14 to 17, 25 |
+| `custom` | S3 | sensors and displays you pick, on the buses you pick | Chapters 6, 9 to 11, 15 |
+| `waveshare-lcd4b` | S3 | a 480×480 touch display, audio | Chapters 14 to 17, 24, 25 |
+| `mosaico` | S31 | a round touch display, IMU, compass, battery gauge | Chapters 3, 5, 8, 9, 11, 12, 14 to 17, 24, 25 |
 
 There are more, listed in Appendix E, and Chapter 24 shows you how to build a board of
 your own in Rust, which is how the book's capstone gets the exact sensors it needs.
@@ -240,7 +239,7 @@ esp32sim keeps the chip's time, not yours. Its clock is the number of CPU cycles
 emulated chip has executed, so a program that waits half a second waits exactly
 120 million cycles on an S3 at 240 MHz, however long that takes on your computer. A
 run of this chapter's program covers 1.5 seconds of emulated time; on the author's
-laptop that took 1.7 seconds of wall time for the S3 and 3.0 seconds for the S31. A
+laptop that took 1.7 seconds of wall time for the S3 and 3.1 seconds for the S31. A
 program that mostly sleeps runs faster than real time, because esp32sim skips ahead
 while the CPU waits for an interrupt; a program that computes all the time runs
 slower.
@@ -265,12 +264,12 @@ different trade-offs.
   supports Rust projects, both `std` and `no_std`. It is a commercial product rather
   than an open-source program.
 
-esp32sim sits between them. Like QEMU, it is open source (MIT) and runs on your
-machine; like Wokwi, it models boards, and it runs in a browser page too. What sets it
-apart for this book is that it boots the real ROM and bootloader, that its boards are
-Rust code you can extend, and that it is a library as well as a program, so a Rust test
-can boot your firmware and check what it prints and draws. It is also the only one of
-the three that emulates the ESP32-S31.
+esp32sim sits between them. Like QEMU, it is open source (under the MIT license) and
+runs on your machine; like Wokwi, it models boards, and it runs in a browser page too.
+What sets it apart for this book is that it boots the real ROM and bootloader, that its
+boards are Rust code you can extend, and that it is a library as well as a program, so
+a Rust test can boot your firmware and check what it prints and draws. It is also the
+only one of the three that emulates the ESP32-S31.
 
 ### What it does not do
 
@@ -296,7 +295,8 @@ met and their fixes. In short, you need:
    `rustup target add riscv32imafc-unknown-none-elf`.
 2. **Espressif's toolchain for the S3**, installed with `espup` as `esp-1.98`, and its
    environment script, which puts the Xtensa linker on your `PATH`:
-   `. ~/export-esp-1.98.sh` in every new shell.
+   `. ~/export-esp-1.98.sh` in every new shell (or `. ~/export-esp.sh`, espup's
+   default name, if you installed it without `--export-file`).
 3. **espflash** 4.7.0, which writes flash images (4.5.0 or newer is required for the
    S31).
 4. **esp32sim** at the revision the book pins, built from a clone of its repository.
@@ -357,7 +357,7 @@ firmware sent to the board's amplifier over I²S.
 
 Every board's model works this way: it turns what the chip does on its pins into
 something you can look at or listen to, and turns your script into what a person would
-do with the board. Chapter 3 uses the same board for your own buttons and LEDs.
+do with the board. Chapter 3 presses the same board's buttons for your own program.
 
 ## Your first firmware: `ch01_hello`
 
@@ -609,8 +609,8 @@ and tools read it to tell which firmware a board runs.
 
 `#[esp_hal::main]` marks the entry point. The macro exports the function under the
 name esp-hal's start-up code calls once memory is set up, and the build fails unless
-the function never returns (the `-> !`). By then, the stack is ready, statics have their initial values and
-the CPU runs at the clock the bootloader set.
+the function never returns (the `-> !`). By then, the stack is ready, statics have
+their initial values and the CPU runs at the clock the bootloader set.
 
 `esp_hal::init` configures the chip and hands you its peripherals. Its argument is a
 configuration, here the default with the CPU clock at its maximum: 240 MHz on the S3,
@@ -658,7 +658,7 @@ mode:
 
 ```sh
 cargo +esp-1.98 build -p ch01-hello --bin ch01_hello --target xtensa-esp32s3-none-elf \
-    -Zbuild-std=core,alloc --features s3 --release
+    --features s3 -Zbuild-std=core,alloc --release
 ```
 
 The result is an ELF file, the same format a desktop Linux program has: code, data and
@@ -668,7 +668,8 @@ symbols, with an address for every section. A chip cannot boot an ELF file.
 
 ```sh
 espflash save-image --chip esp32s3 --merge \
-    target/esp-1.98/xtensa-esp32s3-none-elf/release/ch01_hello ch01_hello-s3.bin
+    target/esp-1.98/xtensa-esp32s3-none-elf/release/ch01_hello \
+    target/esp-1.98/images/ch01_hello-s3.bin
 ```
 
 `save-image` converts the ELF into the ESP image format, a header followed by the
@@ -688,16 +689,17 @@ the image.
 **It boots the image** in esp32sim:
 
 ```sh
-esp32sim --chip s3 --boot rom --rom .tools/roms/esp32s3_rev0_rom.elf --flash-mb 4 \
-    --flash-image ch01_hello-s3.bin --elf .../release/ch01_hello --console usb \
-    --board none --exit-on "ch01_hello: done" --max-seconds 5
+esp32sim --chip s3 --boot rom --rom .tools/roms/esp32s3_rev0_rom.elf \
+    --flash-image .../images/ch01_hello-s3.bin --elf .../release/ch01_hello \
+    --console usb --board none --flash-mb 4 \
+    --exit-on "ch01_hello: done" --max-seconds 5
 ```
 
 Each flag has a job:
 
 - `--chip s3` and `--boot rom`: emulate the S3 and start from the mask ROM.
 - `--rom` names the ROM's ELF file.
-- `--flash-mb 4` and `--flash-image`: a 4 MiB flash chip holding the merged image.
+- `--flash-image` and `--flash-mb 4`: a 4 MiB flash chip holding the merged image.
 - `--elf` loads the program's symbols, so that esp32sim's reports name functions
   instead of addresses. It does not load any code.
 - `--console usb` prints what the chip sends over the USB port's serial interface.
@@ -707,7 +709,7 @@ Each flag has a job:
   or after five emulated seconds. Without a limit, a firmware that loops forever keeps
   the emulator running until you press Ctrl-C.
 
-`fw.py` adds the first seven flags itself; everything after `--` on its command line
+`fw.py` adds the first eight flags itself; everything after `--` on its command line
 goes to esp32sim, which is where `--exit-on` and `--max-seconds` came from.
 
 ### Reading the boot log
@@ -754,12 +756,12 @@ Three programs wrote this, one after the other, and you can tell where each one 
 over.
 
 **The mask ROM** writes the first ten lines. It reports its own build date (March 2021
-for the S3's ROM), the reset cause
-(`POWERON`, the chip was just switched on) and the boot mode, which the chip reads from
-its strapping pins: `SPI_FAST_FLASH_BOOT`, start from flash, as opposed to waiting for
-a firmware download over the serial port. Then it reads the bootloader's image header
-from flash and copies the bootloader's three segments into RAM, one `load:` line each,
-with the address and length of each. `entry` is the address it jumps to.
+for the S3's ROM), the reset cause (`POWERON`, the chip was just switched on) and the
+boot mode, which the chip reads from its strapping pins: `SPI_FAST_FLASH_BOOT`, start
+from flash, as opposed to waiting for a firmware download over the serial port. Then
+it reads the bootloader's image header from flash and copies the bootloader's three
+segments into RAM, one `load:` line each, with the address and length of each.
+`entry` is the address it jumps to.
 
 **The second-stage bootloader** writes the lines that start with `I (…)`: ESP-IDF's
 log format, a level (`I` for info) and the milliseconds since boot. The bootloader
@@ -829,11 +831,11 @@ arrives, and the second ends the run:
 
 The run stopped because the text appeared, 1.506 seconds after power-on: about 6 ms
 of ROM, bootloader and start-up code, then 1.5 seconds of counting (the S31 needed
-about 4 ms before it started). Core 0 executed 361 million
-instructions. Core 1 executed none, because nothing started it: a program runs on one
-core until it asks for the second, which Chapter 22 does. The count of exceptions is
-not a count of faults; Chapter 2 explains what the S3's core uses exceptions for. And
-the program needed no interrupts, because `Delay` spins instead of waiting for one.
+about 4 ms before it started). Core 0 executed 361 million instructions. Core 1
+executed none, because nothing started it: a program runs on one core until it asks
+for the second, which Chapter 22 does. The count of exceptions is not a count of
+faults; Chapter 2 explains what the S3's core uses exceptions for. And the program
+needed no interrupts, because `Delay` spins instead of waiting for one.
 
 The S31's report ends with lines about the chip's model:
 
@@ -929,7 +931,7 @@ chip. Chapter 10 builds the same check into Rust tests, with esp32sim as a libra
 If you have an ESP32-S3 board, flash the program and watch its console with espflash:
 
 ```sh
-. ~/export-esp-1.98.sh
+. ~/export-esp-1.98.sh              # or ~/export-esp.sh, espup's default name
 cd code/firmware
 cargo +esp-1.98 build --release -p ch01-hello --bin ch01_hello \
     --target xtensa-esp32s3-none-elf -Zbuild-std=core,alloc --features s3
@@ -962,7 +964,8 @@ and `--chip esp32s31`.
   `tools/fw.py`, or pass `--target` and `--features` yourself.
 - **The Xtensa linker is missing.** A build for the S3 that fails at the linking step
   with "linker `xtensa-esp32s3-elf-gcc` not found" means the shell has not loaded
-  `espup`'s environment. Run `. ~/export-esp-1.98.sh`.
+  `espup`'s environment. Run `. ~/export-esp-1.98.sh` (or `. ~/export-esp.sh`, if
+  espup wrote its default file).
 - **The wrong toolchain for the S3.** `cargo +esp` uses whatever `espup` installed
   last. An image that faults before `main` in the emulator, inside esp-hal's exception
   handler, is the symptom of a toolchain newer than `esp-1.98`.

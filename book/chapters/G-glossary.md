@@ -154,6 +154,11 @@ the optimizer see the whole crate, for smaller and faster code. (Chapter 26)
 `.await` points, so a task that computes for long without awaiting delays every other
 task on its executor. Embassy's executors are cooperative. (Chapters 5 and 22)
 
+**CPU exception.** The CPU's refusal to complete an instruction, such as a load from
+an address with no memory behind it (`LoadProhibited`) or an illegal instruction.
+esp-hal's exception handler turns it into a panic, so esp-backtrace reports it as one.
+(Chapter 7)
+
 **Crash record.** A note of what ended the last run (a panic, a stalled task, its
 boot and time), written to memory that a reset keeps and read at the next boot. (Chapter
 23)
@@ -243,6 +248,12 @@ that one is rendered while the other goes to the panel. (Chapter 16)
 `embedded-hal` traits, so it runs on any chip whose HAL implements them, on a mock,
 and in the emulator. (Chapter 9)
 
+**Driver mode (`Blocking` and `Async`).** The type parameter of an esp-hal driver,
+as in `I2c<'d, Blocking>`, that says which methods it has. A driver starts blocking;
+`into_async()` adds the `_async` methods and binds the peripheral's interrupt. Async
+drivers are not `Send`, so a task on another executor is handed the blocking one.
+(Chapters 9 and 22)
+
 **Duty cycle.** The fraction of each PWM period that the output is high. (Chapter 12)
 
 **eFuse.** A one-time programmable bit inside the chip, 0 until burned to 1 and never
@@ -287,6 +298,10 @@ every program in the book is built on. (Chapter 1)
 stacks; `esp-idf-hal` and `esp-idf-svc` give Rust `std` on top of it. The book uses only
 its second-stage bootloader and its image and partition formats. (Chapter 1, Appendix C)
 
+**ESP-Mosaico.** Espressif's ESP32-S31 development board, with a round 480×480 AMOLED,
+touch, motion sensors, a battery gauge and an audio codec. esp32sim models it as
+`--board mosaico`, the S31's only board. (Chapter 1, Appendix D)
+
 **esp-radio.** The crate that drives the chips' Wi-Fi and Bluetooth radios from Rust,
 through Espressif's binary radio libraries. Formerly esp-wifi. (Chapter 18)
 
@@ -309,7 +324,7 @@ says the task can make progress, and puts the core to sleep until an interrupt w
 task can. esp-rtos provides Embassy's executors on these chips. (Chapter 5)
 
 **Exponential moving average.** A filter that moves its output a fixed fraction of the
-way towards each new sample; with a fraction of `1 / 2^n`, a shift. (Chapter 13)
+way toward each new sample; with a fraction of `1 / 2^n`, a shift. (Chapter 13)
 
 **FAT.** The file system of SD cards, which every operating system reads.
 `embedded-sdmmc` reads and writes it on the S3, and `lab-card` on the host. (Chapter 21)
@@ -376,6 +391,11 @@ types and functions, so programs use drivers instead of addresses. (Chapter 1)
 half-duplex SPI methods send a command, an address, dummy clocks and data, each on one,
 two or four lines. (Chapter 11)
 
+**Harness line.** The comment on one of a program's first lines, `// harness: emulate
+...` or `// harness: build-only`, that tells `tools/run_examples.py` which chips to
+build the program for, which esp32sim flags to run it with and when the run ends. The
+book's listings leave it out. (Chapters 1 and 10, Appendix E)
+
 **HCI (Host Controller Interface).** The standard interface between a BLE host, such as
 trouble-host, and a controller, such as esp-radio's: commands one way, events the other.
 (Chapter 20)
@@ -394,7 +414,7 @@ which a supervisor collects before it feeds the watchdog. (Chapter 23)
 crates and for whole firmware booted in esp32sim as a library. (Chapter 10)
 
 **I/O expander.** A chip that adds GPIO pins over I²C, such as the TCA9554: its
-outputs follow a register the controller writes. On `waveshare-lcd4b` three of them
+outputs follow a register the controller writes. On `waveshare-lcd4b` three of its outputs
 carry the panel's command bus. (Chapter 14)
 
 **I²C.** A two-wire bus (clock and data) on which a controller talks to devices by
@@ -416,6 +436,11 @@ bus. (Chapter 15)
 
 **Interrupt matrix.** The block that routes each peripheral's interrupt source to an
 interrupt line of a core. (Chapter 4)
+
+**Interrupt priority.** The level at which an interrupt handler runs: a request of a
+higher level interrupts a handler of a lower one. You choose a `Priority` per handler,
+`Priority1` to `Priority3` on the S3 and up to `Priority8` on the S31, and esp-hal
+routes the source to match. (Chapters 4 and 22)
 
 **IRAM and DRAM.** The S3's internal SRAM as seen from its instruction bus and from
 its data bus. Code that must not wait for flash goes to IRAM (`#[ram]`). (Chapter 2)
@@ -809,11 +834,20 @@ in place, so that a tap or a long press survives the jitter of a real finger.
 controller's coordinates into the display's, for its resolution and the picture's
 rotation. (Chapter 15)
 
+**Trial.** One of the experiments, T1 to T14, that checked a chapter's ground on both
+chips in esp32sim before the chapter was written, such as Trial T8 for watchdogs and
+sleep. A chapter names the trial a limit comes from; the plan's Appendix B records
+them all. (Preface)
+
 **Typestate.** Encoding a peripheral's state in its type, so using it in the wrong
 state is a compile error rather than a runtime bug. (Chapter 3)
 
 **UART.** An asynchronous serial port with transmit and receive lines and no clock.
 (Chapter 1)
+
+**`unstable` (esp-hal).** esp-hal's Cargo feature for the drivers and methods whose
+API may still change in a minor release; without it, only the stable 1.x API compiles.
+The book enables it for every crate. (Chapter 1, Appendix B)
 
 **Update marker.** The Lab Monitor's note, in a flash sector of its own, that an
 update has just selected a slot. Written before the OTA data, it lets the next boot

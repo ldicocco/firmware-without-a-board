@@ -1,5 +1,6 @@
-//! What the board's task passes the lab task, across the two cores. As in
-//! Chapter 6, an event that counts goes in a `Channel`, a state in a `Signal`.
+//! What the board's task and the lab task pass each other, from the board's
+//! interrupt executor to the thread-mode one and back. As in Chapter 6, an
+//! event that counts goes in a `Channel`, a state in a `Signal`.
 
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::channel::Channel;

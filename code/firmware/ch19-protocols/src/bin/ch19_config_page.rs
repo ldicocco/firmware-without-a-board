@@ -163,8 +163,8 @@ const FALLBACK_MAC: [u8; 6] = [0x02, 0x4c, 0x41, 0x42, 0x00, 0x03];
 
 /// Gives the radio an address if the eFuse has none, before the radio starts.
 /// A chip from the factory always has one, and this leaves it alone; the
-/// emulated S31 has none, and without one esp32sim's NAT cannot bring it a
-/// connection.
+/// emulated S31 without a board has none, and without one esp32sim's NAT
+/// cannot bring it a connection.
 fn ensure_mac() {
     use esp_hal::efuse::{self, MacAddress};
     if efuse::base_mac_address().as_bytes() == [0; 6] {

@@ -1090,14 +1090,14 @@ down, around 5950 ms, the alarm stayed raised: that is the hysteresis at work.
 The S31's output is the same line for line, except for the chip's name. Every time in
 it is computed from the program's own counters or measured relative to its own start,
 so neither the different moments at which the two chips start their clocks (Chapter 5)
-nor anything else about the chip shows up. That makes it a good golden file: Chapter 10 boots this program from a
-Rust test and checks, among other lines, `reporter: alarm raised at 28.11 °C (sampled
-at 3400 ms)`.
+nor anything else about the chip shows up. That makes it a good golden file: Chapter 10
+boots this program from a Rust test and checks, among other lines, `reporter: alarm
+raised at 28.11 °C (sampled at 3400 ms)`.
 
 > [!NOTE]
 > **S31:** `ch06_sensor_pipeline` and `ch06_backpressure` run on both chips, from the
 > same source, and print the same lines. Neither touches a peripheral other than the
-> timer esp-rtos uses, which esp32sim models on the S31 since its fix #392.
+> timer esp-rtos uses, which esp32sim models on the S31 since its pull request #392.
 
 ### What it costs
 
@@ -1355,12 +1355,13 @@ PASS  tests      host ch06-sensor-pipeline-logic       test result: ok. 17 passe
 (The last line is shortened; the times are wall time on the author's laptop.)
 
 This pipeline is the Lab Monitor's skeleton, and later chapters change its ends, not
-its middle. Chapter 9 replaces the simulated sensor with drivers for real ones; the
-sampler's `send` stays the same. Chapter 11 adds a display task as a third receiver of
-`FILTERED`, which means raising `READING_RECEIVERS` to three. Chapters 18 and 19 add a
-network task as a third subscriber of `ALARMS`. Chapter 12 turns the status light into
-LEDs. None of these touches the filter or the checker, which is the point of building
-it from tasks and messages.
+its middle. Chapter 9 replaces the simulated sensor with a driver for a real one; the
+sampler's `send` stays the same. Chapter 11 folds the pipeline into one sampler task
+that feeds the first screen through a `Watch`. Chapter 12 turns the status light into
+a ring of LEDs. Chapters 18 and 19 send the readings over the network, Chapter 19
+through a `PubSubChannel` with a subscriber per client. None of these changes
+`MovingAverage` or `Threshold`, which is the point of keeping the logic in its own
+crate and building the firmware from tasks and messages.
 
 ## On a board
 
@@ -1439,8 +1440,8 @@ it; this preview does not.
    the sampler switched to 50 ms only after its sample at 4400 ms, a second of samples
    after the one that raised the alarm.
 
-2. **A third receiver.** Chapter 11 will add a display task that follows `FILTERED`.
-   Before changing `READING_RECEIVERS`, add
+2. **A third receiver.** A display task, like the one behind Chapter 11's first
+   screen, would follow `FILTERED` too. Before changing `READING_RECEIVERS`, add
    `let display = FILTERED.receiver().expect("a slot for the display");` to `main`,
    next to the other receivers, and run the program. Read the panic message, then fix
    the program by raising the capacity, and print the display's readings from a new

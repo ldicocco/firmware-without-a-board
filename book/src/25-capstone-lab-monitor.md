@@ -9,13 +9,13 @@ AMOLED. At the hardware level the two boards share almost nothing. Different CPU
 architectures, different toolchains, a parallel RGB panel against a quad-SPI one, an
 audio codec on one and not the other, Bluetooth on one and not the other.
 
-They share almost everything else, and that is the point of the chapter. Since
-Chapter 6 every program has kept its logic in a `no_std` crate tested on the host and
-its hardware in a thin layer at the edge. In the capstone that habit pays off: the
+They share almost everything else, and that is the point of the chapter. Since Chapter 6
+the book's programs have kept their logic in `no_std` crates tested on the host and
+their hardware in a thin layer at the edge. In the capstone that habit pays off: the
 logic is the Lab Monitor itself, the same code on both chips, and each board gets a
 board-support crate that maps the product onto its pins, panel and peripherals. One
-Cargo feature picks the board. The differences are real, and the chapter collects
-them in one place at the end, as a review of what a HAL can hide and what it cannot.
+Cargo feature picks the board. The differences are real, and the chapter collects them
+in one place at the end, as a review of what a HAL can hide and what it cannot.
 
 Putting the pieces together also finds what no single chapter could. Two of the
 book's earlier designs did not survive the combination: the task map of Chapter 22,
@@ -27,8 +27,8 @@ firmware.
 
 **In this chapter you will learn:**
 
-- how to structure a firmware product as logic, UI, drivers and board-support crates
-- how to select a board at build time with one Cargo feature, without scattered `cfg`s
+- how to structure a firmware product as logic, UI, drivers and board-support crates,
+  and select the board at build time with one Cargo feature, without scattered `cfg`s
 - how the Lab Monitor's tasks are mapped onto executors and priorities, and why it
   uses one core
 - how to lay out flash and memory for a product with a UI, a network and updates
@@ -43,7 +43,8 @@ firmware.
 
 Every run in this chapter is emulated, in esp32sim at revision `50efed94`, on the
 lab board of Chapter 24: `waveshare-lcd4b` for the ESP32-S3, `mosaico` for the
-ESP32-S31, each with the sensor board on its I²C bus.
+ESP32-S31, each with the sensor board on its I²C bus. The one exception is the run on
+the plain carriers near the end, which shows the product without its sensor board.
 
 | Program | ESP32-S3 | ESP32-S31 | What it is |
 | --- | --- | --- | --- |
@@ -54,10 +55,10 @@ ESP32-S31, each with the sensor board on its I²C bus.
 | `lab_monitor_ble` | built | no | the product with Chapter 20's Bluetooth LE service |
 
 The code is in six crates in `code/firmware/`, and the tests in three files of
-`code/host/firmware-tests/tests/`: `ch25_lab_monitor.rs` (the product starting, a day
-in the lab, and the configuration page), `ch25_updates.rs` (updates, rollback and the power cut) and
-`ch25_recovery.rs` (the watchdog, on the S3). `lab-board` gained the parts the S3
-product adds to its carrier; the harness gained nothing, and `tools/fw.py` and
+`code/host/firmware-tests/tests/`: `ch25_lab_monitor.rs` (the product starting, a day in
+the lab, and the configuration page), `ch25_updates.rs` (updates, rollback and the power
+cut) and `ch25_recovery.rs` (the watchdog, on the S3). `lab-board` gained the parts the
+S3 product adds to its carrier; the harness gained nothing, and `tools/fw.py` and
 `tools/run_examples.py` gained two small things, which come up where they matter.
 
 ## The crates
@@ -88,10 +89,13 @@ product has three, all on the Waveshare board:
 {{#include ../../code/firmware/lab-core/src/board.rs:extras}}
 ```
 
-The ring's pin and the tilt sensor's address are data in the same crate as Chapter
-24's wiring, so the firmware and `lab-board` read one definition. Chapter 24's rule
-holds: the board model and the firmware cannot disagree about a pin, because there is
-only one place that says it.
+The ring's pin and the tilt sensor's address are data in `lab-core`, which also
+re-exports Chapter 24's wiring, and `lab-board` reads them from there. So does the
+firmware, for the codec's and the tilt sensor's addresses and the ring's length:
+Chapter 24's rule holds, and the board model and the firmware cannot disagree about
+them, because there is only one place that says them. The ring's pin is the one number
+written twice. esp-hal names a pin by its type, for the reason Chapter 24 gave, so
+`bsp-lcd4b` takes `GPIO15` in its `Parts`, and nothing checks it against `RING.pin`.
 
 `lab-drivers` has the drivers the product needs beyond Chapter 9's: Chapter 24's
 sensor board (moved here from the chapter's program), the ES8311 codec that the
@@ -150,8 +154,8 @@ sensor:
 {{#include ../../code/firmware/lab-ui/src/view.rs:lab_view}}
 ```
 
-There is no `cfg` in `lab-core` or `lab-ui`. A board that lacks something says so in
-its data, and the code that would use it does nothing.
+There is no board or chip `cfg` in `lab-core` or `lab-ui`. A board that lacks something
+says so in its data, and the code that would use it does nothing.
 
 ## Tasks, executors and one core
 
@@ -172,6 +176,14 @@ The board's task runs on an interrupt executor at priority 2, so a strip LVGL ha
 drawn reaches the panel, and a sample reaches the lab task, even while the thread-mode
 executor is busy. LVGL runs on the main task, as in Chapter 17, and the rest of the
 firmware shares that executor.
+
+Inside the board's task, the touch controller, the sensor board, the tilt sensor and
+the codec share I2C0. Chapter 15 left open whether such parts would bring their
+requests to the touch task or share the bus behind a mutex. The product takes the
+mutex: each part has a driver of its own that wants a bus to call, so each gets
+embassy-embedded-hal's `I2cDevice` over one embassy-sync `Mutex`, and since every one
+of them runs in the board's one task, they take turns without waiting on another
+executor.
 
 The two-core plan failed twice, once on each chip. On the S31, the first build put
 LVGL and the view on core 1. The emulated chip never drew a frame: the CO5300 received
@@ -225,8 +237,8 @@ that joins often could store the derived key and skip the derivation: esp-radio'
 digits (Exercise 2).
 
 The same reasoning found a second stall, in the updater. Checking a downloaded image
-reads the whole slot back and hashes it, 1.3 MiB, and the first version did it in one
-synchronous loop that held the core for 598 ms. Now it yields after each sector.
+reads the whole slot back and hashes it, nearly 1.4 MiB, and the first version did it in
+one synchronous loop that held the core for 598 ms. Now it yields after each sector.
 
 ### Memory
 
@@ -404,14 +416,19 @@ and tilted:
 ```
 
 In `lab-board` the tilt sensor is esp-soc's MPU-6500 model with a motion clock of its
-own, so `SimBuilder::imu_motion(1)` moves it through esp32sim's handling script: the
-board held upright, as a panel on a wall, which reads 90°.
+own, so `SimBuilder::imu_motion(1)` moves it through esp32sim's handling script, which
+holds the board upright, as a panel on a wall, and then swings and turns it. The first
+reading is 90° from level and no later one comes within two degrees of level, so the
+start-up test prints one line, "bench: tilted 90.0°". Without the script the sensor
+lies flat, and the day in the lab prints "bench: level (0.0°)".
 
 ### The network
 
 Wi-Fi and the clock are Chapter 18's; MQTT is Chapter 19's, cut down to what the
-product needs: a report every period at QoS 0, the status as a retained message with a
-will, the settings retained when they change, and commands on `set/+`:
+product needs: a report every period, at QoS 0 rather than Chapter 19's QoS 1 with a
+backlog, since the next report is a period away and the log keeps the alarms; the
+status as a retained message with a will; the settings retained when they change; and
+commands on `set/+`:
 
 ```rust
 {{#include ../../code/firmware/lab-monitor/src/net.rs:session}}
@@ -460,17 +477,18 @@ The servers are Chapter 19's, with fewer tasks and smaller buffers:
 {{#include ../../code/firmware/lab-monitor/src/page.rs:server}}
 ```
 
-The page needs three requests: the page itself, then, from its script, the settings
-and the live view. With two tasks, the live view keeps one for as long as the page is
-open, and the page and its settings take turns on the other, since each connection
-ends after one response. A second browser's page and settings load on the free task;
-its live view is closed at once with code 1013, "try again later", because `LIVE`
-has one subscriber. A request that arrives while both tasks are busy finds no socket
-listening, and the browser tries again. The buffers are a quarter of Chapter 19's.
-The page is 1,902 bytes and goes out in pieces through 512; a form's body is a few
-dozen bytes; and a browser's request head, which picoserve reads into its 1 KiB, is
-usually a few hundred bytes when it carries no cookies, and nothing on the device sets
-any. A real browser's head is one of Chapter 26's checks.
+The page needs three requests: the page itself, then, from its script, the settings and
+the live view. With two tasks, the live view keeps one for as long as the page is open,
+and the page and its settings take turns on the other, since each connection ends after
+one response. A second browser's page and settings load on the free task; its live view
+is closed at once with code 1013, "try again later", because `LIVE` has one subscriber.
+A request that arrives while both tasks are busy finds no socket listening, and the
+browser tries again. Each task's buffers are half of Chapter 19's, so the two tasks hold
+4 KiB of them where Chapter 19's three held 12 KiB. The page is 1,902 bytes and goes out
+in pieces through 512; a form's body is a few dozen bytes; and a browser's request head,
+which picoserve reads into its 1 KiB, is usually a few hundred bytes when it carries no
+cookies, and nothing on the device sets any. A real browser's head is one of Chapter
+26's checks.
 
 The reason for the cuts is the S3's main stack. A server task is a static future: its
 buffers and picoserve's state live in the task's pool, in main RAM, and on the S3 the
@@ -539,13 +557,12 @@ start-up: the page's limit was saved, not only shown.
 > the S31 without a board, which is how Chapter 19 ran. On `--board mosaico` the eFuse
 > has an address: a first build of the product kept Chapter 19's `ensure_mac`, and it
 > never printed its line. The page's connections arrive without it, so the product
-> leaves it out, and Section 14 of the book's plan narrows the gap to the S31 without a
-> board.
+> leaves it out: only the S31 without a board needs the fallback.
 
 The page answers anyone on the lab's network, as the broker does, with no password and
-no TLS. The sketch of this chapter weighed that against leaving the page out, since a
-web server is a second way in to secure. The product takes Chapter 19's trade for a
-lab's own network, and Exercise 7 adds a password to the form.
+no TLS. Leaving the page out was the other choice, since a web server is a second way
+in to secure. The product takes Chapter 19's trade for a lab's own network, and
+Exercise 7 adds a password to the form.
 
 ## A day in the lab
 
@@ -642,17 +659,18 @@ only when TCP gives up, at 55.6 s. The report of 08:49 waits in its channel
 meanwhile and goes out after the rejoin, so four reports of five reach the broker,
 which the test asserts. The late one carries the time it was sent, 58 s, rather than
 the time it was measured; Exercise 6 fixes that. Losing a reading now and then is the
-trade Chapter 19 made for QoS 0, and the alarms do not depend on it: they are in the
+trade the product makes for QoS 0, and the alarms do not depend on it: they are in the
 log, and the alarm that matters most is on the panel, on the ring and in the speaker,
 none of which needs the network.
 
 ## Updates with a marker
 
-Chapter 23 left two windows open in its updates, and decision 9 of the book's plan
-settled on closing one of them here. The application rolls back, with espflash's
+Chapter 23 left two windows open in its updates, and its Exercise 4 suggested how to
+close one of them; the Lab Monitor does. The application rolls back, with espflash's
 bootloader, as in Chapter 23. The window that stays open is a crash between the first
-boot of a new image and the moment it claims itself, a few instructions long. The
-window this section closes is a power cut in the middle of the activation itself.
+boot of a new image and the moment it claims itself, early in `app::run`, which only a
+bootloader with rollback closes. The window this section closes is a power cut in the
+middle of the activation itself.
 
 esp-bootloader-esp-idf activates a slot in two writes to the OTA data:
 `activate_next_partition` gives the slot's entry the next sequence number, keeping
@@ -766,15 +784,17 @@ them from the flash a cut leaves behind:
 ```
 
 One run finds when the line about the read-back reaches the console and when the device
-restarts. The line is printed before the marker is written, yet the harness saw it 38 µs
-after the marker had landed on the S3: the program goes on while the console's bytes
-make their way out. The first version of the test started its search at the line and
-found the marker already there, so the search now starts 10 ms earlier, and the test
-checks that a cut there finds nothing written. Between the two, a bisection finds the
-first microsecond at which each write has landed, each probe a run from power-on that
-the harness cuts with `power_off`. Then the test cuts at each of those moments, one
-microsecond before each, and through the window between the selection and the state,
-boots from what each cut left, and checks the first line about the slots:
+restarts. The line is printed before the marker is written, but the program goes on
+while the console's bytes make their way out, so the two can reach the harness in either
+order: in the run below the line arrives 17 µs before the marker lands on the S3, and in
+an earlier build of the same program it arrived 38 µs after. That earlier build is why
+the first version of the test, which started its search at the line, found the marker
+already there, so the search now starts 10 ms earlier, and the test checks that a cut
+there finds nothing written. Between the two, a bisection finds the first microsecond at
+which each write has landed, each probe a run from power-on that the harness cuts with
+`power_off`. Then the test cuts at each of those moments, one microsecond before each,
+and through the window between the selection and the state, boots from what each cut
+left, and checks the first line about the slots:
 
 ```rust
 {{#include ../../code/host/firmware-tests/tests/ch25_updates.rs:power_cut}}
@@ -783,24 +803,24 @@ boots from what each cut left, and checks the first line about the slots:
 On the S3 it prints what it found and where it cut:
 
 ```text
-s3: read back 4.014080112s, writes land at [4.014042444s, 4.014507862s, 4.014826208s], restart 4.015173145s
-s3: cut at 4.004080112s: Before
-s3: cut at 4.014041444s: Before
-s3: cut at 4.014042444s: Marked
-s3: cut at 4.014080112s: Marked
-s3: cut at 4.014506862s: Marked
-s3: cut at 4.014507862s: Window
-s3: cut at 4.014587448s: Window
-s3: cut at 4.014667034s: Window
-s3: cut at 4.01474662s: Window
-s3: cut at 4.014825208s: Marked
-s3: cut at 4.014826208s: Activated
-s3: cut at 4.015173145s: Activated
+s3: read back 4.014080229s, writes land at [4.014097388s, 4.014563021s, 4.014944537s], restart 4.015172495s
+s3: cut at 4.004080229s: Before
+s3: cut at 4.014080229s: Before
+s3: cut at 4.014096388s: Before
+s3: cut at 4.014097388s: Marked
+s3: cut at 4.014562021s: Marked
+s3: cut at 4.014563021s: Window
+s3: cut at 4.0146584s: Window
+s3: cut at 4.014753779s: Window
+s3: cut at 4.014849158s: Window
+s3: cut at 4.014943537s: Marked
+s3: cut at 4.014944537s: Activated
+s3: cut at 4.015172495s: Activated
 ```
 
-The marker lands 38 µs before the read-back line reaches the console, the new
-sequence number 465 µs after the marker, and the state `New` 318 µs after that; the
-restart follows 347 µs later. On the S31 the same three writes land at 3.458552 s,
+The marker lands 17 µs after the read-back line reaches the console, the new
+sequence number 466 µs after the marker, and the state `New` 382 µs after that; the
+restart follows 228 µs later. On the S31 the same three writes land at 3.458552 s,
 3.458891 s and 3.459136 s, a window of 245 µs. Every one of the twelve cuts on each
 chip booted as `next_boot` says: the old version, confirmed, after a cut before the
 selection, and 1.1.0 on trial, then confirmed, after a cut inside the window or after
@@ -860,7 +880,7 @@ status: magenta: safe mode
 board: touch GT911, firmware 4192
 sensors: off in safe mode
 speaker: es8311 ready, 16 kHz
-link: online at 10.0.2.15 after 1203 ms
+link: online at 10.0.2.15 after 1202 ms
 supervisor: watching 1 task
 ```
 
@@ -960,11 +980,14 @@ adds to the chip's.
 
 ## Running it in the browser
 
-esp32sim's page runs its built-in boards only, so a link can show the Lab Monitor on
-the plain `waveshare-lcd4b` or `mosaico`, where it starts without its sensor board,
-says so, and carries on, as the golden files of `run_examples.py` show. It cannot
-show the product on `lab-board`: that needs the harness, or `lab-board` upstream in
-esp32sim. Open decision 8 of the book's plan, which links to publish, stays open.
+esp32sim's page runs its built-in boards only, so it can show the Lab Monitor on the
+plain `waveshare-lcd4b` or `mosaico`, where it starts without its sensor board, says
+so, and carries on, as the golden files of `run_examples.py` show. It cannot show the
+product on `lab-board`: that needs the harness, or `lab-board` upstream in esp32sim.
+The book publishes no links to its images, so load the product by hand, as Appendix E
+describes: `tools/fw.py s3 parts -p lab-monitor --bin lab_monitor` (or `s31`) cuts the
+image into the page's three files. Keep the board's own 16 MB of flash in the page's
+form, since this partition table ends at 6.1 MiB.
 
 ## Two chips, two dialects: a review
 
@@ -1001,15 +1024,17 @@ remains impossible on the S3, at the book's versions:
   a wrong register value would pass; only a board's speaker tells.
 - **Sleep.** The emulated S3 never wakes from light or deep sleep (T8), and the Lab
   Monitor, which runs from mains, does not sleep.
-- **The second core**, for the reason above: on the S3 the RAM, in the emulator the
-  scheduler.
+- **The second core.** On the S3 the reason is RAM: a second core's stack did not fit
+  beside LVGL's pool and esp-radio's statics (the hang inside esp-rtos was the S31's).
+  Exercise 5 tries again now that the heap has left main RAM.
 
-The S31 keeps the reduced set by necessity, not choice. esp-hal 1.2.3 has no I²S
-driver for it, so no chime; its RMT has no esp32sim model (Trial T11), so a WS2812
-ring would go out as Chapter 12's SPI bit stream, which `lab-board` does not decode;
-the Mosaico's haptic motor is a plain GPIO that the product leaves alone; and the
-Mosaico already has an IMU, the BMI270, at the 0x69 the S3 product gives its MPU-6500,
-so a tilt line there would read the BMI270, on a round face with no room for it.
+The S31 keeps the reduced set mostly by necessity. esp-hal 1.2.3 has no I²S driver
+for it, so no chime; its RMT has no esp32sim model (Trial T11), so a WS2812 ring would
+go out as Chapter 12's SPI bit stream, which `lab-board` does not decode (Exercise 3).
+Two gaps are choices: the Mosaico's haptic motor is a plain GPIO that the product
+leaves for a board ("On a board" below), and the Mosaico already has an IMU, the
+BMI270, at the 0x69 the S3 product gives its MPU-6500, so a tilt line there would read
+the BMI270, on a round face with no room for it.
 
 ## Putting it together
 
@@ -1024,15 +1049,16 @@ A Lab Monitor from power-on, on either chip:
    activation the power cut short is finished.
 4. Chapter 21's settings and log come up, and the boot is logged.
 5. The tasks start: the lab task, the keeper, Wi-Fi and MQTT, the configuration
-   page's two servers, the updater, the guard
-   that starts the supervisor once the panel has drawn and the link is up, and the
-   timer that forgives the crashes after a stable minute.
+   page's two servers, the updater, the guard that starts the supervisor once the
+   panel has drawn and the link is up, and the timer that forgives the crashes after a
+   stable minute.
 6. The board's task starts on its interrupt executor, and LVGL runs the view on the
    main task for good.
 
 The same image then keeps the lab: a sample a second through the alarms, every alarm
 on the panel, the ring, the speaker, the log and MQTT, a new limit from MQTT or the
-page saved and announced once, the readings live in a browser, an update checked, tried and confirmed or rolled back.
+page saved and announced once, the readings live in a browser, an update checked,
+tried and confirmed or rolled back.
 
 ## On a board
 
@@ -1061,7 +1087,7 @@ page saved and announced once, the readings live in a browser, an update checked
 - **A supervisor that starts too early.** WPA2's key derivation holds the core for half
   a second, longer than the display's limit. Start the supervisor when the start-up is
   over, not when the first task is up.
-- **A long loop in an async function.** A synchronous loop over 1.3 MiB of flash is
+- **A long loop in an async function.** A synchronous loop over 1.4 MiB of flash is
   600 ms with no `.await`, and every task on the same executor misses its heartbeat.
   Yield inside it.
 - **Server tasks counted as code.** A picoserve task's buffers and state are a static
@@ -1086,7 +1112,7 @@ page saved and announced once, the readings live in a browser, an update checked
 The Lab Monitor is one firmware for two chips: `lab-core` decides, `lab-drivers` talks
 to the parts, `lab-ui` draws, a board-support crate per board maps it all onto pins
 and peripherals, and one Cargo feature picks the board. What a board has is data, so
-the logic and the UI hold no `cfg`.
+the logic and the UI hold no board `cfg`.
 
 Combining the chapters found what none of them could alone. The task map runs on one
 core, because two hung on the emulated S31 and did not fit the S3's RAM. The S3's heap
@@ -1097,7 +1123,7 @@ safe against a power cut at any microsecond, because a marker written first make
 new slot `New` whatever the OTA data's state, and a test finds and cuts at every write.
 Chapter 19's configuration page joins MQTT as a second way to the same settings,
 through the same channel to the lab task, which checks, saves and announces a change
-whichever way it came; two server tasks and a quarter of Chapter 19's buffers keep the
+whichever way it came; two server tasks with half of Chapter 19's buffers each keep the
 S3's main stack 5 KiB beyond the deepest point the emulated runs reached. The S3 build
 is as full as the emulator allows, with a codec, an LED ring, a tilt sensor and the
 page, and the S31 build does what its HAL allows, page included.
@@ -1133,9 +1159,11 @@ page, and the S31 build does what its HAL allows, page included.
 
 5. **The second core, again.** Now that the S3's heap is out of main RAM, move the
    board's task to core 1 on the S3 and see whether it fits and runs.
-   *Hint:* Chapter 22's `CpuControl::start_app_core` takes a stack in internal RAM, and
-   the main stack shrinks by as much. Run the measurement of Exercise 4 first, and keep
-   the interrupt executor on the core whose interrupts it uses.
+   *Hint:* Chapter 22's `esp_rtos::start_second_core` takes a stack in internal RAM,
+   and the main stack shrinks by as much. It also takes `FROM_CPU_INTR1`, which the
+   board's interrupt executor holds now, so give that executor another software
+   interrupt. Run the measurement of Exercise 4 first, and keep the interrupt executor
+   on the core whose interrupts it uses.
 
 6. **Stamp a report when it is measured.** A report that waited out a lost session
    carries the time it was sent. Send the sample's time with its values.

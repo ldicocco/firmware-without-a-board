@@ -28,6 +28,8 @@ name = "ch09_mosaico_sensors"
 path = "src/bin/ch09_mosaico_sensors.rs"
 test = false
 bench = false
+# The Mosaico's pins: the S31 only.
+required-features = ["s31"]
 
 [dependencies]
 esp-hal = { workspace = true }

@@ -78,6 +78,9 @@ impl fmt::Display for Report {
 
 #[cfg(test)]
 mod tests {
+    extern crate std;
+    use std::string::ToString;
+
     use super::*;
 
     // ANCHOR: test_frames
@@ -112,7 +115,4 @@ mod tests {
             "1 frames, 1 late, worst 15000 us"
         );
     }
-
-    extern crate std;
-    use std::string::ToString;
 }

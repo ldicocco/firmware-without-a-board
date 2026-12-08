@@ -14,12 +14,12 @@ use embassy_futures::select::{Either, select};
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::watch::Watch;
 use embassy_time::{Duration, with_timeout};
-
-/// Short rounds, so that a test that needs a second one does not wait long.
-pub const ROUND: Duration = Duration::from_millis(250);
 use futures_executor::block_on;
 use lab_central::{Central, Uuid};
 use trouble_host::prelude::ExternalController;
+
+/// Short rounds, so that a test that needs a second one does not wait long.
+pub const ROUND: Duration = Duration::from_millis(250);
 
 /// A made-up Bluetooth MAC address, as esp-hal gives it.
 pub const MAC: [u8; 6] = [0x24, 0x58, 0x7c, 0x12, 0x1a, 0x2b];

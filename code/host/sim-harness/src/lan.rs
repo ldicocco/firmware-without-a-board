@@ -13,6 +13,8 @@ use std::rc::Rc;
 
 use esp_soc::nat::{Connect, FlowId, NatTransport, Resolve};
 
+use crate::air::{DNS_A, GATEWAY, RESOLVER};
+
 // ANCHOR: peer
 /// One end of a TCP connection inside the test: a server's side of a
 /// connection the firmware opened, or a client that dials the firmware.
@@ -74,12 +76,6 @@ impl LanState {
 
 /// The firmware's address on esp32sim's network.
 const STATION: [u8; 4] = [10, 0, 2, 15];
-/// esp32sim's gateway, which every name resolves to on the test's network.
-const GATEWAY: [u8; 4] = [10, 0, 2, 2];
-/// esp32sim's resolver.
-const RESOLVER: [u8; 4] = [10, 0, 2, 3];
-/// DNS's query type of an IPv4 address.
-const DNS_A: u16 = 1;
 
 impl Lan {
     pub fn new() -> Self {

@@ -179,8 +179,8 @@ impl Lightness {
 
 `Lightness` is a percent that cannot exceed 100, since `new` refuses anything above.
 `power_per_mille` applies the formula in thousandths: a straight line up to L* = 8,
-and a cube above it. Half the lightness, 50, takes 18.4 % of the power; 30 takes 6.3 %.
-A host test pins those values, and a property test checks that more lightness never
+and a cube above it. Half the lightness, 50, takes 18.4 % of the power; 30 takes 6.2 %.
+A host test pins the first, and a property test checks that more lightness never
 means less power for any pair of levels.
 
 The status ring's dim setting is lightness 30, so the backlight's duty drops to 6 %
@@ -509,8 +509,9 @@ and a property test decodes the bytes the way an LED would, a nibble with more t
 one high bit being a one, and checks that every random list of up to sixteen colors
 comes back unchanged.
 
-What does the SPI version cost? Twelve LEDs take 264 bytes: four times the colors, as
-four SPI bits stand for one LED bit. The RMT's pulse codes for the same frame took
+What does the SPI version cost? Twelve LEDs take 264 bytes: four times their 36 bytes
+of color, as four SPI bits stand for one LED bit, and the 120 bytes of the reset. The
+RMT's pulse codes for the same frame took
 1,156 bytes, since a code is four bytes per LED bit. The SPI stream is the smaller of
 the two in memory, and its DMA transfer runs without the CPU. What it costs is an SPI
 controller and its DMA channel, and timing that holds only at 3.2 MHz.
@@ -565,9 +566,9 @@ sends it in place by DMA and the task sleeps until the transfer ends.
 > bytes into colors. The program shows that esp-hal's SPI produces them at 3.2 MHz with
 > DMA, and the logic crate's tests show that they are the right bytes. The Mosaico
 > board counts each frame as a dropped SPI2 transaction, since its panel is off:
-> `4 transactions dropped` at the end of the run, one per status change. Chapter 24
-> builds a board model of the book's own, which can decode such a stream, as
-> cube-exploration's `cube-board` does.
+> `4 transactions dropped` at the end of the run, one per frame: the first and one per
+> status change. A board model of your own, the subject of Chapter 24, could decode
+> such a stream, as cube-exploration's `cube-board` does.
 
 ## Rotary encoders and PCNT
 

@@ -94,9 +94,10 @@ What to weigh:
 - **Tooling.** Slint has its own language, a live preview and editor support, which
   helps a team where someone other than the firmware author designs the screens.
 
-The version on crates.io when this was written (December 2026) was 1.19.1. The book has not built
-Slint for either chip; a project that does should pin it exactly, as the book pins
-oxivgl, and check the names of the software renderer's API against that release.
+The version on crates.io when this was written (December 2026) was 1.19.1. The book
+has not built Slint for either chip; a project that does should pin it exactly, as the
+book pins oxivgl, and check the names of the software renderer's API against that
+release.
 
 **When it fits:** dashboards with many screens and real widgets, teams that want a
 designer's workflow, and chips where a C toolchain is a problem. It costs a heap, more

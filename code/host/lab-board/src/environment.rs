@@ -100,7 +100,8 @@ impl Environment {
     /// The conditions at `t` since power-on.
     pub fn at(&self, t: Duration) -> Conditions {
         let next = self.points.partition_point(|&(at, _)| at <= t);
-        match (self.points.get(next.wrapping_sub(1)), self.points.get(next)) {
+        let before = next.checked_sub(1).and_then(|i| self.points.get(i));
+        match (before, self.points.get(next)) {
             (Some(&(from_at, from)), Some(&(to_at, to))) => {
                 let fraction =
                     (t - from_at).as_secs_f64() / (to_at - from_at).as_secs_f64();

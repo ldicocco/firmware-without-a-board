@@ -65,8 +65,8 @@ The firmware workspace has two kinds of crates. Firmware crates such as `ch10-te
 have the chip features `s3` and `s31`, and `tools/fw.py` builds them for a chip.
 Logic crates such as `ch10-testing-logic` have no chip features and depend on nothing
 chip-specific. They build for whatever target Cargo is asked for, and the workspace has
-no default target (its `.cargo/config.toml` only sets flags per chip), so plain
-`cargo test` builds them for your computer:
+no default target (its `.cargo/config.toml` sets flags per chip but no `build.target`),
+so plain `cargo test` builds them for your computer:
 
 ```sh
 cd code/firmware
@@ -220,11 +220,9 @@ mod tests {
             assert_eq!(monitor.measured(at_ms, celsius(25)).alarm, None);
         }
         // The window fills with 30 °C: 26.25, 27.50, 28.75 °C.
-        let alarms: Vec<_> = [1250, 1500, 1750]
-            .map(|at_ms| monitor.measured(at_ms, celsius(30)).alarm)
-            .into_iter()
-            .collect();
-        let [None, None, Some(alarm)] = alarms[..] else {
+        let alarms =
+            [1250, 1500, 1750].map(|at_ms| monitor.measured(at_ms, celsius(30)).alarm);
+        let [None, None, Some(alarm)] = alarms else {
             panic!("expected an alarm on the third read: {alarms:?}");
         };
         assert_eq!(alarm.transition, Transition::Raised);
@@ -257,12 +255,12 @@ mod tests {
     #[test]
     fn after_an_outage_the_filter_starts_afresh() {
         let mut monitor = monitor();
-        (0..4).for_each(|n| {
+        for n in 0..4 {
             monitor.measured(n * 250, celsius(20));
-        });
-        (0..3).for_each(|_| {
+        }
+        for _ in 0..3 {
             monitor.missed();
-        });
+        }
         // Without the restart the mean would still remember 20 °C: 21.25 °C.
         let measured = monitor.measured(2000, celsius(25));
         assert!(measured.recovered);
@@ -272,13 +270,13 @@ mod tests {
     #[test]
     fn the_alarm_survives_an_outage() {
         let mut monitor = monitor();
-        (0..4).for_each(|n| {
+        for n in 0..4 {
             monitor.measured(n * 250, celsius(30));
-        });
+        }
         assert!(monitor.threshold().is_raised());
-        (0..3).for_each(|_| {
+        for _ in 0..3 {
             monitor.missed();
-        });
+        }
         let measured = monitor.measured(2000, celsius(30));
         assert!(measured.recovered && measured.alarm.is_none());
         assert!(monitor.threshold().is_raised());
@@ -330,9 +328,10 @@ futures-executor = "0.3.31"
 ```
 
 Dev-dependencies are built only for tests, examples and benchmarks, never when
-`tools/fw.py` builds a program for a chip, so neither crate ever needs to compile for
-Xtensa or RISC-V. `ch06-sensor-pipeline-logic` lists `proptest` under
-`[dev-dependencies]`, and its properties live in `tests/properties.rs`:
+`tools/fw.py` builds a program for a chip, so none of these crates ever needs to compile
+for Xtensa or RISC-V. (The third, `futures-executor`, is for Chapter 20.)
+`ch06-sensor-pipeline-logic` lists `proptest` under `[dev-dependencies]`, and its
+properties live in `tests/properties.rs`:
 
 ```rust
 proptest! {
@@ -600,9 +599,10 @@ fn a_one_shot_shuts_down_converts_and_waits() {
 `CheckedDelay` is a mock of `DelayNs`. `Delay::async_delay_ms(35)` expects one async
 wait of 35 ms, the datasheet's worst case. A driver that waited with the blocking
 `delay_ms` would fail here, as would one that waited 26 ms, the typical time. The
-configuration words are built from `POWER_UP` with the bits the datasheet names, so a
-reader can check them against the register table: bit 8 is SD, shutdown, and bit 15 is
-OS, one-shot.
+configuration words the mock answers with are built from `POWER_UP` with the bits the
+datasheet names, so a reader can check them against the register table: bit 8 is SD,
+shutdown, and bit 15 is OS, one-shot. The two writes spell the same words out in bytes:
+0x61A0 is the power-up 0x60A0 with SD set, and 0xE1A0 adds OS.
 
 Errors are expectations too. `with_error` makes a transaction fail with an
 `embedded-hal` error kind, after the mock has checked that the driver attempted it:
@@ -711,9 +711,11 @@ esp32sim = { git = "https://github.com/mikroverk/esp32sim.git", rev = "50efed945
 Both chip crates are renamed, since esp-hal's register crates are called `esp32s3`
 and `esp32s31` too, and a reader who has both in one editor should not wonder which
 is which. `esp-periph`, the crate of esp32sim's peripheral models, joined them in
-Chapter 13, whose tests set the ADC's analog inputs through it. The workspace also builds every dependency with `opt-level = 3` even in the
-dev profile. An unoptimized emulator runs firmware many times slower, and tests build
-in the dev profile.
+Chapter 13, whose tests set the ADC's analog inputs through it, and `esp32sim`, the
+command line's own crate, in Chapter 24, for its board in another process. The
+workspace also builds every dependency with `opt-level = 3` even in the dev profile.
+An unoptimized emulator runs firmware many times slower, and tests build in the dev
+profile.
 
 ### The harness
 
@@ -1274,8 +1276,8 @@ Some things break determinism, and a test must avoid them or pin them:
 - esp32sim's `--realtime` and `--web` pace the chip by the wall clock. The harness
   never sets them.
 - A network connected through NAT to the real internet answers when it answers.
-  Part IV's tests will use the emulator's virtual access points and servers on the
-  host instead.
+  Part IV's tests use the emulator's virtual access points and servers inside the test
+  instead.
 - SNTP without a fixed epoch gives the time of day you run the test.
 - The host's random numbers, if a test feeds them to a model. Seed them, as the
   simulated sensor of Chapter 6 seeds its generator.
@@ -1303,7 +1305,7 @@ The book has no continuous integration service, by decision (plan, decision 13).
 checks run on the author's machine before every commit, from one command:
 
 ```sh
-. ~/export-esp-1.98.sh           # the Xtensa GCC, for the S3's builds
+. ~/export-esp-1.98.sh    # the Xtensa GCC for the S3 (or ~/export-esp.sh, Appendix A)
 python3 tools/run_examples.py --tests
 ```
 
@@ -1312,9 +1314,10 @@ in esp32sim's command line, and compares it with its golden file. `--tests` then
 `cargo test` on every chip-independent crate of the firmware workspace, the logic
 crates and the TMP102 driver, and finally on the whole host workspace, the harness and
 every chapter's emulated tests. Format and Clippy (`cargo fmt --check`,
-`cargo clippy -- -D warnings`) run per workspace and per chip. On the author's laptop
-the host workspace's tests, ten of them emulated and most of those on both chips, take
-about 50 seconds once the firmware is built.
+`cargo clippy -- -D warnings`) run per workspace and per chip. With this chapter's
+tests the host workspace has ten emulated tests, most of them on both chips, and on the
+author's laptop they take about 50 seconds once the firmware is built. Each later
+chapter adds its own.
 
 The two tools overlap on purpose. `run_examples.py` checks every program as a reader
 runs it, through the command line, with the flags in the program's harness line. The
@@ -1423,9 +1426,11 @@ that checklist into a procedure.
 - **A chip feature on a logic crate.** One `esp-hal` dependency, even optional, ties
   the crate to a chip, and `cargo test` on the host fails to build. Logic crates
   depend on `heapless`, `embedded-hal` traits and each other, nothing more.
-- **Forgetting `done()` on a mock.** Without it, a driver that skips a transaction
-  passes. embedded-hal-mock writes a red warning to standard error when a mock is
-  dropped without `done()`, past Cargo's capture; read your test output.
+- **Forgetting `done()` on a mock.** Only `done()` checks that every expected
+  transaction came. embedded-hal-mock 0.11 makes a forgotten call hard to miss: a mock
+  dropped without it writes a red warning to standard error and panics, so the test
+  fails even when the driver did everything right. End every mock test with
+  `release()` and `done()`.
 - **Expectations copied from the driver.** A mock test whose bytes came from running
   the driver and printing what it sent checks nothing. Take them from the datasheet.
 - **Holding a `SharedDevice` borrow across a run.** `let t = tmp102.borrow_mut();`

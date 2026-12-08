@@ -53,7 +53,8 @@ mod tests {
 
     use super::*;
 
-    /// The report of 1 December 2026, 00:00:05 UTC, that the chapter prints.
+    /// A report of 1 December 2026, 00:00:05 UTC: the reading of Chapter 18's
+    /// example line, not the one `ch19_serialize` prints.
     pub(crate) fn sample() -> Report {
         Report::new(
             UnixTime::from_secs(1_796_083_205),

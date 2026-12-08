@@ -239,7 +239,8 @@ mod chip {
 
 // ANCHOR: s31_regions
 /// The ESP32-S31's address map, as esp-hal 1.2.3's linker script and esp32sim's
-/// documentation give it: one SRAM for code and data, one window for flash.
+/// documentation give it: one SRAM for code and data, one window for flash and one
+/// for PSRAM.
 #[cfg(feature = "s31")]
 mod chip {
     use core::fmt;

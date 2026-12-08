@@ -28,7 +28,7 @@ pub struct Feeds {
     pub status: &'static StatusSignal,
     pub tilt: &'static TiltSignal,
     /// Called on every update: the display's heartbeat for the supervisor
-    /// (Chapter 23), which then knows the UI's core is still drawing.
+    /// (Chapter 23), which then knows the UI is still drawing.
     pub beat: fn(),
 }
 

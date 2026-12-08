@@ -2,8 +2,8 @@
 //! Trial T14, the firmware's side of a board in another process (`--board
 //! socket:`): reads GPIO 6, which the peer drives low; switches GPIO 5 (a
 //! heater) on and off, which the peer watches; times five periods of the
-//! pulses the peer sends on GPIO 18 (a TMP05); and last, starts UART1 on GPIO
-//! 17 and 18, to see whether esp-hal's driver comes out of `Uart::new`.
+//! pulses the peer sends on GPIO 18 (a TMP05); and last, starts UART1 (no pins
+//! needed), to see whether esp-hal's driver comes out of `Uart::new`.
 //! code/host's `lab-heater` is the peer. On the S31, esp32sim's bus does not
 //! carry GPIO outputs or UARTs to a board yet, which the trial checks through
 //! the library.

@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use ch24_board_models_logic::wiring::{
-    AHT20, AMG8833, BMP280, Device, INA226, SHUNT_MILLIOHMS, TCS34725,
+    AHT20, AMG8833, BMP280, Device, INA226, SENSORS, SHUNT_MILLIOHMS, TCS34725,
 };
 use esp_periph::i2c::I2cDevice;
 use esp_soc::devices::amg8833::Amg8833;
@@ -113,8 +113,9 @@ impl Sensors {
 pub(crate) struct Traffic(Vec<(Device, Rc<Cell<u64>>)>);
 
 impl Traffic {
-    /// The counter of `device`, made on first use; it survives chip resets,
-    /// after which the bus gets fresh boxes.
+    /// The counter of `device`, one of the sensors `new` made a counter for
+    /// (any other gets a counter of its own that the report never shows). It
+    /// survives chip resets, after which the bus gets fresh boxes.
     fn counter(&self, device: Device) -> Rc<Cell<u64>> {
         self.0
             .iter()
@@ -124,7 +125,7 @@ impl Traffic {
     }
 
     pub(crate) fn new() -> Self {
-        let counters = [AHT20, BMP280, INA226, TCS34725, AMG8833]
+        let counters = SENSORS
             .into_iter()
             .map(|device| (device, Rc::default()))
             .collect();

@@ -203,9 +203,10 @@ impl RoundFace {
                 alarm.quantity.name(),
                 alarm.raised_at
             );
-            let (look, other, hint) = match alarm.acknowledged {
-                false => (&widgets.unseen, &widgets.seen, "\ntap to acknowledge"),
-                true => (&widgets.seen, &widgets.unseen, ""),
+            let (look, other, hint) = if alarm.acknowledged {
+                (&widgets.seen, &widgets.unseen, "")
+            } else {
+                (&widgets.unseen, &widgets.seen, "\ntap to acknowledge")
             };
             let _ = line.push_str(hint);
             widgets.alarm.remove_style(Some(other), Selector::DEFAULT);

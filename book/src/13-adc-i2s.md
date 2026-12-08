@@ -20,7 +20,7 @@ program. What the emulator does not give you is the analog truth: noise,
 nonlinearity, the time a conversion takes. The chapter says where that matters.
 
 This is the one chapter in Part II that runs on the S3 only. Why, and what would change
-that, is the subject of the last section before the summary.
+that, is the subject of "Why the S31 cannot follow yet", near the end.
 
 **In this chapter you will learn:**
 
@@ -190,7 +190,7 @@ samples and never outside their range.
 ### An exponential moving average
 
 Chapter 6's `MovingAverage` kept the last four samples and averaged them. An exponential
-moving average keeps only its output, and moves it a fixed fraction of the way towards
+moving average keeps only its output, and moves it a fixed fraction of the way toward
 each new sample. With a fraction of `1 / 2^shift`, the division is a shift:
 
 ```rust
@@ -199,7 +199,7 @@ each new sample. With a fraction of `1 / 2^shift`, the division is a shift:
 
 The state is kept with `shift` extra bits, so that small steps are not lost to integer
 division. One detail needed a test to find: near the target, the step rounds down to
-zero, and an average rising towards a constant input stopped a count short of it. Taking
+zero, and an average rising toward a constant input stopped a count short of it. Taking
 the last count by its sign makes it settle exactly, from either side. A shift of 3
 moves an eighth of the way per sample: after eight samples, 80 ms here, it has covered
 about two thirds of a step, and after 25 samples 96 %.
@@ -289,9 +289,9 @@ configuration names the standard, the rate, the data format and the slots:
 the name is because the same configuration also describes more than two slots.
 `Data16Channel16` means 16-bit samples in 16-bit slots; `Data32Channel32` and
 `Data32Channel24` are there for wider ones. `Channels::STEREO` sends both slots.
-`I2s::new` takes the controller and a DMA channel and returns both halves of the
-controller, `i2s_tx` and `i2s_rx`; each is a builder that takes its pins and `build`s a
-transmitter or receiver.
+`I2s::new` takes the controller, a DMA channel and the configuration, and returns both
+halves of the controller, `i2s_tx` and `i2s_rx`; each is a builder that takes its pins
+and `build`s a transmitter or receiver.
 
 The buffer is a `DmaTxStreamBuf`, which `dma_tx_stream_buffer!` creates in static
 memory: 8,000 bytes spread over eight descriptors, linked in a ring. Chapter 11's
@@ -413,8 +413,9 @@ tools/fw.py s3 run -p ch13-adc-i2s --bin ch13_alarm_tone -- --board atech14 \
 
 The run lasts 7.5 s of emulated time; 122,000 frames were queued, of which the
 emulator's report counts 120,001 as sent (`[emu] i2s frames out: 120001 (i2s0 @
-16000 Hz)`). The 2,000 still queued when the program stopped are the buffer's 125 ms.
-In `alarm.wav`, a 16-bit WAV at 16 kHz, the first chime starts at 3.51 s, 110 ms after
+16000 Hz)`). The other 1,999, still queued when the program stopped, are the buffer's
+125 ms.
+In `alarm.wav`, a 16-bit WAV at 16 kHz, the first chime starts at 3.516 s, 116 ms after
 the heater raised the alarm: the queue's latency, seen in the samples.
 
 > [!NOTE]
@@ -563,10 +564,9 @@ new code, tested on the host first.
 The Lab Monitor now has the supply's voltage next to Chapter 9's sensors, with the
 same split as before: the conversion, the filters and the tolerance in the logic crate,
 the sampling in a task. It also has a voice: `Chime` and `Sound` turn the alarm's
-transitions into samples, and Chapter 25's capstone streams them on the S3, as Chapter
-12's motor patterns did on the S31. The sound-level meter is the first program in the
-book that measures its environment with a microphone; Chapter 17's dashboard has room
-for its level next to the temperature.
+transitions into samples, and Chapter 25's capstone plays the same chimes on the S3,
+through its board's ES8311 codec. The sound-level meter is the first program in the
+book that measures its environment with a microphone.
 
 ## On a board
 

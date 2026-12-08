@@ -285,8 +285,8 @@ control lines:
 
 A line is not just its 480 pixels. It is a sync pulse, a **back porch** of idle clocks,
 the active pixels, and a **front porch**, a habit kept from cathode-ray tubes that gave
-the beam time to return. A frame has the same shape in lines. The panel's datasheet
-gives the numbers, and the logic crate holds them as data:
+the beam time to return. A frame has the same shape in lines. A panel's datasheet
+gives the numbers, and the logic crate holds this board's as data:
 
 ```rust
 /// One direction of the scan, in a panel datasheet's terms: in pixel clocks for a
@@ -690,8 +690,8 @@ unsafe impl DmaTxBuffer for Circular {
 `new` takes the pieces of memory in order, each a pointer, a length and whether it
 ends with an EOF ("end of frame", really end of a transfer unit). It fills one
 descriptor per piece and links each to the next, the last to the first. A descriptor's
-length is 12 bits, at most 4,095 bytes, so a 460,800-byte frame takes 115 descriptors
-of 4,032 bytes each, 63 bursts of 64.
+length is 12 bits, at most 4,095 bytes, so a 460,800-byte frame takes 115 descriptors:
+114 of 4,032 bytes, 63 bursts of 64 each, and a last one of 1,152.
 
 The `DmaTxBuffer` trait is how esp-hal's drivers take any DMA buffer. It is an `unsafe`
 trait: implementing it promises the driver that the descriptors stay valid and the
@@ -1480,9 +1480,9 @@ double buffering.
 > **On a board:** a late refill shows as a band of sixteen lines from an older frame,
 > for one frame. Keep the `missed` counter on a debug screen while you develop; the
 > book's author keeps one in the UI of a 1024 × 600 S3 project. If blocks are missed,
-> use more of them, or longer ones, and keep the interrupt short. ESP-IDF's RGB driver can also place the refill code in
-> internal RAM (`#[ram]` in Chapter 8's terms), since a refill that waits for a cache
-> miss on its own code is the slowest kind.
+> use more of them, or longer ones, and keep the interrupt short. ESP-IDF's RGB driver
+> can also place the refill code in internal RAM (`#[ram]` in Chapter 8's terms), since
+> a refill that waits for a cache miss on its own code is the slowest kind.
 
 ## A panel behind an I/O expander
 
@@ -1622,7 +1622,8 @@ impl ThreeWire {
 
     /// Sends `command`: chip select low, each word's nine bits most significant first,
     /// each bit set up with the clock low and taken on the clock's rise, then chip
-    /// select high. Two I²C writes a bit, so about 2,000 for a long command.
+    /// select high. Two I²C writes a bit: 307 writes for one of the 17-word gamma
+    /// commands, chip select included.
     pub async fn send<I: I2c>(
         &self,
         expander: &mut Tca9554<I>,
@@ -2500,8 +2501,8 @@ on a board: 9332 us a frame on four lines at 80 MHz
 ch14_amoled: done
 ```
 
-Free, a frame takes 16.8 to 17.6 ms on the S3, 58 frames a second, and 21 ms on the
-S31, whose gauge is 432 pixels across against 320. With TE, both run at exactly 30.0
+Free, a frame takes 16.8 to 17.6 ms on the S3, 58 frames a second, and 21.2 to 21.8 ms
+on the S31, 46.5 frames a second, whose gauge is 432 pixels across against 320. With TE, both run at exactly 30.0
 Hz, 33,333 µs apart. That is the cost predicted above: each frame takes a little more
 than the panel's 16.7 ms period, so it misses the next TE pulse and waits for the one
 after. Faster drawing would not raise the TE rate gradually; it would jump to 60 Hz the
@@ -2539,7 +2540,9 @@ pub const fn wire_time_us(bytes: usize, clock_hz: u32, lines: u8) -> u64 {
 
 204,800 bytes on four lines at 80 MHz take 5.1 ms, 373,248 take 9.3 ms. On a board,
 add that to each free frame: about 22 ms on the S3, 31 ms on the S31, and with TE both
-would still be 30 Hz. The emulator also does not model caches' timing, as Chapter 8
+would still be 30 Hz. The board modules set the bus to 40 MHz, which the emulator
+ignores; the estimate assumes 80 MHz. At 40 MHz the wire times double, and the S31's
+frame, about 40 ms, would miss two TE pulses and run at 20 Hz. The emulator also does not model caches' timing, as Chapter 8
 showed, so drawing into PSRAM costs the same here as drawing into internal RAM, which a
 board will not confirm.
 
@@ -2687,10 +2690,10 @@ fails one of them on one board.
 ## The Lab Monitor
 
 The Lab Monitor's display layer now has its two large panels. On the S3 it is the RGB
-panel with bounce buffers and double buffering, which suits LVGL (Chapters 16 and 17):
-LVGL draws into a buffer it is given, and `Scanout::present` takes finished frames. On
-the S31 it is the CO5300 driver with TE, the flush callback Chapter 16 builds on for the
-Mosaico. The board modules are the first draft of Chapter 25's `bsp-lcd4b` and
+panel with bounce buffers, which Chapters 16 and 17 connect to LVGL: `Scanout::present`
+takes the finished frames of double buffering, and the strips LVGL renders can also be
+copied into the frame on the panel. On the S31 it is the CO5300 driver with TE, the
+flush callback Chapter 16 builds on for the Mosaico. The board modules are the first draft of Chapter 25's `bsp-lcd4b` and
 `bsp-mosaico` crates: pins and power in one place, drivers that take them as values.
 
 ## On a board

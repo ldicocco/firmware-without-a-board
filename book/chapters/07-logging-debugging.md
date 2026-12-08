@@ -15,6 +15,7 @@ it is the emulator, the right response is a good bug report, and the chapter end
 one: the report that got esp-hal firmware running on esp32sim in the first place.
 
 **In this chapter you will learn:**
+
 - how to log with esp-println through `log` and through `defmt`, and when each is right
 - how to read a backtrace through inlined code, and how a CPU exception differs from a
   panic
@@ -80,12 +81,12 @@ Backtrace:
 A program that panics never prints a last line to wait for, so the run has no
 `--exit-on`, only two emulated seconds. Read the output as symptoms:
 
-1. **The readings are wrong.** The probe reads about 21,500 m°C, yet every sample is
-   above 51,000, and the alarm limit is 350 m°C instead of 30,000. The values are off
-   by 30,000, and the limit equals the offset that the calibration should have stored.
+1. **The program panics** at the ninth sample with an index out of bounds, on line 75.
 2. **The heartbeat is late.** It should come every 250 ms. Twice it comes 25 ms late,
    each time just after a sample.
-3. **The program panics** at the ninth sample with an index out of bounds, on line 75.
+3. **The readings are wrong.** The probe reads about 21,500 m°C, yet every sample is
+   above 51,000, and the alarm limit is 350 m°C instead of 30,000. The values are off
+   by 30,000, and the limit equals the offset that the calibration should have stored.
 
 The S31 prints the same lines with the same values, every timestamp 6 ms earlier
 (Chapter 5 explains where each chip's clock starts), and a backtrace with other
@@ -450,7 +451,7 @@ every exception. The useful lines are the next two. `LoadProhibited` is the
 exception's name: Xtensa's `EXCCAUSE` 28, a load from an address the core refuses.
 `EXCVADDR` is the address it refused, 16 or `0x10`. `PC` is where it happened, printed
 in decimal: `printf '%x\n' 1107368248` gives `0x42011938`, which `addr2line` places
-at `ch07_log.rs:68`, the inlined `read_volatile`. The backtrace runs the other way
+at `ch07_log.rs:67`, the inlined `read_volatile`. The backtrace runs the other way
 round from a panic's: it starts in the panic machinery and the exception handler
 (`__user_exception`, `__default_exception` and `.HandleException`), and ends at
 `0x42011935`, the faulting instruction itself.
@@ -674,9 +675,9 @@ apply_calibration(ALARM_LIMIT_MC, offset);
 
 The call on line 171 passes the two arguments in the wrong order. Both are `i32`, so the
 compiler cannot object. `apply_calibration` stored the limit, 30,000, as the offset,
-and the offset, 350, as the limit, exactly what the first symptom showed.
-The fix is to make the mistake impossible to write, with named fields instead of two
-values in a row, as the fixed program does below.
+and the offset, 350, as the limit, exactly what the third symptom showed. The fix is
+to make the mistake impossible to write, with named fields instead of two values in a
+row, as the fixed program does below.
 
 `--watch` takes one address and stops at its first change. A variable on a task's
 stack moves from call to call, and a static in `.data` is first written by the
@@ -708,8 +709,8 @@ breakpoint on the first instruction sees them before the window moves: the index
 the length 8. `a8` holds the return address, `0x82011163`, whose top two bits encode
 the size of the call (Chapter 2). With `0x4` in their place, it is `0x42011163`, in
 `push`. The breakpoint slows the run: it took three seconds of wall time instead of
-under one. On the S31, the dump shows only the
-program counter and a few control registers, not the general registers.
+under one. On the S31, the dump shows only the program counter and a few control
+registers, not the general registers.
 
 ### `--no-jit`: the oracle
 

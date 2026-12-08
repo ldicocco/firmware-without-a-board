@@ -64,19 +64,20 @@ tools/build_book.py                 check the sources; chapters, README contents
 ```
 
 - Every firmware program has a harness line on one of its first lines, which
-  `tools/run_examples.py` reads (and the book's includes leave out):
-  `// harness: emulate [chips=s3,s31] [exit-on="TEXT"] [max-seconds=N] [args="..."]
-  [args-s3="..."] [args-s31="..."] [screen=NAME]`, or `// harness: build-only`. `args`
+  `tools/run_examples.py` reads (and the book's includes leave out): `// harness:
+  emulate [chips=s3,s31] [exit-on="TEXT"] [max-seconds=N] [args="..."] [args-s3="..."]
+  [args-s31="..."] [screen=NAME]`, or `// harness: build-only`; a program emulated on
+  one chip and only built for the other has one line of each, with its `chips=`. `args`
   go to esp32sim on both chips, `args-s3`/`args-s31` on one (its board, say); paths in
-  them start at the repository's root. A program that panics on purpose has no `exit-on`: the
-  panic text appears before the backtrace is printed, so it ends on `max-seconds`. A golden file
-  `code/firmware/<crate>/golden/<bin>-<chip>.txt` lists console lines the run must
-  print in order; `--bless` writes it from a run. `screen=NAME` with `--screens` saves
-  the display at the end of a run to `book/images/screens/NAME-<chip>.png`. A screen
-  from the middle of a run (a tab before the script leaves it) comes from the emulated
-  test that makes the run, which writes it to the same folder with `SIM_BLESS=1`
-  (`firmware-tests/tests/ch17_lvgl.rs`). Those are the only sources of display images
-  in the book.
+  them start at the repository's root. A program that panics on purpose has no
+  `exit-on`: the panic text appears before the backtrace is printed, so it ends on
+  `max-seconds`. A golden file `code/firmware/<crate>/golden/<bin>-<chip>.txt` lists
+  console lines the run must print in order; `--bless` writes it from a run.
+  `screen=NAME` with `--screens` saves the display at the end of a run to
+  `book/images/screens/NAME-<chip>.png`. A screen from the middle of a run (a tab before
+  the script leaves it) comes from the emulated test that makes the run, which writes it
+  to the same folder with `SIM_BLESS=1` (`firmware-tests/tests/ch17_lvgl.rs`). Those are
+  the only sources of display images in the book.
 - `python3 tools/build_book.py check` before every commit; `all` regenerates
   `book/chapters/`, the README's contents and `book/Firmware-Without-a-Board.pdf`.
 

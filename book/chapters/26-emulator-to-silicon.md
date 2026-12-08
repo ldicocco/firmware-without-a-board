@@ -31,6 +31,7 @@ build time and versions are real, made on the author's Mac (an Apple M4 Pro with
 cores), and the one new program runs in the emulator on both chips.
 
 **In this chapter you will learn:**
+
 - how to flash and monitor a real board with espflash, on both chips, with the same
   partition table the emulator booted
 - what changes on hardware: timing, analog, radio, power, boot strapping, flash and
@@ -74,7 +75,7 @@ def flash_board(chip: str, elf: Path, crate: str, extra: list[str]) -> None:
 For Chapter 1's program on an S3 board, and for the capstone:
 
 ```sh
-. ~/export-esp-1.98.sh
+. ~/export-esp-1.98.sh       # or ~/export-esp.sh, espup's default name
 tools/fw.py s3 flash -p ch01-hello --bin ch01_hello
 tools/fw.py s3 flash -p lab-monitor --bin lab_monitor
 tools/fw.py s31 flash -p lab-monitor --bin lab_monitor -- --port /dev/ttyACM0
@@ -229,7 +230,7 @@ So every time the book measured is a figure about the firmware's own work, label
 emulated, and every one of them needs measuring again on a board: frame rates (Chapters
 14 and 16), the TLS handshake (319 ms on the emulated S3, 132 ms on the S31, Chapter
 19), how late a display loop falls behind it (Chapter 22), WPA2's key derivation (515 ms
-on the emulated S3, Chapter 25), and the window of the update's activation (318 µs on
+on the emulated S3, Chapter 25), and the window of the update's activation (382 µs on
 the emulated S3, 245 µs on the S31). Chapter 22 explained why the S31 came out more than
 twice as fast as the S3 in the emulator, 41 million instructions for a handshake against
 75 million at a higher clock; on silicon, real instructions take different numbers of
@@ -257,8 +258,8 @@ behind the same kind of cache, on one shared SPI memory bus. Their speeds are se
   40 MHz by default, and 80 MHz on modules that allow it; the book's programs use the
   defaults.
 
-None of this changes anything in the emulator. On a board, Chapter 8's sequential and
-scattered PSRAM timings and Chapter 14's missed bounce-buffer refills are the
+None of this changes anything in the emulator. On a board, Chapter 8's PSRAM timings
+and Chapter 14's missed bounce-buffer refills are the
 measurements that show whether a faster setting pays.
 
 ### Analog
@@ -426,9 +427,10 @@ says so.
 
 - **Chapter 8, Memory Without an Operating System.** Compare `ch08_psram`'s detected
   size with your module's name (N16R8: 16 MB of flash, 8 MB of PSRAM), then its two
-  timing lines, sequential and scattered: the gap is the cache, which esp32sim does not
-  time. On modules with octal PSRAM, GPIO 35 to 37 are taken. Keep atomics, mutexes and
-  signals in internal RAM: on the S3 atomic instructions do not work correctly on PSRAM.
+  timing lines, internal RAM and PSRAM, before and after you change `time_fill` to a
+  scattered order: the gap is the cache, which esp32sim does not time. On modules with
+  octal PSRAM, GPIO 33 to 37 are taken. Keep atomics, mutexes and signals in internal
+  RAM: on the S3 atomic instructions do not work correctly on PSRAM.
   Shrink the stack in Exercise 1 until the guard fires. S31: the emulator read the
   PSRAM's size as 8 MiB through refused mode-register accesses; check the Mosaico's
   16 MiB with `AutoDetect`.
@@ -475,7 +477,8 @@ says so.
   read its configuration, never write it. Enable a pull-up on INT. Ghost touches that
   follow a charger are a supply problem. Try the slop and swipe thresholds with several
   people's fingers, and near the round panel's edge. Emulator: `waveshare-lcd4b`'s GT911
-  has no INT line, so the program polls; the FT5x06 on `custom` got no input at all.
+  has no INT line, so the program polls; the FT5x06 on `custom` got its touches from
+  the harness only, not from scripts or the page.
 - **Chapter 16, LVGL from Rust.** Time each strip's render and keep the longest frame,
   not the average. Keep `println!` out of the flush: with no monitor attached it can
   stall. Widen LVGL's areas to even rows and columns on the CO5300 (the model accepted
@@ -543,10 +546,10 @@ says so.
 
 ### The Lab Monitor on a board
 
-Chapter 25 left a list of what to measure on silicon, and its "On a board" note gave
-the wiring: each board's I²C bus with the sensor breakouts at `lab-board`'s addresses,
-the MPU-6500 with AD0 high (0x69), and on the S3 the WS2812 ring on GPIO 15 with its
-own 5 V supply and a level shifter. Then, in this order:
+Chapter 25's "On a board" note left the rest of the product's checks to this chapter,
+and gave the wiring: each board's I²C bus with the sensor breakouts at `lab-board`'s
+addresses, the MPU-6500 with AD0 high (0x69), and on the S3 the WS2812 ring on GPIO
+15 with its own 5 V supply and a level shifter. Then, in this order:
 
 1. **Identity.** `espflash board-info`, then flash `ch26_version` (later in this
    chapter) and keep its lines.
@@ -812,8 +815,9 @@ in a target directory of its own:
 | `lab_monitor`, dev, first build beside the release one | 77.9 s | 76.6 s |
 | `lab_monitor`, dev, after touching `lab-monitor/src/app.rs` | 3.6 s | 0.9 s |
 
-Trial T1 recorded 17 s for the S31's `ch01_hello` from clean; the S3 is close behind
-despite building `core` and `alloc` from source, which costs a few seconds once. The
+Trial T1 recorded 17 s for the S31's `ch01_hello` from clean. The S3 takes only
+1.5 s longer than the S31 despite building `core` and `alloc` from source, which costs
+a few seconds once. The
 capstone's clean build includes LVGL's C sources, which oxivgl-sys downloads into the
 new target directory and compiles, and bindgen. A clean build is rare: fw.py keeps one
 target directory per toolchain, so the S3 and the S31 never invalidate each other's
@@ -1156,9 +1160,12 @@ core0: pc=40000288   ps=00050936 wb=11 ws=0a80 sar=9 lcount=0 exccause=29 excvad
 ```
 
 `exccause=29` is a store to an address that maps to nothing, `0x1c38ff54`, and
-`xtensa-esp32s3-elf-addr2line` on the ELF puts `epc1` in esp-hal's
-`__naked_user_exception`: the exception handler itself faulted, with a stack pointer
-(`a1 = 0x1c38ff00`) that points nowhere, after 85 exceptions. Something in the start-up
+`xtensa-esp32s3-elf-addr2line` on the ELF puts `epc1` in `__naked_user_exception`,
+the S3 runtime's handler for exceptions (xtensa-lx-rt's `__default_naked_exception`,
+which its linker script gives that second name, and the name Trial T1 recorded): the
+exception handler itself faulted, with a stack pointer (`a1 = 0x1c38ff00`) that points
+nowhere, after 85 exceptions. T1's image stored to `0x1bd1c664` instead: the
+addresses moved with the rebuild, the failure did not. Something in the start-up
 code that 1.99 emits went wrong earlier, and the handler made it worse.
 
 Who is wrong? The emulator ran the same start-up built by 1.98 without trouble, and
@@ -1201,7 +1208,7 @@ What the model does: esp-periph/src/timg.rs counts APB ticks (80 MHz) whatever
 USE_XTAL says, so a PeriodicTimer of 500 ms fires every 250 ms.
 
 What the chip does: Espressif's register description for the S3 (the SVD behind
-the esp32s3 crate 0.37.0) says of USE_XTAL: "1: Use XTAL_CLK as the source clock
+the esp32s3 crate 0.36.0) says of USE_XTAL: "1: Use XTAL_CLK as the source clock
 of timer group. 0: Use APB_CLK". Not measured on silicon.
 
 Reproduce: a short program (to attach) that prints the SYSTIMER's time at each of

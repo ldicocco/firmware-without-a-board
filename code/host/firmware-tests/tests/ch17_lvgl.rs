@@ -122,7 +122,8 @@ fn dashboard_script() -> TouchScript {
     script
 }
 
-/// When each tab's screen is taken: just before the user leaves it.
+/// When each tab's screen is taken: just before the user leaves it, and on the
+/// settings page just before the switch.
 fn shown_until(tab: Tab) -> f64 {
     match tab {
         Tab::Overview => 1.4,

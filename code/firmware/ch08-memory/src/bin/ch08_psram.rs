@@ -17,6 +17,7 @@ use alloc::boxed::Box;
 use alloc::vec::Vec;
 use ch08_memory::MemoryMap;
 use core::hint::black_box;
+use core::mem::size_of_val;
 use embassy_executor::Spawner;
 use esp_alloc::{
     DmaCompatibleExternalMemory, DmaCompatibleInternalMemory, ExternalMemory,
@@ -112,7 +113,7 @@ async fn main(_spawner: Spawner) {
         .fold(0_u32, |sum, &pixel| sum.wrapping_add(u32::from(pixel)));
     println!(
         "frame: {} bytes at {}, checksum {checksum:#010x}",
-        frame.len() * 2,
+        size_of_val(frame.as_slice()),
         map.place(frame.as_slice())
     );
     // ANCHOR_END: frame

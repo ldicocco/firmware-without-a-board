@@ -2,9 +2,10 @@
 //! of it, and embedded-sdmmc's FAT file system on top of that.
 //!
 //! The `sdio` crate's card is async, and embedded-sdmmc's `BlockDevice` trait
-//! is blocking. [`Card`] joins them: each block it is asked for, it reads by
-//! polling the async read to its end. The executor waits meanwhile, which is
-//! why the program keeps the card in a task of its own and writes in bursts.
+//! is blocking. [`Card`] joins them: each block it is asked for, it reads or
+//! writes by polling the async transfer to its end. The executor waits
+//! meanwhile, so a program writes in bursts, and one that writes a lot keeps
+//! the card in a task of its own.
 
 use core::cell::RefCell;
 

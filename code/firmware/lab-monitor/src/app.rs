@@ -83,9 +83,9 @@ pub enum Fault {
 // ANCHOR_END: build
 
 /// The tasks the supervisor watches: the lab task, which takes the sensors'
-/// samples, and the display. The network's waits take
-/// seconds on purpose (a connection's timeout, a DNS query), so its task is
-/// not watched; a panic there still restarts the chip and leaves a record.
+/// samples, and the display. The network's waits take seconds on purpose (a
+/// connection's timeout, a DNS query), so its task is not watched; a panic
+/// there still restarts the chip and leaves a record.
 static WATCHED: [Task; 2] = [Task::Sensors, Task::Display];
 /// In safe mode the sensors are off.
 static SAFE: [Task; 1] = [Task::Display];

@@ -12,6 +12,8 @@ name = "t2_drivers"
 path = "src/bin/t2_drivers.rs"
 test = false
 bench = false
+# The Mosaico's pins: the S31 only.
+required-features = ["s31"]
 
 [dependencies]
 esp-hal = { workspace = true }

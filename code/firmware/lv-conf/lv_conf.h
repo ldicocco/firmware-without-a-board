@@ -2,8 +2,9 @@
  * @file lv_conf.h
  * The book's LVGL 9.5.0 configuration, for both chips and the desktop (Chapter 16).
  * Started from oxivgl 0.9.2's examples/conf/lv_conf.h (MIT OR Apache-2.0); the
- * changes are a chip test that knows RISC-V, the pool size, fewer fonts, quieter
- * logging, no performance overlay, and the default theme's dark variant.
+ * changes are a chip test that knows RISC-V, the pool size, LVGL's own string
+ * functions (Chapter 17), a 33 ms refresh, fewer fonts, quieter logging, no
+ * performance overlay, and the default theme's dark variant.
  */
 
 /* clang-format off */

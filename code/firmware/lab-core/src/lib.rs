@@ -8,7 +8,7 @@
 //!   a console line.
 //! - `monitor`: the lab task's state: alarms, settings and the commands that
 //!   change them.
-//! - `links`: the channels from the board's task to the lab task.
+//! - `links`: the channels between the board's task and the lab task.
 //! - `status`: the device's state in one color, for the status ring.
 //! - `tilt`: whether the bench is level.
 //! - `update`: the marker an update leaves before it activates a slot, and the

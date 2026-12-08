@@ -36,7 +36,7 @@ impl Sample {
         readings
     }
 
-    /// Whether any sensor answered.
+    /// Whether no sensor answered.
     pub fn is_empty(&self) -> bool {
         self.values().iter().all(|(_, value)| value.is_none())
             && self.light.is_none()

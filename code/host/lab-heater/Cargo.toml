@@ -8,8 +8,7 @@ publish.workspace = true
 
 [dependencies]
 serde_json = "1.0.145"
-# The rig's wiring and the probe's line format, as the firmware has them.
-ch06-sensor-pipeline-logic = { path = "../../firmware/ch06-sensor-pipeline-logic" }
+# The rig's wiring and the probe's transfer function, as the firmware has them.
 ch24-board-models-logic = { path = "../../firmware/ch24-board-models-logic" }
 
 [lints]

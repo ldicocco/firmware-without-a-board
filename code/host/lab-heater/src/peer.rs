@@ -236,7 +236,7 @@ impl Rig {
 pub fn high_time(celsius: f64) -> Duration {
     let ratio = (TMP05_OFFSET as f64 - celsius) / TMP05_SLOPE as f64;
     let nanos = (LOW_TIME.as_nanos() as f64 * ratio).round();
-    // A block between -40 and 150 °C gives 21 to 40 ms.
+    // The part's range, -40 to 150 °C, gives high times of 47 to 27 ms.
     Duration::from_nanos(nanos as u64)
 }
 // ANCHOR_END: high_time

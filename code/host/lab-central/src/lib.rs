@@ -334,9 +334,7 @@ impl Link {
         let mut packet = vec![4, code, len];
         packet.extend_from_slice(params);
         self.to_host.push_back(packet);
-        if let Some(waker) = self.host_waker.take() {
-            waker.wake();
-        }
+        self.wake_host();
     }
 
     // ANCHOR: acl
@@ -353,8 +351,7 @@ impl Link {
         }
         self.partial.extend_from_slice(data);
         // The controller has sent the packet: the host may use its buffer again.
-        let handle = [*handle_lo, handle_hi & 0x0f];
-        self.event(0x13, &[1, handle[0], handle[1], 1, 0]);
+        self.event(0x13, &[1, *handle_lo, handle_hi & 0x0f, 1, 0]);
 
         let [len_lo, len_hi, cid_lo, cid_hi, payload @ ..] = self.partial.as_slice()
         else {
@@ -391,11 +388,15 @@ impl Link {
         packet.extend_from_slice(&ATT_CHANNEL.to_le_bytes());
         packet.extend_from_slice(pdu);
         self.to_host.push_back(packet);
+        self.wake_host();
+    }
+    // ANCHOR_END: acl
+
+    fn wake_host(&mut self) {
         if let Some(waker) = self.host_waker.take() {
             waker.wake();
         }
     }
-    // ANCHOR_END: acl
 
     fn wake_central(&mut self) {
         if let Some(waker) = self.central_waker.take() {

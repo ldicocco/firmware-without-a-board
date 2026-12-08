@@ -9,7 +9,7 @@ use std::rc::Rc;
 use esp_periph::sdmmc::SdStore;
 
 // ANCHOR: flash
-/// The flash chip's contents when the power went off: the boot loader, the
+/// The flash chip's contents when the power went off: the bootloader, the
 /// partition table, the application, and whatever the firmware wrote. A test
 /// gets one from [`Sim::power_off`](crate::Sim::power_off) and boots from it again
 /// with [`SimBuilder::flash`](crate::SimBuilder::flash).

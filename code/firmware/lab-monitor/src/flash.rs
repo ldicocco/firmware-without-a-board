@@ -1,7 +1,7 @@
 //! The flash chip, with one owner: Chapter 21's settings and log, Chapter 23's
 //! OTA slots, and the update marker. esp-storage takes the `FLASH` peripheral
-//! once, so every partition goes through this one value, behind a mutex that
-//! the lab task, the updater and the boot share.
+//! once, so every partition goes through this one value: the boot's, then,
+//! behind a mutex, the keeper's and the updater's.
 
 use core::fmt;
 

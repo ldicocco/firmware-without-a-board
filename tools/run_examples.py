@@ -9,6 +9,9 @@ code/firmware/) carries a directive on one of its first 15 lines:
                     [peer=PACKAGE]
     // harness: build-only [chips=s3,s31] [features=NAME,...]
 
+A program may have two harness lines with different `chips=`, to be emulated on one chip
+and only built for the other.
+
 `emulate` builds the program for each chip (tools/fw.py's toolchains), writes its flash
 image, boots it in esp32sim and passes if the emulator exits with status 0 (with
 `exit-on`, only when the text was printed). `screen=NAME` saves the display as
@@ -83,16 +86,15 @@ class Program:
         return self.crate / "golden" / f"{self.name}-{chip}.txt"
 
 
-def parse_directive(path: Path) -> tuple[str, dict] | None:
+def parse_directives(path: Path) -> list[tuple[str, dict]]:
+    """Every harness line among the file's first 15: one program may be emulated on one
+    chip and only built for another (two lines, each with its `chips=`)."""
+    directives = []
     for line in path.read_text().splitlines()[:15]:
-        m = HARNESS_RE.match(line)
-        if m:
-            opts = {}
-            for tok in shlex.split(m.group(2)):
-                key, _, value = tok.partition("=")
-                opts[key] = value
-            return m.group(1), opts
-    return None
+        if m := HARNESS_RE.match(line):
+            opts = dict(tok.partition("=")[::2] for tok in shlex.split(m.group(2)))
+            directives.append((m.group(1), opts))
+    return directives
 
 
 def members() -> list[Path]:
@@ -110,9 +112,9 @@ def discover() -> list[Program]:
         if not bins and (crate / "src" / "main.rs").exists():
             bins = [(package, crate / "src" / "main.rs")]
         for name, src in bins:
-            directive = parse_directive(src) if src.exists() else None
-            if directive:
-                progs.append(Program(name, package, crate, src, *directive))
+            if src.exists():
+                progs.extend(Program(name, package, crate, src, *d)
+                             for d in parse_directives(src))
     return progs
 
 

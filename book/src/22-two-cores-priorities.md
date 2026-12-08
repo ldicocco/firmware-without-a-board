@@ -226,8 +226,8 @@ The fix for `ch22_late_frames` is five lines, plus the same two calls as before:
 ```
 
 - `InterruptExecutor::<2>::new(peripherals.FROM_CPU_INTR2)` takes software interrupt 2.
-  The const parameter must match the interrupt's number; esp-rtos uses it to find the
-  executor from the handler.
+  The const parameter must match the interrupt's number, and the compiler checks that
+  it does; esp-rtos uses it to find the executor from the handler.
 - The executor must live for the rest of the program, because its handler can run at
   any moment. A `StaticCell` gives the `&'static mut` that `start` takes.
 - `start(Priority::Priority2)` installs the handler at priority 2, on the core that
@@ -304,7 +304,8 @@ A `SendSpawner` only spawns tasks whose arguments are `Send`, because the execut
 run them in another context. esp-hal's async drivers are not `Send`: the `Async` mode
 marker contains a raw pointer type on purpose. The documentation explains why: "The
 driver's interrupt handlers run on the same core as the driver was initialized on. This
-means that the driver can not be sent across threads." `into_async` binds the driver's
+means that the driver can not be sent across threads, to prevent incorrect concurrent
+access to the peripheral." `into_async` binds the driver's
 interrupt to the core that calls it, and moving the driver to the other core afterwards
 would leave its interrupts on the wrong one.
 
@@ -359,7 +360,8 @@ on core 1 and runs a function there, as that core's main thread:
   software interrupt core 1's scheduler needs (the budget above).
 - `Stack<8192>` is core 1's main stack, 8 KiB, in a `StaticCell` because it must outlive
   the call. Every task and every non-async function that core 1's executor runs uses
-  it, so size it as Chapter 8 sized core 0's: by the deepest call chain, and measured.
+  it, so size it by the deepest call chain, and measure it, as Chapter 19 measured the
+  main stack by painting it.
 - The closure runs on core 1. It must be `Send`, since it crosses to the other core,
   and here it captures nothing. It creates an executor and runs it, so it never
   returns. A function that does return is allowed; core 1 then idles, still serving the
@@ -377,7 +379,8 @@ executor knows when it is working: it polls its ready tasks, then waits. esp-rto
 poll, and `on_idle`, after a poll when nothing is ready and the executor is about to
 wait. The time between the first `before_poll` and the next `on_idle` was busy.
 
-`Load` adds the busy stretches up, in microseconds, on your computer's terms:
+`Load` adds the busy stretches up, in plain microseconds, so that it runs and is
+tested on your computer:
 
 ```rust
 {{#include ../../code/firmware/ch22-cores-logic/src/load.rs:load}}
@@ -431,8 +434,9 @@ Core 1 runs the display loop and nothing else:
 {{#include ../../code/firmware/ch22-cores/src/bin/ch22_split_cores.rs:ui}}
 ```
 
-Core 0 runs the rest. The network task does a handshake every 700 ms, as a device that
-reconnects often, and the report task prints what the display sent:
+Core 0 runs the rest. The network task does a handshake 700 ms after the last one
+ended, as a device that reconnects often, and the report task prints what the display
+sent:
 
 ```rust
 {{#include ../../code/firmware/ch22-cores/src/bin/ch22_split_cores.rs:core0_tasks}}
@@ -492,12 +496,20 @@ That settles which mutex the `embassy-sync` primitives need:
   A `NoopRawMutex` channel between a thread-mode task and an interrupt-executor task is
   as wrong as one between cores, though the compiler will not stop you if the channel is
   a static.
+- `esp_sync::RawMutex`, the third choice Chapter 6 named, is also correct across cores
+  and priorities. It comes from `esp-sync`, the crate esp-hal builds on, and gives each
+  primitive a lock of its own: it disables interrupts on this core and takes that
+  primitive's lock, not the one lock that every `critical_section::with` on the chip
+  shares. Two cores busy with different channels then never wait for each other. This
+  chapter's programs share little and keep `CriticalSectionRawMutex`; consider the other
+  when the cores contend for the global lock. It needs `esp-sync` among your own
+  dependencies.
 
 A critical section on two cores costs more than on one, because the other core may
 have to wait for it. Keep them as short as Chapter 4 asked: copy a value in or out, and
 do the work outside. A critical section of a millisecond is a millisecond in which the
-other core cannot enter a critical section and this core takes no interrupts: a late frame of its
-own kind.
+other core cannot enter a critical section and this core takes no interrupts: a late
+frame of its own kind.
 
 ### One counter, two cores
 
@@ -627,7 +639,8 @@ cores, the test says so.
 
 ## The Lab Monitor
 
-The capstone's task map, used on both chips in Chapter 25:
+By this chapter's measurements, the capstone's tasks would map onto the two cores like
+this:
 
 | Task | Where | Why |
 | --- | --- | --- |
@@ -637,11 +650,18 @@ The capstone's task map, used on both chips in Chapter 25:
 | Network, TLS, configuration page (Chapters 18 and 19) | core 0, thread mode | long computations |
 | Storage keeper and event log (Chapter 21) | core 0, thread mode | rare, and parks core 1 to write |
 
-The display reads the sensors' `Watch`, as in `ch22_split_cores`, and sends touch
-events to core 0 over a `CriticalSectionRawMutex` channel. The sensors' I²C bus is
-created blocking in `main` and made async inside the sensors task, with its interrupt
-raised to priority 2. Every task reports its executor's load once a minute to the event
-log, so an overloaded core shows up in the field.
+The display would read the sensors' `Watch`, as in `ch22_split_cores`, and send touch
+events to core 0 over a `CriticalSectionRawMutex` channel, and the sensors' I²C bus
+would be created blocking in `main` and made async inside the sensors task, with its
+interrupt raised to priority 2.
+
+Chapter 25 tried this map, and it did not survive the whole product. On the emulated
+S31, LVGL on core 1 beside esp-radio never drew a frame; on the S3, a stack for the
+second core did not fit in main RAM beside everything else. The capstone runs on one
+core on both chips, with this chapter's first answer alone: the board's work (LVGL's
+flushes, touch, the sensors) on an interrupt executor at priority 2, on the
+`FROM_CPU_INTR1` that a one-core firmware has free, and the rest in thread mode.
+Chapter 25 tells the story, with the runs that showed it.
 
 ## On a board
 
@@ -660,7 +680,7 @@ log, so an overloaded core shows up in the field.
   shows the setup.
 - **Stack sizes.** Core 1's 8 KiB stack is enough for this chapter. LVGL on core 1 needs
   far more, which you find by painting the stack and reading how much was touched, as
-  Chapter 8 showed for core 0.
+  Chapter 19 did for the main stack.
 
 ## Common pitfalls
 
@@ -670,8 +690,9 @@ log, so an overloaded core shows up in the field.
   short.
 - **The same software interrupt twice.** `FROM_CPU_INTR0` belongs to `esp_rtos::start`
   and `FROM_CPU_INTR1` to the second core. Two interrupt executors are what remain.
-- **A mismatched const parameter.** `InterruptExecutor::<N>` must be built with
-  `FROM_CPU_INTR<N>`.
+- **A mismatched const parameter.** `InterruptExecutor::<N>` takes only
+  `FROM_CPU_INTR<N>`. A compiler error about a missing `Instance<N>` means the two
+  disagree.
 - **An async driver handed to another executor.** It is not `Send`. Create it blocking,
   pass that, and call `into_async` in the task that uses it.
 - **A driver's interrupt below its task.** `into_async` binds it at `Priority1`. Raise

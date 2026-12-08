@@ -250,17 +250,13 @@ mod tests {
                     Operation::Write(bytes) => {
                         if let Some((register, values)) = bytes.split_first() {
                             at = usize::from(*register);
-                            for value in values {
-                                self.0[at] = *value;
-                                at += 1;
-                            }
+                            self.0[at..at + values.len()].copy_from_slice(values);
+                            at += values.len();
                         }
                     }
                     Operation::Read(buffer) => {
-                        for byte in buffer.iter_mut() {
-                            *byte = self.0[at];
-                            at += 1;
-                        }
+                        buffer.copy_from_slice(&self.0[at..at + buffer.len()]);
+                        at += buffer.len();
                     }
                 }
             }

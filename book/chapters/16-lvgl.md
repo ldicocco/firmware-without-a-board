@@ -48,8 +48,9 @@ the board the table names.
 | `ch16_lvgl_hello` | `waveshare-lcd4b`: RGB panel, GT911 | `mosaico`: CO5300, CST9220 | no |
 | `ch16_widgets` | `waveshare-lcd4b` | `mosaico` | `ch16-desktop`, in an SDL2 window |
 
-LVGL runs on both chips, through the same binding, with the same UI code. That was
-Trial T4's question, and the answer shaped this chapter. Three crates hold the code:
+LVGL runs on both chips, through the same binding, with the same UI code. That was Trial
+T4's question (the plan's Appendix B), and the answer shaped this chapter. Three crates
+hold the code:
 
 - `ch16-lab-ui` is the Lab Monitor's first LVGL panel, with no chip in it: the panel,
   the messages between the sensor task and the UI task, and the sensor that the panel's
@@ -265,8 +266,8 @@ S3's is the one espup installed for linking, and bindgen also needs to know wher
 headers are, which `-print-sysroot` answers.
 
 > [!NOTE]
-> **S31:** The plan expected oxivgl's flush pipeline to be Xtensa-only, since oxivgl's
-> chip features are `esp32` and `esp32s3`. In 0.9.2 the pipeline needs only two things
+> **S31:** oxivgl's chip features are `esp32` and `esp32s3`, which suggests a flush
+> pipeline for Xtensa only. In 0.9.2 the pipeline needs only two things
 > from the chip's crates: esp-hal's `#[ram]` attribute, which puts the flush path in
 > internal RAM, and esp-rtos's semaphores. Its `esp-hal` feature takes esp-hal without
 > a chip, and Cargo's feature unification gives it the chip that the firmware's own
@@ -352,7 +353,7 @@ The linker's numbers for the S31's `ch16_lvgl_hello` against Chapter 15's
 
 | Section | `ch15_gestures` | `ch16_lvgl_hello` | `ch16_widgets` |
 | --- | --- | --- | --- |
-| `.text` and `.rodata` (flash) | 110,244 bytes | 492,922 bytes | 580,050 bytes |
+| `.text` and `.rodata` (flash) | 110,244 bytes | 493,656 bytes | 580,776 bytes |
 | `.bss` (internal RAM, zeroed) | 17,560 bytes | 193,972 bytes | 194,364 bytes |
 
 LVGL adds about 380 KB of code and data to the flash image, and the two larger fonts of
@@ -708,7 +709,8 @@ framebuffers it is given. With partial rendering a strip is a piece of the next 
 not a frame, so the glue copies it into the framebuffer on screen, which is Chapter
 14's single buffering: for one refresh, the panel may show a frame that is part old,
 part new. Two framebuffers in PSRAM and LVGL rendering into them would avoid that, at
-the cost of rendering into PSRAM; Chapter 17 weighs the two.
+the cost of rendering into PSRAM, which is slower and which the scanout keeps busy;
+Exercise 3 measures what PSRAM costs LVGL's rendering.
 
 ## The first screen: `ch16_lvgl_hello`
 
@@ -1339,26 +1341,25 @@ ch16_widgets: done
 
 The drag ended at 1.71 seconds, and the sensor task applied the new limit at its sample
 at 1,700 ms of its own clock, which started a little after the chip. With the limit at
-25 °C, the rising heater raised the alarm at 2,300 ms, an alarm that the old limit
-would have raised only at 3,400 ms (Chapter 6). The disarm reached the sensor at
-3,000 ms on both chips, but the arm a sample apart: at 4,100 ms on the S3 and 4,000 ms
-on the S31. The GT911 is polled every 15 ms and the CST9220 interrupts, so each tap
-reached LVGL at a slightly different time, and the sensor's 100 ms ticks rounded the
-difference up or down. How long LVGL takes to draw a frame moves these times too: in
-earlier drafts of this chapter, with other labels and another LVGL configuration, the
-disarm came a sample later, at 3,100 ms. A golden file that records times of
-touch-driven events records the drawing speed as well, which is why the emulated test
-below compares the settings in order, without their times.
+25 °C, the rising heater raised the alarm at 2,300 ms, an alarm that the old limit would
+have raised only at 3,400 ms (Chapter 6). The disarm reached the sensor at 3,000 ms on
+both chips, but the arm a sample apart: at 4,100 ms on the S3 and 4,000 ms on the S31.
+The GT911 is polled every 15 ms and the CST9220 interrupts, so each tap reached LVGL at
+a slightly different time, and the sensor's 100 ms ticks rounded the difference up or
+down. How long LVGL takes to draw a frame moves these times too: with other labels and
+an earlier `lv_conf.h`, the disarm came a sample later, at 3,100 ms. A golden file that
+records times of touch-driven events records the drawing speed as well, which is why the
+emulated test below compares the settings in order, without their times.
 
-![The bench panel on Waveshare's 4-inch board after ch16_widgets on the ESP32-S3: the title Bench temperature in grey, 29.87 °C in large white digits with a red alarm LED to its right, a blue bar two thirds full, the line Alarm above 25 °C, a slider with its knob a third of the way along, and a blue switch that is on, labelled Armed.](../images/screens/ch16-widgets-s3.png)
+![The bench panel on Waveshare's 4-inch board after ch16_widgets on the ESP32-S3: the title Bench temperature in gray, 29.87 °C in large white digits with a red alarm LED to its right, a blue bar two thirds full, the line Alarm above 25 °C, a slider with its knob a third of the way along, and a blue switch that is on, labeled Armed.](../images/screens/ch16-widgets-s3.png)
 
 ![The same panel inside the ESP-Mosaico's round glass, from ch16_widgets on the ESP32-S31.](../images/screens/ch16-widgets-s31.png)
 
 ### The emulated tests
 
-`firmware-tests` gained `ch16_lvgl.rs`. As in Chapter 15, the scripts come from
-functions, and the script files in `code/firmware/ch16-lvgl/scripts/` are what those
-functions write with `SIM_BLESS=1`:
+The emulated tests are in `firmware-tests/tests/ch16_lvgl.rs`. As in Chapter 15, the
+scripts come from functions, and the script files in `code/firmware/ch16-lvgl/scripts/`
+are what those functions write with `SIM_BLESS=1`:
 
 ```rust
 /// On the bench panel: the slider's knob dragged from 28 °C down to 25 °C, then
@@ -1469,9 +1470,9 @@ demo: touch 1 at 300,200
 It draws a compass from the Mosaico's magnetometers. What matters here is the
 emulator's summary of the panel: `CO5300 6 RAMWR, 1382400 pixels`. The C demo sends
 whole frames, 230,400 pixels each, in step with TE. The Rust programs send strips of 40
-rows from internal RAM, at once. Both are LVGL on the
-same panel, with different trade-offs between RAM, tearing and the time a change takes
-to appear; Chapter 17 compares the two frame by frame.
+rows from internal RAM, at once. Both are LVGL on the same panel, with different
+trade-offs between RAM, tearing and the time a change takes to appear. Chapter 17 draws
+the demo's face in Rust and compares the two frames pixel by pixel.
 
 ## Iterating on the desktop
 
@@ -1580,9 +1581,8 @@ the messages between the UI and the sensor, and a sensor whose settings the pane
 changes. It builds for the S3, the S31 and the desktop. The firmware side is
 `ch16-lvgl`'s glue: LVGL's buffers, a `DisplayOutput` per board, the flush and touch on
 an interrupt executor, and one UI task. Chapter 17 grows the panel into a dashboard with
-pages, charts and an alarm list, on the same glue. Because T4 found that oxivgl runs on
-both chips, Chapter 25's capstone keeps one UI crate for both boards, as the plan hoped,
-instead of two.
+pages, charts and an alarm list, on the same glue. Because oxivgl runs on both chips,
+Chapter 25's capstone keeps one UI crate for both boards instead of two.
 
 ## On a board
 
@@ -1596,7 +1596,8 @@ instead of two.
   console.
 - **Tearing on the AMOLED.** `Pace::Free` lets a strip land while the panel scans it.
   On glass, a fast-changing area such as a value label can show a tear for a frame.
-  Whether it is visible depends on the content; Chapter 17 measures and decides.
+  Whether it is visible depends on the content. If it is, send the strips with
+  `Pace::Te` and measure what the waits cost the refresh.
 - **PSRAM contention on the S3.** The RGB panel's scanout reads PSRAM all the time, and
   the copy of each strip into the framebuffer writes it. On a board, a busy PSRAM bus
   shows as a scanout that misses a refill (Chapter 14): keep the draw buffers in
@@ -1610,7 +1611,7 @@ instead of two.
   without rounding. On glass, widen each area in a handler for LVGL's
   `LV_EVENT_INVALIDATE_AREA`; oxivgl 0.9.2 has no wrapper for it, so the handler is
   registered through `oxivgl-sys`.
-- **Touch and LVGL's gestures.** LVGL needs the pointer in display coordinates. Chapter
+- **Touch coordinates.** LVGL needs the pointer in display coordinates. Chapter
   15's transform does that on both boards; a board whose panel is turned needs its
   transform set, or LVGL's widgets will respond to touches in the wrong place.
 
@@ -1657,7 +1658,7 @@ instead of two.
   an `lv_conf.h` through `DEP_LV_CONFIG_PATH`, Espressif's GCC and archiver named in
   `CC_<target>` and `AR_<target>`, a libclang, and Python with `pypng` and `lz4`.
 - LVGL's memory is its pool (64 KiB static), two 40-row draw buffers in internal RAM,
-  a few hundred bytes of heap, and about 400 KB of flash. PSRAM holds only the RGB
+  a few hundred bytes of heap, and about 380 KB of flash. PSRAM holds only the RGB
   panel's framebuffer.
 - One task owns LVGL. The flush blocks that task's whole executor on a semaphore, so
   the flush and touch run on an interrupt executor, and the board's `!Send` drivers
@@ -1685,8 +1686,9 @@ instead of two.
 
 3. **Draw buffers in PSRAM.** Move the S3's draw buffers to PSRAM and compare the render
    times of exercise 2.
-   *Hint:* `Buffers::partial` takes a `&'static mut LvglBuffers`; allocate one in the
-   PSRAM region with `allocator-api2` and leak it (Chapter 8). Expect the difference to
+   *Hint:* `Buffers::partial` takes a `&mut LvglBuffers`, which LVGL keeps using for
+   the program's life; allocate one in PSRAM with `allocator-api2` and leak it
+   (Chapter 8). Expect the difference to
    be larger on a board than in the emulator, and say why.
 
 4. **How much pool.** Shrink `LV_MEM_SIZE` until `ch16_widgets` fails, and find out what

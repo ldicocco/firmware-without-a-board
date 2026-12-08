@@ -11,14 +11,14 @@ use ch17_lab_model::{
 };
 use embassy_time::Instant;
 use oxivgl::fonts::{MONTSERRAT_14, MONTSERRAT_20, MONTSERRAT_32};
-use oxivgl::style::{Selector, Style, StyleBuilder};
+use oxivgl::style::{Selector, Style};
 use oxivgl::view::{NavAction, View};
 use oxivgl::widgets::{
     Align, Label, Line, Obj, Part, Scale, ScaleMode, TextAlign, WidgetError,
 };
 
 use crate::links::AttitudeSignal;
-use crate::theme::color;
+use crate::theme::{color, style};
 
 // ANCHOR: look
 /// The C demo's colors: its first accent, the needle's two ends, the hub, the
@@ -75,12 +75,6 @@ impl Instrument {
             widgets: None,
         }
     }
-}
-
-fn style(set: impl FnOnce(&mut StyleBuilder)) -> Style {
-    let mut builder = StyleBuilder::new();
-    set(&mut builder);
-    builder.build()
 }
 
 /// A text style: a font, a color, centered lines.
@@ -185,10 +179,10 @@ impl View for Instrument {
         };
 
         let small = text(MONTSERRAT_20, NORTH);
-        let north = match self.compass {
-            true => Some(label(screen, &small, "N")?),
-            false => None,
-        };
+        let north = self
+            .compass
+            .then(|| label(screen, &small, "N"))
+            .transpose()?;
         // The heading above the level and the title below it, as far from the
         // center as the C demo puts them on its 456-pixel ring: 146 pixels.
         let offset = diameter * 146 / 456;
@@ -234,8 +228,7 @@ impl View for Instrument {
             return Ok(NavAction::None);
         };
         let face = Face::new(&attitude);
-        let shown = self.shown.unwrap_or_default();
-        if self.shown.is_none() || face.bubble != shown.bubble {
+        if self.shown.is_none_or(|shown| shown.bubble != face.bubble) {
             let (w, h) = self.size;
             let (bx, by) = face.bubble;
             widgets
@@ -243,10 +236,14 @@ impl View for Instrument {
                 .pos(w / 2 + bx - BUBBLE_RADIUS, h / 2 + by - BUBBLE_RADIUS);
         }
         match face.compass {
-            Some(compass) if self.shown.is_none() || Some(compass) != shown.compass => {
+            Some(compass)
+                if self
+                    .shown
+                    .is_none_or(|shown| shown.compass != Some(compass)) =>
+            {
                 show_compass(widgets, compass);
             }
-            None if self.shown.is_none() || face.roll != shown.roll => {
+            None if self.shown.is_none_or(|shown| shown.roll != face.roll) => {
                 let mut text = heapless::String::<8>::new();
                 let _ = write!(text, "{}°", face.roll);
                 widgets.heading.text(&text);

@@ -42,7 +42,7 @@ use esp_println::println;
 use esp_rtos::embassy::InterruptExecutor;
 use lab_core::wiring::MOSAICO;
 use lab_core::{BoardInfo, Extras, Shape, thermal};
-use lab_drivers::{Found, SensorBoard};
+use lab_drivers::SensorBoard;
 use lab_ui::BoardLinks;
 use oxivgl::display::{Buffers, COLOR_BUF_LINES, LvglBuffers};
 use oxivgl::flush_pipeline::{
@@ -249,7 +249,9 @@ async fn sense(bus: &'static Bus, links: &BoardLinks) {
         return;
     }
     let (mut sensors, found) = SensorBoard::start(|| I2cDevice::new(bus), Delay).await;
-    found.iter().for_each(|found: &Found| println!("{found}"));
+    for found in &found {
+        println!("{found}");
+    }
     links.present.signal(sensors.present());
     if sensors.is_empty() {
         println!("no sensors: is the sensor board plugged in?");

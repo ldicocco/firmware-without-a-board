@@ -335,8 +335,8 @@ so does the SPI driver underneath, spinning until each DMA transfer ends. In an 
 program that means the display task holds the executor while a tile goes out: about
 6 ms per tile at 40 MHz on a board. The sampler of this chapter's program ticks every
 100 ms and tolerates that. Embassy's `Ticker` catches up on missed ticks, so a late
-sample is late but none is lost. Chapter 14 replaces the S3's blocking flush with an
-async one, as the S31's driver below already is.
+sample is late but none is lost. The S31's driver below is async already, and Chapter
+14's large panels drive the S3 the same way.
 
 > [!NOTE]
 > **Emulator:** the `custom` board's `ili9341` decodes every transaction that reaches
@@ -621,7 +621,8 @@ and the crate's `lib.rs` exports whichever the chip feature selects under one na
 `Panel`. The programs never name the driver. There is no trait for the two:
 an `async fn` in a public trait would warn that callers cannot require its future to
 be `Send`, and with two implementations and one program, a cfg'd type alias is the
-simpler tool. Chapter 14 makes one crate of the two drivers.
+simpler tool. Chapter 14 replaces the alias with one CO5300 driver that runs on both
+chips.
 
 Both drivers return the same error type:
 
@@ -717,12 +718,13 @@ tools/fw.py s31 run -p ch11-spi-dma-display --bin ch11_first_screen -- --board m
 
 ![The same screen on the ESP32-S31's 480 × 480 CO5300 AMOLED, in the middle of the panel: the title bar, a Temperature tile showing 29.97 °C at 4400 ms, a Highest tile showing 30.01 °C, and a red Alarm tile.](../images/screens/ch11-first-screen-s31.png)
 
-The same tiles, centered on the larger panel, at 3 transactions each. The bytes are
-almost the same as on the S3, since the pixels are the same, plus four header bytes
-per transaction. The S31's run shows one reading fewer, ending at 4,400 ms: the
-deadline and the sampler's ticks fall at slightly different moments on the two chips,
-and there the 4,500 ms tick comes just after the deadline. The PNG shows the whole square; the round glass shows the circle inside it,
-and the column fits within.
+The same tiles, centered on the larger panel, at 3 transactions each. A tile costs
+almost the same bytes as on the S3, 30,820 against 30,811: the same pixels, plus four
+header bytes per transaction. The S31's run shows one reading fewer, ending at
+4,400 ms: the deadline and the sampler's ticks fall at slightly different moments on
+the two chips, and there the 4,500 ms tick comes just after the deadline. The PNG
+shows the whole square; the round glass shows the circle inside it, and the column
+fits within.
 
 ## The Lab Monitor
 
@@ -738,8 +740,8 @@ The first screen sets three rules that later chapters keep.
 - **Draw what changed, in one window.** A tile is redrawn only when its value
   changed, and it goes to the panel in one window from a buffer in RAM.
 
-The layout, the palette and the fonts carry on to Chapter 12, where the encoder pages
-through screens, and to the capstone.
+The layout and the palette carry on to Chapter 14, which puts this screen on a
+480 × 480 RGB panel, and the palette to Chapter 15's touch pages.
 
 ## On a board
 

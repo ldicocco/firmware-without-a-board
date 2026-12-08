@@ -153,8 +153,8 @@ async fn blink(mut output: Output<'static>) {
 `#[embassy_executor::task]` keeps your function's body and changes what calling it
 does. Calling `blink(output)` no longer runs anything. It builds the future and puts it
 into storage that the macro created for this function, a `static` named `POOL` inside
-a hidden module, and gives you a `SpawnToken` for it. Handing the token to a `Spawner`
-puts the task into the executor's run queue:
+the `blink` that the macro writes in place of yours, and gives you a `SpawnToken` for
+it. Handing the token to a `Spawner` puts the task into the executor's run queue:
 
 ```rust
 spawner.spawn(blink(output).expect("blink is spawned once"));
@@ -299,7 +299,9 @@ fn main() -> ! {
 }
 ```
 
-So your `main` is a task like the others, the 72-byte `__embassy_main::POOL` above.
+So your `main` is a task like the others, the 72-byte `__main::__embassy_main::POOL`
+above. (The macro puts all of the expansion in a hidden module, `__main`, left out
+above.)
 It takes exactly one argument, the `Spawner`, and it cannot return a `Result`: task
 futures must resolve to `()` or `!`, so errors in `main` are handled inside it. The
 executor lives on the stack of the real `main`, which never returns, so it lives as
@@ -489,7 +491,7 @@ this book has not measured.
 > returns, but in raw 16 MHz ticks rather than microseconds, because esp-hal sets up the
 > conversion in `init`. Exercise 5 shows both.
 
-## Waiting for pins, racing and cancelling
+## Waiting for pins, racing and canceling
 
 esp-hal 1.2.3 gives `Input` (and `Flex`) async methods that wait for a pin:
 
@@ -949,7 +951,7 @@ emulator:
   S3's 2.4 ms of clock calibration in `init`, is why the S3's first timestamp is 6 ms
   and the S31's 0.
 - esp-hal's `Input` has `wait_for_low`, `wait_for_high` and edge waits. `select` races
-  futures and drops the loser; `join` waits for all. Cancelling is dropping, and the
+  futures and drops the loser; `join` waits for all. Canceling is dropping, and the
   GPIO waits are not cancel-safe, which level waits make harmless.
 - Rewritten with Embassy, Chapter 4's program needs one atomic and no critical section,
   costs a few kilobytes of flash and RAM, and still sleeps nearly all the time.

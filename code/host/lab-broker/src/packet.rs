@@ -79,26 +79,29 @@ impl<'a> Reader<'a> {
     }
 
     pub fn bytes(&mut self, len: usize) -> Result<&'a [u8], Malformed> {
-        if self.data.len() < len {
-            return Err(Malformed);
-        }
-        let (head, rest) = self.data.split_at(len);
+        let (head, rest) = self.data.split_at_checked(len).ok_or(Malformed)?;
         self.data = rest;
         Ok(head)
     }
 
+    /// The next `N` bytes, as an array.
+    fn array<const N: usize>(&mut self) -> Result<[u8; N], Malformed> {
+        let (head, rest) = self.data.split_first_chunk().ok_or(Malformed)?;
+        self.data = rest;
+        Ok(*head)
+    }
+
     pub fn byte(&mut self) -> Result<u8, Malformed> {
-        Ok(self.bytes(1)?[0])
+        let [byte] = self.array()?;
+        Ok(byte)
     }
 
     pub fn u16(&mut self) -> Result<u16, Malformed> {
-        let bytes = self.bytes(2)?;
-        Ok(u16::from_be_bytes([bytes[0], bytes[1]]))
+        self.array().map(u16::from_be_bytes)
     }
 
     pub fn u32(&mut self) -> Result<u32, Malformed> {
-        let bytes = self.bytes(4)?;
-        Ok(u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
+        self.array().map(u32::from_be_bytes)
     }
 
     pub fn varint(&mut self) -> Result<u32, Malformed> {
@@ -343,7 +346,7 @@ pub fn publish(
     retain: bool,
     payload: &[u8],
 ) -> Vec<u8> {
-    let qos = if packet.is_some() { 1 } else { 0 };
+    let qos = u8::from(packet.is_some());
     let mut body = Vec::new();
     put_string(&mut body, topic);
     if let Some(packet) = packet {

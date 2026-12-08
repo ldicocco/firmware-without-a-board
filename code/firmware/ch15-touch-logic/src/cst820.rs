@@ -5,7 +5,7 @@
 
 use embedded_hal_async::i2c::I2c;
 
-use crate::{Error, TouchController, TouchPoint, Touches};
+use crate::{Error, TouchController, TouchPoint, Touches, collect};
 
 /// The CST820's address.
 pub const ADDRESS: u8 = 0x15;
@@ -72,17 +72,15 @@ impl<I2C: I2c> TouchController for Cst820<I2C> {
             .write_read(ADDRESS, &[FINGERS], &mut report)
             .await?;
         let [fingers, x_high, x_low, y_high, y_low] = report;
-        let mut touches = Touches::new();
-        if fingers & 0x0f != 0 {
-            let point = TouchPoint {
-                // The touch ID shares a byte with y's high nibble.
-                id: y_high >> 4,
-                x: u16::from(x_high & 0x0f) << 8 | u16::from(x_low),
-                y: u16::from(y_high & 0x0f) << 8 | u16::from(y_low),
-            };
-            touches.push(point).map_err(|_| Error::BadReport)?;
-        }
-        Ok(touches)
+        // Only the count says whether a finger is down: the coordinates keep the
+        // last position after it lifts.
+        let point = (fingers & 0x0f != 0).then(|| TouchPoint {
+            // The touch ID shares a byte with y's high nibble.
+            id: y_high >> 4,
+            x: u16::from(x_high & 0x0f) << 8 | u16::from(x_low),
+            y: u16::from(y_high & 0x0f) << 8 | u16::from(y_low),
+        });
+        Ok(collect(point))
     }
 
     fn resolution(&self) -> (u16, u16) {

@@ -185,10 +185,10 @@ impl LabBoard {
     pub fn with_extras(mut self, extras: Extras) -> Result<Self, LabBoardError> {
         let carrier = self.carrier.name;
         if self.chip == Chip::S31 && extras != Extras::NONE {
-            let part = if extras.leds.is_some() {
-                "status ring"
-            } else {
-                "tilt sensor"
+            let part = match extras {
+                Extras { leds: Some(_), .. } => "status ring",
+                Extras { tilt: Some(_), .. } => "tilt sensor",
+                _ => "alarm tone",
             };
             return Err(LabBoardError::NotOnCarrier { carrier, part });
         }
@@ -261,7 +261,8 @@ impl LabBoard {
 // ANCHOR: board_model
 /// Every call goes to the carrier's model, so the panel, the touch screen and
 /// the rest work as they do on the carrier alone. The board adds to three:
-/// its I²C devices, its clock, and its report.
+/// its I²C devices, its clock, and its report. (The product's extras, which
+/// Chapter 25 adds with [`LabBoard::with_extras`], take a few calls first.)
 impl BoardModel for LabBoard {
     fn name(&self) -> &'static str {
         "lab-board"
@@ -317,8 +318,9 @@ impl BoardModel for LabBoard {
         }
     }
 
-    // Every other method goes to the carrier's model unchanged, as the last
-    // one, `guest_reset`, does.
+    // Every other method goes to the carrier's model, as the last one,
+    // `guest_reset`, does; the ring's and the tilt sensor's look at the
+    // product's extras first.
     // ANCHOR_END: board_model
 
     fn gpio_changes(&mut self, changes: &[(u8, bool)]) {
@@ -446,11 +448,15 @@ impl BoardModel for LabBoard {
     /// The handling script moves the carrier's IMU, if it has one, and the
     /// product's tilt sensor.
     fn set_imu_motion(&mut self, mode: u32) -> bool {
-        let tilt = self.extras.tilt.as_ref().map(|(_, motion)| {
-            motion.mode.store(mode, Ordering::Relaxed);
-        });
+        let tilt = match &self.extras.tilt {
+            Some((_, motion)) => {
+                motion.mode.store(mode, Ordering::Relaxed);
+                true
+            }
+            None => false,
+        };
         let inner = self.inner.set_imu_motion(mode);
-        inner || tilt.is_some()
+        inner || tilt
     }
 
     fn imu_motion(&self) -> u32 {

@@ -168,8 +168,9 @@ implement them. Read each where a chapter points into it, rather than cover to c
 - **embedded-sdmmc**, <https://github.com/rust-embedded-community/embedded-sdmmc-rs>.
   The FAT library of Chapter 21's SD card.
 - **SD Association, simplified specifications**,
-  <https://www.sdcard.org/downloads/pls/>. The Physical Layer Simplified Specification describes the card's commands and its
-  start at 400 kHz, which `sdio` follows over esp-hal's SDMMC driver (Chapter 21).
+  <https://www.sdcard.org/downloads/pls/>. The Physical Layer Simplified Specification
+  describes the card's commands and its start at 400 kHz, which `sdio` follows over
+  esp-hal's SDMMC driver (Chapter 21).
 
 ## The chips
 
@@ -193,8 +194,9 @@ manufacturers; Chapter 9 shows how to read one.
 
 - **ESP-IDF Programming Guide**,
   <https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/>. Espressif's C
-  framework, which the book does not use. Its documentation is still worth knowing: it explains the boot process, the
-  partition table, OTA updates and many peripherals in more prose than the TRMs.
+  framework, which the book does not use. Its documentation is still worth knowing: it
+  explains the boot process, the partition table, OTA updates and many peripherals in
+  more prose than the TRMs.
 - **esp-mosaico-bsp**, <https://github.com/esp-mosaico/esp-mosaico-bsp>. The board
   support package for the ESP-Mosaico, the S31 board of the book, and the source of
   the pins and devices esp32sim models for it.

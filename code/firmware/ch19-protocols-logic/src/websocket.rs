@@ -183,6 +183,18 @@ pub fn apply_mask(mask: [u8; 4], payload: &mut [u8]) {
 }
 // ANCHOR_END: header
 
+impl core::fmt::Display for FrameError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::ReservedOpcode(bits) => write!(f, "reserved opcode {bits:#x}"),
+            Self::ReservedBits => f.write_str("reserved bits set"),
+            Self::BadControlFrame => f.write_str("a control frame too long or split"),
+        }
+    }
+}
+
+impl core::error::Error for FrameError {}
+
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;

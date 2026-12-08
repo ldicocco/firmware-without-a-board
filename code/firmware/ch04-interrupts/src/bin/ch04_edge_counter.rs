@@ -6,8 +6,8 @@
 //! wired from GPIO 7 to ground:
 //!
 //! `tools/fw.py s3 run -p ch04-interrupts --bin ch04_edge_counter -- --script
-//! code/firmware/ch04-interrupts/scripts/presses.txt --exit-on "ch04_edge_counter: done"
-//! --max-seconds 5` (or `s31` for the ESP32-S31).
+//! code/firmware/ch04-interrupts/scripts/presses.txt --exit-on
+//! "ch04_edge_counter: done" --max-seconds 5` (or `s31` for the ESP32-S31).
 
 #![no_std]
 #![no_main]

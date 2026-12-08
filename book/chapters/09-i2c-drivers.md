@@ -156,6 +156,7 @@ that maps it to `embedded-hal`'s `ErrorKind`, the same on every chip, and `Error
 implements `Display`. The driver below uses that to print bus errors without knowing
 whose bus it is on.
 
+> [!NOTE]
 > **Changed in esp-hal 1.x:** Older code passes the pins, a frequency and the clocks to
 > `I2C::new(peripheral, sda, scl, 100.kHz(), &clocks)`. In 1.x the type is spelled
 > `I2c`, `new` takes a `Config` and can fail, and the pins are attached with
@@ -366,28 +367,50 @@ The configuration register packs eight fields into sixteen bits:
 | 4 | EM | extended mode |
 
 In Rust it becomes a struct with an enum for every field that is not a plain flag, and
-two conversions:
+a conversion each way between the struct and the register's `u16`:
 
 ```rust
 /// How often the TMP102 converts in continuous mode (bits CR1 and CR0).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[repr(u16)]
 pub enum ConversionRate {
-    QuarterHertz = 0,
-    OneHertz = 1,
-    FourHertz = 2,
-    EightHertz = 3,
+    QuarterHertz,
+    OneHertz,
+    FourHertz,
+    EightHertz,
+}
+
+/// The two bits of CR1 and CR0.
+impl From<ConversionRate> for u16 {
+    fn from(rate: ConversionRate) -> Self {
+        match rate {
+            ConversionRate::QuarterHertz => 0,
+            ConversionRate::OneHertz => 1,
+            ConversionRate::FourHertz => 2,
+            ConversionRate::EightHertz => 3,
+        }
+    }
 }
 
 /// How many conversions in a row must cross a limit before the alert changes
 /// (bits F1 and F0).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[repr(u16)]
 pub enum FaultQueue {
-    One = 0,
-    Two = 1,
-    Four = 2,
-    Six = 3,
+    One,
+    Two,
+    Four,
+    Six,
+}
+
+/// The two bits of F1 and F0.
+impl From<FaultQueue> for u16 {
+    fn from(queue: FaultQueue) -> Self {
+        match queue {
+            FaultQueue::One => 0,
+            FaultQueue::Two => 1,
+            FaultQueue::Four => 2,
+            FaultQueue::Six => 3,
+        }
+    }
 }
 
 /// The level of the ALERT pin while the alert is active (bit POL).
@@ -477,11 +500,11 @@ impl From<Configuration> for u16 {
         u16::from(config.one_shot) << 15
             // R1 and R0, read-only: the resolution is always 12 bits.
             | 0b11 << 13
-            | (config.fault_queue as u16) << 11
+            | u16::from(config.fault_queue) << 11
             | u16::from(active_high) << 10
             | u16::from(config.alert_mode == AlertMode::Interrupt) << 9
             | u16::from(config.shutdown) << 8
-            | (config.conversion_rate as u16) << 6
+            | u16::from(config.conversion_rate) << 6
             // AL, read-only: written as it would read.
             | u16::from(config.alert == active_high) << 5
             | u16::from(config.extended) << 4
@@ -491,9 +514,10 @@ impl From<Configuration> for u16 {
 
 Every bit pattern is a valid configuration, since each two-bit field has four meanings
 and each enum four variants, so decoding is `From<u16>` and cannot fail. A register
-with gaps in its values would get `TryFrom` and an error instead. Encoding writes the
-read-only bits as they would read back, so a round trip changes nothing, which one of
-the tests checks.
+with gaps in its values would get `TryFrom` and an error instead. On the way back, the
+two-bit enums have a `From` of their own, a `match` like the registers', so encoding
+needs no `as`. It writes the read-only bits as they would read back, so a round trip
+changes nothing, which one of the tests checks.
 
 The AL bit needs a second look. It does not say "alert": it reads as the inverse of POL
 while the alert is active. With the default POL of 0, AL reads 1 normally and 0 during
@@ -859,7 +883,8 @@ With a high limit of 24 °C, the 25 °C the sensor measures is over it, and the 
 starts. With limits of 26 and 30 °C, the temperature is below the low limit, and in
 comparator mode that ends the alert. On a board the ALERT pin would follow, low while
 active with the default polarity, and a task could wait for it with Chapter 5's
-`wait_for_falling_edge()`. Here the program reads the AL bit through the driver's `alert` field.
+`wait_for_falling_edge()`. Here the program reads the AL bit through the driver's
+`alert` field.
 
 ### The extended format and `?`
 
@@ -1031,8 +1056,8 @@ None of this is wrong, but it means that the code around the drivers translates.
 error types without `Display` are printed with `{:?}` in this chapter; Exercise 4 gives
 the program an error type of its own. A project that uses many sensors usually ends up
 with a small trait of its own, such as "a thermometer gives a `Temperature`", and an
-adapter per crate. The Lab Monitor's drivers get one when the capstone (Chapter 25)
-collects them.
+adapter per crate. The Lab Monitor (Chapter 25) has a fixed set of five sensors, so it
+gathers their drivers into one struct instead, with a field per sensor.
 
 ## One bus, several drivers
 
@@ -1235,8 +1260,9 @@ INA226 a 5 V bus and 10 mV across the shunt (100 mA through 0.1 Ω). They are co
 because nothing outside the program changes them. The emulator's library can, as
 Chapter 10's tests do. The motion sensors are the exception: `--imu-motion 1` plays a
 30-second script of handling (rest, a swing and a lean, three shakes, a flip and back)
-into every IMU and magnetometer on the board. It runs on guest time, so it gives the
-same samples at every polling rate and on every computer.
+into every IMU and magnetometer on the board, and on the `custom` board it makes the
+AHT20's readings drift too. It runs on guest time, so it gives the same samples at
+every polling rate and on every computer.
 
 The `custom` board is an S3 board. On the S31, the devices are the ones on the
 Mosaico's board model.
@@ -1521,8 +1547,9 @@ the raw value away from zero.
 
 On stable Rust, `f32::sqrt` and the other math functions come from the standard
 library, not from `core`, so a `no_std` program needs them from a crate. The program
-takes `sqrtf` from `libm`, a pure-Rust port of the C math library. The first version used the `micromath` crate,
-which was already in the build as a dependency of `weather-utils`. Its `sqrt` is a fast
+takes `sqrtf` from `libm`, a pure-Rust port of the C math library. The first version
+used the `micromath` crate, which was already in the build as a dependency of
+`weather-utils`. Its `sqrt` is a fast
 approximation, and it printed |B| as 47.7 µT, 6 % off, for a field whose length the
 program was meant to check. For a check that compares readings, use exact
 arithmetic.
@@ -1594,8 +1621,8 @@ Real sensors give real readings. Each sensor disagrees with the others by a few 
 of a degree, and they drift as the board warms up: the TMP102's resolution is
 0.0625 °C, but its accuracy is closer to half a degree. Humidity sensors warm
 themselves a little when they measure often, so read the AHT20 every few seconds, not
-every few milliseconds. The INA226's current depends on your shunt's real resistance, so measure it, or calibrate
-against a multimeter. None of this exists in the models.
+every few milliseconds. The INA226's current depends on your shunt's real resistance,
+so measure it, or calibrate against a multimeter. None of this exists in the models.
 
 When a bus hangs, a logic analyzer on SDA and SCL decodes the transactions in a few
 minutes, and is the cheapest instrument that pays for itself in embedded work. A stuck
@@ -1625,8 +1652,8 @@ board, a magnet or a ferrous screw nearby is adding a field of its own. That is
   Exercise 3), approximations creep in (`micromath`), and a fixed reading hides both.
   Check quantities that must not change, such as a field's length or gravity's.
 - **Expecting changing readings from the models.** The emulator's thermometers stay at
-  25 °C. Motion sensors move with `--imu-motion 1`; the rest change only through the
-  emulator's library (Chapter 10).
+  25 °C. Motion sensors move with `--imu-motion 1`, which also makes the `custom`
+  board's AHT20 drift; the rest change only through the emulator's library (Chapter 10).
 - **Scanning a bus with a part that reacts to reads.** Most parts ignore a stray
   one-byte read. When yours does not, scan with zero-length writes or not at all.
 
@@ -1652,7 +1679,8 @@ board, a magnet or a ferrous screw nearby is adding a field of its own. That is
   that waits does not block the others.
 - esp32sim's `custom` board wires I²C models with `--device BUS:ADDR:MODEL`; they attach
   to the controller, measure fixed values, and follow `--imu-motion 1` when they sense
-  motion. On the S31, the Mosaico's BMI270, BMM150s and BQ27220 are on I2C0.
+  motion (the AHT20 drifts with it too). On the S31, the Mosaico's BMI270, BMM150s and
+  BQ27220 are on I2C0.
 
 ## Exercises
 

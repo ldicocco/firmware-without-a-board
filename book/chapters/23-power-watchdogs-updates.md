@@ -682,7 +682,8 @@ fn crc32(words: &[u32]) -> u32 {
 ```
 
 The host tests pin it to the values zlib computes for the same bytes, then use proptest
-to flip every bit of every word, one at a time, and check that each flip is caught. A
+to flip single bits, at random, in every word after the magic number, and check that
+each flip is caught. A
 CRC-32 catches every single-bit error and every burst of up to 32 bits, which covers a
 word written halfway.
 
@@ -1124,8 +1125,9 @@ the image `Invalid` and restarts, and the bootloader then starts the old one. Th
 image finds that the selected slot is not the one running, which is how it knows that a
 rollback happened.
 
-The application-level version has one gap: a new image that crashes before it claims
-itself, in `esp_hal::init` say, finds itself `New` at every boot and crashes in a loop.
+The application-level version has a gap at the start: a new image that crashes before
+it claims itself, in `esp_hal::init` say, finds itself `New` at every boot and crashes
+in a loop.
 The claim is the first thing the updater does after `init`, which makes the window
 small, but only a bootloader with rollback closes it. espflash can flash a bootloader
 you build yourself with ESP-IDF; the "On a board" section comes back to it.
@@ -1627,8 +1629,8 @@ first update, `Valid` or `Invalid` later; `set_current_ota_state` then writes `N
 power cut between the two leaves the new image selected with a state that does not
 send it on trial, so it would start and never be tested. ESP-IDF's own
 `esp_ota_set_boot_partition` writes the sequence number and the state in one entry
-write. The window here is one sector write long, a few milliseconds on a board, and
-Exercise 4 finds it.
+write. The window here is one sector write long, a few milliseconds on a board.
+Exercise 4 finds it, and Chapter 25's Lab Monitor closes it with a marker of its own.
 
 ### The updater
 
@@ -2232,17 +2234,22 @@ put them in the budget, and only then decide what to optimize.
 
 The capstone in Chapter 25 takes the whole of `ch23-robust`:
 
-- The supervisor watches the sensors, display and network tasks with the limits above,
-  and feeds the RTC watchdog with a 2 s timeout. On the S31, where the emulator's
-  watchdog does not run, the code is the same and the emulated tests leave it out.
-- The crash record and the boot history live in RTC fast memory. Each boot logs what
-  ended the last one to Chapter 21's event log, and the dashboard shows the last
-  crash on its status line.
+- The supervisor feeds the RTC watchdog with a 2 s timeout while the lab task, which
+  takes the sensors' samples, and the display report on time. The network task is not
+  watched, because its waits take seconds on purpose; a panic there still leaves a
+  record. The supervisor starts once the device has joined the network, for a reason
+  Chapter 25 measures. On the S31, where the emulator's watchdog does not run, the code
+  is the same and the faults test runs on the S3 only.
+- The crash record and the boot history live in RTC fast memory, and each boot prints
+  what ended the last one. The breadcrumb is cleared once a boot has read it, so a
+  crash before any task starts a step blames none.
 - Three crashes in a row start safe mode: sensors off, display, network and updater on,
-  a fault color on the status ring.
-- The updater runs at boot and once a day, confirms a new image once it is online and
-  its sensors have answered, and rolls back otherwise. The configuration page of
-  Chapter 19 gains a page that shows both slots' versions and states.
+  the status ring magenta.
+- The updater runs at every boot, confirms a new image once it is online and its
+  sensors have answered, and rolls it back otherwise. Before it activates an update, it
+  writes a marker to a sector of its own, which closes the power-cut window between the
+  two `otadata` writes. The window before a new image claims itself stays open, as
+  here.
 
 ## On a board
 
@@ -2354,7 +2361,8 @@ The capstone in Chapter 25 takes the whole of `ch23-robust`:
    `ota: 2.0.0 written`, and step back from it in microseconds. One way to close the
    window: before activating, write a marker to a sector of your own that says "an
    update was just selected", and let `AtBoot::decide` treat a selected image with that
-   marker as `New`.
+   marker as `New`. Chapter 25 does this for the Lab Monitor; try it before you read
+   how.
 
 5. **A budget for your own node.** Put the numbers of a node you would build into
    `Budget`: how often it wakes, how long it needs Wi-Fi, how much it draws. Then find

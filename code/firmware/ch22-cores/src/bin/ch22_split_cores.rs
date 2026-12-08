@@ -91,7 +91,8 @@ async fn sensors() {
     }
 }
 
-/// Core 0: a handshake every 700 ms, as a device that reconnects often.
+/// Core 0: a handshake 700 ms after the last one ended, as a device that
+/// reconnects often.
 #[embassy_executor::task]
 async fn network(handshake: Handshake) {
     loop {

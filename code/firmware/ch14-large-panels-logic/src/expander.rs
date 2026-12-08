@@ -198,7 +198,8 @@ impl ThreeWire {
 
     /// Sends `command`: chip select low, each word's nine bits most significant first,
     /// each bit set up with the clock low and taken on the clock's rise, then chip
-    /// select high. Two I²C writes a bit, so about 2,000 for a long command.
+    /// select high. Two I²C writes a bit: 307 writes for one of the 17-word gamma
+    /// commands, chip select included.
     pub async fn send<I: I2c>(
         &self,
         expander: &mut Tca9554<I>,
