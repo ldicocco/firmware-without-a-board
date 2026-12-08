@@ -1,0 +1,6 @@
+telemetry: 20 readings for 127.0.0.1:7878
+link: online at 10.0.2.15 after 969 ms
+telemetry: the time is 2026-12-01T00:00:00Z
+telemetry: 127.0.0.1:7878 refused; readings wait
+telemetry: 0 sent, 16 waiting, 4 dropped; heap peak 52936 bytes
+telemetry: done

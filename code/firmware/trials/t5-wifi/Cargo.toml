@@ -1,0 +1,48 @@
+[package]
+name = "t5-wifi"
+description = "Trial T5: esp-radio's Wi-Fi with embassy-net on the emulated ESP32-S3 and ESP32-S31"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "t5_wifi"
+path = "src/main.rs"
+test = false
+bench = false
+
+[dependencies]
+esp-hal = { workspace = true }
+esp-rtos = { workspace = true, features = ["esp-radio", "esp-alloc"] }
+esp-bootloader-esp-idf = { workspace = true }
+esp-println = { workspace = true }
+esp-backtrace = { workspace = true }
+esp-alloc = { workspace = true, features = ["internal-heap-stats"] }
+esp-radio = { workspace = true }
+embassy-executor = { workspace = true }
+embassy-time = { workspace = true }
+embassy-net = { workspace = true }
+embedded-io-async = { workspace = true }
+static_cell = { workspace = true }
+
+[features]
+s3 = [
+    "esp-hal/esp32s3",
+    "esp-rtos/esp32s3",
+    "esp-bootloader-esp-idf/esp32s3",
+    "esp-println/esp32s3",
+    "esp-backtrace/esp32s3",
+    "esp-alloc/esp32s3",
+    "esp-radio/esp32s3",
+]
+s31 = [
+    "esp-hal/esp32s31",
+    "esp-rtos/esp32s31",
+    "esp-bootloader-esp-idf/esp32s31",
+    "esp-println/esp32s31",
+    "esp-backtrace/esp32s31",
+    "esp-alloc/esp32s31",
+    "esp-radio/esp32s31",
+]

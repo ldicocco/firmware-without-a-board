@@ -159,10 +159,10 @@ you stop it.
 | Flag | What it does | Chapters |
 | --- | --- | --- |
 | `--wifi SPEC` | a virtual access point, `ssid=lab,psk=lab-password`, with DHCP, DNS and SNTP on 10.0.2.0/24 (the station is 10.0.2.15); up to 8 | 18 |
-| `--wifi-nearby SPEC` | a network a scan lists but the station cannot join | 18 |
+| `--wifi-nearby SPEC` | a network a scan lists but the station cannot join (ignored on the S31 at `50efed94`) | 18 |
 | `--wifi-sta SPEC` | a virtual station that joins the firmware's own access point | 18 |
 | `--net nat\|none[,epoch=S]` | forward traffic to the host's network (default) or refuse it; `epoch` fixes the SNTP clock for reproducible runs | 18, 19 |
-| `--hostfwd tcp:HOST:HOSTPORT-GUEST:GUESTPORT` | publish a firmware port on the host, such as `tcp:127.0.0.1:8080-:80` (also `udp:`) | 19 |
+| `--hostfwd tcp:HOST:HOSTPORT-GUEST:GUESTPORT` | publish a firmware port on the host, such as `tcp:127.0.0.1:8080-:80` (also `udp:`) | 18, 19 |
 | `--ble` | the virtual Bluetooth LE controller (S3); needs the application's `--elf` | 20 |
 
 ### Debugging
@@ -172,7 +172,7 @@ you stop it.
 | `--trace-fn PREFIX` | log every call to functions whose names start with PREFIX, with arguments and caller (append `$` for an exact name) | 2, 7 |
 | `--profile-blocks` | time per function, at full speed; needs `--elf` | 7 |
 | `--log-periph` | log the first access to every peripheral register the model does not know | 7 |
-| `--debug AREAS` | what the models print: `spi`, `i2c`, `gdma`, `lcd_cam`, `wifi`, `net`, `usb` and more | 7 |
+| `--debug AREAS` | what the models print: `spi`, `i2c`, `gdma`, `lcd_cam`, `wifi`, `net`, `wifi-frames`, `usb` and more | 7, 18 |
 | `--stub SYMBOL[=VALUE]` | return VALUE at once when execution reaches a function; needs `--elf` | 7 |
 | `--break PC`, `--watch ADDR`, `--peek ADDR,N` | stop at an address, stop when a word changes, dump memory at the end | 7 |
 | `--no-jit` | run the interpreter instead of compiled blocks: the oracle when a result looks wrong | 7 |
@@ -324,7 +324,10 @@ image, running in emulated time, waiting for console lines, and connecting devic
 models from `esp_soc::devices` that a test holds and changes (Chapter 10). It also
 selects the motion script, as `--imu-motion` does, and boots the demo images that
 esp32sim's repository ships for its browser page, such as the Mosaico's C demo, which
-have no ELF (Chapter 17).
+have no ELF (Chapter 17). For the network, `Air` describes the access points and what is behind
+them, as `--wifi`, `--wifi-nearby` and `--net` do; `Sim::clear_air` and `Sim::set_air`
+take them off the air and put them back during a run; and `Collector` is a TCP server
+inside the test, plugged into esp32sim's NAT as its transport (Chapter 18).
 
 | Crate | What it is | Used in |
 | --- | --- | --- |

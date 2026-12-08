@@ -8,11 +8,13 @@ use std::time::Duration;
 
 use esp_periph::AnalogSource;
 use esp_soc::board::{ConfigurableBoard, DeviceSpec};
+use esp_soc::wifi::StationLink;
 use esp_soc::{Machine, Soc, SocBus, Stop};
 
 use esp32sim_s3::i2c::{I2c, I2cDevice};
 use esp32sim_s31::soc::BoardInputs;
 
+use crate::air::{Air, AirParts};
 use crate::device::{Connected, OnBus};
 use crate::error::tail;
 use crate::{Board, Chip, Firmware, Memory, SharedDevice, SimError, golden, paths};
@@ -39,20 +41,30 @@ enum Ended {
     Reset,
 }
 
-/// The chip's I²C controllers, which the two chips' buses keep in different places.
-trait I2cControllers {
+/// The chip's I²C controllers and its Wi-Fi MAC's air, which the two chips' buses
+/// keep in different places.
+trait ChipParts {
     fn i2c(&mut self, bus: u8) -> Option<&mut I2c>;
+    fn station_link(&mut self) -> &mut StationLink;
 }
 
-impl I2cControllers for esp32sim_s3::bus::SocBus {
+impl ChipParts for esp32sim_s3::bus::SocBus {
     fn i2c(&mut self, bus: u8) -> Option<&mut I2c> {
         self.periph.i2c.get_mut(usize::from(bus))
     }
+
+    fn station_link(&mut self) -> &mut StationLink {
+        &mut self.periph.wifi.link
+    }
 }
 
-impl I2cControllers for esp32sim_s31::soc::SocBus {
+impl ChipParts for esp32sim_s31::soc::SocBus {
     fn i2c(&mut self, bus: u8) -> Option<&mut I2c> {
         self.inner.i2c.get_mut(usize::from(bus))
+    }
+
+    fn station_link(&mut self) -> &mut StationLink {
+        &mut self.inner.wifi_mac.link
     }
 }
 
@@ -89,11 +101,13 @@ trait Emulated {
     fn reboots(&self) -> u64;
     /// esp32sim's end-of-run report on the board and the chip's model.
     fn report(&self) -> String;
+    /// Puts `air` on the radio's air in place of what was there, or empties it.
+    fn set_air(&mut self, air: Option<AirParts>) -> Result<(), String>;
 }
 
 impl<S: Soc> Emulated for Machine<S>
 where
-    S::Bus: I2cControllers,
+    S::Bus: ChipParts,
 {
     fn cycles(&self) -> u64 {
         self.bus.cycles()
@@ -191,6 +205,25 @@ where
     fn report(&self) -> String {
         self.bus.report()
     }
+
+    fn set_air(&mut self, air: Option<AirParts>) -> Result<(), String> {
+        let Some(air) = air else {
+            // A station that was on the air loses its access point and its lease.
+            self.bus.station_link().attach(None, None);
+            return Ok(());
+        };
+        let mut access_points = air.access_points.into_iter();
+        let first = access_points.next().ok_or("no access point")?;
+        self.bus.attach_wifi(first, None)?;
+        access_points.try_for_each(|ap| self.bus.add_wifi_ap(ap))?;
+        if !air.nearby.is_empty() {
+            self.bus.wifi_nearby(air.nearby)?;
+        }
+        match air.nat {
+            Some((nat, local_ntp)) => self.bus.attach_nat(Some(nat), local_ntp),
+            None => Ok(()),
+        }
+    }
 }
 
 /// Sound an I2S transmitter sent: one sample per frame, from the left slot.
@@ -259,6 +292,7 @@ pub struct SimBuilder<'a> {
     script: Option<String>,
     imu_motion: Option<u32>,
     devices: Vec<Connected>,
+    air: Option<Air>,
 }
 
 impl SimBuilder<'_> {
@@ -313,6 +347,16 @@ impl SimBuilder<'_> {
         self
     }
 
+    // ANCHOR: builder_air
+    /// Access points around the chip and the network behind them, as `--wifi`,
+    /// `--wifi-nearby` and `--net` give them (Chapter 18).
+    #[must_use]
+    pub fn air(mut self, air: Air) -> Self {
+        self.air = Some(air);
+        self
+    }
+    // ANCHOR_END: builder_air
+
     /// Powers the chip on: mask ROM, image in flash, board attached, reset to the ROM's
     /// reset vector. Nothing runs until [`Sim::run_for`] or [`Sim::run_until_console`].
     pub fn boot(self) -> Result<Sim, SimError> {
@@ -335,6 +379,11 @@ impl SimBuilder<'_> {
         let console = machine.take_console();
         // Keep the whole run's sound for `Sim::audio`, not only its last seconds.
         machine.keep_audio();
+        if let Some(air) = &self.air {
+            machine
+                .set_air(Some(air.parts()?))
+                .map_err(SimError::Setup)?;
+        }
         let mut sim = Sim {
             chip,
             machine,
@@ -505,6 +554,7 @@ impl Sim {
             script: None,
             imu_motion: None,
             devices: Vec::new(),
+            air: None,
         }
     }
 
@@ -704,6 +754,22 @@ impl Sim {
         self.machine.audio()
     }
     // ANCHOR_END: analog
+
+    // ANCHOR: set_air
+    /// Puts `air` around the chip now, in place of what was there: a fresh network
+    /// behind fresh access points, as a router that was switched back on.
+    pub fn set_air(&mut self, air: &Air) -> Result<(), SimError> {
+        self.machine
+            .set_air(Some(air.parts()?))
+            .map_err(SimError::Setup)
+    }
+
+    /// Takes every access point off the air now, as a router that loses power:
+    /// what a joined station sends goes nowhere, and nothing comes back.
+    pub fn clear_air(&mut self) -> Result<(), SimError> {
+        self.machine.set_air(None).map_err(SimError::Setup)
+    }
+    // ANCHOR_END: set_air
 
     /// esp32sim's report on the run so far: among other things the registers the chip's
     /// model refused, where a gap in the model shows first.

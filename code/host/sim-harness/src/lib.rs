@@ -23,6 +23,7 @@
 //!
 //! Nothing here reads the host's clock or its random numbers, so a run repeats exactly.
 
+mod air;
 mod board;
 mod chip;
 mod device;
@@ -33,6 +34,7 @@ pub mod paths;
 mod sim;
 pub mod touch;
 
+pub use air::{Air, Collector, Network};
 pub use board::{Board, Memory, UnknownBoard};
 pub use chip::{Chip, UnknownChip};
 pub use device::SharedDevice;

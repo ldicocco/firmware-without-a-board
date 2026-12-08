@@ -1,0 +1,76 @@
+[package]
+name = "ch18-wifi"
+description = "Chapter 18: esp-radio's Wi-Fi and embassy-net on both chips: scanning and joining, telemetry over TCP with SNTP time, reconnecting, and a setup access point"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# The connection task, SNTP and the build's settings, shared by the programs.
+[lib]
+test = false
+bench = false
+
+[[bin]]
+name = "ch18_scan_join"
+path = "src/bin/ch18_scan_join.rs"
+test = false
+bench = false
+
+[[bin]]
+name = "ch18_tcp_telemetry"
+path = "src/bin/ch18_tcp_telemetry.rs"
+test = false
+bench = false
+
+[[bin]]
+name = "ch18_setup_ap"
+path = "src/bin/ch18_setup_ap.rs"
+test = false
+bench = false
+
+[dependencies]
+esp-hal = { workspace = true }
+# esp-radio needs a scheduler that can preempt: esp-rtos's threads.
+esp-rtos = { workspace = true, features = ["esp-radio", "esp-alloc"] }
+esp-bootloader-esp-idf = { workspace = true }
+esp-println = { workspace = true }
+esp-backtrace = { workspace = true }
+# `internal-heap-stats` keeps the heap's peak, which the programs print.
+esp-alloc = { workspace = true, features = ["internal-heap-stats"] }
+esp-radio = { workspace = true }
+embassy-executor = { workspace = true }
+embassy-time = { workspace = true }
+embassy-sync = { workspace = true }
+embassy-futures = { workspace = true }
+embassy-net = { workspace = true }
+embedded-io-async = { workspace = true }
+edge-dhcp = { workspace = true }
+edge-nal = { workspace = true }
+edge-nal-embassy = { workspace = true }
+static_cell = { workspace = true }
+heapless = { workspace = true }
+ch17-lab-model = { path = "../ch17-lab-model" }
+ch18-wifi-logic = { path = "../ch18-wifi-logic" }
+
+# The chip: exactly one.
+[features]
+s3 = [
+    "esp-hal/esp32s3",
+    "esp-rtos/esp32s3",
+    "esp-bootloader-esp-idf/esp32s3",
+    "esp-println/esp32s3",
+    "esp-backtrace/esp32s3",
+    "esp-alloc/esp32s3",
+    "esp-radio/esp32s3",
+]
+s31 = [
+    "esp-hal/esp32s31",
+    "esp-rtos/esp32s31",
+    "esp-bootloader-esp-idf/esp32s31",
+    "esp-println/esp32s31",
+    "esp-backtrace/esp32s31",
+    "esp-alloc/esp32s31",
+    "esp-radio/esp32s31",
+]

@@ -1,0 +1,10 @@
+scan_join: radio on after 29 ms, heap 49788 bytes
+scan_join: scan done after 171 ms, 2 heard
+  lab          channel  6   -40 dBm  WPA2
+  guest        channel  6   -40 dBm  open
+scan_join: joined lab on channel 6 after 1109 ms
+scan_join: address 10.0.2.15/24 after 1110 ms
+scan_join: gateway Some(10.0.2.2)
+scan_join: DNS servers [10.0.2.3]
+scan_join: heap 50760 bytes, peak 53932
+scan_join: done

@@ -1,0 +1,40 @@
+digraph G {
+  graph [bgcolor="white", fontname="Helvetica", fontsize=11, pad=0.25, nodesep=0.5, ranksep=0.45, rankdir=TB, compound=true];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, color="#475569", fillcolor="#f1f5f9", penwidth=1.2, margin="0.14,0.07"];
+  edge  [color="#475569", fontname="Helvetica", fontsize=10, arrowsize=0.7];
+
+  subgraph cluster_app {
+    label="your tasks"; fontname="Helvetica"; fontsize=11;
+    style="rounded"; color="#94a3b8";
+    connection [label="connection task\njoin, wait, rejoin", fillcolor="#dbeafe", color="#1d4ed8"];
+    users      [label="sender, clock, setup page\nTcpSocket, UdpSocket, dns_query", fillcolor="#dbeafe", color="#1d4ed8"];
+  }
+
+  subgraph cluster_net {
+    label="embassy-net on smoltcp: no radio in it"; fontname="Helvetica"; fontsize=11;
+    style="rounded"; color="#94a3b8";
+    stack  [label="Stack\nsockets, DHCP client, DNS", fillcolor="#dcfce7", color="#15803d"];
+    runner [label="Runner::run\nin net_task, forever", fillcolor="#dcfce7", color="#15803d"];
+  }
+
+  subgraph cluster_radio {
+    label="esp-radio"; fontname="Helvetica"; fontsize=11;
+    style="rounded"; color="#94a3b8";
+    controller [label="WifiController\nscan, connect, events", fillcolor="#fef3c7", color="#b45309"];
+    interface  [label="Interface::station()\nembassy-net-driver's Driver", fillcolor="#fef3c7", color="#b45309"];
+    adapter    [label="OS adapter\ntasks on esp-rtos, queues, timers, heap", fillcolor="#fef3c7", color="#b45309"];
+  }
+
+  blobs [label="Espressif's closed Wi-Fi libraries\nnet80211, pp, phy, wpa_supplicant:\nmanagement frames, WPA2, the radio's calibration", fillcolor="#e5e7eb", color="#374151"];
+  mac   [label="the Wi-Fi MAC and the radio\nin esp32sim: a MAC model and the virtual air", style="rounded,dashed", fillcolor="white"];
+
+  connection -> controller [label="control", color="#c2410c", fontcolor="#c2410c"];
+  connection -> stack      [label="wait_config_up", style=dashed];
+  users -> stack           [label="bytes, datagrams", color="#15803d", fontcolor="#15803d"];
+  stack -> runner          [dir=both, arrowsize=0.6];
+  runner -> interface      [label="Ethernet frames", dir=both, color="#7e22ce", fontcolor="#7e22ce"];
+  controller -> blobs      [color="#c2410c"];
+  interface -> blobs       [dir=both, color="#7e22ce"];
+  blobs -> adapter         [label="calls back", style=dashed];
+  blobs -> mac             [label="802.11 frames", dir=both];
+}

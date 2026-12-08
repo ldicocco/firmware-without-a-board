@@ -1,0 +1,10 @@
+[package]
+name = "lab-collector"
+description = "Chapter 18's collector: prints every line of telemetry a Lab Monitor sends."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

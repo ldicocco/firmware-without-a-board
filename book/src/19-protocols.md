@@ -5,9 +5,10 @@
 > and sockets), Chapter 8 (the heap, for the `serde_json` comparison), Chapter 6
 > (channels) and Chapter 10 (the harness, which here also runs the servers on the host).
 > Chips: S31 yes (cube-exploration ran a WebSocket client over TLS 1.3 with embedded-tls
-> on the emulated S31); S3 per Trial T5. Boards: as Chapter 18. Crates: `serde`,
+> on the emulated S31); S3: Wi-Fi, DHCP, DNS and TCP pass (Trial T5, Chapter 18), TLS
+> to confirm here. Boards: as Chapter 18. Crates: `serde`,
 > `postcard` 1.1, `serde-json-core`, `serde_json` (with `alloc`), `picoserve`,
-> `reqwless`, `rust-mqtt` (versions to pin in T5), `embedded-tls` 0.19.0. Plan:
+> `reqwless`, `rust-mqtt` (versions to pin here), `embedded-tls` 0.19.0. Plan:
 > Sections 6, 7 (the JSON row), 9 and 10.
 
 Chapter 18 gave the Lab Monitor sockets: it can open a TCP connection and send bytes.
@@ -154,7 +155,7 @@ Plan:
 - `ch19_tls_fetch`: resolves a name, opens TLS 1.3 to a test server with its own CA
   (generated in `code/host/`), checks the chain, fetches one JSON document, and prints
   how long the handshake took in emulated time.
-- Chips: S31 yes; S3 per T5. Golden runs use `--net none,epoch=S` where nothing must
+- Chips: S31 yes; S3 yes for the network (T5), TLS to confirm. Golden runs use `--net none,epoch=S` where nothing must
   leave the emulator, and the harness's servers otherwise.
 
 ## The Lab Monitor
@@ -173,12 +174,13 @@ the handshake causes are fixed in Chapter 22.
   with the emulated figure.
 
 > [!IMPORTANT]
-> **Open questions.** Pin picoserve, reqwless and rust-mqtt in T5 against embassy-net
-> 0.9 and embedded-io-async 0.7, and check that each builds for both targets; none is
+> **Open questions.** Pin picoserve, reqwless and rust-mqtt against embassy-net
+> 0.9.1 and embedded-io-async 0.7, and check that each builds for both targets; none is
 > in the plan's Section 6 yet. Check picoserve's WebSocket support and its connection
 > model. Decide how the harness reaches the host's servers (the LAN address, or a
 > `NatTransport` that maps 10.0.2.2 to loopback, which would be a candidate upstream
-> change). Measure embedded-tls's buffers, stack and image cost, and whether its
+> change; Chapter 18's harness has `Collector`, a `NatTransport` inside the test, to
+> build on). Measure embedded-tls's buffers, stack and image cost, and whether its
 > handshake can use the chip's accelerators. Decide the TLS server for the golden run
 > (rustls on the host). Plan inconsistency: Section 11's entry names WebSockets only
 > in the title; this sketch gives them a section.

@@ -132,7 +132,7 @@ Plan:
 
 ## The example
 
-- `ch22_late_frames` (S31 yes, S3 per T5): a display loop on a `Ticker` and a TLS fetch
+- `ch22_late_frames` (S31 yes; S3 once Chapter 19's TLS runs there, Wi-Fi passed in T5): a display loop on a `Ticker` and a TLS fetch
   on one executor, with the late-frame detector; then the same with the display loop on
   an interrupt executor. Two golden files, one with late frames and one without.
 - `ch22_split_cores` (S3, S31 per T9): the UI loop on the second core, the sensors and
@@ -160,5 +160,5 @@ executor, network and TLS below them. Chapter 25 uses this map on both chips.
 > raise a driver's interrupt priority in 1.2.3;
 > which core esp-radio's tasks run on. Decide whether `ch22_late_frames` needs a
 > network (the harness's TLS server) or a stand-in computation of the same length, so it
-> also runs on the S3 before T5. Risk: the emulator's interleaving may hide or invent
+> also runs on the S3 before TLS is confirmed there. Risk: the emulator's interleaving may hide or invent
 > timing effects; every figure in the chapter is labeled as emulated.

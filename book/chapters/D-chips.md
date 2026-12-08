@@ -211,7 +211,7 @@ chapter explains why.
 | 14 | Framebuffers, large panels | trial T3 | trial T3 |
 | 15 | Touch | yes | yes (CST9220) |
 | 16–17 | LVGL | yes (`waveshare-lcd4b`) | yes (`mosaico`; oxivgl's flush pipeline runs on RISC-V, Trial T4) |
-| 18–19 | Wi-Fi, protocols | trial T5 | yes |
+| 18–19 | Wi-Fi, protocols | yes (T5: Chapter 18; Chapter 19's TLS to confirm) | yes (`--wifi-nearby` is ignored, T5) |
 | 20 | Bluetooth LE | trial T6 | no: neither esp32sim nor esp-radio |
 | 21 | Storage | trial T7 | trial T7 |
 | 22 | Two cores | trial T9 | trial T9 |

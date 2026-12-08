@@ -148,7 +148,7 @@ Plan: a table of what each chip needed, with the chapter that explains it.
 - Check the capstone against Chapter 26's checklist before trusting it on a wall.
 
 > [!IMPORTANT]
-> **Open questions.** Depends on T5 (Wi-Fi on the S3), T6 (BLE
+> **Open questions.** Depends on T6 (BLE
 > on the S3), T8 (OTA and the watchdog), T9 (the second core) and T14 (`lab-board` on
 > both chips). Check: the ES8311's bring-up for the alarm tone on `waveshare-lcd4b`
 > (Chapter 13 used `atech14`'s amplifier, which needs no codec); whether the S3 board

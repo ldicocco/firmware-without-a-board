@@ -103,6 +103,28 @@ embedded-hal-bus = "0.3.0"
 # is not API-stable. `oxivgl-sys` compiles LVGL's C sources for the chip.
 oxivgl = { version = "=0.9.2", default-features = false }
 oxivgl-sys = { version = "=0.2.6", default-features = false }
+# The network (Chapters 18 and 19). esp-radio wraps Espressif's closed Wi-Fi
+# libraries; 1.0.0-beta.2 is yanked, so beta.1 is pinned exactly. embassy-net
+# is the TCP/IP stack on smoltcp, with only the protocols the book uses.
+esp-radio = { version = "=1.0.0-beta.1", features = ["wifi"] }
+embassy-net = { version = "0.9.1", features = [
+    "medium-ethernet",
+    "proto-ipv4",
+    "dhcpv4",
+    "dns",
+    "tcp",
+    "udp",
+] }
+embedded-io-async = "0.7.0"
+# A DHCP server for the setup access point (Chapter 18), which embassy-net does
+# not have: edge-dhcp, on embassy-net through edge-nal-embassy.
+edge-dhcp = "0.8.1"
+edge-nal = "0.7.0"
+edge-nal-embassy = { version = "0.9.1", default-features = false, features = [
+    "proto-ipv4",
+    "medium-ethernet",
+    "udp",
+] }
 ```
 
 Every Espressif crate needs to know the chip, through a Cargo feature named after it

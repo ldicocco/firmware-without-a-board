@@ -1,0 +1,21 @@
+[package]
+name = "ch18-wifi-logic"
+description = "Chapter 18: SNTP packets, a wall clock, reconnecting with backoff and telemetry lines with a backlog, tested on the host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# No chip features: this crate builds for the host (`cargo +stable test -p
+# ch18-wifi-logic`) and for both chips, as a dependency of the firmware.
+[dependencies]
+ch17-lab-model = { path = "../ch17-lab-model" }
+heapless = { workspace = true }
+
+[dev-dependencies]
+proptest = { workspace = true }
+
+# The emulated tests in code/host build this crate too, inside a workspace whose
+# lints are not this crate's: keep the defaults wherever it builds.
+[lints]

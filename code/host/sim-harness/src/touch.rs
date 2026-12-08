@@ -39,7 +39,12 @@ impl TouchScript {
 
     /// A finger held still at `point` from `at` for `hold`: a tap when short, a
     /// long press when long.
-    pub fn press(&mut self, at: Duration, point: (u16, u16), hold: Duration) -> &mut Self {
+    pub fn press(
+        &mut self,
+        at: Duration,
+        point: (u16, u16),
+        hold: Duration,
+    ) -> &mut Self {
         let (x, y) = point;
         self.line(at, format!("touch {x} {y} 1"));
         self.line(at + hold, format!("touch {x} {y} 0"));
@@ -61,7 +66,11 @@ impl TouchScript {
 
     /// When the last touch ends.
     pub fn end(&self) -> Duration {
-        self.lines.iter().map(|&(at, _)| at).max().unwrap_or_default()
+        self.lines
+            .iter()
+            .map(|&(at, _)| at)
+            .max()
+            .unwrap_or_default()
     }
 
     /// The script's text, in time order.
@@ -150,7 +159,10 @@ mod tests {
     #[test]
     fn a_circle_closes_and_a_polyline_visits_its_corners() {
         let ring = circle((100, 100), 50, 4);
-        assert_eq!(ring, [(100, 50), (150, 100), (100, 150), (50, 100), (100, 50)]);
+        assert_eq!(
+            ring,
+            [(100, 50), (150, 100), (100, 150), (50, 100), (100, 50)]
+        );
         let path = polyline(&[(0, 0), (10, 0), (10, 10)], 2);
         assert_eq!(path, [(0, 0), (5, 0), (10, 0), (10, 5), (10, 10)]);
     }

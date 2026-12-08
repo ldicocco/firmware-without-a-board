@@ -2271,7 +2271,12 @@ impl TouchScript {
 
     /// A finger held still at `point` from `at` for `hold`: a tap when short, a
     /// long press when long.
-    pub fn press(&mut self, at: Duration, point: (u16, u16), hold: Duration) -> &mut Self {
+    pub fn press(
+        &mut self,
+        at: Duration,
+        point: (u16, u16),
+        hold: Duration,
+    ) -> &mut Self {
         let (x, y) = point;
         self.line(at, format!("touch {x} {y} 1"));
         self.line(at + hold, format!("touch {x} {y} 0"));
@@ -2293,7 +2298,11 @@ impl TouchScript {
 
     /// When the last touch ends.
     pub fn end(&self) -> Duration {
-        self.lines.iter().map(|&(at, _)| at).max().unwrap_or_default()
+        self.lines
+            .iter()
+            .map(|&(at, _)| at)
+            .max()
+            .unwrap_or_default()
     }
 
     /// The script's text, in time order.
@@ -2413,7 +2422,10 @@ fn the_pad_draws_the_annotation_on_both_chips() -> Result<(), SimError> {
             .script(trace_script(chip).text())
             .boot()?;
         let ready = sim.run_until_console("ready: draw", Duration::from_secs(5))?;
-        assert!(ready < seconds(TRACE_START - 0.5), "{chip}: ready at {ready:?}");
+        assert!(
+            ready < seconds(TRACE_START - 0.5),
+            "{chip}: ready at {ready:?}"
+        );
         sim.run_until_console("ch15_touch_trace: done", Duration::from_secs(15))?;
 
         let frame = sim.frame()?;
@@ -2455,13 +2467,24 @@ fn gestures_turn_and_lock_the_pages_on_both_chips() -> Result<(), SimError> {
             .script(gestures_script().text())
             .boot()?;
         let ready = sim.run_until_console("ready: Climate", Duration::from_secs(5))?;
-        assert!(ready < seconds(GESTURES_START - 0.5), "{chip}: ready at {ready:?}");
+        assert!(
+            ready < seconds(GESTURES_START - 0.5),
+            "{chip}: ready at {ready:?}"
+        );
         sim.run_until_console("ch15_gestures: done", Duration::from_secs(20))?;
 
         let lines = sim.program_lines();
-        assert!(lines.iter().any(|l| l == "gestures: 8, showing Bench supply"));
+        assert!(
+            lines
+                .iter()
+                .any(|l| l == "gestures: 8, showing Bench supply")
+        );
         // The slow drag at the end was no gesture.
-        assert!(!lines.iter().any(|l| l.starts_with("gesture: swipe right from (100")));
+        assert!(
+            !lines
+                .iter()
+                .any(|l| l.starts_with("gesture: swipe right from (100"))
+        );
 
         // The second page's dot is filled, the pages are not locked, and the tap
         // left its ring.

@@ -16,7 +16,8 @@ use embedded_graphics::prelude::*;
 use sim_harness::devices::{Ft5x06, Ft5x06Points};
 use sim_harness::touch::{circle, line, polyline};
 use sim_harness::{
-    Board, Chip, Firmware, Frame, SharedDevice, Sim, SimError, TouchScript, golden, paths,
+    Board, Chip, Firmware, Frame, SharedDevice, Sim, SimError, TouchScript, golden,
+    paths,
 };
 
 fn seconds(s: f64) -> Duration {
@@ -151,7 +152,10 @@ fn the_pad_draws_the_annotation_on_both_chips() -> Result<(), SimError> {
             .script(trace_script(chip).text())
             .boot()?;
         let ready = sim.run_until_console("ready: draw", Duration::from_secs(5))?;
-        assert!(ready < seconds(TRACE_START - 0.5), "{chip}: ready at {ready:?}");
+        assert!(
+            ready < seconds(TRACE_START - 0.5),
+            "{chip}: ready at {ready:?}"
+        );
         sim.run_until_console("ch15_touch_trace: done", Duration::from_secs(15))?;
 
         let frame = sim.frame()?;
@@ -185,13 +189,24 @@ fn gestures_turn_and_lock_the_pages_on_both_chips() -> Result<(), SimError> {
             .script(gestures_script().text())
             .boot()?;
         let ready = sim.run_until_console("ready: Climate", Duration::from_secs(5))?;
-        assert!(ready < seconds(GESTURES_START - 0.5), "{chip}: ready at {ready:?}");
+        assert!(
+            ready < seconds(GESTURES_START - 0.5),
+            "{chip}: ready at {ready:?}"
+        );
         sim.run_until_console("ch15_gestures: done", Duration::from_secs(20))?;
 
         let lines = sim.program_lines();
-        assert!(lines.iter().any(|l| l == "gestures: 8, showing Bench supply"));
+        assert!(
+            lines
+                .iter()
+                .any(|l| l == "gestures: 8, showing Bench supply")
+        );
         // The slow drag at the end was no gesture.
-        assert!(!lines.iter().any(|l| l.starts_with("gesture: swipe right from (100")));
+        assert!(
+            !lines
+                .iter()
+                .any(|l| l.starts_with("gesture: swipe right from (100"))
+        );
 
         // The second page's dot is filled, the pages are not locked, and the tap
         // left its ring.
