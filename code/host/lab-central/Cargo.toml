@@ -1,0 +1,16 @@
+[package]
+name = "lab-central"
+description = "Chapter 20's Bluetooth LE without a radio: a virtual controller under a trouble-host peripheral, and a central with a small ATT client on the other side of it, for host tests."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The HCI types of trouble-host 0.7 and esp-radio 1.0.0-beta.1.
+bt-hci = "0.9.0"
+# Vec<u8> as an embedded-io writer.
+embedded-io = { version = "0.7.1", features = ["std"] }
+
+[lints]
+workspace = true

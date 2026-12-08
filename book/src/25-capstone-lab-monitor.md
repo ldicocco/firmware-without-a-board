@@ -131,7 +131,7 @@ Plan: a table of what each chip needed, with the chapter that explains it.
 | Panel | ST7701S over LCD_CAM RGB | CO5300 over QSPI, TE | 14 |
 | LEDs | RMT | SPI bit stream | 12 |
 | Sound or touch feedback | I²S tone | haptic motor; no I²S in esp-hal 1.2.3 | 12, 13 |
-| Bluetooth LE | yes (T6) | no | 20 |
+| Bluetooth LE | board only (T6); tested on the host | no | 20 |
 | Sleep | esp-hal driver (T8) | none in esp-hal 1.2.3 | 23 |
 | LVGL binding | oxivgl, RGB565 swapped into the framebuffer | oxivgl, strips straight to the CO5300 | 16, 17 |
 
@@ -149,13 +149,13 @@ Plan: a table of what each chip needed, with the chapter that explains it.
 - Check the capstone against Chapter 26's checklist before trusting it on a wall.
 
 > [!IMPORTANT]
-> **Open questions.** Depends on T6 (BLE
-> on the S3), T8 (OTA and the watchdog), T9 (the second core) and T14 (`lab-board` on
-> both chips). Check: the ES8311's bring-up for the alarm tone on `waveshare-lcd4b`
-> (Chapter 13 used `atech14`'s amplifier, which needs no codec); whether the S3 board
-> keeps a tilt sensor for the leveling page (`waveshare-lcd4b` has no IMU, so it would
-> come from `lab-board`); whether the browser page can run `lab-board` (it cannot today,
-> unless the board goes upstream or the book builds its own WebAssembly module);
-> the status ring on `waveshare-lcd4b` (the board has no WS2812, so `lab-board` adds one
-> or the ring becomes an on-screen indicator). Risk: the capstone carries every earlier
-> risk; it is written last.
+> **Open questions.** T6 failed: BLE runs on a board only, so the emulated runs leave
+> the BLE task out (Chapter 20). Depends on T8 (OTA and the watchdog) and T14
+> (`lab-board` on both chips). Check: the ES8311's bring-up for the alarm tone on
+> `waveshare-lcd4b` (Chapter 13 used `atech14`'s amplifier, which needs no codec);
+> whether the S3 board keeps a tilt sensor for the leveling page (`waveshare-lcd4b` has
+> no IMU, so it would come from `lab-board`); whether the browser page can run
+> `lab-board` (it cannot today, unless the board goes upstream or the book builds its
+> own WebAssembly module); the status ring on `waveshare-lcd4b` (the board has no
+> WS2812, so `lab-board` adds one or the ring becomes an on-screen indicator). Risk: the
+> capstone carries every earlier risk; it is written last.

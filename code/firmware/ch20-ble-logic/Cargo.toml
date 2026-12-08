@@ -1,0 +1,33 @@
+[package]
+name = "ch20-ble-logic"
+description = "Chapter 20: the Lab Monitor's BLE peripheral without a chip: Environmental Sensing values, the advertisement, alarm limits written over GATT, and a trouble-host server that runs on any HCI controller, tested on the host against a virtual one"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# No chip features: this crate builds for the host (`cargo +stable test -p
+# ch20-ble-logic`) and for the S3, as a dependency of the firmware.
+[dependencies]
+trouble-host = { workspace = true }
+embassy-sync = { workspace = true }
+embassy-futures = { workspace = true }
+embassy-time = { workspace = true }
+heapless = { workspace = true }
+# trouble-host's GATT macros keep each characteristic's storage in a StaticCell.
+static_cell = { workspace = true }
+ch21-storage-logic = { path = "../ch21-storage-logic" }
+
+# The host tests run the server on a virtual controller (code/host/lab-central),
+# with embassy-time on the operating system's clock and std's lock as the
+# critical section. Without an embassy executor to keep its timers, embassy-time
+# keeps them itself, in a queue of up to 16.
+[dev-dependencies]
+lab-central = { path = "../../host/lab-central" }
+embassy-time = { workspace = true, features = ["std", "generic-queue-16"] }
+critical-section = { workspace = true, features = ["std"] }
+futures-executor = { workspace = true }
+proptest = { workspace = true }
+
+[lints]

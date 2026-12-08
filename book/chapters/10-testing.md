@@ -322,6 +322,11 @@ embedded-hal-mock = { version = "0.11.1", default-features = false, features = [
     "embedded-hal-async",
 ] }
 proptest = "1.12.0"
+# An executor that runs a future on a test's own thread (Chapter 20). With it, a
+# host test adds embassy-time's `std` and `generic-queue-16` features (the operating
+# system's clock, and a timer queue without an Embassy executor) and
+# critical-section's `std` (a lock from std).
+futures-executor = "0.3.31"
 ```
 
 Dev-dependencies are built only for tests, examples and benchmarks, never when

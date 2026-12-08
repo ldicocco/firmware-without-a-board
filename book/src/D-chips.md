@@ -212,7 +212,7 @@ chapter explains why.
 | 15 | Touch | yes | yes (CST9220) |
 | 16–17 | LVGL | yes (`waveshare-lcd4b`) | yes (`mosaico`; oxivgl's flush pipeline runs on RISC-V, Trial T4) |
 | 18–19 | Wi-Fi, protocols | yes (T5: Chapter 18; TLS 1.3 in Chapter 19) | yes (`--wifi-nearby` is ignored, T5; a server needs the firmware to set a MAC address, Chapter 19) |
-| 20 | Bluetooth LE | trial T6 | no: neither esp32sim nor esp-radio |
+| 20 | Bluetooth LE | no: board only (T6: `--ble` needs ESP-IDF's controller interface; the logic is tested on the host) | no: neither esp32sim nor esp-radio |
 | 21 | Storage | trial T7 | trial T7 |
 | 22 | Two cores | trial T9 | trial T9 |
 | 23 | Power, watchdogs, updates | trial T8 | trial T8 |

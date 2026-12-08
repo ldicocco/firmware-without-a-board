@@ -492,6 +492,16 @@ embedded-tls = { version = "=0.19.0", default-features = false }
 rand_core = { version = "0.6.4", default-features = false }
 # SHA-1 for the WebSocket handshake's accept key, written by hand in Chapter 19.
 sha1_smol = "1.0.1"
+# Bluetooth LE (Chapter 20). trouble-host is a BLE host in Rust: GAP, L2CAP, ATT
+# and GATT over any controller that speaks HCI. 0.7.0 is the release on bt-hci
+# 0.9, the HCI types esp-radio's controller uses. Without its central role.
+trouble-host = { version = "0.7.0", default-features = false, features = [
+    "peripheral",
+    "gatt",
+    "derive",
+    "default-packet-pool",
+] }
+bt-hci = "0.9.0"
 # Storage (Chapter 21). esp-storage reads and writes the flash chip; 0.11 needs
 # esp-hal 1.3 and Rust 1.100, so the book stays on 0.10. sequential-storage keeps
 # a key-value map and a queue on any NOR flash, through the async traits of

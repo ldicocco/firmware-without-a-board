@@ -896,6 +896,62 @@ match client.poll_body(header).await? {                // not cancel-safe
   with `publish`, `drop_next_publish`, `messages`, `retained` and `log`;
   `Air::new().access_point(..).network(Network::Lan(lan.clone())).epoch(secs)`.
 
+## Bluetooth LE (Chapter 20, S3 on a board)
+
+esp-radio's controller (`ble`, `unstable`) under trouble-host 0.7.0 (`peripheral`,
+`gatt`, `derive`, `default-packet-pool`) on bt-hci 0.9:
+
+```rust,ignore
+let connector = BleConnector::new(peripherals.BT, Default::default())?; // needs a heap
+let controller: ExternalController<_, 20> = ExternalController::new(connector);
+let mut resources: HostResources<_, DefaultPacketPool, 1, 1> = HostResources::new();
+let stack = trouble_host::new(controller, &mut resources)
+    .set_random_address(Address::random(address))   // LSB first, top two bits set
+    .build();
+let (mut runner, mut peripheral) = (stack.runner(), stack.peripheral());
+// runner.run() must run all the time: select it with the application
+
+#[gatt_server]
+struct Server { env: Env }
+#[gatt_service(uuid = service::ENVIRONMENTAL_SENSING)]
+struct Env {
+    #[characteristic(uuid = characteristic::TEMPERATURE, read, notify)]
+    temperature: i16,                                 // 0.01 °C; i16::MIN unknown
+}
+let server = Server::new_with_config(GapConfig::Peripheral(PeripheralConfig {
+    name: &name, appearance: &appearance::sensor::GENERIC_SENSOR }))?; // once!
+
+let advertiser = peripheral.advertise(&AdvertisementParameters::default(),
+    Advertisement::ConnectableScannableUndirected { adv_data, scan_data }).await?;
+let conn = advertiser.accept().await?.with_attribute_server(&server)?;
+match conn.next().await {
+    GattConnectionEvent::Disconnected { reason } => {}
+    GattConnectionEvent::Gatt { event: GattEvent::Write(w) } => {
+        let ok = w.with_data(|_offset, bytes| check(bytes)); // before it is stored
+        w.reject(AttErrorCode::VALUE_NOT_ALLOWED)?.send().await;  // or accept()?
+    }
+    GattConnectionEvent::Gatt { event } => event.accept()?.send().await,
+    _ => {}
+}
+server.env.temperature.notify(&conn, &value, true).await?; // only if subscribed
+```
+
+- AD structures: `AdStructure::encode_slice(&[Flags(LE_GENERAL_DISCOVERABLE |
+  BR_EDR_NOT_SUPPORTED), CompleteServiceUuids16(..)], &mut [0; 31])`; the name in the
+  scan response.
+- `accept` can wait forever if the link ends before it sees it (0.7.0): wrap it in
+  `with_timeout` and advertise in rounds.
+- ATT errors: `0x03` Write Not Permitted, `0x0A` Attribute Not Found (the end of a
+  discovery), `0x0D` Invalid Attribute Value Length, `0x13` Value Not Allowed. HCI
+  reasons: `0x13` the central left, `0x3E` Connection Failed to be Established.
+- Tests on the host: `lab_central::link(mac)` gives a `VirtualController` (wrap it in
+  `ExternalController`) and a `Central`: `advertisement()`, `connect()`,
+  `disconnect()`, `commands()`, `note()`, `trace()`; `Client::new(&central)` with
+  `services`, `characteristics`, `descriptors`, `find`, `read`, `write`, `subscribe`,
+  `notification`, `exchange_mtu`. One server per test program: one file per scenario.
+  Dev-dependencies: embassy-time `std` and `generic-queue-16`, critical-section `std`,
+  futures-executor.
+
 ## Storage (Chapter 21)
 
 Flash (esp-storage 0.10, `embedded-storage`), partitions found by label

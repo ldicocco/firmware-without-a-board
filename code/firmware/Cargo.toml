@@ -42,6 +42,8 @@ members = [
     "ch18-wifi-logic",
     "ch19-protocols",
     "ch19-protocols-logic",
+    "ch20-ble",
+    "ch20-ble-logic",
     "ch21-storage",
     "ch21-storage-logic",
     "ch22-cores",
@@ -147,6 +149,18 @@ rand_core = { version = "0.6.4", default-features = false }
 # SHA-1 for the WebSocket handshake's accept key, written by hand in Chapter 19.
 sha1_smol = "1.0.1"
 # ANCHOR_END: protocols
+# ANCHOR: ble
+# Bluetooth LE (Chapter 20). trouble-host is a BLE host in Rust: GAP, L2CAP, ATT
+# and GATT over any controller that speaks HCI. 0.7.0 is the release on bt-hci
+# 0.9, the HCI types esp-radio's controller uses. Without its central role.
+trouble-host = { version = "0.7.0", default-features = false, features = [
+    "peripheral",
+    "gatt",
+    "derive",
+    "default-packet-pool",
+] }
+bt-hci = "0.9.0"
+# ANCHOR_END: ble
 # ANCHOR: storage
 # Storage (Chapter 21). esp-storage reads and writes the flash chip; 0.11 needs
 # esp-hal 1.3 and Rust 1.100, so the book stays on 0.10. sequential-storage keeps
@@ -178,6 +192,11 @@ embedded-hal-mock = { version = "0.11.1", default-features = false, features = [
     "embedded-hal-async",
 ] }
 proptest = "1.12.0"
+# An executor that runs a future on a test's own thread (Chapter 20). With it, a
+# host test adds embassy-time's `std` and `generic-queue-16` features (the operating
+# system's clock, and a timer queue without an Embassy executor) and
+# critical-section's `std` (a lock from std).
+futures-executor = "0.3.31"
 # ANCHOR_END: test_versions
 
 # A microcontroller has no room for an unoptimized build: optimize for size

@@ -1,0 +1,39 @@
+digraph G {
+  graph [bgcolor="white", fontname="Helvetica", fontsize=11, pad=0.25, nodesep=0.45, ranksep=0.45, rankdir=TB, compound=true];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, color="#475569", fillcolor="#f1f5f9", penwidth=1.2, margin="0.14,0.07"];
+  edge  [color="#475569", fontname="Helvetica", fontsize=10, arrowsize=0.7];
+
+  subgraph cluster_same {
+    label="ch20-ble-logic and trouble-host: the same code in both places"; fontname="Helvetica"; fontsize=11;
+    style="rounded"; color="#94a3b8";
+    app    [label="serve()\nadvertise, accept, requests, notifications", fillcolor="#dbeafe", color="#1d4ed8"];
+    server [label="LabServer (#[gatt_server])\nEnvironmental Sensing, alarm limits", fillcolor="#dbeafe", color="#1d4ed8"];
+    host   [label="trouble-host\nRunner, GATT, ATT, L2CAP", fillcolor="#dcfce7", color="#15803d"];
+    ext    [label="ExternalController (bt-hci)\nthe Controller trait over a Transport", fillcolor="#dcfce7", color="#15803d"];
+  }
+
+  subgraph cluster_s3 {
+    label="on the ESP32-S3 (a board)"; fontname="Helvetica"; fontsize=11;
+    style="rounded"; color="#94a3b8";
+    connector [label="BleConnector (esp-radio)\nTransport", fillcolor="#fef3c7", color="#b45309"];
+    blob      [label="Espressif's closed BLE controller\nlink layer, timing, the radio", fillcolor="#e5e7eb", color="#374151"];
+    phone     [label="a phone", style="rounded,dashed", fillcolor="white"];
+  }
+
+  subgraph cluster_host {
+    label="on your computer (cargo test)"; fontname="Helvetica"; fontsize=11;
+    style="rounded"; color="#94a3b8";
+    virtual [label="VirtualController (lab-central)\nTransport: answers commands, keeps the advertisement", fillcolor="#fef3c7", color="#b45309"];
+    central [label="Central and Client (lab-central)\nthe test plays the phone", fillcolor="#fce7f3", color="#be185d"];
+  }
+
+  app -> server  [label="set, notify"];
+  app -> host    [label="advertise, accept, next"];
+  server -> host [style=dashed, arrowhead=none];
+  host -> ext    [dir=both];
+  ext -> connector [label="HCI packets", dir=both, color="#7e22ce", fontcolor="#7e22ce"];
+  ext -> virtual   [label="HCI packets", dir=both, color="#7e22ce", fontcolor="#7e22ce"];
+  connector -> blob [dir=both];
+  blob -> phone     [label="radio", dir=both, style=dashed];
+  virtual -> central [label="ATT PDUs", dir=both, color="#be185d", fontcolor="#be185d"];
+}

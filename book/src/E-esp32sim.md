@@ -163,7 +163,7 @@ you stop it.
 | `--wifi-sta SPEC` | a virtual station that joins the firmware's own access point | 18 |
 | `--net nat\|none[,epoch=S]` | forward traffic to the host's network (default) or refuse it; `epoch` fixes the SNTP clock for reproducible runs | 18, 19 |
 | `--hostfwd tcp:HOST:HOSTPORT-GUEST:GUESTPORT` | publish a firmware port on the host, such as `tcp:127.0.0.1:8080-:80` (also `udp:`); on the S31, only once the firmware has set a MAC address, since its eFuse holds none at `50efed94` (Chapter 19) | 18, 19 |
-| `--ble` | the virtual Bluetooth LE controller (S3); needs the application's `--elf` | 20 |
+| `--ble` | the virtual Bluetooth LE controller (S3); needs the application's `--elf`, and finds its functions by ESP-IDF's names, so esp-radio's firmware cannot use it at `50efed94` (Trial T6) | 20 |
 
 ### Debugging
 
