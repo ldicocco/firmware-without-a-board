@@ -399,7 +399,7 @@ So the clock and the alarm are different counters. That does not matter on a boa
 where both count real time. It matters in the emulator.
 
 > [!NOTE]
-> **Emulator:** at revision `50efed94`, esp32sim's S3 timer-group model counts the
+> **Emulator:** at revision `f788546f`, esp32sim's S3 timer-group model counts the
 > 80 MHz APB clock whatever clock the timer selects, and esp-hal 1.2.3 selects the
 > 40 MHz crystal clock for the S3's timer groups. A timer-group timer on the emulated
 > S3 therefore runs twice as fast as it should, and an alarm set for 250 ms fires after
@@ -657,7 +657,7 @@ tools/fw.py s3 run -p ch05-embassy --bin ch05_tasks -- --board atech14 \
 ```
 
 For the S31, replace `s3` with `s31` and `atech14` with `mosaico`. Here is what the S3
-printed (emulated, esp32sim at revision `50efed94`, the S3 image built with
+printed (emulated, esp32sim at revision `f788546f`, the S3 image built with
 `esp-1.98`, as every run in this chapter):
 
 ```text

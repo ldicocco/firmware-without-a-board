@@ -628,7 +628,7 @@ tools/fw.py s3 run -p ch04-interrupts --bin ch04_edge_counter -- \
 
 The script's path is relative to the directory you run the command from, which is the
 repository's root here and in the harness line at the top of the program. Here is what
-the S3 printed (emulated, esp32sim at revision `50efed94`, the S3 image built with
+the S3 printed (emulated, esp32sim at revision `f788546f`, the S3 image built with
 `esp-1.98`, as every run in this chapter):
 
 ```text

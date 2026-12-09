@@ -40,7 +40,7 @@ LVGL's one task talks to the rest of the firmware.
 
 ## What runs where
 
-Every run on a chip in this chapter is emulated, in esp32sim at revision `50efed94`, on
+Every run on a chip in this chapter is emulated, in esp32sim at revision `f788546f`, on
 the board the table names.
 
 | Program | ESP32-S3 | ESP32-S31 | Computer |
@@ -274,12 +274,12 @@ second pool at run time with `oxivgl::mem`. The book does not, so the heap stays
 The first program measures all of this after a few taps. On the S31:
 
 ```text
-lvgl: pool 63172 bytes, 7308 in use, 8780 at most
+lvgl: pool 63172 bytes, 7308 in use, 8384 at most
 heap: 32768 bytes of internal RAM, 156 in use, 216 at most
 ```
 
 The pool is 63,172 bytes and not 65,536 because TLSF keeps its own bookkeeping in it. A
-screen with a title, a button and a label used 8.8 KB of it at most, so 64 KiB leaves
+screen with a title, a button and a label used 8.4 KB of it at most, so 64 KiB leaves
 room for the next chapter's dashboard, which the chapter measures again. The heap
 peaked at 216 bytes, so the programs' 32 KiB heap is generous.
 
@@ -673,13 +673,16 @@ On the S31:
 The drag ended at 1.71 seconds, and the sensor task applied the new limit at its sample
 at 1,700 ms of its own clock, which started a little after the chip. With the limit at
 25 °C, the rising heater raised the alarm at 2,300 ms, an alarm that the old limit would
-have raised only at 3,400 ms (Chapter 6). The disarm reached the sensor at 3,000 ms on
-both chips, but the arm a sample apart: at 4,100 ms on the S3 and 4,000 ms on the S31.
-The GT911 is polled every 15 ms and the CST9220 interrupts, so each tap reached LVGL at
-a slightly different time, and the sensor's 100 ms ticks rounded the difference up or
-down. How long LVGL takes to draw a frame moves these times too: with other labels and
-an earlier `lv_conf.h`, the disarm came a sample later, at 3,100 ms. A golden file that
-records times of touch-driven events records the drawing speed as well, which is why the
+have raised only at 3,400 ms (Chapter 6). The arm reached the sensor at 4,100 ms on
+both chips, but the disarm a sample apart: at 3,000 ms on the S3 and 3,100 ms on the
+S31. The GT911 is polled every 15 ms and the CST9220 interrupts, so each tap reached
+LVGL at a slightly different time, and the sensor's 100 ms ticks rounded the difference
+up or down. The emulator moves these times too. Before the book's current esp32sim
+revision, the CST9220's model reported a finger as it was at the moment of the read,
+and the S31 disarmed at 3,000 ms and armed at 4,000 ms; since `f788546f` it holds a
+tap until the firmware has read it, as the GT911's model always did, and each tap ends
+a sample later. How long LVGL takes to draw a frame moves them as well. A golden file
+that records times of touch-driven events records all of that, which is why the
 emulated test below compares the settings in order, without their times.
 
 ![The bench panel on Waveshare's 4-inch board after ch16_widgets on the ESP32-S3: the title Bench temperature in gray, 29.87 °C in large white digits with a red alarm LED to its right, a blue bar two thirds full, the line Alarm above 25 °C, a slider with its knob a third of the way along, and a blue switch that is on, labeled Armed.](../images/screens/ch16-widgets-s3.png)

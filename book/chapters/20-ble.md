@@ -45,7 +45,7 @@ to esp-radio's. A test plays the phone. The firmware builds for the S3, and the 
 | `ch20_ess_peripheral` | builds; runs on a board | no | — | the Lab Monitor as a BLE peripheral |
 | `ch20-ble-logic`'s tests | — | — | yes | the same server, played by a test as a phone would |
 
-Nothing in this chapter runs in esp32sim at revision `50efed94`. Trial T6 found why
+Nothing in this chapter runs in esp32sim at revision `f788546f`. Trial T6 found why
 before the chapter was written (the plan's Appendix B). esp32sim's Bluetooth model,
 `--ble`, replaces ESP-IDF's interface to the controller (`esp_bt_controller_init`,
 `esp_vhci_host_send_packet` and their neighbors) and FreeRTOS's task creation by

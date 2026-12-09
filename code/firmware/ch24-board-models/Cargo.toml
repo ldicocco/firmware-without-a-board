@@ -1,6 +1,6 @@
 [package]
 name = "ch24-board-models"
-description = "Chapter 24: the Lab Monitor's sensors on both boards, read from the wiring the board model shares, and a heater held at its setpoint by a probe in another process"
+description = "Chapter 24: the Lab Monitor's sensors on both boards, read from the wiring the board model shares, a heater held at its setpoint by a probe in another process, and a thermocouple read on SPI by DMA"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -23,6 +23,12 @@ path = "src/bin/ch24_heater.rs"
 test = false
 bench = false
 
+[[bin]]
+name = "ch24_thermocouple"
+path = "src/bin/ch24_thermocouple.rs"
+test = false
+bench = false
+
 [dependencies]
 esp-hal = { workspace = true }
 esp-rtos = { workspace = true }
@@ -34,6 +40,8 @@ embassy-time = { workspace = true }
 embassy-sync = { workspace = true }
 embassy-embedded-hal = { workspace = true }
 embedded-hal-async = { workspace = true }
+# The thermocouple's own chip select around an async SPI bus.
+embedded-hal-bus = { workspace = true, features = ["async"] }
 static_cell = { workspace = true }
 heapless = { workspace = true }
 libm = { workspace = true }

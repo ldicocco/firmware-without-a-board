@@ -1,14 +1,17 @@
-//! Hynitron's CST9220, the controller on the ESP-Mosaico: 16-bit registers and
+//! Hynitron's CST92xx family: the CST9220 on the ESP-Mosaico and the CST9217 on
+//! Waveshare's ESP32-S3-Touch-AMOLED-1.75. Both have 16-bit registers and
 //! commands, an identity block in an "info" mode, and a report of five-byte
-//! records with a count and a marker byte, which the host acknowledges. The layout
-//! is the one Espressif's `esp_lcd_touch_cst9220` driver reads, as esp32sim's model
-//! documents it.
+//! records with a count and a marker byte, which the host acknowledges. The
+//! layout is the one Espressif's `esp_lcd_touch_cst9220` driver and SensorLib's
+//! `TouchDrvCST92xx` read, as esp32sim's shared model documents it.
+
+use core::fmt;
 
 use embedded_hal_async::i2c::I2c;
 
 use crate::{Error, MAX_POINTS, TouchController, TouchPoint, Touches, collect};
 
-/// The CST9220's address.
+/// The address of every CST92xx.
 pub const ADDRESS: u8 = 0x5a;
 
 // ANCHOR: registers
@@ -25,59 +28,94 @@ const REPORT: [u8; 2] = [0xd0, 0x00];
 /// The host's acknowledgment: the report's address and the marker.
 const ACK: [u8; 3] = [0xd0, 0x00, MARKER];
 const MARKER: u8 = 0xab;
-/// The chip ID a CST9220 reports.
-pub const CST9220: u16 = 0x9220;
 /// The low nibble of a record's first byte for a finger that is down.
 const PRESSED: u8 = 0x06;
 const RECORD_BYTES: usize = 5;
 // ANCHOR_END: registers
 
-/// A CST9220 on an I²C bus.
-pub struct Cst9220<I2C> {
+// ANCHOR: chip
+/// The members of the family the driver knows, by the chip ID they report.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Chip {
+    /// 0x9217: Waveshare's 1.75-inch round AMOLED board.
+    Cst9217,
+    /// 0x9220: the ESP-Mosaico.
+    Cst9220,
+}
+
+impl TryFrom<u16> for Chip {
+    type Error = u16;
+
+    fn try_from(id: u16) -> Result<Self, u16> {
+        match id {
+            0x9217 => Ok(Self::Cst9217),
+            0x9220 => Ok(Self::Cst9220),
+            other => Err(other),
+        }
+    }
+}
+
+impl Chip {
+    /// The part's name, as its data sheet writes it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Cst9217 => "CST9217",
+            Self::Cst9220 => "CST9220",
+        }
+    }
+}
+
+impl fmt::Display for Chip {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+// ANCHOR_END: chip
+
+/// A CST92xx on an I²C bus.
+pub struct Cst92xx<I2C> {
     i2c: I2C,
+    chip: Chip,
     resolution: (u16, u16),
     firmware: u32,
 }
 
-impl<I2C: I2c> Cst9220<I2C> {
+impl<I2C: I2c> Cst92xx<I2C> {
     // ANCHOR: new
-    /// Switches to info mode, checks the chip ID, reads the resolution, and goes
-    /// back to normal mode, where the controller reports touches.
-    pub async fn new(i2c: I2C) -> Result<Self, Error<I2C::Error>> {
-        let mut cst9220 = Self {
-            i2c,
-            resolution: (0, 0),
-            firmware: 0,
-        };
-        cst9220.i2c.write(ADDRESS, &INFO_MODE).await?;
+    /// Switches to info mode, reads the chip ID and the resolution, and goes back
+    /// to normal mode, where the controller reports touches.
+    pub async fn new(mut i2c: I2C) -> Result<Self, Error<I2C::Error>> {
+        i2c.write(ADDRESS, &INFO_MODE).await?;
         let mut id = [0; 8];
-        cst9220
-            .i2c
-            .write_read(ADDRESS, &PROJECT_ID, &mut id)
-            .await?;
+        i2c.write_read(ADDRESS, &PROJECT_ID, &mut id).await?;
         let [_, _, chip_low, chip_high, firmware @ ..] = id;
-        let chip = u16::from_le_bytes([chip_low, chip_high]);
-        if chip != CST9220 {
-            return Err(Error::WrongChip {
-                expected: "CST9220",
-                found: u32::from(chip),
-            });
-        }
-        cst9220.firmware = u32::from_le_bytes(firmware);
+        let chip = Chip::try_from(u16::from_le_bytes([chip_low, chip_high])).map_err(
+            |found| Error::WrongChip {
+                expected: "CST9217 or CST9220",
+                found: u32::from(found),
+            },
+        )?;
         let mut resolution = [0; 4];
-        cst9220
-            .i2c
-            .write_read(ADDRESS, &RESOLUTION, &mut resolution)
+        i2c.write_read(ADDRESS, &RESOLUTION, &mut resolution)
             .await?;
         let [x_low, x_high, y_low, y_high] = resolution;
-        cst9220.resolution = (
-            u16::from_le_bytes([x_low, x_high]),
-            u16::from_le_bytes([y_low, y_high]),
-        );
-        cst9220.i2c.write(ADDRESS, &NORMAL_MODE).await?;
-        Ok(cst9220)
+        i2c.write(ADDRESS, &NORMAL_MODE).await?;
+        Ok(Self {
+            i2c,
+            chip,
+            resolution: (
+                u16::from_le_bytes([x_low, x_high]),
+                u16::from_le_bytes([y_low, y_high]),
+            ),
+            firmware: u32::from_le_bytes(firmware),
+        })
     }
     // ANCHOR_END: new
+
+    /// Which member of the family answered.
+    pub fn chip(&self) -> Chip {
+        self.chip
+    }
 
     /// The firmware version from the identity block.
     pub fn firmware(&self) -> u32 {
@@ -106,7 +144,7 @@ fn decode(
 // ANCHOR_END: record
 
 // ANCHOR: read
-impl<I2C: I2c> TouchController for Cst9220<I2C> {
+impl<I2C: I2c> TouchController for Cst92xx<I2C> {
     type BusError = I2C::Error;
 
     /// Reads every record in one transaction and acknowledges the report.

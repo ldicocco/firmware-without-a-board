@@ -18,6 +18,9 @@ pub enum Board {
     WaveshareLcd4b,
     /// The S3's Waveshare 1.8-inch AMOLED board, version 2, with an IMU.
     WaveshareAmoled18V2,
+    /// The S3's Waveshare 1.75-inch round AMOLED board, whose touch controller
+    /// reports two fingers (Chapter 15).
+    WaveshareAmoled175,
     /// The S3's Waveshare camera board.
     WaveshareCam,
     /// The S3's M5Stack StopWatch.
@@ -42,11 +45,12 @@ pub struct Memory {
 
 impl Board {
     /// The boards that have a name of their own, for parsing.
-    const NAMED: [Board; 7] = [
+    const NAMED: [Board; 8] = [
         Board::None,
         Board::Atech14,
         Board::WaveshareLcd4b,
         Board::WaveshareAmoled18V2,
+        Board::WaveshareAmoled175,
         Board::WaveshareCam,
         Board::StopWatch,
         Board::Mosaico,
@@ -68,6 +72,7 @@ impl Board {
             Board::Atech14 => "atech14",
             Board::WaveshareLcd4b => "waveshare-lcd4b",
             Board::WaveshareAmoled18V2 => "waveshare-amoled18-v2",
+            Board::WaveshareAmoled175 => "waveshare-amoled175",
             Board::WaveshareCam => "waveshare-cam",
             Board::StopWatch => "stopwatch",
             Board::Mosaico => "mosaico",
@@ -83,6 +88,7 @@ impl Board {
             Board::Atech14
             | Board::WaveshareLcd4b
             | Board::WaveshareAmoled18V2
+            | Board::WaveshareAmoled175
             | Board::WaveshareCam
             | Board::StopWatch => matches!(chip, Chip::S3),
         }
@@ -96,6 +102,7 @@ impl Board {
         match self {
             Board::WaveshareLcd4b
             | Board::WaveshareAmoled18V2
+            | Board::WaveshareAmoled175
             | Board::WaveshareCam
             | Board::StopWatch => Memory {
                 flash_mb: 16,
@@ -142,6 +149,7 @@ impl FromStr for Board {
             "atech" => "atech14",
             "lcd4b" => "waveshare-lcd4b",
             "amoled18-v2" => "waveshare-amoled18-v2",
+            "amoled175" => "waveshare-amoled175",
             "waveshare" => "waveshare-cam",
             "m5stack-stopwatch" => "stopwatch",
             "esp-mosaico" => "mosaico",

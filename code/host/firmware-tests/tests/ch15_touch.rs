@@ -1,6 +1,7 @@
 //! Chapter 15's touch programs, driven by touch scripts: the annotation pad on the
 //! two AMOLED boards, the gesture pages on Waveshare's 4-inch board and the
-//! Mosaico, and two fingers on an FT5x06 that the test holds. The scripts come from
+//! Mosaico, two fingers on the 1.75-inch AMOLED board, and two fingers on an
+//! FT5x06 that the test holds. The scripts come from
 //! `sim_harness::touch`, and the files that drive the programs from the command line
 //! (`code/firmware/ch15-touch/scripts/`) are written from the same functions.
 
@@ -16,8 +17,8 @@ use embedded_graphics::prelude::*;
 use sim_harness::devices::{Ft5x06, Ft5x06Points};
 use sim_harness::touch::{circle, line, polyline};
 use sim_harness::{
-    Board, Chip, Firmware, Frame, SharedDevice, Sim, SimError, TouchScript, golden,
-    paths,
+    Board, Chip, Contact, Firmware, Frame, SharedDevice, Sim, SimError, TouchScript,
+    golden, paths,
 };
 
 fn seconds(s: f64) -> Duration {
@@ -66,6 +67,7 @@ fn at(center: (u16, u16), dx: i32, dy: i32) -> (u16, u16) {
 /// check that), the same on both chips.
 const TRACE_START: f64 = 2.0;
 const GESTURES_START: f64 = 3.0;
+const TWO_FINGERS_START: f64 = 1.5;
 
 // ANCHOR: trace_script
 /// An annotation: a circle round a spot, an arrow pointing at it, and a dot on
@@ -113,6 +115,20 @@ fn gestures_script() -> TouchScript {
 }
 // ANCHOR_END: gestures_script
 
+// ANCHOR: two_fingers_script
+/// Two fingers land on either side of the round panel's center and spread apart,
+/// the second faster; it lifts first, and the first lifts a tenth of a second
+/// later.
+fn two_fingers_script() -> TouchScript {
+    let at = seconds(TWO_FINGERS_START);
+    let mut script = TouchScript::new();
+    script
+        .stroke_with(Contact(0), at, &line((213, 233), (113, 233), 30))
+        .stroke_with(Contact(1), at, &line((253, 233), (353, 233), 20));
+    script
+}
+// ANCHOR_END: two_fingers_script
+
 fn script_file(name: &str) -> PathBuf {
     paths::repo_root()
         .join("code/firmware/ch15-touch/scripts")
@@ -126,7 +142,10 @@ fn the_script_files_match_the_generator() {
     let scripts = Chip::ALL
         .map(|chip| (format!("trace-{chip}"), trace_script(chip)))
         .into_iter()
-        .chain([("gestures".to_owned(), gestures_script())]);
+        .chain([
+            ("gestures".to_owned(), gestures_script()),
+            ("two-fingers".to_owned(), two_fingers_script()),
+        ]);
     for (name, script) in scripts {
         let file = script_file(&name);
         let text = format!(
@@ -226,6 +245,46 @@ fn gestures_turn_and_lock_the_pages_on_both_chips() -> Result<(), SimError> {
     Ok(())
 }
 // ANCHOR_END: gestures_test
+
+// ANCHOR: two_fingers_test
+#[test]
+fn two_fingers_from_a_script_keep_their_numbers() -> Result<(), SimError> {
+    let firmware = Firmware::build(Chip::S3, "ch15-touch", "ch15_two_fingers")?;
+    let mut sim = Sim::builder(&firmware)
+        .board(Board::WaveshareAmoled175)
+        .script(two_fingers_script().text())
+        .boot()?;
+    let ready = sim.run_until_console("ready", Duration::from_secs(5))?;
+    assert!(
+        ready < seconds(TWO_FINGERS_START - 0.5),
+        "ready at {ready:?}"
+    );
+    sim.run_until_console("ch15_two_fingers: done", Duration::from_secs(10))?;
+
+    // The second finger's stroke ends first and keeps its number.
+    let lines = sim.program_lines();
+    let wanted = [
+        "fingers: #0 (213, 233), #1 (253, 233)",
+        "fingers: #0",
+        "stroke 2:",
+        "fingers: none",
+        "stroke 1:",
+    ];
+    let starts = |line: &String, start: &str| line.starts_with(start);
+    let mut rest = lines.iter();
+    for start in wanted {
+        assert!(
+            rest.any(|line| starts(line, start)),
+            "{start:?} in {lines:#?}"
+        );
+    }
+    golden::check(
+        &golden::firmware_file("ch15-touch", "ch15_two_fingers", Chip::S3),
+        &lines,
+    )?;
+    Ok(())
+}
+// ANCHOR_END: two_fingers_test
 
 // ANCHOR: multitouch_test
 #[test]

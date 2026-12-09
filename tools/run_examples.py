@@ -6,7 +6,7 @@ code/firmware/) carries a directive on one of its first 15 lines:
 
     // harness: emulate [chips=s3,s31] [exit-on="TEXT"] [max-seconds=N] [args="..."]
                     [args-s3="..."] [args-s31="..."] [screen=NAME] [sd-card]
-                    [peer=PACKAGE]
+                    [peer=PACKAGE] [flash-file]
     // harness: build-only [chips=s3,s31] [features=NAME,...]
 
 A program may have two harness lines with different `chips=`, to be emulated on one chip
@@ -23,7 +23,11 @@ code/host's lab-card makes once, given as `--sd`, so each run writes to a copy o
 `peer=PACKAGE` runs code/host's PACKAGE as a board in another process (Chapter 24): it
 starts `PACKAGE SOCKET`, which listens on the Unix socket SOCKET, and gives esp32sim
 `--board socket:SOCKET`. `features=NAME,...` builds with the crate's features NAME
-besides the chip's (Chapter 25's `ble`).
+besides the chip's (Chapter 25's `ble`). `flash-file` runs the program twice on one flash
+file that starts out missing (esp32sim's `--flash-file`, Chapter 21), as two `fw.py run`
+with `--flash-file` would: the first run seeds the file from the image and leaves what
+the program stored, the second boots from it, and the second run's console follows the
+first's in the golden file.
 
 Golden files: when code/firmware/<crate>/golden/<bin>-<chip>.txt exists, its lines must
 appear in the run's console in that order (other lines may come between them).
@@ -233,16 +237,20 @@ def run_emulator(p: Program, chip: str, flash: Path, elf: Path, screens: bool, b
     if screens and p.opts.get("screen"):
         BOOK.screens.mkdir(parents=True, exist_ok=True)
         cmd += ["--tft-png", str(BOOK.screens / f"{p.opts['screen']}-{chip}.png")]
-    try:
-        res = subprocess.run(cmd + args, cwd=ROOT, capture_output=True, text=True,
-                             errors="replace", timeout=600)
-    except subprocess.TimeoutExpired:
-        return False, "timed out (600 s of wall time)"
-    # With --exit-on, esp32sim may stop before the last line's newline arrives, so the
-    # two streams are joined on a line break of their own.
-    lines = program_lines(res.stdout + "\n" + res.stderr)
-    if res.returncode != 0:
-        return False, f"esp32sim exit {res.returncode}: " + " | ".join(lines[-3:])
+    if "flash-file" in p.opts:
+        with tempfile.TemporaryDirectory(prefix="flash-") as folder:
+            kept = ["--flash-file", str(Path(folder) / "flash.bin")]
+            kept += fw.fresh_program(chip, flash, kept)
+            lines = []
+            for _ in range(2):
+                ok, more = run_once(cmd + kept + args)
+                if not ok:
+                    return False, more[0]
+                lines += more
+    else:
+        ok, lines = run_once(cmd + args)
+        if not ok:
+            return False, lines[0]
     golden = p.golden(chip)
     if bless:
         golden.parent.mkdir(parents=True, exist_ok=True)
@@ -254,6 +262,21 @@ def run_emulator(p: Program, chip: str, flash: Path, elf: Path, screens: bool, b
             return False, f"golden {golden.name}: missing or out of order: {missing!r}"
         return True, f"matches {golden.name}"
     return True, " | ".join(lines[-2:])
+
+
+def run_once(cmd: list[str]) -> tuple[bool, list[str]]:
+    """One run of esp32sim: the program's console lines, or why it failed."""
+    try:
+        res = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,
+                             errors="replace", timeout=600)
+    except subprocess.TimeoutExpired:
+        return False, ["timed out (600 s of wall time)"]
+    # With --exit-on, esp32sim may stop before the last line's newline arrives, so the
+    # two streams are joined on a line break of their own.
+    lines = program_lines(res.stdout + "\n" + res.stderr)
+    if res.returncode != 0:
+        return False, [f"esp32sim exit {res.returncode}: " + " | ".join(lines[-3:])]
+    return True, lines
 
 
 def check(p: Program, chip: str, screens: bool, bless: bool) -> tuple[bool, str]:

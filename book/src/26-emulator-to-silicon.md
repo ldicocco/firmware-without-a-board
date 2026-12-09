@@ -879,7 +879,7 @@ security eFuses:
 ```
 
 Run on the emulated S3 (`tools/fw.py s3 run -p ch26-silicon --bin ch26_version`, esp32sim
-at revision `50efed94`), the program's lines are:
+at revision `f788546f`), the program's lines are:
 
 ```text
 ch26_version: ch26-silicon 1.4.0 on the esp32s3
@@ -1097,13 +1097,13 @@ One case is still open, and it is the cleanest example of the method. In Trial T
 `ch01_hello` built with `esp-1.98` ran in esp32sim, while the same source built with
 `esp-1.99` or `esp-1.100` stopped during start-up. Built again with `esp-1.99`
 (rustc 1.99.0.0) for this chapter and booted the same way, the run ends here
-(emulated, esp32sim `50efed94`; the ROM's and bootloader's lines are as in Chapter 1,
+(emulated, esp32sim `f788546f`; the ROM's and bootloader's lines are as in Chapter 1,
 and the application prints nothing):
 
 ```text
-[emu] stop: Simcall(1073742467) — core0 852476 + core1 0 insns in 0.0s wall = 86.5 Minsn/s; emulated 0.004s (852480 cycles); 85 exceptions, 0 interrupts
+[emu] stop: Simcall(1073742467) — core0 855143 + core1 0 insns in 0.0s wall = 94.8 Minsn/s; emulated 0.004s (855168 cycles); 100 exceptions, 0 interrupts
 [emu] last bus fault: write 0x1c38ff54
-core0: pc=40000288   ps=00050936 wb=11 ws=0a80 sar=9 lcount=0 exccause=29 excvaddr=1c38ff54 epc1=403786f5 intenable=00c80402 interrupt=00000000 ccount=1254233 insns=852476
+core0: pc=40000288   ps=00050b36 wb=11 ws=0a00 sar=9 lcount=0 exccause=29 excvaddr=1c38ff54 epc1=403786f5 intenable=00c80402 interrupt=00000000 ccount=1274327 insns=855143
 ```
 
 `exccause=29` is a store to an address that maps to nothing, `0x1c38ff54`, and
@@ -1111,7 +1111,7 @@ core0: pc=40000288   ps=00050936 wb=11 ws=0a80 sar=9 lcount=0 exccause=29 excvad
 the S3 runtime's handler for exceptions (xtensa-lx-rt's `__default_naked_exception`,
 which its linker script gives that second name, and the name Trial T1 recorded): the
 exception handler itself faulted, with a stack pointer (`a1 = 0x1c38ff00`) that points
-nowhere, after 85 exceptions. T1's image stored to `0x1bd1c664` instead: the
+nowhere, after 100 exceptions. T1's image stored to `0x1bd1c664` instead: the
 addresses moved with the rebuild, the failure did not. Something in the start-up
 code that 1.99 emits went wrong earlier, and the handler made it worse.
 
@@ -1143,7 +1143,7 @@ the plan keeps it on the list to report, with the author's approval (decision 14
 ```text
 Title: S3 timer groups count at the APB clock when the crystal is selected
 
-Setup: esp32sim main at 50efed94 (CLI, macOS, Apple M4 Pro); firmware built with
+Setup: esp32sim main at f788546f (CLI, macOS, Apple M4 Pro); firmware built with
 esp-hal 1.2.3 and esp-rtos 0.4.0 (Rust esp-1.98), imaged with espflash 4.7.0
 save-image --merge, booted with --chip s3 --boot rom.
 
@@ -1201,7 +1201,9 @@ Taking the book's firmware to a board comes down to a few habits:
 - **Settings that survive a reflash.** Data partitions are never written by `flash`, so
   a board keeps Chapter 21's settings and log from the previous firmware, in whatever
   format that firmware used. Erase them with `--erase-parts settings,log` when the
-  format changed.
+  format changed. You can meet this before the board does: run the old firmware, then
+  the new one, on the same `--flash-file` (Chapter 21), and `tools/fw.py` leaves the
+  data partitions as `flash` does.
 - **A board that never enters download mode.** A sensor, a button or an LED on GPIO 0
   or GPIO 46, or a firmware that took over GPIO 19 and 20. Disconnect what is on the
   strapping pins and enter download mode by hand with BOOT and RESET.

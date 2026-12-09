@@ -1,0 +1,11 @@
+ch24_thermocouple: on the esp32s31
+thermocouple: MAX31855 on SPI2 with DMA, SCLK GPIO 12, MISO GPIO 13, CS GPIO 10
+reading 1: probe 23.00 °C, cold junction 23.00 °C
+reading 2: probe 23.00 °C, cold junction 23.00 °C
+reading 3: probe 412.25 °C, cold junction 24.56 °C
+reading 4: probe 412.25 °C, cold junction 24.56 °C
+reading 5: the thermocouple is open: unplugged or broken
+reading 6: the thermocouple is open: unplugged or broken
+reading 7: probe 398.50 °C, cold junction 25.12 °C
+reading 8: probe 398.50 °C, cold junction 25.12 °C
+ch24_thermocouple: done

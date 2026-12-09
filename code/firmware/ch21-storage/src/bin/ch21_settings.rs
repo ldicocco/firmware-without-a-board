@@ -1,9 +1,10 @@
-// harness: emulate exit-on="settings: done" max-seconds=20
+// harness: emulate exit-on="settings: done" max-seconds=20 flash-file
 //! The Lab Monitor's settings: loaded at start, published in a `Watch`, and
 //! saved by one task a quiet second after they last changed. On its first
 //! boot the program plays a configuration page (a slider dragged, a value
 //! typed), waits for the save and resets itself; on the second it finds what
-//! it saved.
+//! it saved. Run again with esp32sim's `--flash-file`, it boots a third time,
+//! after a power-on, and finds the settings still there.
 
 #![no_std]
 #![no_main]

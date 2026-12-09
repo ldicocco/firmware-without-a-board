@@ -273,8 +273,10 @@ buffer that something else now owns.
 > [!NOTE]
 > **Emulator:** esp32sim models GP-SPI2's command, address, dummy and data phases on
 > both chips and completes GDMA TX descriptor chains (SPI2 on GDMA trigger 0 on the
-> S3, the AXI-GDMA on the S31). RX DMA is not modeled, and no panel answers on MISO,
-> so this chapter's transfers are all writes. Transfers complete without the time
+> S3, the AXI-GDMA on the S31). Bytes read on MISO reach memory by DMA too, on the S31
+> and, since esp32sim's commit `1dd0575d`, on the S3. No panel answers on MISO, so
+> this chapter's transfers are all writes; Chapter 24 reads a part of its own by DMA.
+> Transfers complete without the time
 > their bits would take on a wire: Trial T3 cleared the ILI9341 in 256 µs of emulated
 > time, where 40 MHz needs about 31 ms. The CPU's own work is emulated, so the
 > overhead of each transaction shows, but a transfer's duration does not. This
@@ -929,7 +931,7 @@ canvas: 14 transactions, 30811 bytes, 6162 us of data at 40 MHz
 ch11_draw_cost: done
 ```
 
-(Emulated, esp32sim at revision `50efed94`, as every run in this chapter.) The last
+(Emulated, esp32sim at revision `f788546f`, as every run in this chapter.) The last
 column is the bytes' time on a 40 MHz wire, which the emulator leaves out. The clear,
 153,611 bytes in 44 transactions, is the 31 ms the introduction promised.
 

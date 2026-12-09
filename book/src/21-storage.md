@@ -34,19 +34,20 @@ next boot finds.
 - how `sequential-storage` keeps settings and an append-only log, and why a power cut
   cannot corrupt them
 - how to version settings so that a new firmware reads what an old one saved
+- how to keep the emulated flash from one run to the next, as a board keeps it
 - how to test power cuts, on the host and in the emulator
 - how to write files to an SD card on the S3 with esp-hal's SDMMC driver and a FAT
   file system
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `50efed94`, on the bare
+Every run in this chapter is emulated, in esp32sim at revision `f788546f`, on the bare
 module (`--board none`).
 
 | Program | ESP32-S3 | ESP32-S31 | What it shows |
 | --- | --- | --- | --- |
 | `ch21_flash` | yes | yes | the partition table, erasing and programming, bounds |
-| `ch21_settings` | yes | yes | settings loaded, saved after a quiet second, kept across a reset |
+| `ch21_settings` | yes | yes | settings loaded, saved after a quiet second, kept across a reset and from one run to the next |
 | `ch21_event_log` | yes | yes | an event log across a reset, and a full log |
 | `ch21_sd_log` | yes | no | a CSV file on an SD card |
 
@@ -189,9 +190,9 @@ own application after someone changes the table.
 > [!NOTE]
 > **Emulator:** esp32sim keeps the flash across a reset within a run: the firmware can
 > save, reset itself with `esp_hal::system::software_reset`, and find its data after
-> the mask ROM and the bootloader have run again. At the book's revision, the CLI does
-> not write the flash to a file when the run ends, so a second `fw.py run` starts from
-> the image again. The harness does keep it, as the section on power cuts shows.
+> the mask ROM and the bootloader have run again. A new run starts from the image
+> again, unless you keep the flash in a file, as the section on settings shows. The
+> harness keeps it too, as the section on power cuts shows.
 
 ## esp-storage and `embedded-storage`
 
@@ -437,7 +438,8 @@ save, and resets the chip:
 
 `reset::last` maps esp-hal's reset reason, whose names differ between the S3 (`CoreSw`)
 and the S31 (`CpuSw`), to the log's own `ResetKind`. Chapter 23 comes back to reset
-reasons. The run on the S31:
+reasons. The program ran twice here, on one flash that outlived the first run, as the
+next section explains. On the S31:
 
 ```text
 {{#include ../../code/firmware/ch21-storage/golden/ch21_settings-s31.txt}}
@@ -447,7 +449,71 @@ Twenty-one changes became one save, a second after the last one. The second boot
 version 2 of the record, with the alarm at 35 °C and the slider at 40 %. The save took
 21 µs of emulated time here, and 26 µs on the S3. On a board, expect a few program
 operations of up to 0.4 ms each by the data sheet, and 45 ms or more when the save has
-to erase a page.
+to erase a page. The third boot is the second run. It found the same record after a
+power-on, and since it counted its boot from the flash as well, it knew not to play
+the page again.
+
+### A flash that outlives the run
+
+Until this section, every run in the book started from the image `fw.py` writes: a
+bootloader, a partition table, an application, and erased flash everywhere else. Within
+a run, esp32sim keeps what the firmware writes, across software resets and watchdog
+resets alike, as a board does. When the run ends, that flash is gone, and the next run
+is a chip fresh from the factory. That is what a golden file needs, and not what you
+want while you work on a device that keeps settings. You would like to set it up once
+and find it set up the next time, the way a board on your desk behaves.
+
+esp32sim's `--flash-file F` keeps the flash in a file. A run on a file that does not
+exist yet starts from the image, as before, and writes the whole flash to F when it
+ends. A run on a file that exists boots from it. esp32sim writes the file through a
+temporary file and a rename, so a run that is killed leaves the previous flash behind,
+never half of a new one, and it saves on Ctrl-C as well. From the repository's root:
+
+```console
+$ tools/fw.py s3 run -p ch21-storage --bin ch21_settings -- \
+    --flash-file code/firmware/target/lab-flash.bin \
+    --exit-on "settings: done" --max-seconds 20
+```
+
+The first run prints what you saw above, up to the second boot. Run the same command
+again, and the program prints:
+
+```text
+settings: boot 3, after PowerOn
+settings: found Version(2): alarm 10.00 to 35.00 C, report every 10 s, brightness 40 %
+settings: done
+```
+
+`PowerOn`, because that is what a new run is to the chip: the power was off in
+between, and only the flash came through.
+
+There is one catch, and `fw.py` takes care of it. A file that holds an image wins over
+`--flash-image`, so a program you have just rebuilt would never run: the file still
+holds the one from before. When `fw.py` sees `--flash-file`, it writes the program it
+has just built on top of the file, the bootloader, the partition table and the
+application, each with esp32sim's `--flash-at`:
+
+```python
+{{#include ../../tools/fw.py:fresh_program}}
+```
+
+That is what `espflash flash` does to a board (Chapter 26). It writes the program and
+leaves the data partitions alone, so a new firmware meets the settings the old one
+saved. That is exactly the case the record's version is for: change `Settings`, build,
+run again on the same file, and watch the new firmware read the old record. To start
+over, delete the file.
+
+`tools/run_examples.py` checks `ch21_settings` this way. The program's harness line
+says `flash-file`, so the runner runs it twice on a new file each time, and the golden
+file holds the second run's lines after the first's.
+
+> [!NOTE]
+> **Emulator:** `--flash-file` came to esp32sim in December 2026 (#470), and a fix for
+> the S31 followed a day later (#471); the book's pin has both. The file holds exactly
+> the flash's size (`--flash-mb`), and esp32sim refuses a larger one, so a file from a
+> 4 MiB run does not boot a 16 MiB one. Nothing locks the file: two runs on one file
+> each write their own flash when they end, and the last one wins. `--flash-out F`
+> writes the flash at the end of a run without reading it back the next time.
 
 ## An event log
 
@@ -577,10 +643,10 @@ And `SimBuilder::flash` boots a new chip from it, in place of the firmware's ima
 ```
 
 The emulated chip writes to its model of the flash chip directly, so the image holds
-everything that was written, up to the instruction at which the run stopped. One detail
-is the harness's business, not yours: the S31's model keeps the firmware's writes in its
-cache's copy of the flash until a reset, so `power_off` resets the chip before it reads
-the flash.
+everything that was written, up to the instruction at which the run stopped. Nothing
+runs between the cut and the reading: no reset, and no instruction more, on either
+chip. `power_off` takes the image from esp32sim's `Machine::flash_image`, the same
+reading `--flash-file` saves at the end of a run.
 
 The first test switches the power off right after a save and boots again:
 
@@ -855,6 +921,9 @@ only.
   and accepts FAT16 and FAT32 partitions only.
 - **A file that was never flushed.** Until `flush` or `close`, the file's length on the
   card is the old one, and a card pulled out shows less than was written.
+- **A flash file that is not the flash's size.** esp32sim refuses a `--flash-file`
+  larger than `--flash-mb`, and pads a smaller one with erased bytes. Keep one file per
+  program and flash size, and delete it to start from a fresh chip.
 
 ## Summary
 
@@ -874,6 +943,9 @@ only.
   one task a quiet second after the last change.
 - The log holds events stamped with boot and uptime; when full, it drops the oldest
   page. Readings stay in RAM, or go to an SD card.
+- `--flash-file` keeps the emulated flash from one run to the next, as a board keeps it
+  through a power cut; `fw.py` writes the program just built on top, as `espflash
+  flash` does, and leaves the data partitions alone.
 - Power cuts are tested twice: on the host after every flash operation of a save, and
   in the emulator at moments 4 µs apart, with the harness's `power_off` and
   `SimBuilder::flash`.
@@ -895,7 +967,9 @@ only.
    *Hint:* a new key with its own record (`heapless::String<32>` and
    `heapless::String<64>` encode with postcard), not a third layout of `Settings`:
    values that change for different reasons belong under different keys. Write the
-   host test for a device that has settings but no credentials yet.
+   host test for a device that has settings but no credentials yet, and try the
+   upgrade on the command line: run the old `ch21_settings` with `--flash-file`, then
+   the new one on the same file.
 
 3. **The log on the configuration page.** Serve the last fifty events as JSON from
    Chapter 19's page, newest first.

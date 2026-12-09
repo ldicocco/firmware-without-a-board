@@ -40,7 +40,7 @@ emulated panel, and a test compares the two frames pixel by pixel.
 
 ## What runs where
 
-Every run on a chip in this chapter is emulated, in esp32sim at revision `50efed94`, on
+Every run on a chip in this chapter is emulated, in esp32sim at revision `f788546f`, on
 the board the table names.
 
 | Program | ESP32-S3 | ESP32-S31 | Computer |

@@ -3,7 +3,7 @@
 //! millisecond after it lifts.
 
 use ch14_large_panels::board::{AmoledParts, amoled};
-use ch15_touch_logic::{Cst9220, Round, TouchController, Transform};
+use ch15_touch_logic::{Cst92xx, Round, TouchController, Transform};
 use esp_hal::Async;
 use esp_hal::gpio::{Input, InputConfig, Pull};
 use esp_hal::i2c::master::{Config, I2c};
@@ -50,7 +50,7 @@ macro_rules! mosaico_board {
 }
 
 /// The CST9220 on esp-hal's async I²C driver.
-pub type Touch = Sampler<Cst9220<I2c<'static, Async>>>;
+pub type Touch = Sampler<Cst92xx<I2c<'static, Async>>>;
 
 /// The board, started.
 pub struct Board {
@@ -73,9 +73,9 @@ pub async fn start(parts: Parts) -> Result<Board, Error> {
     .with_sda(parts.sda)
     .with_scl(parts.scl)
     .into_async();
-    let cst9220 = Cst9220::new(i2c).await?;
+    let cst9220 = Cst92xx::new(i2c).await?;
     let about = About {
-        chip: "CST9220",
+        chip: cst9220.chip().name(),
         firmware: cst9220.firmware(),
         resolution: cst9220.resolution(),
         wake: "interrupt on GPIO 6",

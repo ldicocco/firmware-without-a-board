@@ -10,7 +10,7 @@
 #![cfg_attr(not(test), no_std)]
 
 pub mod cst820;
-pub mod cst9220;
+pub mod cst92xx;
 pub mod ft5x06;
 mod gesture;
 pub mod gt911;
@@ -21,8 +21,8 @@ mod transform;
 use core::fmt;
 use embedded_hal_async::i2c;
 
+pub use cst92xx::Cst92xx;
 pub use cst820::Cst820;
-pub use cst9220::Cst9220;
 pub use ft5x06::Ft5x06;
 pub use gesture::{Direction, Gesture, Recognizer, Sample, Thresholds};
 pub use gt911::Gt911;

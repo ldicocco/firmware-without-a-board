@@ -40,24 +40,27 @@ last section is about giving a model back to esp32sim.
   both read
 - how to script a board's inputs in emulated time and test firmware against it with
   golden files
+- how a board answers the chip on SPI, and how the bytes reach memory by DMA
 - how a board in another process keeps emulated time, and what it can and cannot carry
 - how to contribute a model to esp32sim
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `50efed94`.
+Every run in this chapter is emulated, in esp32sim at revision `f788546f`.
 
 | Program | ESP32-S3 | ESP32-S31 | Board |
 | --- | --- | --- | --- |
 | `ch24_lab_sensors` | yes | yes | the carrier alone (command line), or `lab-board` (tests) |
 | `ch15_gestures` (Chapter 15) | yes | yes | `lab-board`, to check that the carrier still works |
+| `ch24_thermocouple` | yes | yes | `none` (command line), or `lab-board`'s `ThermocoupleBoard` (tests) |
 | `ch24_heater` | yes | no | `--board socket:` with `lab-heater` as the peer |
 
 The code is in four crates. `ch24-board-models-logic` has no chip in it: the wiring of
-the sensor board on each carrier, drivers for the TCS34725 and the AMG8833, and the
-heater rig's probe and thermostat; the firmware and the host crates both depend on it.
-`ch24-board-models` holds the two programs. On the host, `lab-board` is the board
-model, and `lab-heater` the heater rig. The harness gained one method for this
+the sensor board on each carrier, drivers for the TCS34725, the AMG8833 and the
+MAX31855, and the heater rig's probe and thermostat; the firmware and the host crates
+both depend on it. `ch24-board-models` holds the three programs. On the host,
+`lab-board` holds the board models, the Lab Monitor's and the thermocouple's, and
+`lab-heater` the heater rig. The harness gained one method for this
 chapter, `SimBuilder::board_model`, and `SharedDevice` became an I²C device itself;
 both come up below.
 
@@ -97,7 +100,7 @@ asks the board for what hangs off them.
 
 ## The `BoardModel` trait
 
-`BoardModel` is in `esp-soc/src/board.rs`. At the pinned revision it has 54 methods,
+`BoardModel` is in `esp-soc/src/board.rs`. At the pinned revision it has 55 methods,
 and every one but `name` has a default, so a board writes only what it uses. They fall
 into a few groups:
 
@@ -106,7 +109,7 @@ into a few groups:
   `rmt_frame`, `lcd_frame` (a finished frame from the S3's LCD_CAM), `uart_tx`.
 - **What the board drives**: `i2c_devices` (the parts on each I²C bus), `uart_rx`,
   `take_edges` (input edges with their cycle), `input_levels`, `released_inputs`,
-  `pull_downs`, and `touch_at` for a touch panel's finger.
+  `pull_downs`, and `touch_at` and `touch_contact` for a touch panel's fingers.
 - **Time**: `advance_to(cycle)`, which tells the board how far the chip has got, and
   `next_deadline`, the next moment the board wants to be asked.
 - **What the page and the PNG show**: `display`, `leds`, `led_grids`, `named_pin` for
@@ -125,7 +128,7 @@ in one place:
 ```
 
 Second, not every chip calls every hook. Trial T14 read both chip crates' buses for
-the calls they make:
+the calls they make, and the table holds at the pinned revision:
 
 | Hook | S3 | S31 |
 | --- | --- | --- |
@@ -134,10 +137,11 @@ the calls they make:
 | `gpio_output_at`, `uart_tx`, `uart_rx` | yes | no |
 | `gpio_changes` | through `gpio_output_at`'s default | yes |
 | `take_edges`, `input_levels` | yes | yes |
+| `spi_transfer` | yes; `spi_transfer_pins` instead if `uses_spi_pins()` | yes |
 | `released_inputs`, `touch_at`, `lcd_frame` | yes | no |
 
 > [!NOTE]
-> **Emulator:** at `50efed94` the S31's bus calls a board for time, I²C devices, SPI,
+> **Emulator:** at `f788546f` the S31's bus calls a board for time, I²C devices, SPI,
 > GPIO output levels (`gpio_changes`) and GPIO inputs, but not for UARTs or for
 > `gpio_output_at`. A board that needs those on the S31 waits for esp32sim to add
 > them; the socket board below is one.
@@ -530,6 +534,182 @@ models a hundred times per emulated second.
 > S31's command line has no `--board custom --device`, so a board of your own in a
 > test is the only way to add a part to the Mosaico's bus.
 
+## A part on SPI, read by DMA
+
+Every part so far answers on I²C, where the chip's bus asks the board for devices once
+and then talks to them itself. SPI is the other way round: each transaction goes to
+the board, and the board decides what comes back on MISO. The example is a part the Lab
+Monitor could use for what its thermal camera cannot see up close, a K-type
+thermocouple on a soldering station or a reflow oven, through Analog Devices' MAX31855
+converter. The sensor board's connector has I²C only, so the converter goes on a board
+of its own: a bare module, esp32sim's `none`, which is the chip and its flash, with a
+model that adds the one part.
+
+### The converter's frame
+
+The MAX31855 converts on its own, about ten times a second, and has no registers and no
+commands. Pull chip select low and it shifts out 32 bits, most significant first:
+
+| Bits | Content |
+| --- | --- |
+| D31..D18 | the probe's temperature, 14 bits, two's complement, in quarters of a degree |
+| D17 | always 0 |
+| D16 | a fault is present |
+| D15..D4 | the cold junction's temperature, 12 bits, two's complement, in sixteenths of a degree |
+| D3 | always 0 |
+| D2, D1, D0 | the fault: shorted to the supply, shorted to ground, open |
+
+The cold junction is the part itself, where the thermocouple's wires end; the converter
+needs its temperature to turn the thermocouple's voltage into the tip's. The two
+reserved bits are the frame's check. MISO with a pull-up and nothing driving it reads
+all ones, and a frame with D17 or D3 set comes from no MAX31855. In code, the
+constants and the faults:
+
+```rust
+{{#include ../../code/firmware/ch24-board-models-logic/src/max31855.rs:frame}}
+```
+
+Decoding is a `TryFrom<[u8; 4]>`. Each temperature field sits at the top of a 16-bit
+word, so reading the word as an `i16` and shifting it right keeps the sign, with no
+masks and no sign extension by hand:
+
+```rust
+{{#include ../../code/firmware/ch24-board-models-logic/src/max31855.rs:decode}}
+```
+
+The board model will need the other direction, a frame for given temperatures, and it
+takes it from the same module:
+
+```rust
+{{#include ../../code/firmware/ch24-board-models-logic/src/max31855.rs:encode}}
+```
+
+Sharing the format between the driver and the model is the wiring's idea again, with a
+catch: a mistake in shared code is a mistake both sides agree on, and no test between
+them finds it. So the host test checks both directions against the datasheet's own
+examples, which neither side wrote:
+
+```rust
+{{#include ../../code/firmware/ch24-board-models-logic/tests/max31855.rs:datasheet}}
+```
+
+The driver is small: one read of four bytes inside one transaction, on any
+`SpiDevice`. The device owns chip select, so the driver never touches it:
+
+```rust
+{{#include ../../code/firmware/ch24-board-models-logic/src/max31855.rs:driver}}
+```
+
+`cargo +stable test -p ch24-board-models-logic` runs it against a mock device, as
+Chapter 10 did for I²C, with the expected transactions listed byte for byte.
+
+### SPI2 with DMA on both chips
+
+The pins go in the shared wiring, like the sensors' addresses. The converter has no
+MOSI, and its chip select is a GPIO that the firmware drives, which is what will let a
+board model see it:
+
+```rust
+{{#include ../../code/firmware/ch24-board-models-logic/src/wiring.rs:spi_part}}
+```
+
+The firmware starts SPI2 as Chapter 11 did, with a DMA channel and its buffers, but
+for reading: `with_miso` instead of `with_mosi`. `ExclusiveDevice` from
+`embedded-hal-bus` puts the bus and the chip-select pin together into the `SpiDevice`
+the driver takes, with `embassy-time`'s `Delay` for its async side. Only the DMA
+channel differs between the chips: `SpiDmaChannel` is the S3's `DMA_CH0` or the S31's
+`DMA_AXI_CH0`, a type alias per chip feature, so the code that starts the bus is the
+same for both:
+
+```rust
+{{#include ../../code/firmware/ch24-board-models/src/lib.rs:thermocouple}}
+```
+
+The `let Ok(device) = ...` with no `else` is not an oversight. Setting an esp-hal GPIO
+cannot fail, its error type is `Infallible`, and Rust accepts a pattern that leaves out
+a case that cannot exist.
+
+The program reads twice a second, eight times. The converter starts a conversion when
+chip select rises, and a conversion takes up to 100 ms, so reading faster gets the
+same value again:
+
+```rust
+{{#include ../../code/firmware/ch24-board-models/src/bin/ch24_thermocouple.rs:read}}
+```
+
+From the command line, on `none`, nothing answers:
+
+```console
+$ tools/fw.py s3 run -p ch24-board-models --bin ch24_thermocouple
+```
+
+```text
+{{#include ../../code/firmware/ch24-board-models/golden/ch24_thermocouple-s3.txt}}
+```
+
+That is already a result. The DMA channel moved four bytes of 0xFF from SPI2 into the
+buffer, which started out as zeros, and the driver told a line that nobody drives from
+a frame. The S31 prints the same eight lines.
+
+### The board model
+
+The model keeps the converter's state behind a handle, as `Sensors` does for the I²C
+parts, so a test can change what the probe measures while the chip runs:
+
+```rust
+{{#include ../../code/host/lab-board/src/thermocouple.rs:converter}}
+```
+
+The board itself uses two hooks. `gpio_changes` follows chip select. `spi_transfer`
+answers each transaction: with the converter's frame while chip select is low, with
+ones otherwise, as the trait's default does for a board with nothing on MISO:
+
+```rust
+{{#include ../../code/host/lab-board/src/thermocouple.rs:board}}
+```
+
+The order of the calls is what makes this work, and both chips get it right in their
+own way. The S31's bus calls `gpio_changes` as soon as the firmware stores to a GPIO
+register. The S3's collects the changes and, before it hands a transaction to the
+board, delivers the ones still pending through `gpio_output_at`, whose default calls
+`gpio_changes`. Either way, the board has seen chip select fall before the transaction
+arrives. Whatever `spi_transfer` returns, the chip's SPI model writes to memory
+through the DMA channel the firmware gave it, the GDMA on the S3 and the AXI-GDMA on
+the S31, and the descriptor chain ends as it would on silicon.
+
+A board with several parts on one controller, each on its own chip select, would want
+to know the pins of each transaction. `uses_spi_pins` and `spi_transfer_pins` give
+them, on the S3; following chip select through `gpio_changes`, as here, works on both.
+
+### The test
+
+The test boots the program on each chip, on `Board::None` with the model, and changes
+the converter between readings: the probe goes into a hot-air stream after the second,
+comes unplugged after the fourth, and is back after the sixth:
+
+```rust
+{{#include ../../code/host/firmware-tests/tests/ch24_board_models.rs:thermocouple_test}}
+```
+
+```text
+{{#include ../../code/host/firmware-tests/golden/ch24_thermocouple_probe-s3.txt}}
+```
+
+Each change shows in the next reading: the test stops the run as soon as reading 2 is
+printed, half a second before reading 3, and sets the state then. Stopping on a line
+is exact, so the runs repeat. The cold junction reads 24.56 °C, not the 24.5625 °C that
+the model sent: the driver keeps hundredths and drops the rest. Both chips print the
+same readings. The model counted eight frames, all with chip select low, and no
+transaction without it.
+
+> [!NOTE]
+> **Emulator:** both chips call `spi_transfer` for GP-SPI2 and GP-SPI3 at `f788546f`,
+> and both deliver what it returns by DMA: the S31 already did at the book's earlier
+> pin, the S3 since commit `1dd0575d` (6 December 2026, merged with #462). Transfers take no time on the
+> wire, as Chapter 11 measured. On the S31's Mosaico, SPI2 is the panel's and SPI3 the
+> storage NAND's, so a board of your own that wraps the Mosaico must pass those
+> transactions on, as `LabBoard` does with every call.
+
 ## A board in another process
 
 `lab-board` runs inside the test's process, linked against esp32sim. Sometimes the
@@ -573,7 +753,7 @@ and the driver waits forever. On the S31 esp32sim models UART0 only, and UART1's
 `REG_UPDATE` at 0x98 never clears either.
 
 > [!NOTE]
-> **Emulator:** at `50efed94`, esp-hal's UART driver does not start on the emulated S3
+> **Emulator:** at `f788546f`, esp-hal's UART driver does not start on the emulated S3
 > (any UART) or on the S31's UART1: `Uart::new` spins in `sync_regs`. The book's other
 > programs print through USB-Serial-JTAG and never meet it. The socket board's UART
 > path itself works (esp32sim's own tests drive it with small hand-written guests), so
@@ -837,6 +1017,12 @@ for the S3, and the heater rig, which stays an example of a board in another pro
   change to the thermostat.
 - **A UART probe.** On silicon, esp-hal's UART driver starts, and a serial probe on
   UART1 is an afternoon's work.
+- **Give the converter time.** The MAX31855 needs up to 100 ms for a conversion, after
+  power-on and after every read. The model answers at once; the part sends the last
+  frame again, or at power-on one that is not yet meaningful.
+- **A frame of zeros.** A MISO line held low reads as 0.00 °C at both ends, and the
+  reserved bits cannot tell it from a real frame. A probe and a cold junction both at
+  exactly zero are a wiring problem until shown otherwise.
 
 ## Common pitfalls
 
@@ -863,6 +1049,11 @@ for the S3, and the heater rig, which stays an example of a board in another pro
 - **A peer that listens to every UART.** Without `"uarts": []` in its `hello`, the peer
   receives the console's bytes too, each an event it promised to answer within its
   latency.
+- **A part that answers every transaction.** A model that ignores chip select answers
+  transactions meant for other parts on the bus. Follow chip select, and count what
+  the part was not selected for, as `ThermocoupleBoard` does.
+- **Sharing a format and trusting it.** A frame encoder shared by the driver and the
+  model makes both wrong together. Test it against the datasheet's examples.
 - **Floating-point functions in a model.** `exp`, `sin` and `powf` may round
   differently on another host. Integrate with sums and products, or round results
   before they reach a golden file.
@@ -872,7 +1063,7 @@ for the S3, and the heater rig, which stays an example of a board in another pro
 - esp32sim is a workspace of crates: cores, shared peripherals, a chip-neutral
   `Machine`, and a crate per chip with its boards. The chip never knows its board; a
   `BoardModel` interprets what happens at its pins and provides what hangs off them.
-- `BoardModel` has 54 methods with defaults. Time comes through `advance_to` in the
+- `BoardModel` has 55 methods with defaults. Time comes through `advance_to` in the
   chip's unit, CPU cycles on the S3 and nanoseconds on the S31, and not every chip calls
   every hook: the S31's bus has no UART or `gpio_output_at` calls yet.
 - A board of your own can wrap an existing one and forward to it. `LabBoard` keeps the
@@ -883,6 +1074,10 @@ for the S3, and the heater rig, which stays an example of a board in another pro
   moves the INA226 to 0x41 and the AMG8833 to 0x68 to fit both carriers.
 - What the sensors measure is a script in emulated time, applied at fixed 10 ms
   periods, so a run repeats exactly on both chips, and golden files per chip hold it.
+- On SPI the board answers each transaction itself, in `spi_transfer`, and follows chip
+  select through `gpio_changes`, which both chips deliver before the transaction. The
+  bytes it returns reach memory by DMA on both chips, so the MAX31855's driver runs
+  unchanged over esp-hal's `SpiDma` and `embedded-hal-bus`'s `ExclusiveDevice`.
 - `--board socket:` puts a board in another process, keeping emulated time with
   `quiet_until` and `latency`. It carries UARTs and GPIOs on the S3. At the pinned
   revision esp-hal's UART driver does not start in esp32sim, so the chapter's heater rig
@@ -918,7 +1113,15 @@ for the S3, and the heater rig, which stays an example of a board in another pro
    *Hint:* the peer sends edges for both probes from one `sync`, each with its own
    times; keep two "next edge" times and take the earlier one as `quiet_until`.
 
-5. **A model upstream.** Write esp32sim's issue for the S3's `REG_UPDATE`: what
+5. **Two thermocouples.** Add a second MAX31855 on the same SPI2, with its chip select
+   on GPIO 11, and read both probes in turn. Make the model answer each converter on
+   its own chip select, and check that a test can tell them apart.
+   *Hint:* `embedded-hal-bus`'s `ExclusiveDevice` owns the bus; two devices on one bus
+   need a shared one, such as `embassy-embedded-hal`'s `SpiDevice` over a mutex
+   (Chapter 11), the SPI twin of Chapter 9's shared I²C. In the model, a `Thermocouple` per chip select, and two
+   selects low at once is a bug worth an assertion.
+
+6. **A model upstream.** Write esp32sim's issue for the S3's `REG_UPDATE`: what
    esp-hal 1.2.3 writes, what it waits for, what the model does, and the smallest
    program that shows it.
    *Hint:* `t14_socket` stops at "uart1: starting"; the `--profile` flag of esp32sim

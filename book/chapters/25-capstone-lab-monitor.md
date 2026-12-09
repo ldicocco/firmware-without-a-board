@@ -41,7 +41,7 @@ firmware.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `50efed94`, on the
+Every run in this chapter is emulated, in esp32sim at revision `f788546f`, on the
 lab board of Chapter 24: `waveshare-lcd4b` for the ESP32-S3, `mosaico` for the
 ESP32-S31, each with the sensor board on its I²C bus. The one exception is the run on
 the plain carriers near the end, which shows the product without its sensor board.
@@ -1453,6 +1453,11 @@ dashboard would see: the page, the form's 303 back to it, the settings read back
 upgrade's accept key, and the live view's reports. Then the test cuts the power, boots
 from the flash the run left, and finds "settings: alarm 10.00 to 26.50 C" in the
 start-up: the page's limit was saved, not only shown.
+
+The test hands the flash from one boot to the next with `power_off` and `flash`. On
+the command line, `--flash-file` (Chapter 21) does the same between two runs: the
+settings, the log, the update marker and `otadata` stay in the file, and `tools/fw.py`
+writes only the new program on top, as `espflash flash` does on a board (Chapter 26).
 
 > [!NOTE]
 > **Emulator:** Chapter 19 gave the emulated S31 a MAC address of its own, because its

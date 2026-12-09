@@ -30,24 +30,26 @@ console output can be a golden file.
 - how to map a controller's coordinates to the display, for turned and round panels
 - how to hide four controllers behind one `TouchController` trait
 - how to recognize taps, long presses and swipes in a host-tested state machine
+- how to follow two fingers by their IDs, from a script
 - how to drive touch from emulator scripts and the `--web` page, and test the results
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `50efed94`, on the board
+Every run in this chapter is emulated, in esp32sim at revision `f788546f`, on the board
 the table names.
 
 | Program | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |
 | `ch15_touch_trace` | `waveshare-amoled18-v2`: CST820 with an interrupt line | `mosaico`: CST9220 with an interrupt line |
 | `ch15_gestures` | `waveshare-lcd4b`: GT911, polled | `mosaico`: CST9220 with an interrupt line |
+| `ch15_two_fingers` | `waveshare-amoled175`: CST9217 with an interrupt line, two fingers from a script | no: esp32sim gives the Mosaico's CST9220 one finger |
 | `ch15_multitouch` | `custom` with an FT5x06, driven from a test | no: the `custom` board is the S3's in the CLI |
 
 Touch is the first part of Part III that runs on both chips without a gap: the drivers
 need only an I²C bus and a GPIO input, which esp-hal 1.2.3 has on the S31, and the
 panels are Chapter 14's. The code is in `ch15-touch-logic`, which holds the drivers, the
 trait, the transform, the gesture recognizer and what the programs draw, all tested on
-the host, and in `ch15-touch`, which holds the boards' wiring and the three programs.
+the host, and in `ch15-touch`, which holds the boards' wiring and the four programs.
 
 ## How a touch controller talks
 
@@ -322,13 +324,16 @@ pixels, and the board says what those are, so `Cst820::new` takes the resolution
 argument. When no finger is down, the coordinate registers still hold the last position.
 The driver ignores them; only the count says whether a finger is there.
 
-### The CST9220
+### The CST9220 and the CST9217
 
 The ESP-Mosaico's CST9220 is a newer Hynitron part, and it shows how varied "a few
 registers" can be. Its registers are 16 bits wide, written as two bytes; some two-byte
 writes are commands rather than addresses; and the identity block can only be read in
-an "info" mode. The layout here is the one Espressif's `esp_lcd_touch_cst9220` driver
-reads, as esp32sim's model documents it:
+an "info" mode. Its sibling, the CST9217 on Waveshare's 1.75-inch round AMOLED board,
+answers the same way at the same address and differs in its chip ID, so one driver,
+`Cst92xx`, serves both. The layout here is the one Espressif's
+`esp_lcd_touch_cst9220` driver and SensorLib's `TouchDrvCST92xx` read, as esp32sim's
+shared model documents it:
 
 ```rust
 /// Commands: two bytes written on their own.
@@ -344,49 +349,81 @@ const REPORT: [u8; 2] = [0xd0, 0x00];
 /// The host's acknowledgment: the report's address and the marker.
 const ACK: [u8; 3] = [0xd0, 0x00, MARKER];
 const MARKER: u8 = 0xab;
-/// The chip ID a CST9220 reports.
-pub const CST9220: u16 = 0x9220;
 /// The low nibble of a record's first byte for a finger that is down.
 const PRESSED: u8 = 0x06;
 const RECORD_BYTES: usize = 5;
 ```
 
+The chip ID says which member answered. A `TryFrom<u16>` turns it into one of the two
+the driver knows, and gives back any other number, for the error:
+
 ```rust
-/// Switches to info mode, checks the chip ID, reads the resolution, and goes
-/// back to normal mode, where the controller reports touches.
-pub async fn new(i2c: I2C) -> Result<Self, Error<I2C::Error>> {
-    let mut cst9220 = Self {
-        i2c,
-        resolution: (0, 0),
-        firmware: 0,
-    };
-    cst9220.i2c.write(ADDRESS, &INFO_MODE).await?;
-    let mut id = [0; 8];
-    cst9220
-        .i2c
-        .write_read(ADDRESS, &PROJECT_ID, &mut id)
-        .await?;
-    let [_, _, chip_low, chip_high, firmware @ ..] = id;
-    let chip = u16::from_le_bytes([chip_low, chip_high]);
-    if chip != CST9220 {
-        return Err(Error::WrongChip {
-            expected: "CST9220",
-            found: u32::from(chip),
-        });
+/// The members of the family the driver knows, by the chip ID they report.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Chip {
+    /// 0x9217: Waveshare's 1.75-inch round AMOLED board.
+    Cst9217,
+    /// 0x9220: the ESP-Mosaico.
+    Cst9220,
+}
+
+impl TryFrom<u16> for Chip {
+    type Error = u16;
+
+    fn try_from(id: u16) -> Result<Self, u16> {
+        match id {
+            0x9217 => Ok(Self::Cst9217),
+            0x9220 => Ok(Self::Cst9220),
+            other => Err(other),
+        }
     }
-    cst9220.firmware = u32::from_le_bytes(firmware);
+}
+
+impl Chip {
+    /// The part's name, as its data sheet writes it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Cst9217 => "CST9217",
+            Self::Cst9220 => "CST9220",
+        }
+    }
+}
+
+impl fmt::Display for Chip {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+```
+
+```rust
+/// Switches to info mode, reads the chip ID and the resolution, and goes back
+/// to normal mode, where the controller reports touches.
+pub async fn new(mut i2c: I2C) -> Result<Self, Error<I2C::Error>> {
+    i2c.write(ADDRESS, &INFO_MODE).await?;
+    let mut id = [0; 8];
+    i2c.write_read(ADDRESS, &PROJECT_ID, &mut id).await?;
+    let [_, _, chip_low, chip_high, firmware @ ..] = id;
+    let chip = Chip::try_from(u16::from_le_bytes([chip_low, chip_high])).map_err(
+        |found| Error::WrongChip {
+            expected: "CST9217 or CST9220",
+            found: u32::from(found),
+        },
+    )?;
     let mut resolution = [0; 4];
-    cst9220
-        .i2c
-        .write_read(ADDRESS, &RESOLUTION, &mut resolution)
+    i2c.write_read(ADDRESS, &RESOLUTION, &mut resolution)
         .await?;
     let [x_low, x_high, y_low, y_high] = resolution;
-    cst9220.resolution = (
-        u16::from_le_bytes([x_low, x_high]),
-        u16::from_le_bytes([y_low, y_high]),
-    );
-    cst9220.i2c.write(ADDRESS, &NORMAL_MODE).await?;
-    Ok(cst9220)
+    i2c.write(ADDRESS, &NORMAL_MODE).await?;
+    Ok(Self {
+        i2c,
+        chip,
+        resolution: (
+            u16::from_le_bytes([x_low, x_high]),
+            u16::from_le_bytes([y_low, y_high]),
+        ),
+        firmware: u32::from_le_bytes(firmware),
+    })
 }
 ```
 
@@ -414,7 +451,7 @@ fn decode(
 ```
 
 ```rust
-impl<I2C: I2c> TouchController for Cst9220<I2C> {
+impl<I2C: I2c> TouchController for Cst92xx<I2C> {
     type BusError = I2C::Error;
 
     /// Reads every record in one transaction and acknowledges the report.
@@ -451,9 +488,13 @@ a real report: a bus glitch or a controller still starting up gives bytes withou
 After every read, the host acknowledges the report by writing its address and the
 marker.
 
+Each record carries its finger's ID in its first byte, and the CST9217 on the 1.75-inch
+board reports two fingers that way: the first record, the count and the marker, then
+the second record.
+
 ### The FT5x06
 
-FocalTech's FT5x06 family is the fourth, and the one that reports more than one finger.
+FocalTech's FT5x06 family is the fourth, and the one that reports up to five fingers.
 None of esp32sim's boards for the book's two chips has one built in, but the `custom`
 board can carry one (`--device 0:0x38:ft5x06`), and it is on many panels sold for hobby
 boards. TD_STATUS at 0x02 holds the count, and five records of six bytes follow:
@@ -499,18 +540,21 @@ the records whose event is a finger.
 | --- | --- | --- | --- | --- |
 | GT911 | `waveshare-lcd4b` | 0x14 or 0x5D | status, then 8 bytes a point, up to 5 | the host writing 0 to the status |
 | CST820 | `waveshare-amoled18-v2` | 0x15 | count, then x and y, one finger | nothing |
-| CST9220 | `mosaico` | 0x5A | records of 5 bytes, count and marker after the first | the host writing an acknowledgment |
+| CST9220, CST9217 | `mosaico`, `waveshare-amoled175` | 0x5A | records of 5 bytes, count and marker after the first | the host writing an acknowledgment |
 | FT5x06 | `custom` | 0x38 to 0x3E | count, then 6 bytes a point, up to 5 | nothing |
 
 > [!NOTE]
 > **Emulator:** each model answers what its driver reads, with one finger except the
-> FT5x06's. The GT911 and CST820 models latch input until the firmware reads it: a tap
-> shorter than a read period is reported once as down, then as up, and the last
-> position before a release is reported before the release. The CST9220 model reports
-> the finger's state at the moment of the read, without latching. The FT5x06 model holds
-> five slots, but at revision `50efed94` the `custom` board does not connect it to script
-> or page input; a test reaches it through the harness, later in this chapter. Its
-> identity reads 0x55 (FT5x06) from FocalTech (0x11).
+> CST9217's two and the FT5x06's five. The GT911, CST820 and CST92xx models latch input
+> until the firmware reads it: a tap shorter than a read period is reported once as
+> down, then as up, and the last position before a release is reported before the
+> release. On the Mosaico and the 1.75-inch board, the interrupt line falls again every
+> millisecond until the release has been read, so a driver that reads once per falling
+> edge gets both reports. (Before revision `f788546f`, the CST9220's model reported the
+> finger as it was at the moment of the read.) The FT5x06 model holds five slots, but
+> at revision `f788546f` the `custom` board does not connect it to script or page
+> input; a test reaches it through the harness, later in this chapter. Its identity
+> reads 0x55 (FT5x06) from FocalTech (0x11).
 
 ### Testing the drivers on a mock bus
 
@@ -551,8 +595,40 @@ fn the_gt911_reads_a_point_and_clears_the_status() {
 The mock fails the test if the driver skips the write that clears the status, or makes
 it when the buffer was not ready. The CST9220's test checks the packed nibbles with a
 point whose x and y differ in every nibble, (300, 123), and the acknowledgment after
-each report; the FT5x06's checks two fingers in one report. The file has eight tests in
-all, run with `cargo test -p ch15-touch-logic`.
+each report; the CST9217's and the FT5x06's check two fingers in one report:
+
+```rust
+#[test]
+fn the_cst9217_reports_two_contacts_by_their_numbers() {
+    let expected = [
+        Transaction::write(0x5a, vec![0xd1, 0x01]),
+        Transaction::write_read(
+            0x5a,
+            vec![0xd2, 0x04],
+            vec![0x54, 0x68, 0x17, 0x92, 1, 0, 0, 0],
+        ),
+        Transaction::write_read(0x5a, vec![0xd1, 0xf8], vec![0xd2, 1, 0xd2, 1]),
+        Transaction::write(0x5a, vec![0xd1, 0x09]),
+        // Contact 0 at (365, 165) first, then the count and the marker, then
+        // contact 1 at (100, 300): its ID, 1, is in the high nibble of 0x16.
+        Transaction::write_read(0x5a, vec![0xd0, 0x00], {
+            let mut report = vec![0x06, 0x16, 0x0a, 0xd5, 0, 2, 0xab];
+            report.extend([0x16, 0x06, 0x12, 0x4c, 0]);
+            report.resize(27, 0);
+            report
+        }),
+        Transaction::write(0x5a, vec![0xd0, 0x00, 0xab]),
+    ];
+    let mut cst9217 = block_on(Cst92xx::new(Mock::new(&expected))).expect("a CST9217");
+    assert_eq!(cst9217.chip(), Chip::Cst9217);
+    assert_eq!(cst9217.resolution(), (466, 466));
+    let both = block_on(cst9217.read()).expect("two fingers");
+    assert_eq!(both.as_slice(), [point(0, 365, 165), point(1, 100, 300)]);
+    cst9217.release().done();
+}
+```
+
+The file has ten tests in all, run with `cargo test -p ch15-touch-logic`.
 
 ## One trait for four controllers
 
@@ -770,9 +846,9 @@ pub async fn start(parts: Parts) -> Result<Board, Error> {
     .with_sda(parts.sda)
     .with_scl(parts.scl)
     .into_async();
-    let cst9220 = Cst9220::new(i2c).await?;
+    let cst9220 = Cst92xx::new(i2c).await?;
     let about = About {
-        chip: "CST9220",
+        chip: cst9220.chip().name(),
         firmware: cst9220.firmware(),
         resolution: cst9220.resolution(),
         wake: "interrupt on GPIO 6",
@@ -2134,21 +2210,74 @@ gesture. The pages end on the second page, unlocked, with the tap's ring:
 The Mosaico shows the same picture pixel for pixel, and the round glass leaves it whole:
 the text and the dots stay within 120 pixels of the center.
 
-## Two fingers: `ch15_multitouch`
+## Two fingers
 
-The FT5x06 is the one controller here that reports several fingers, and IDs matter only
-when there are several. A finger keeps its ID from landing to lifting, whatever the
-other fingers do, and that is how the tracer keeps each stroke apart. The third program
-polls an FT5x06 on the `custom` board for three seconds, prints the fingers whenever
-they change, and prints each stroke when its finger lifts:
+IDs matter only when there are several fingers. A finger keeps its ID from landing to
+lifting, whatever the other fingers do, and that is how the tracer keeps each stroke
+apart. Two of the four controllers report more than one: the CST9217 two, the FT5x06
+up to five. Both have a program here, and they show two ways to give an emulated
+controller a second finger.
+
+### From a script: `ch15_two_fingers`
+
+Waveshare's ESP32-S3-Touch-AMOLED-1.75 has a 466 × 466 round CO5300 panel and a CST9217
+on I2C0, with its interrupt line on GPIO 11 and its reset on GPIO 40. esp32sim models
+the board as `waveshare-amoled175`, and its CST9217 takes two contacts from a script.
+The board's `start` releases the controller from reset, starts the shared CST92xx
+driver, and points its reports at the panel. The sensor sits half a turn from the
+panel, so the transform is Chapter 14's `Rotation::Deg180`; a sensor at (0, 0) is the
+panel's bottom-right corner:
+
+```rust
+/// Releases the CST9217 from reset, starts it, and points its reports at the
+/// panel: half a turn, and only inside the round glass.
+pub async fn start(parts: Parts) -> Result<Board, Error> {
+    // Reset is active low; the controller needs a moment after it is released.
+    let mut reset = Output::new(parts.reset, Level::Low, OutputConfig::default());
+    Timer::after_millis(10).await;
+    reset.set_high();
+    Timer::after_millis(50).await;
+    let i2c = I2c::new(
+        parts.i2c,
+        Config::default().with_frequency(Rate::from_khz(400)),
+    )
+    .map_err(|_| Error::Config)?
+    .with_sda(parts.sda)
+    .with_scl(parts.scl)
+    .into_async();
+    let cst9217 = Cst92xx::new(i2c).await?;
+    let about = About {
+        chip: cst9217.chip().name(),
+        firmware: cst9217.firmware(),
+        resolution: cst9217.resolution(),
+        wake: "interrupt on GPIO 11",
+    };
+    let line = Input::new(parts.interrupt, InputConfig::default().with_pull(Pull::Up));
+    let transform = Transform::rotated(cst9217.resolution(), PANEL, Rotation::Deg180);
+    let touch = Sampler::new(cst9217, Wake::Interrupt(line), transform)
+        .on_round_glass(Round::inscribed(PANEL));
+    Ok(Board {
+        touch,
+        about,
+        _reset: reset,
+    })
+}
+```
+
+The program follows the glass for three seconds. It wakes on the interrupt line, prints
+the fingers whenever one lands or lifts, and prints each stroke when its finger lifts.
+Between touches the sampler sleeps on the line, so the deadline ends the wait itself
+rather than a check between reports:
 
 ```rust
 let mut tracer = Tracer::new();
 let mut last = Report::default();
 let mut reports = 0_u32;
 let deadline = Instant::now() + RUN_TIME;
-while Instant::now() < deadline {
-    let report = match touch.next().await {
+// Between touches the sampler sleeps on the interrupt line, so the deadline
+// ends the wait, not a check between reports.
+while with_deadline(deadline, board.touch.wait()).await.is_ok() {
+    let report = match board.touch.read().await {
         Ok(report) => report,
         Err(error) => {
             println!("touch: {error}");
@@ -2156,8 +2285,9 @@ while Instant::now() < deadline {
         }
     };
     reports += 1;
-    if report.points != last.points {
-        println!("fingers: {}", Fingers(&report));
+    // A finger landed or lifted: the IDs changed, not only the places.
+    if !report.ids().eq(last.ids()) {
+        println!("fingers: {report}");
     }
     for stroke in tracer.update(&report.points).ended {
         println!("{stroke}");
@@ -2166,7 +2296,49 @@ while Instant::now() < deadline {
 }
 ```
 
-Run from the command line, it sees nothing:
+The comparison is on the IDs, not on the reports: two fingers moving apart change their
+places in every report, and printing each would bury the moments that matter. The
+script lands two fingers on either side of the panel's center, spreads them apart with
+the second one faster, lifts the second, and lifts the first a tenth of a second later:
+
+```sh
+$ tools/fw.py s3 run -p ch15-touch --bin ch15_two_fingers -- \
+    --board waveshare-amoled175 --flash-mb 16 --psram-mb 8 \
+    --script code/firmware/ch15-touch/scripts/two-fingers.txt
+```
+
+```text
+ch15_two_fingers: on the esp32s3
+touch: CST9217 (firmware 0x1), 466 × 466, interrupt on GPIO 11
+ready: 3 s
+fingers: #0 (213, 233), #1 (253, 233)
+fingers: #0 (144, 233)
+stroke 2: 13 points from (253, 233) to (353, 233)
+fingers: none
+stroke 1: 19 points from (213, 233) to (116, 233)
+two fingers: 20 reports, 2 strokes
+ch15_two_fingers: done
+```
+
+The second finger's stroke ends first and keeps its number: the tracer numbers strokes
+in the order the fingers landed and follows them by ID, not by their place in the
+report. The board needs `--flash-mb 16 --psram-mb 8`, the module's real memory. The
+harness's `Board::WaveshareAmoled175` passes them itself; on the command line, give
+them as above.
+
+> **Emulator:** the second finger is the script's fifth field: `touch <x> <y> 1 1` puts
+> contact 1 down or moves it, and `touch <x> <y> 0 1` lifts it. Without the field the
+> line drives contact 0, so the one-finger scripts are unchanged. With `--web` on this
+> board, the page takes two pointers on a touch screen, and with a mouse, Alt-drag
+> adds contact 1 opposite the pointer through the panel's center, for a pinch. At
+> revision `f788546f` every other board takes contact 0 only, the Mosaico's CST9220
+> included, which is why the program does not run on the S31.
+
+### From a test: `ch15_multitouch`
+
+The FT5x06 has no board in esp32sim that wires it. The fourth program polls an FT5x06
+on the `custom` board for three seconds with the same loop, and run from the command
+line it sees nothing:
 
 ```text
 ch15_multitouch: on the esp32s3
@@ -2222,26 +2394,44 @@ fn the_ft5x06_reports_two_fingers_by_their_ids() -> Result<(), SimError> {
 }
 ```
 
-The two fingers land together, move, and lift one after the other. The second finger's
-stroke ends first, and keeps its number: the tracer numbers strokes in the order the
-fingers landed, and follows them by ID, not by their place in the report. The test
-checks the lines in order with `golden::first_missing`, which returns the first wanted
-line it could not find after the ones before it.
+The two fingers land together, move, and lift one after the other, with the same result
+as the script's: the second stroke ends first and keeps its number. The test checks
+the lines in order with `golden::first_missing`, which returns the first wanted line it
+could not find after the ones before it. This is the path for any part esp32sim models
+but no board wires: the script reaches the board, the test reaches the device.
 
 ## Driving touch from scripts and the page
 
 esp32sim's scripts (Appendix E) have one touch action: `<seconds> touch <x> <y> 1`
 puts a finger at (x, y), or moves it there if it is already down, and `touch <x> <y> 0`
-lifts it. A swipe is a run of `touch ... 1` lines at new positions a few milliseconds
+lifts it. An optional fifth field numbers the contact, for a controller that reports
+more than one; without it the line drives contact 0. A swipe is a run of `touch ... 1` lines at new positions a few milliseconds
 apart, then a release. Writing those by hand is tedious and error-prone, so the harness
 has a small generator:
 
 ```rust
 /// A script of touches, in esp32sim's `--script` format: `<seconds> touch <x> <y>
-/// <1|0>`, one line per change.
+/// <1|0>`, one line per change, with the contact's number after it for any finger
+/// but the first.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TouchScript {
     lines: Vec<(Duration, String)>,
+}
+
+/// Which finger a gesture is made with: 0, the first, unless a board's controller
+/// reports more than one (`waveshare-amoled175` reports two).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Contact(pub u8);
+
+impl Contact {
+    /// The `touch` line for this finger at (x, y), down or lifted.
+    fn action(self, (x, y): (u16, u16), down: bool) -> String {
+        let down = u8::from(down);
+        match self {
+            Contact(0) => format!("touch {x} {y} {down}"),
+            Contact(number) => format!("touch {x} {y} {down} {number}"),
+        }
+    }
 }
 
 impl TouchScript {
@@ -2256,13 +2446,25 @@ impl TouchScript {
     /// A finger that lands on the first point of `path` at `at`, moves to each next
     /// point [`Self::STEP`] later, and lifts one step after the last.
     pub fn stroke(&mut self, at: Duration, path: &[(u16, u16)]) -> &mut Self {
+        self.stroke_with(Contact::default(), at, path)
+    }
+
+    /// [`Self::stroke`] with the finger `contact`. Lines at the same time keep the
+    /// order they were added in, so two strokes made one after the other in the
+    /// script move their fingers together.
+    pub fn stroke_with(
+        &mut self,
+        contact: Contact,
+        at: Duration,
+        path: &[(u16, u16)],
+    ) -> &mut Self {
         let mut time = at;
-        for &(x, y) in path {
-            self.line(time, format!("touch {x} {y} 1"));
+        for &point in path {
+            self.line(time, contact.action(point, true));
             time += Self::STEP;
         }
-        if let Some(&(x, y)) = path.last() {
-            self.line(time, format!("touch {x} {y} 0"));
+        if let Some(&point) = path.last() {
+            self.line(time, contact.action(point, false));
         }
         self
     }
@@ -2275,9 +2477,9 @@ impl TouchScript {
         point: (u16, u16),
         hold: Duration,
     ) -> &mut Self {
-        let (x, y) = point;
-        self.line(at, format!("touch {x} {y} 1"));
-        self.line(at + hold, format!("touch {x} {y} 0"));
+        let first = Contact::default();
+        self.line(at, first.action(point, true));
+        self.line(at + hold, first.action(point, false));
         self
     }
 
@@ -2371,9 +2573,27 @@ fn gestures_script() -> TouchScript {
 }
 ```
 
+`stroke` drives contact 0. `stroke_with` takes a `Contact` first, and the generator
+writes the number only when it is not 0, so the two fingers' strokes share a start
+time and run side by side, their lines interleaved by time:
+
+```rust
+/// Two fingers land on either side of the round panel's center and spread apart,
+/// the second faster; it lifts first, and the first lifts a tenth of a second
+/// later.
+fn two_fingers_script() -> TouchScript {
+    let at = seconds(TWO_FINGERS_START);
+    let mut script = TouchScript::new();
+    script
+        .stroke_with(Contact(0), at, &line((213, 233), (113, 233), 30))
+        .stroke_with(Contact(1), at, &line((253, 233), (353, 233), 20));
+    script
+}
+```
+
 The command line needs files, and `tools/run_examples.py` runs the programs from their
 harness lines, so the scripts are also saved as `code/firmware/ch15-touch/scripts/`
-`trace-s3.txt`, `trace-s31.txt` and `gestures.txt`. A test compares the files with what
+`trace-s3.txt`, `trace-s31.txt`, `gestures.txt` and `two-fingers.txt`. A test compares the files with what
 the generator writes, and `SIM_BLESS=1` rewrites them, the same mechanism as the golden
 files. A change to a gesture in the test that is not saved to the files fails the
 test, so the two cannot drift apart. The beginning of `gestures.txt`:
@@ -2503,8 +2723,50 @@ fn gestures_turn_and_lock_the_pages_on_both_chips() -> Result<(), SimError> {
 }
 ```
 
-`cargo test -p firmware-tests --test ch15_touch` runs the four tests, both chips each
-where the program runs on both, in about 25 seconds.
+The two fingers' test checks the lines that matter in order, then the golden file:
+
+```rust
+#[test]
+fn two_fingers_from_a_script_keep_their_numbers() -> Result<(), SimError> {
+    let firmware = Firmware::build(Chip::S3, "ch15-touch", "ch15_two_fingers")?;
+    let mut sim = Sim::builder(&firmware)
+        .board(Board::WaveshareAmoled175)
+        .script(two_fingers_script().text())
+        .boot()?;
+    let ready = sim.run_until_console("ready", Duration::from_secs(5))?;
+    assert!(
+        ready < seconds(TWO_FINGERS_START - 0.5),
+        "ready at {ready:?}"
+    );
+    sim.run_until_console("ch15_two_fingers: done", Duration::from_secs(10))?;
+
+    // The second finger's stroke ends first and keeps its number.
+    let lines = sim.program_lines();
+    let wanted = [
+        "fingers: #0 (213, 233), #1 (253, 233)",
+        "fingers: #0",
+        "stroke 2:",
+        "fingers: none",
+        "stroke 1:",
+    ];
+    let starts = |line: &String, start: &str| line.starts_with(start);
+    let mut rest = lines.iter();
+    for start in wanted {
+        assert!(
+            rest.any(|line| starts(line, start)),
+            "{start:?} in {lines:#?}"
+        );
+    }
+    golden::check(
+        &golden::firmware_file("ch15-touch", "ch15_two_fingers", Chip::S3),
+        &lines,
+    )?;
+    Ok(())
+}
+```
+
+`cargo test -p firmware-tests --test ch15_touch` runs the five tests, both chips each
+where the program runs on both, in about 30 seconds.
 
 ## The Lab Monitor
 
@@ -2575,8 +2837,9 @@ touch controller on I2C0 in Chapter 25, the bus moves behind a mutex, with an
 - A capacitive controller scans its glass by itself and keeps the last scan in a few
   registers: a count and a record per finger. Read them in one transaction.
 - The four controllers differ in addresses, register widths, record layouts and what
-  ends a report: the GT911's status must be cleared, the CST9220's report acknowledged,
-  the CST820 and FT5x06 need nothing.
+  ends a report: the GT911's status must be cleared, the CST92xx's report acknowledged,
+  the CST820 and FT5x06 need nothing. One CST92xx driver serves the CST9220 and the
+  CST9217, told apart by the chip ID.
 - One `TouchController` trait with an async `read` and the controller's resolution hides
   the four drivers; waiting and mapping stay outside it, with the board.
 - An interrupt line lets the firmware sleep until a finger lands and then sample on a
@@ -2588,6 +2851,9 @@ touch controller on I2C0 in Chapter 25, the bus moves behind a mutex, with an
 - A gesture recognizer is a state machine over timed samples: taps and swipes at the
   lift, long presses while the finger is down, drags as nothing. Cases and properties
   test it on the host.
+- A finger's ID lasts from landing to lifting; strokes follow IDs, not places in the
+  report. A script's contact number gives the emulated CST9217 its second finger, and
+  a test can reach a device that no board wires.
 - Touch scripts give exact, repeatable input; a generator writes them, the same text
   drives the command line and the tests, and the `--web` page lets you be the finger.
 
@@ -2621,9 +2887,10 @@ touch controller on I2C0 in Chapter 25, the bus moves behind a mutex, with an
    *Hint:* a wrapper around the bus that counts transactions, like Chapter 11's
    `CountingDevice`, works for any `I2c`; with the trait, the driver does not notice.
 
-5. **Pinch.** Recognize a two-finger pinch on the FT5x06: report the ratio of the
-   fingers' distance at the end to their distance at the start, and drive it from a test
-   with `SharedDevice`, as `ch15_multitouch`'s test does.
+5. **Pinch.** Recognize a two-finger pinch on the AMOLED-1.75's CST9217: report the
+   ratio of the fingers' distance at the end to their distance at the start, and drive
+   it from a script made with `stroke_with`, as `ch15_two_fingers`'s is. Then run the
+   same recognizer on the FT5x06 from a test with `SharedDevice`.
    *Hint:* the recognizer takes one finger; write a second one that takes the first two
    points of each report by ID, and ignore pinches where either finger moved less than
    the slop.

@@ -36,7 +36,7 @@ book's chip-independent design meets a device with real bandwidth.
 ## What runs where
 
 Trial T3 ran esp-hal 1.2.3's LCD_CAM and SPI drivers against esp32sim at revision
-`50efed94` (`trials/t3-displays`). Every run in this chapter is on that revision.
+`f788546f` (`trials/t3-displays`). Every run in this chapter is on that revision.
 
 | Program | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |
@@ -906,7 +906,7 @@ flush callback Chapter 16 builds on for the Mosaico. The board modules are the f
 - **Binding the interrupt too early.** Creating the DPI driver disables the DMA
   channel's interrupt; bind the handler afterward.
 - **One-shot DPI in the emulator.** `send(false, …)` never completes in esp32sim
-  `50efed94`; use a descriptor ring and continuous mode.
+  `f788546f`; use a descriptor ring and continuous mode.
 - **A refill that is too slow.** Long critical sections elsewhere, or a lower interrupt
   priority than the work around it, and blocks are missed.
 - **The column offset.** A CO5300 picture shifted left by 16 pixels on Waveshare's

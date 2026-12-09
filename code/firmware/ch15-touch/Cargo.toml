@@ -25,6 +25,14 @@ test = false
 bench = false
 
 [[bin]]
+name = "ch15_two_fingers"
+path = "src/bin/ch15_two_fingers.rs"
+test = false
+bench = false
+# esp32sim's `waveshare-amoled175`, whose CST9217 reports two fingers, is an S3 board.
+required-features = ["s3"]
+
+[[bin]]
 name = "ch15_multitouch"
 path = "src/bin/ch15_multitouch.rs"
 test = false

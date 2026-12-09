@@ -43,7 +43,26 @@ pub struct Report {
     pub points: heapless::Vec<(u8, Point), MAX_POINTS>,
 }
 
+/// The fingers, as `#0 (40, 60), #1 (200, 300)`, or `none`.
+impl core::fmt::Display for Report {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if self.points.is_empty() {
+            return f.write_str("none");
+        }
+        for (index, (id, point)) in self.points.iter().enumerate() {
+            let separator = if index == 0 { "" } else { ", " };
+            write!(f, "{separator}#{id} ({}, {})", point.x, point.y)?;
+        }
+        Ok(())
+    }
+}
+
 impl Report {
+    /// The IDs of the fingers down, in the report's order.
+    pub fn ids(&self) -> impl Iterator<Item = u8> + '_ {
+        self.points.iter().map(|&(id, _)| id)
+    }
+
     /// The report as the gesture recognizer takes it: the first finger only.
     pub fn sample(&self) -> Sample {
         Sample {

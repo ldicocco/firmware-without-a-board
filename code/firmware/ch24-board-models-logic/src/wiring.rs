@@ -1,5 +1,6 @@
 //! The Lab Monitor's wiring: which part answers at which I²C address, and which
-//! pins the bus is on, for each board the sensors plug into.
+//! pins the bus is on, for each board the sensors plug into; and the pins of
+//! the chapter's two other boards, the heater rig and the thermocouple.
 //!
 //! The firmware and its board model in `code/host/lab-board` both read these
 //! constants, so they cannot disagree about where a sensor is. A board model is
@@ -241,6 +242,44 @@ impl HeaterRig {
     }
 }
 // ANCHOR_END: heater_rig
+
+// ANCHOR: spi_part
+/// A part on an SPI bus: the GP-SPI controller (2 for SPI2, as esp32sim
+/// numbers them) and its pins. Chip select is a GPIO the firmware drives
+/// itself, so a board model sees it change.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SpiPart {
+    pub name: &'static str,
+    pub host: u8,
+    pub sclk: u8,
+    pub miso: u8,
+    pub cs: u8,
+}
+
+/// The thermocouple board (both chips): a bare module with a MAX31855 on SPI2.
+/// The converter only sends, so there is no MOSI.
+pub const MAX31855: SpiPart = SpiPart {
+    name: "max31855",
+    host: 2,
+    sclk: 12,
+    miso: 13,
+    cs: 10,
+};
+
+impl SpiPart {
+    /// Checks the pins a program took against the part's wiring.
+    pub fn check_pins(&self, sclk: u8, miso: u8, cs: u8) -> Result<(), PinMismatch> {
+        check(
+            self.name,
+            [
+                ("SCLK", self.sclk, sclk),
+                ("MISO", self.miso, miso),
+                ("CS", self.cs, cs),
+            ],
+        )
+    }
+}
+// ANCHOR_END: spi_part
 
 #[cfg(test)]
 mod tests {

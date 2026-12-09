@@ -1,6 +1,6 @@
 [package]
 name = "lab-board"
-description = "Chapter 24: the Lab Monitor's board model for esp32sim. It wraps waveshare-lcd4b (S3) or mosaico (S31) and adds the sensor board, with conditions scripted in emulated time."
+description = "Chapter 24: the Lab Monitor's board model for esp32sim. It wraps waveshare-lcd4b (S3) or mosaico (S31) and adds the sensor board, with conditions scripted in emulated time. Also a bare module with a MAX31855 thermocouple converter on SPI."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

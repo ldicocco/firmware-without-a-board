@@ -38,7 +38,7 @@ is precise about which results come from where.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `50efed94`, on the bare
+Every run in this chapter is emulated, in esp32sim at revision `f788546f`, on the bare
 module (`--board none`), unless it says otherwise.
 
 | Program | ESP32-S3 | ESP32-S31 | What it shows |

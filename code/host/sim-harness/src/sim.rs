@@ -43,14 +43,11 @@ enum Ended {
     Reset,
 }
 
-/// The chip's I²C controllers, its Wi-Fi MAC's air and its flash, which the two
-/// chips' buses keep in different places.
+/// The chip's I²C controllers and its Wi-Fi MAC's air, which the two chips'
+/// buses keep in different places.
 trait ChipParts {
     fn i2c(&mut self, bus: u8) -> Option<&mut I2c>;
     fn station_link(&mut self) -> &mut StationLink;
-    /// The flash's bytes, as the last reset left them on the S31: its model keeps
-    /// what the firmware writes in the cache's copy until a reset.
-    fn flash(&self) -> &[u8];
 }
 
 impl ChipParts for esp32sim_s3::bus::SocBus {
@@ -61,10 +58,6 @@ impl ChipParts for esp32sim_s3::bus::SocBus {
     fn station_link(&mut self) -> &mut StationLink {
         &mut self.periph.wifi.link
     }
-
-    fn flash(&self) -> &[u8] {
-        &self.flash
-    }
 }
 
 impl ChipParts for esp32sim_s31::soc::SocBus {
@@ -74,10 +67,6 @@ impl ChipParts for esp32sim_s31::soc::SocBus {
 
     fn station_link(&mut self) -> &mut StationLink {
         &mut self.inner.wifi_mac.link
-    }
-
-    fn flash(&self) -> &[u8] {
-        &self.flash
     }
 }
 
@@ -118,9 +107,9 @@ trait Emulated {
     fn set_air(&mut self, air: Option<AirParts>) -> Result<(), String>;
     /// Puts `card` in the SD slot. An error on a chip without an SD host.
     fn insert_sd_card(&mut self, card: Box<dyn SdStore>) -> Result<(), String>;
-    /// The flash's bytes after the power went off. A reset first, which brings
-    /// the S31's writes from its cache to its flash and changes nothing else.
-    fn power_off(&mut self) -> Vec<u8>;
+    /// The flash's bytes when the power went off: everything the firmware wrote,
+    /// up to the instruction the run stopped at.
+    fn power_off(&self) -> Vec<u8>;
 }
 
 impl<S: Soc> Emulated for Machine<S>
@@ -249,9 +238,9 @@ where
             .map(drop)
     }
 
-    fn power_off(&mut self) -> Vec<u8> {
-        self.reboot();
-        self.bus.flash().to_vec()
+    fn power_off(&self) -> Vec<u8> {
+        self.flash_image()
+            .expect("the flash reads whole from address 0 to its size")
     }
 }
 
@@ -680,7 +669,7 @@ impl Sim {
     /// if the run stopped there. What the flash holds afterwards is what a board
     /// would keep; boot from it with [`SimBuilder::flash`].
     #[must_use]
-    pub fn power_off(mut self) -> FlashImage {
+    pub fn power_off(self) -> FlashImage {
         FlashImage::new(self.machine.power_off())
     }
     // ANCHOR_END: power_off

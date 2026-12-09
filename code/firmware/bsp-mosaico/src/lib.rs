@@ -24,7 +24,7 @@ compile_error!("bsp-mosaico is the ESP32-S31's board: enable its feature `s31`")
 use ch14_large_panels::board::{AmoledParts, amoled};
 use ch15_touch::sampler::{Sampler, Wake};
 use ch15_touch::screen::AmoledScreen;
-use ch15_touch_logic::{Cst9220, Round, TouchController, Transform};
+use ch15_touch_logic::{Cst92xx, Round, TouchController, Transform};
 use embassy_embedded_hal::shared_bus::asynch::i2c::I2cDevice;
 use embassy_futures::join::join3;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
@@ -177,9 +177,13 @@ async fn board(parts: Parts, links: BoardLinks) {
     };
     let bus: &'static Bus = BUS.init(Mutex::new(i2c));
 
-    let touch = match Cst9220::new(I2cDevice::new(bus)).await {
+    let touch = match Cst92xx::new(I2cDevice::new(bus)).await {
         Ok(cst9220) => {
-            println!("board: touch CST9220, firmware {:#x}", cst9220.firmware());
+            println!(
+                "board: touch {}, firmware {:#x}",
+                cst9220.chip(),
+                cst9220.firmware()
+            );
             let line =
                 Input::new(parts.interrupt, InputConfig::default().with_pull(Pull::Up));
             let transform = Transform::new(cst9220.resolution(), size);
@@ -222,7 +226,7 @@ impl DisplayOutput for Panel {
 }
 
 /// Reports each touch's first finger to LVGL, and its lifting.
-async fn feed_pointer(touch: Option<Sampler<Cst9220<Device>>>) {
+async fn feed_pointer(touch: Option<Sampler<Cst92xx<Device>>>) {
     let Some(mut touch) = touch else {
         return;
     };

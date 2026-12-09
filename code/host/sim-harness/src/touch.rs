@@ -8,10 +8,27 @@ use std::time::Duration;
 
 // ANCHOR: script
 /// A script of touches, in esp32sim's `--script` format: `<seconds> touch <x> <y>
-/// <1|0>`, one line per change.
+/// <1|0>`, one line per change, with the contact's number after it for any finger
+/// but the first.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TouchScript {
     lines: Vec<(Duration, String)>,
+}
+
+/// Which finger a gesture is made with: 0, the first, unless a board's controller
+/// reports more than one (`waveshare-amoled175` reports two).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Contact(pub u8);
+
+impl Contact {
+    /// The `touch` line for this finger at (x, y), down or lifted.
+    fn action(self, (x, y): (u16, u16), down: bool) -> String {
+        let down = u8::from(down);
+        match self {
+            Contact(0) => format!("touch {x} {y} {down}"),
+            Contact(number) => format!("touch {x} {y} {down} {number}"),
+        }
+    }
 }
 
 impl TouchScript {
@@ -26,13 +43,25 @@ impl TouchScript {
     /// A finger that lands on the first point of `path` at `at`, moves to each next
     /// point [`Self::STEP`] later, and lifts one step after the last.
     pub fn stroke(&mut self, at: Duration, path: &[(u16, u16)]) -> &mut Self {
+        self.stroke_with(Contact::default(), at, path)
+    }
+
+    /// [`Self::stroke`] with the finger `contact`. Lines at the same time keep the
+    /// order they were added in, so two strokes made one after the other in the
+    /// script move their fingers together.
+    pub fn stroke_with(
+        &mut self,
+        contact: Contact,
+        at: Duration,
+        path: &[(u16, u16)],
+    ) -> &mut Self {
         let mut time = at;
-        for &(x, y) in path {
-            self.line(time, format!("touch {x} {y} 1"));
+        for &point in path {
+            self.line(time, contact.action(point, true));
             time += Self::STEP;
         }
-        if let Some(&(x, y)) = path.last() {
-            self.line(time, format!("touch {x} {y} 0"));
+        if let Some(&point) = path.last() {
+            self.line(time, contact.action(point, false));
         }
         self
     }
@@ -45,9 +74,9 @@ impl TouchScript {
         point: (u16, u16),
         hold: Duration,
     ) -> &mut Self {
-        let (x, y) = point;
-        self.line(at, format!("touch {x} {y} 1"));
-        self.line(at + hold, format!("touch {x} {y} 0"));
+        let first = Contact::default();
+        self.line(at, first.action(point, true));
+        self.line(at + hold, first.action(point, false));
         self
     }
 
@@ -155,6 +184,20 @@ mod tests {
              3.030 touch 220 240 1\n3.040 touch 160 240 1\n3.050 touch 160 240 0\n"
         );
         assert_eq!(script.end(), Duration::from_millis(3050));
+    }
+
+    #[test]
+    fn a_second_finger_carries_its_number_and_moves_with_the_first() {
+        let mut script = TouchScript::new();
+        let at = Duration::from_secs(1);
+        script.stroke(at, &[(100, 100), (90, 90)]);
+        script.stroke_with(Contact(1), at, &[(200, 200), (210, 210)]);
+        assert_eq!(
+            script.text(),
+            "1.000 touch 100 100 1\n1.000 touch 200 200 1 1\n\
+             1.010 touch 90 90 1\n1.010 touch 210 210 1 1\n\
+             1.020 touch 90 90 0\n1.020 touch 210 210 0 1\n"
+        );
     }
 
     #[test]

@@ -10,8 +10,9 @@ the emulator models for each. It ends with the rest of the ESP32 family.
 
 Everything here was checked on 7 December 2026 against esp-hal 1.2.3 (its linker
 scripts, its `README.md` and the generated chip metadata of `esp-metadata-generated`
-0.5.3) and esp32sim's `main` at `50efed94` (its `README.md` and `docs/`), and brought up
-to date on 8 December with what the chapters found as they were written. Both move
+0.5.3) and esp32sim's `main` at `50efed94` (its `README.md` and `docs/`), brought up
+to date on 8 December with what the chapters found as they were written, and moved to
+esp32sim's `f788546f` on 9 December. Both move
 quickly, the S31 most of all, so treat the support columns as a snapshot.
 
 ## At a glance
@@ -138,7 +139,7 @@ that chip, so the module is not compiled for it.
 | UART | yes | partial: 128-byte RX FIFO; `Uart::new` never returns (T14) | yes | UART0 only; board side not wired; `Uart::new` never returns (T14) |
 | USB-Serial-JTAG | partial | full | partial | yes |
 | I²C master | yes | full | yes | yes (the Mosaico's sensors) |
-| SPI master | yes | partial: no RX DMA | yes | GP-SPI2 in quad mode, GP-SPI3 |
+| SPI master | yes | yes, MISO by DMA too (since `1dd0575d`) | yes | GP-SPI2 in quad mode, GP-SPI3, MISO by DMA |
 | DMA | partial | GDMA, partial | partial | AHB-GDMA |
 | Timer groups, SYSTIMER | partial | partial; watchdogs never fire | partial | yes (timer groups since #392); watchdogs do not count (T8) |
 | RTC watchdog, RTC memory | yes | stages fire at half time; no interrupt; memory kept through resets (T8) | yes | registers only: nothing counts; a reset clears LP memory (T8) |
@@ -219,15 +220,15 @@ silicon, but does not run in the emulator.
 | 12 | LEDs, PWM, encoders, motors | yes (`atech14`: RMT, LEDC, PCNT) | partial: the motor as a plain GPIO; WS2812s as an SPI bit stream, whose colors need a board model to show (Chapter 24); no LEDC, PCNT or MCPWM driver, and no RMT model |
 | 13 | ADC and I²S | yes (`atech14`: ADC1, I2S0 out, I2S1 in) | no: no ADC model in esp32sim, no I²S driver in esp-hal 1.2.3 |
 | 14 | Framebuffers, large panels | yes (`waveshare-lcd4b`'s RGB panel from PSRAM; `waveshare-amoled18-v2`'s CO5300 with TE) | partial: the Mosaico's CO5300 with TE; no LCD_CAM driver and no RGB panel |
-| 15 | Touch | yes (GT911, CST820, FT5x06) | yes (CST9220) |
+| 15 | Touch | yes (GT911, CST820, FT5x06, and `waveshare-amoled175`'s CST9217 with two fingers) | yes (CST9220, one finger) |
 | 16 | LVGL | yes (`waveshare-lcd4b`) | yes (`mosaico`) |
 | 17 | A touch dashboard | yes (the dashboard on `waveshare-lcd4b`, the round instrument on `waveshare-amoled18-v2`) | partial: the round instrument; the dashboard is for a square panel by design |
 | 18–19 | Wi-Fi, protocols, TLS | yes | yes (`--wifi-nearby` is ignored; without a board, a server needs the firmware to set a MAC address, since the eFuse holds none) |
 | 20 | Bluetooth LE | on a board only: esp32sim's `--ble` expects ESP-IDF's controller interface; the GATT server is tested on the host | no: neither esp-radio nor esp32sim has BLE for the S31 |
-| 21 | Storage | yes (flash; SD cards with `--sd`) | yes (flash; no SD card model) |
+| 21 | Storage | yes (flash, kept between runs with `--flash-file`; SD cards with `--sd`) | yes (flash, kept with `--flash-file`; no SD card model) |
 | 22 | Two cores | yes | yes (an idle second core spins in the emulator, so runs take longer in wall time) |
 | 23 | Power, watchdogs, updates | yes for the watchdog, crash record, safe mode and updates with rollback; sleep on a board only (the emulated S3 never wakes) | yes for updates with rollback; the watchdog program is built only (the RTC watchdog does not count, and a reset clears LP memory); no sleep driver |
-| 24 | Board models | yes (`lab-board` on `waveshare-lcd4b`; a heater rig in another process through `socket:`) | yes (`lab-board` on `mosaico`); `socket:` carries GPIO inputs only through the library, and the CLI refuses it |
+| 24 | Board models | yes (`lab-board` on `waveshare-lcd4b`; a MAX31855 on SPI, read by DMA; a heater rig in another process through `socket:`) | yes (`lab-board` on `mosaico`; the MAX31855); `socket:` carries GPIO inputs only through the library, and the CLI refuses it |
 | 25 | Capstone | yes (`waveshare-lcd4b` on `lab-board`: chime, LED ring, tilt sensor, watchdog, updates, configuration page; BLE built only) | yes (`mosaico` on `lab-board`: the round face with an on-screen ring and alarm, updates, configuration page); no chime, no LED ring |
 | 26 | From emulator to silicon | yes (`ch26_version`) | yes (`ch26_version`) |
 
@@ -262,12 +263,14 @@ pins, wired as on the real board. The book uses these.
 | `custom` with `--device` | a bare module | only the parts you wire on it (Appendix E) | 6, 9, 10, 11, 15 |
 | `waveshare-lcd4b` | Waveshare ESP32-S3-Touch-LCD-4B | ST7701S 480×480 on LCD_CAM RGB, its init through a TCA9554 expander, GT911 touch, ES8311 | 14–17, 24, 25 |
 | `waveshare-amoled18-v2` | Waveshare ESP32-S3-Touch-AMOLED-1.8 V2 | CO5300 368×448 over QSPI with TE on GPIO 13, CST820 touch, QMI8658 IMU | 14, 15, 17 |
+| `waveshare-amoled175` | Waveshare ESP32-S3-Touch-AMOLED-1.75 | CO5300 466×466 round over QSPI, CST9217 touch with two contacts (INT GPIO 11, reset GPIO 40), QMI8658 IMU | 15 |
 | `socket:PATH`, `tcp:HOST:PORT` | yours, in another process | whatever the peer implements | 24 |
 | none: `lab-board` through the library | the Lab Monitor: `waveshare-lcd4b` with a sensor board | the carrier plus AHT20, BMP280, INA226 (0x41), TCS34725, AMG8833 (0x68) on its I²C bus; with the product's extras, an MPU-6500 (0x69) and a 12-LED WS2812 ring on GPIO 15, driven by the RMT | 24, 25 |
+| `none` with `lab-board`'s `ThermocoupleBoard` | a bare module with a thermocouple | a MAX31855 on SPI2 (SCLK 12, MISO 13, CS 10) | 24 |
 
 esp32sim also models `waveshare-cam` (ESP32-S3-CAM with an OV5640) and `stopwatch`
-(M5Stack StopWatch, a CO5300 468×466). The book does not use them. `waveshare-lcd4b` and
-`waveshare-amoled18-v2` need `--flash-mb 16 --psram-mb 8`; the S3's defaults are 8 MiB
+(M5Stack StopWatch, a CO5300 468×466). The book does not use them. `waveshare-lcd4b`,
+`waveshare-amoled18-v2` and `waveshare-amoled175` need `--flash-mb 16 --psram-mb 8`; the S3's defaults are 8 MiB
 of flash and 2 MiB of PSRAM.
 
 ### ESP32-S31
@@ -276,6 +279,7 @@ of flash and 2 MiB of PSRAM.
 | --- | --- | --- | --- |
 | `mosaico` | Espressif ESP-Mosaico v1.2 | CO5300 480×480 round AMOLED on GP-SPI2 in quad mode (TE on GPIO 43), CST9220 touch, BMI270, two BMM150, BQ27220, ES8311 on I2S0, the AI key (GPIO 7) and Boot key (GPIO 61), a vibration motor (GPIO 8), SPI NAND | 3, 5, 8, 9, 11, 12, 14–17, 24, 25 |
 | none: `lab-board` through the library | the Lab Monitor: `mosaico` with a sensor board | the carrier plus the same five sensors as on the S3 | 24, 25 |
+| `none` with `lab-board`'s `ThermocoupleBoard` | a bare module with a thermocouple | the same MAX31855 on the same pins as on the S3 | 24 |
 
 `--board mosaico` sets 16 MiB of flash and the board's 16 MiB of in-package PSRAM. A
 bare S31 (`--board none`) has 2 MiB of flash. esp32sim's own `examples/mosaico-demo`,

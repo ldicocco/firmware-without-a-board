@@ -9,6 +9,10 @@
 //! parts added to its I²C bus, at the addresses the shared wiring
 //! (`ch24_board_models_logic::wiring`) gives them.
 //!
+//! The crate also has a smaller board of the chapter's, [`ThermocoupleBoard`]:
+//! a bare module with a MAX31855 on SPI2, which a test reaches through
+//! [`Thermocouple`].
+//!
 //! What the sensors measure comes from an [`Environment`]: conditions that
 //! change with emulated time, so a run repeats exactly. A test can also hold
 //! the sensor models through [`Sensors`] and look at them or change them.
@@ -35,7 +39,9 @@
 mod board;
 mod environment;
 mod sensors;
+mod thermocouple;
 
 pub use board::{LabBoard, LabBoardError};
 pub use environment::{Conditions, Environment};
 pub use sensors::Sensors;
+pub use thermocouple::{Thermocouple, ThermocoupleBoard};

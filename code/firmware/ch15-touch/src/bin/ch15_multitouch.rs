@@ -4,7 +4,8 @@
 //! prints the fingers whenever they change, and prints each finger's stroke when it
 //! lifts. The CLI gives this controller no input at the pinned revision of
 //! esp32sim, so a run of its own sees no finger; the emulated test in
-//! `firmware-tests` places two (ESP32-S3 only).
+//! `firmware-tests` places two (ESP32-S3 only). `ch15_two_fingers` follows two
+//! fingers from a script, on a board whose controller takes them.
 //!
 //! From the repository's root:
 //! `tools/fw.py s3 run -p ch15-touch --bin ch15_multitouch -- --board custom
@@ -15,7 +16,6 @@
 
 use ch15_touch::sampler::{Report, Sampler, Wake};
 use ch15_touch_logic::{Ft5x06, TouchController, Tracer, Transform, ft5x06};
-use core::fmt;
 use embassy_executor::Spawner;
 use embassy_time::{Duration, Instant};
 use embedded_graphics::prelude::Size;
@@ -32,22 +32,6 @@ esp_bootloader_esp_idf::esp_app_desc!();
 const RUN_TIME: Duration = Duration::from_secs(3);
 /// The panel the controller sits on: 320 × 480, as on many 3.5-inch modules.
 const PANEL: (u16, u16) = (320, 480);
-
-/// The fingers of a report, for the console.
-struct Fingers<'a>(&'a Report);
-
-impl fmt::Display for Fingers<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.0.points.is_empty() {
-            return f.write_str("none");
-        }
-        for (index, (id, point)) in self.0.points.iter().enumerate() {
-            let separator = if index == 0 { "" } else { ", " };
-            write!(f, "{separator}#{id} ({}, {})", point.x, point.y)?;
-        }
-        Ok(())
-    }
-}
 
 #[esp_rtos::main]
 async fn main(_spawner: Spawner) {
@@ -90,7 +74,7 @@ async fn main(_spawner: Spawner) {
         };
         reports += 1;
         if report.points != last.points {
-            println!("fingers: {}", Fingers(&report));
+            println!("fingers: {report}");
         }
         for stroke in tracer.update(&report.points).ended {
             println!("{stroke}");

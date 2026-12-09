@@ -1,0 +1,11 @@
+ch24_thermocouple: on the esp32s3
+thermocouple: MAX31855 on SPI2 with DMA, SCLK GPIO 12, MISO GPIO 13, CS GPIO 10
+reading 1: no converter answers
+reading 2: no converter answers
+reading 3: no converter answers
+reading 4: no converter answers
+reading 5: no converter answers
+reading 6: no converter answers
+reading 7: no converter answers
+reading 8: no converter answers
+ch24_thermocouple: done

@@ -1,6 +1,7 @@
 //! Chapter 24's programs on boards of the book's own: the Lab Monitor's
 //! `lab-board`, with the sensor board on the carrier's I²C bus in a lab whose
-//! conditions the test scripts, and the heater rig of `lab-heater`, a board in
+//! conditions the test scripts; the thermocouple board, a MAX31855 on SPI that
+//! the chip reads by DMA; and the heater rig of `lab-heater`, a board in
 //! another process that esp32sim's socket board reaches (the S3 only).
 
 use std::error::Error;
@@ -11,11 +12,12 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 use std::{env, fs, process};
 
+use ch24_board_models_logic::max31855::{self, Temperature};
 use esp32sim::socket_board::{Endpoint, SocketBoard};
 use firmware_tests::golden_file;
-use lab_board::{Conditions, Environment, LabBoard};
+use lab_board::{Conditions, Environment, LabBoard, ThermocoupleBoard};
 use lab_heater::{Fault, Rig, serve};
-use sim_harness::{Chip, Firmware, Sim, golden, paths};
+use sim_harness::{Board, Chip, Firmware, Sim, golden, paths};
 
 fn seconds(s: u64) -> Duration {
     Duration::from_secs(s)
@@ -103,6 +105,39 @@ fn the_carriers_panel_and_touch_still_work_on_the_lab_board()
     Ok(())
 }
 // ANCHOR_END: delegation
+
+// ANCHOR: thermocouple_test
+/// The probe goes into a hot-air stream after the second reading, comes
+/// unplugged after the fourth, and is back after the sixth.
+#[test]
+fn the_thermocouple_is_read_by_dma_on_both_chips() -> Result<(), Box<dyn Error>> {
+    let celsius = Temperature::from_centi;
+    for chip in Chip::ALL {
+        let firmware = Firmware::build(chip, "ch24-board-models", "ch24_thermocouple")?;
+        let board = ThermocoupleBoard::new();
+        let converter = board.converter();
+        let mut sim = Sim::builder(&firmware)
+            .board(Board::None) // a bare module: the flash, nothing else
+            .board_model(board)
+            .boot()?;
+        sim.run_until_console("reading 2:", seconds(5))?;
+        converter.measure(celsius(41_225), celsius(2456));
+        sim.run_until_console("reading 4:", seconds(2))?;
+        converter.fail(Some(max31855::Fault::Open));
+        sim.run_until_console("reading 6:", seconds(2))?;
+        converter.fail(None);
+        converter.measure(celsius(39_850), celsius(2512));
+        sim.run_until_console("ch24_thermocouple: done", seconds(2))?;
+        // Eight reads, each a transaction with chip select low.
+        assert_eq!((converter.frames(), converter.missed()), (8, 0));
+        golden::check(
+            &golden_file("ch24_thermocouple_probe", chip),
+            &sim.program_lines(),
+        )?;
+    }
+    Ok(())
+}
+// ANCHOR_END: thermocouple_test
 
 // ANCHOR: peer
 /// A socket for one run's peer, in the system's temporary folder, and the

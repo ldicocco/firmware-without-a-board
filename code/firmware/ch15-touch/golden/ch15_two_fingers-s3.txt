@@ -1,0 +1,10 @@
+ch15_two_fingers: on the esp32s3
+touch: CST9217 (firmware 0x1), 466 × 466, interrupt on GPIO 11
+ready: 3 s
+fingers: #0 (213, 233), #1 (253, 233)
+fingers: #0 (144, 233)
+stroke 2: 13 points from (253, 233) to (353, 233)
+fingers: none
+stroke 1: 19 points from (213, 233) to (116, 233)
+two fingers: 20 reports, 2 strokes
+ch15_two_fingers: done

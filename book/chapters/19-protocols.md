@@ -37,7 +37,7 @@ a test can make a broker lose a message at the moment it chooses.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `50efed94`, on the bare
+Every run in this chapter is emulated, in esp32sim at revision `f788546f`, on the bare
 module (`--board none`), as in Chapter 18.
 
 | Program | ESP32-S3 | ESP32-S31 | What it shows |

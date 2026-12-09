@@ -5,7 +5,8 @@
 //! The sensor bus is the only thing that differs between the chips here, and it
 //! is in this file: the pins as esp-hal's types, which the wiring's numbers are
 //! checked against when the bus starts. The heater rig, on the S3's socket
-//! board, takes the same pins on either chip.
+//! board, and the thermocouple, on a bare module, take the same pins on
+//! either chip.
 
 #![no_std]
 
@@ -16,12 +17,18 @@ compile_error!("choose one chip only");
 
 use core::fmt;
 
-use ch24_board_models_logic::wiring::{HEATER_RIG, PinMismatch};
+use ch24_board_models_logic::max31855::Max31855;
+use ch24_board_models_logic::wiring::{HEATER_RIG, MAX31855, PinMismatch};
+use embassy_time::Delay;
+use embedded_hal_bus::spi::ExclusiveDevice;
+use esp_hal::dma::DmaBufError;
 use esp_hal::gpio::{Input, InputConfig, Level, Output, OutputConfig, Pin, Pull};
 use esp_hal::i2c::master::I2c;
-use esp_hal::peripherals::{GPIO5, GPIO6, GPIO18, I2C0};
+use esp_hal::peripherals::{GPIO5, GPIO6, GPIO10, GPIO12, GPIO13, GPIO18, I2C0, SPI2};
+use esp_hal::spi::Mode;
+use esp_hal::spi::master::{Spi, SpiDma};
 use esp_hal::time::Rate;
-use esp_hal::{Async, i2c};
+use esp_hal::{Async, i2c, spi};
 use heapless::Vec;
 
 // ANCHOR: carrier
@@ -72,11 +79,13 @@ macro_rules! sensor_bus {
 }
 // ANCHOR_END: carrier
 
-/// Why the sensor bus did not start.
+/// Why a bus did not start: the sensors' I²C or the thermocouple's SPI.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum StartError {
     Pins(PinMismatch),
     I2c(i2c::master::ConfigError),
+    Spi(spi::master::ConfigError),
+    Dma(DmaBufError),
 }
 
 impl fmt::Display for StartError {
@@ -84,6 +93,8 @@ impl fmt::Display for StartError {
         match self {
             Self::Pins(mismatch) => mismatch.fmt(f),
             Self::I2c(error) => write!(f, "I²C configuration: {error}"),
+            Self::Spi(error) => write!(f, "SPI configuration: {error}"),
+            Self::Dma(error) => write!(f, "DMA buffer: {error:?}"),
         }
     }
 }
@@ -99,6 +110,18 @@ impl From<PinMismatch> for StartError {
 impl From<i2c::master::ConfigError> for StartError {
     fn from(error: i2c::master::ConfigError) -> Self {
         Self::I2c(error)
+    }
+}
+
+impl From<spi::master::ConfigError> for StartError {
+    fn from(error: spi::master::ConfigError) -> Self {
+        Self::Spi(error)
+    }
+}
+
+impl From<DmaBufError> for StartError {
+    fn from(error: DmaBufError) -> Self {
+        Self::Dma(error)
     }
 }
 
@@ -173,3 +196,80 @@ pub fn start_rig(parts: RigParts) -> Result<Rig, PinMismatch> {
     })
 }
 // ANCHOR_END: rig
+
+// ANCHOR: thermocouple_parts
+/// The DMA channel SPI2 takes: one of the S3's GDMA channels, or of the S31's
+/// AXI-GDMA, the one its SPI controllers use.
+#[cfg(feature = "s3")]
+pub type SpiDmaChannel = esp_hal::peripherals::DMA_CH0<'static>;
+#[cfg(feature = "s31")]
+pub type SpiDmaChannel = esp_hal::peripherals::DMA_AXI_CH0<'static>;
+
+/// The thermocouple board's parts: SPI2, a DMA channel, and the converter's
+/// three pins (the same on both chips).
+pub struct ThermocoupleParts {
+    pub spi: SPI2<'static>,
+    pub dma: SpiDmaChannel,
+    pub sclk: GPIO12<'static>,
+    pub miso: GPIO13<'static>,
+    pub cs: GPIO10<'static>,
+}
+
+/// Moves the thermocouple's controller, DMA channel and pins out of esp-hal's
+/// `Peripherals`.
+#[cfg(feature = "s3")]
+#[macro_export]
+macro_rules! thermocouple {
+    ($peripherals:ident) => {
+        $crate::ThermocoupleParts {
+            spi: $peripherals.SPI2,
+            dma: $peripherals.DMA_CH0,
+            sclk: $peripherals.GPIO12,
+            miso: $peripherals.GPIO13,
+            cs: $peripherals.GPIO10,
+        }
+    };
+}
+#[cfg(feature = "s31")]
+#[macro_export]
+macro_rules! thermocouple {
+    ($peripherals:ident) => {
+        $crate::ThermocoupleParts {
+            spi: $peripherals.SPI2,
+            dma: $peripherals.DMA_AXI_CH0,
+            sclk: $peripherals.GPIO12,
+            miso: $peripherals.GPIO13,
+            cs: $peripherals.GPIO10,
+        }
+    };
+}
+// ANCHOR_END: thermocouple_parts
+
+// ANCHOR: thermocouple
+/// The converter on its own chip select, over SPI2 with DMA.
+pub type Thermocouple =
+    Max31855<ExclusiveDevice<SpiDma<'static, Async>, Output<'static>, Delay>>;
+
+/// Starts SPI2 with DMA for the MAX31855, once the pins have been checked
+/// against the wiring. The part clocks out at up to 5 MHz and is read in
+/// mode 0; it has no MOSI.
+pub fn start_thermocouple(
+    parts: ThermocoupleParts,
+) -> Result<Thermocouple, StartError> {
+    MAX31855.check_pins(parts.sclk.number(), parts.miso.number(), parts.cs.number())?;
+    let config = spi::master::Config::default()
+        .with_frequency(Rate::from_mhz(4))
+        .with_mode(Mode::_0);
+    let bus = Spi::new(parts.spi, config)?
+        .with_sck(parts.sclk)
+        .with_miso(parts.miso)
+        .with_dma(parts.dma)
+        // A frame is four bytes; the buffers hold the DMA's copies.
+        .with_buffers(esp_hal::dma_rx_buffer!(32)?, esp_hal::dma_tx_buffer!(32)?)
+        .into_async();
+    let cs = Output::new(parts.cs, Level::High, OutputConfig::default());
+    // Setting a GPIO cannot fail: the device's error is `Infallible`.
+    let Ok(device) = ExclusiveDevice::new(bus, cs, Delay);
+    Ok(Max31855::new(device))
+}
+// ANCHOR_END: thermocouple

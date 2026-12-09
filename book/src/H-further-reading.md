@@ -243,7 +243,7 @@ previews while ESP-IDF supports it as one.
   `esp32s31.md` for what each chip models, `architecture.md` for how it is built,
   `socket-board.md` for boards in another process, `networking-howto.md` for the
   virtual access points and the NAT, and `adding.md` for adding a board or a
-  device. The book pins `main` at `50efed94` (Appendix E).
+  device. The book pins `main` at `f788546f` (Appendix E).
   `hardware-testing.md` describes how its S3 model is compared with silicon, instruction
   by instruction over JTAG (Chapter 26).
 - **The browser page**, <https://mikroverk.github.io/esp32sim/>. The emulator in a tab,

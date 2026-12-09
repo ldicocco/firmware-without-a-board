@@ -6,7 +6,8 @@
 //!   esp-hal's peripherals, and a `start` function that brings up the display and
 //!   the touch controller together: `lcd4b` (S3, GT911, polled), `amoled18` (S3,
 //!   CST820, interrupt) and `mosaico` (S31, CST9220, interrupt). The programs pick
-//!   one per chip and are otherwise the same.
+//!   one per chip and are otherwise the same. `amoled175` (S3, CST9217, interrupt)
+//!   starts the touch alone, for the program that follows two fingers.
 //! - `screen`: the CO5300 panels as a screen to show whole pictures on, or to draw
 //!   small areas of.
 
@@ -17,6 +18,8 @@ compile_error!("choose a chip: the feature `s3` or `s31`");
 #[cfg(all(feature = "s3", feature = "s31"))]
 compile_error!("choose one chip only");
 
+#[cfg(feature = "s3")]
+pub mod amoled175;
 #[cfg(feature = "s3")]
 pub mod amoled18;
 #[cfg(feature = "s3")]

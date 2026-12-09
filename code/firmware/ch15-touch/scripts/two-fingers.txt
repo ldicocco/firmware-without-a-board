@@ -1,0 +1,54 @@
+# Chapter 15's two-fingers script, written by
+# code/host/firmware-tests/tests/ch15_touch.rs (SIM_BLESS=1).
+1.500 touch 213 233 1
+1.500 touch 253 233 1 1
+1.510 touch 210 233 1
+1.510 touch 258 233 1 1
+1.520 touch 206 233 1
+1.520 touch 264 233 1 1
+1.530 touch 203 233 1
+1.530 touch 269 233 1 1
+1.540 touch 199 233 1
+1.540 touch 274 233 1 1
+1.550 touch 196 233 1
+1.550 touch 279 233 1 1
+1.560 touch 192 233 1
+1.560 touch 285 233 1 1
+1.570 touch 189 233 1
+1.570 touch 290 233 1 1
+1.580 touch 185 233 1
+1.580 touch 295 233 1 1
+1.590 touch 182 233 1
+1.590 touch 300 233 1 1
+1.600 touch 179 233 1
+1.600 touch 306 233 1 1
+1.610 touch 175 233 1
+1.610 touch 311 233 1 1
+1.620 touch 172 233 1
+1.620 touch 316 233 1 1
+1.630 touch 168 233 1
+1.630 touch 321 233 1 1
+1.640 touch 165 233 1
+1.640 touch 327 233 1 1
+1.650 touch 161 233 1
+1.650 touch 332 233 1 1
+1.660 touch 158 233 1
+1.660 touch 337 233 1 1
+1.670 touch 154 233 1
+1.670 touch 342 233 1 1
+1.680 touch 151 233 1
+1.680 touch 348 233 1 1
+1.690 touch 147 233 1
+1.690 touch 353 233 1 1
+1.700 touch 144 233 1
+1.700 touch 353 233 0 1
+1.710 touch 141 233 1
+1.720 touch 137 233 1
+1.730 touch 134 233 1
+1.740 touch 130 233 1
+1.750 touch 127 233 1
+1.760 touch 123 233 1
+1.770 touch 120 233 1
+1.780 touch 116 233 1
+1.790 touch 113 233 1
+1.800 touch 113 233 0

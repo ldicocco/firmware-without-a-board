@@ -25,6 +25,9 @@ must be 4.5.0 or newer for the S31; `run` boots it in esp32sim from the chip's m
 (Chapter 26), with the partition table `image` uses, so the board gets the layout the
 emulator booted; arguments after `--` go to espflash then, for example
 `-- --port /dev/ttyACM0` or `-- --erase-parts otadata`.
+`run` with `--flash-file F` among esp32sim's arguments keeps the flash in F between runs
+(Chapter 21): the first run seeds F from the image, and every run writes the program just
+built on top of F, so its data partitions carry over.
 Tools are found in `.tools/` first (`.tools/bin/espflash`, `.tools/roms/`), then through
 ESPFLASH, ESP32SIM and ESP32SIM_ROM_DIR, then on PATH. Extra arguments after `--` go to
 esp32sim, for example `-- --board atech14 --exit-on "done" --max-seconds 5`.
@@ -251,12 +254,33 @@ def board_defaults(extra: list[str]) -> list[str]:
     return flags
 
 
+# ANCHOR: fresh_program
+def fresh_program(chip: str, flash: Path, extra: list[str]) -> list[str]:
+    """With `--flash-file`, esp32sim boots from the file once it holds an image, and
+    `--flash-image` only seeds a new file. So the program just built is written on
+    top: its bootloader, partition table and application, each with `--flash-at`. The
+    data partitions keep what the last run left in them, as `espflash flash` leaves
+    them on a board (Chapter 26). An OTA slot other than the first keeps its old
+    program, and the bootloader still picks the slot `otadata` names."""
+    if "--flash-file" not in extra:
+        return []
+    folder = parts(chip, flash)
+    pieces = [
+        (CHIPS[chip]["bootloader_offset"], "bootloader.bin"),
+        (PARTITION_TABLE[0], "partition-table.bin"),
+        (APP_OFFSET, "app.bin"),
+    ]
+    return [arg for offset, name in pieces
+            for arg in ("--flash-at", f"{offset:#x}={folder / name}")]
+# ANCHOR_END: fresh_program
+
+
 def emulate(chip: str, flash: Path, elf: Path, extra: list[str]) -> None:
     esp32sim = tool(TOOLS / "bin" / "esp32sim", "ESP32SIM", "esp32sim")
     rom = rom_dir() / CHIPS[chip]["rom"]
     cmd = [esp32sim, "--chip", chip, "--boot", "rom", "--rom", str(rom),
            "--flash-image", str(flash), "--elf", str(elf), "--console", "usb"]
-    run(cmd + board_defaults(extra) + extra)
+    run(cmd + board_defaults(extra) + fresh_program(chip, flash, extra) + extra)
 
 
 def main() -> None:

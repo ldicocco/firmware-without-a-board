@@ -532,7 +532,7 @@ goes to esp32sim, which is where `--exit-on` and `--max-seconds` came from.
 ### Reading the boot log
 
 Here is the console of the S3 run, everything the chip printed, from the ROM's first
-line to the program's last (emulated, esp32sim at revision `50efed94`, the S3 image
+line to the program's last (emulated, esp32sim at revision `f788546f`, the S3 image
 built with `esp-1.98`):
 
 ```text

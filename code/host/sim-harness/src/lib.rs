@@ -53,4 +53,4 @@ pub use lan::{HttpFiles, HttpRequest, HttpResponse, Lan, Peer};
 pub use sim::{Audio, Frame, Sim, SimBuilder};
 pub use storage::{FlashImage, SdCard};
 pub use tls::TlsServer;
-pub use touch::TouchScript;
+pub use touch::{Contact, TouchScript};

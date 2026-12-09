@@ -447,7 +447,7 @@ tools/fw.py s3 run -p ch10-testing --bin ch10_alarm -- --board custom \
 {{#include ../../code/firmware/ch10-testing/golden/ch10_alarm-s3.txt}}
 ```
 
-(Emulated, esp32sim at revision `50efed94`, as every run in this chapter.) That is the
+(Emulated, esp32sim at revision `f788546f`, as every run in this chapter.) That is the
 whole story the command line can tell. The model measures 25 °C until something
 changes it, nothing on the command line can, and so the alarm never fires. The code
 that matters most, the alarm and the lost sensor, never runs. On the S31 it is worse:

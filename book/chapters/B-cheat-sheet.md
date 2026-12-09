@@ -15,7 +15,7 @@ esp-bootloader-esp-idf 0.6.0, embassy-executor 0.10.0, embassy-time 0.5.2 (the v
 firmware's `Cargo.lock` resolves `0.5.1` to), embassy-sync 0.8.0, embassy-futures 0.1.2,
 embassy-embedded-hal 0.6.0 and static_cell 2.1.1; then oxivgl 0.9.2, esp-radio
 1.0.0-beta.1, embassy-net 0.9.1, edge-dhcp 0.8.1, the protocol and storage crates of
-Chapters 19 to 21, esp32sim's library at `50efed94`, and the book's own `sim-harness`
+Chapters 19 to 21, esp32sim's library at `f788546f`, and the book's own `sim-harness`
 and `lab-board`. The code fences are fragments, marked `rust,ignore`: they show the
 shape of a call, not a program that compiles on its own. The chapters' programs are the
 compiled versions.
@@ -846,7 +846,7 @@ let running = dpi.send(true, ring).map_err(|(error, _, _)| error)?; // continuou
 | `Config::default().with_frequency(rate)` | DPI `Config` | the pixel clock; esp-hal doubles it internally for the divider-of-2 erratum |
 | `FrameTiming { horizontal_blank_front_porch, .. }` | struct | its "front porch" is sync plus back porch in datasheet terms |
 | `Format { enable_2byte_mode: true, .. }` | struct | one 16-bit pixel on sixteen lines |
-| `dpi.send(next_frame_en, buf)` | `Result<DpiTransfer, (DmaError, Dpi, Buf)>` | `true` with a descriptor ring; `false` never completes in esp32sim `50efed94` |
+| `dpi.send(next_frame_en, buf)` | `Result<DpiTransfer, (DmaError, Dpi, Buf)>` | `true` with a descriptor ring; `false` never completes in esp32sim `f788546f` |
 | `unsafe impl DmaTxBuffer` | `prepare() -> Preparation` | `start`, `accesses_psram`, `burst_transfer`, `check_owner`, `auto_write_back` |
 | `DmaAlignedMut::new(slice)?.writeback()` | `esp_hal::dma::aligned` | checks a PSRAM buffer for DMA and writes its cache lines back |
 | `interrupt::bind_handler(Interrupt::DMA_OUT_CH0, h)` | `()` | after `Dpi::new`; enable `out_int().ena()`'s `out_eof` |
@@ -867,7 +867,7 @@ The book's drivers, in `ch15-touch-logic`, over `embedded-hal-async`'s `I2c`:
 ```rust
 let gt911 = Gt911::new(i2c, Address::IntHigh).await?;     // 0x14; IntLow: 0x5D
 let cst820 = Cst820::new(i2c, (368, 448)).await?;          // 0x15, chip ID 0xB7 at 0xA7
-let cst9220 = Cst9220::new(i2c).await?;                    // 0x5A, chip 0x9220
+let cst92xx = Cst92xx::new(i2c).await?;   // 0x5A; .chip(): Chip::Cst9220 or Cst9217
 let ft5x06 = Ft5x06::new(i2c, ft5x06::ADDRESS, (320, 480)).await?; // 0x38, vendor 0x11
 let touches = controller.read().await?;    // TouchController: heapless::Vec<TouchPoint, 5>
 let transform = Transform::new(controller.resolution(), display_size);
@@ -890,17 +890,19 @@ if let Some(gesture) = recognizer.update(report.sample()) { /* Tap, LongPress, S
 | --- | --- | --- |
 | GT911 | status 0x814E (bit 7 ready, count), 8-byte points from 0x814F | write 0 to the status after reading |
 | CST820 | 5 bytes from 0x02: count, then X and Y as a high nibble and a low byte | one finger; the ID in Y's high byte |
-| CST9220 | D000: record 0, count, 0xAB, more records | `D1 09` for normal mode; ack `D0 00 AB` |
+| CST9220, CST9217 | D000: record 0, count, 0xAB, more records | `D1 09` for normal mode; ack `D0 00 AB`; the CST9217 reports two |
 | FT5x06 | TD_STATUS 0x02, 6-byte records from 0x03 | event 1 or 3 is not a finger |
 
 - Thresholds: slop 12 px, long press 600 ms, swipe 80 px within 500 ms, along an axis
   at least twice the other.
-- Emulator: scripts `<secs> touch x y 1|0`; `--web PORT` turns page clicks into
-  touches. The GT911 and CST820 models keep a touch until it is read; the CST9220 does
-  not. `waveshare-lcd4b`'s GT911 has no INT line; `custom`'s FT5x06 takes no script
-  input at `50efed94`.
+- Emulator: scripts `<secs> touch x y 1|0 [contact]`; `--web PORT` turns page clicks
+  into touches. The GT911, CST820 and CST92xx models keep a touch until it is read.
+  `waveshare-amoled175`'s CST9217 takes contacts 0 and 1, every other board contact 0.
+  `waveshare-lcd4b`'s GT911 has no INT line; `custom`'s FT5x06 takes no script input
+  at `f788546f`.
 - Tests: `TouchScript::new().stroke(at, &circle(c, r, n)).press(at, p, hold)
-  .swipe(at, from, to, duration).text()` writes a script.
+  .swipe(at, from, to, duration).text()` writes a script;
+  `.stroke_with(Contact(1), at, &path)` moves a second finger.
 
 ## LVGL through oxivgl (Chapters 16 and 17)
 
@@ -1309,6 +1311,10 @@ let mut entries = log.iter().await?;                   // next(&mut buf), oldest
   the pins, `into_async()`; `sdio::BlockDevice::new_sd_card(slot, hz, Delay).await`; then
   embedded-sdmmc's `VolumeManager::new(device, clock)`, `open_volume(VolumeIdx(0))`,
   `open_root_dir()`, `open_file_in_dir(name, Mode::ReadWriteCreateOrAppend)`.
+- Emulator: `--flash-file F` keeps the flash in a file from one run to the next
+  (exactly `--flash-mb` in size; written back at exit); `--flash-out F` only dumps it.
+  `tools/fw.py ... run -- --flash-file F` writes the new program on top and keeps
+  the data partitions.
 - Tests: `sim.power_off()` returns a `FlashImage`, `Sim::builder(&fw).flash(image)`
   boots with it, `SdCard::new(lab_card::format(32)?)` and `.sd_card(&card)` put a card
   in the slot, `lab_card::read(&card.image(), name)` reads a file back.
@@ -1368,8 +1374,20 @@ impl BoardModel for LabBoard {
     fn advance_to(&mut self, cycle: VirtualCycle) { /* the chip's time, in the board's clock */ }
     fn report(&self) -> String { /* lines for the end of the run */ }
     // gpio_changes, gpio_output_at, take_edges, input_levels, rmt_frame, uart_tx,
-    // uart_rx, touch_at, lcd_frame, leds, display, guest_reset, …
+    // uart_rx, touch_at, touch_contact, lcd_frame, leds, display, guest_reset, …
 }
+```
+
+A part on SPI answers each transaction itself; the bytes reach memory by DMA on both
+chips. `ThermocoupleBoard` (`lab-board`) follows chip select and answers with a
+MAX31855's frame:
+
+```rust
+fn gpio_changes(&mut self, changes: &[(u8, bool)]) { /* chip select: before the transfer */ }
+fn spi_transfer(&mut self, host: u8, tx: &[u8], rx_len: usize) -> Vec<u8> {
+    /* host 2 or 3; return rx_len bytes for MISO; the default is all 0xFF */
+}
+// uses_spi_pins() + spi_transfer_pins(host, pins, tx, rx_len): the routes, S3 only
 ```
 
 | Item | What it is | Note |
@@ -1399,10 +1417,10 @@ emulator sends `sync` and waits for `done`. GPIOs and UARTs cross, I²C and SPI 
 The book's peer is `lab-heater`; a harness line's `peer=lab-heater` makes
 `run_examples.py` start it on a socket and pass `--board socket:...`.
 
-- **S31:** its bus calls `advance_to` (in nanoseconds), `i2c_devices`, `gpio_changes`
-  and the input hooks, but not `gpio_output_at`, `uart_tx`, `uart_rx`,
+- **S31:** its bus calls `advance_to` (in nanoseconds), `i2c_devices`, `gpio_changes`,
+  `spi_transfer` and the input hooks, but not `gpio_output_at`, `uart_tx`, `uart_rx`,
   `released_inputs`, `touch_at` or `lcd_frame`; the CLI refuses `socket:` on it.
-- esp-hal's `Uart::new` never returns in esp32sim `50efed94` (the S3's UARTs, the S31's
+- esp-hal's `Uart::new` never returns in esp32sim `f788546f` (the S3's UARTs, the S31's
   UART1), which is why the heater rig talks through GPIOs only (Trial T14).
 - The CLI cannot load a board of your own: `--board` takes esp32sim's boards and
   `socket:`. A model called at every tick wants `opt-level = 3` in the host's dev
