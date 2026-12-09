@@ -18,17 +18,22 @@ compile_error!("choose one chip only");
 use core::fmt;
 
 use ch24_board_models_logic::max31855::Max31855;
-use ch24_board_models_logic::wiring::{HEATER_RIG, MAX31855, PinMismatch};
+use ch24_board_models_logic::wiring::{
+    HEATER_RIG, HeaterRig, MAX31855, PinMismatch, TERMINAL_BAUD,
+};
 use embassy_time::Delay;
 use embedded_hal_bus::spi::ExclusiveDevice;
 use esp_hal::dma::DmaBufError;
 use esp_hal::gpio::{Input, InputConfig, Level, Output, OutputConfig, Pin, Pull};
 use esp_hal::i2c::master::I2c;
-use esp_hal::peripherals::{GPIO5, GPIO6, GPIO10, GPIO12, GPIO13, GPIO18, I2C0, SPI2};
+use esp_hal::peripherals::{
+    GPIO5, GPIO6, GPIO10, GPIO12, GPIO13, GPIO17, GPIO18, GPIO21, I2C0, SPI2, UART1,
+};
 use esp_hal::spi::Mode;
 use esp_hal::spi::master::{Spi, SpiDma};
 use esp_hal::time::Rate;
-use esp_hal::{Async, i2c, spi};
+use esp_hal::uart::Uart;
+use esp_hal::{Async, i2c, spi, uart};
 use heapless::Vec;
 
 // ANCHOR: carrier
@@ -79,13 +84,15 @@ macro_rules! sensor_bus {
 }
 // ANCHOR_END: carrier
 
-/// Why a bus did not start: the sensors' I²C or the thermocouple's SPI.
+/// Why a bus did not start: the sensors' I²C, the thermocouple's SPI, or the
+/// heater rig's serial line.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum StartError {
     Pins(PinMismatch),
     I2c(i2c::master::ConfigError),
     Spi(spi::master::ConfigError),
     Dma(DmaBufError),
+    Uart(uart::ConfigError),
 }
 
 impl fmt::Display for StartError {
@@ -95,6 +102,7 @@ impl fmt::Display for StartError {
             Self::I2c(error) => write!(f, "I²C configuration: {error}"),
             Self::Spi(error) => write!(f, "SPI configuration: {error}"),
             Self::Dma(error) => write!(f, "DMA buffer: {error:?}"),
+            Self::Uart(error) => write!(f, "UART configuration: {error}"),
         }
     }
 }
@@ -122,6 +130,12 @@ impl From<spi::master::ConfigError> for StartError {
 impl From<DmaBufError> for StartError {
     fn from(error: DmaBufError) -> Self {
         Self::Dma(error)
+    }
+}
+
+impl From<uart::ConfigError> for StartError {
+    fn from(error: uart::ConfigError) -> Self {
+        Self::Uart(error)
     }
 }
 
@@ -155,14 +169,17 @@ pub async fn scan(i2c: &mut I2c<'_, Async>) -> Vec<u8, 16> {
 // ANCHOR_END: scan
 
 // ANCHOR: rig
-/// The heater rig's pins (the same GPIOs on both chips).
+/// The heater rig's pins and its serial line's UART (the same on both chips).
 pub struct RigParts {
     pub probe: GPIO18<'static>,
     pub heater: GPIO5<'static>,
     pub cutout: GPIO6<'static>,
+    pub uart: UART1<'static>,
+    pub terminal_tx: GPIO17<'static>,
+    pub terminal_rx: GPIO21<'static>,
 }
 
-/// Moves the heater rig's pins out of esp-hal's `Peripherals`.
+/// Moves the heater rig's pins and UART out of esp-hal's `Peripherals`.
 #[macro_export]
 macro_rules! heater_rig {
     ($peripherals:ident) => {
@@ -170,29 +187,42 @@ macro_rules! heater_rig {
             probe: $peripherals.GPIO18,
             heater: $peripherals.GPIO5,
             cutout: $peripherals.GPIO6,
+            uart: $peripherals.UART1,
+            terminal_tx: $peripherals.GPIO17,
+            terminal_rx: $peripherals.GPIO21,
         }
     };
 }
 
-/// The heater rig, started: the probe's line, the heater (off), and the
-/// cutout's line with the chip's pull-up.
+/// The heater rig, started: the probe's line, the heater (off), the cutout's
+/// line with the chip's pull-up, and the serial line to the bench computer.
 pub struct Rig {
     pub probe: Input<'static>,
     pub heater: Output<'static>,
     pub cutout: Input<'static>,
+    pub terminal: Uart<'static, Async>,
 }
 
 /// Starts the heater rig, once its pins have been checked against the wiring.
-pub fn start_rig(parts: RigParts) -> Result<Rig, PinMismatch> {
-    HEATER_RIG.check_pins(
-        parts.probe.number(),
-        parts.heater.number(),
-        parts.cutout.number(),
-    )?;
+pub fn start_rig(parts: RigParts) -> Result<Rig, StartError> {
+    HEATER_RIG.check_pins(&HeaterRig {
+        probe: parts.probe.number(),
+        heater: parts.heater.number(),
+        cutout: parts.cutout.number(),
+        terminal_tx: parts.terminal_tx.number(),
+        terminal_rx: parts.terminal_rx.number(),
+    })?;
+    // 115,200 baud, eight data bits, no parity, one stop bit.
+    let config = uart::Config::default().with_baudrate(TERMINAL_BAUD);
+    let terminal = Uart::new(parts.uart, config)?
+        .with_tx(parts.terminal_tx)
+        .with_rx(parts.terminal_rx)
+        .into_async();
     Ok(Rig {
         probe: Input::new(parts.probe, InputConfig::default()),
         heater: Output::new(parts.heater, Level::Low, OutputConfig::default()),
         cutout: Input::new(parts.cutout, InputConfig::default().with_pull(Pull::Up)),
+        terminal,
     })
 }
 // ANCHOR_END: rig

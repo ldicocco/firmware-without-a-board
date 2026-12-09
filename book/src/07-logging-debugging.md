@@ -26,7 +26,7 @@ one: the report that got esp-hal firmware running on esp32sim in the first place
 - what the emulator cannot show you, how to tell when you have reached its limits, and
   how to report an emulator bug so that it gets fixed
 
-Every run in this chapter is emulated: esp32sim at revision `f788546f`, on its default
+Every run in this chapter is emulated: esp32sim at revision `dbd421ae`, on its default
 board for `fw.py` (`--board none`), with the S3 image built with `esp-1.98`.
 
 ## Three bugs in one run
@@ -729,7 +729,7 @@ helped: `Wdt::disable` is inlined and has no symbol of its own.)
 > to the end-of-run report, not to `--log-periph`. The same report has a second line,
 > "15 unmodelled peripheral registers used as storage", for registers that esp32sim
 > lets the program write and read back without modeling them. `--regstat`, which counts
-> accesses per register on other chips, is refused on the S31 at `f788546f`.
+> accesses per register on other chips, is refused on the S31 at `dbd421ae`.
 
 ## Emulated time and wall time
 
@@ -843,7 +843,7 @@ after 25 ms, then after 12.5, halving the distance until the deadline is reached
 pattern like that has one explanation: the timer counts twice as fast as the program
 thinks. Chapter 5's Emulator note under "Which hardware keeps the time" has the
 cause. esp-hal 1.2.3 selects the 40 MHz crystal as the S3's timer-group clock, and
-esp32sim's model at `f788546f` counts at the 80 MHz APB clock whatever the timer
+esp32sim's model at `dbd421ae` counts at the 80 MHz APB clock whatever the timer
 selects. The S31's model counts from the selected clock, so the S31 is right.
 
 The output is still correct, because esp-rtos copes with early alarms and the
@@ -893,7 +893,7 @@ that week with a reading from a board, in
 within a day, checked every register fact against ESP-IDF's headers, and both pull
 requests were merged on 24 and 25 October, in time for release `v0.4.0`. Item 5 took
 longer: the fix that landed, [#373](https://github.com/mikroverk/esp32sim/pull/373),
-came from another user who had met the same fault, and `f788546f` contains it.
+came from another user who had met the same fault, and `dbd421ae` contains it.
 
 What made it work is easy to copy:
 

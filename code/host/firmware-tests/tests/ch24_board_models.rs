@@ -16,7 +16,7 @@ use ch24_board_models_logic::max31855::{self, Temperature};
 use esp32sim::socket_board::{Endpoint, SocketBoard};
 use firmware_tests::golden_file;
 use lab_board::{Conditions, Environment, LabBoard, ThermocoupleBoard};
-use lab_heater::{Fault, Rig, serve};
+use lab_heater::{BENCH, Fault, Rig, serve};
 use sim_harness::{Board, Chip, Firmware, Sim, golden, paths};
 
 fn seconds(s: u64) -> Duration {
@@ -189,6 +189,22 @@ fn the_thermostat_holds_the_block_near_45_degrees() -> Result<(), Box<dyn Error>
     let block = rig.block().temperature();
     assert!((43.5..47.5).contains(&block), "{block}");
     golden::check(&golden_file("ch24_heater", chip), &lines)?;
+    // The bench computer got an answer to each command within 2 ms: a
+    // command's seven bytes take 0.6 ms on the line at 115,200 baud.
+    let answers = &rig.summary().answers;
+    let said: Vec<&str> = answers.iter().map(|(_, line)| line.as_str()).collect();
+    assert_eq!(
+        said,
+        [
+            "34.34 °C, heater on",
+            "46.77 °C, heater off",
+            "error: unknown command",
+            "45.33 °C, heater off",
+        ]
+    );
+    for (&(asked, _), &(answered, _)) in BENCH.iter().zip(answers) {
+        assert!(answered - asked < Duration::from_millis(2), "{answered:?}");
+    }
     Ok(())
 }
 // ANCHOR_END: heater_test

@@ -1,10 +1,12 @@
-//! The heater rig: a temperature probe whose output is a pulse train, and a
-//! heater switched on and off around a setpoint.
+//! The heater rig: a temperature probe whose output is a pulse train, a
+//! heater switched on and off around a setpoint, and a serial terminal that
+//! asks the rig how it is doing.
 //!
 //! The probe is a TMP05 (Analog Devices), which has no bus at all: it drives
 //! one line high for a time TH and low for a time TL, over and over, and the
 //! temperature is in their ratio. On the host, `code/host/lab-heater` plays
-//! the probe and the heater block it sits in.
+//! the probe, the heater block it sits in, and the bench computer at the other
+//! end of the serial line.
 
 use core::fmt;
 
@@ -98,9 +100,134 @@ impl Thermostat {
 }
 // ANCHOR_END: thermostat
 
+// ANCHOR: terminal
+/// The longest command line the terminal takes, without its line ending.
+pub const LINE: usize = 32;
+
+/// What a bench computer can ask the rig over its serial line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Command {
+    /// The latest reading and the heater's state.
+    Status,
+}
+
+/// A line that is no command.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LineError {
+    Unknown,
+    TooLong,
+}
+
+impl fmt::Display for LineError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Unknown => "unknown command",
+            Self::TooLong => "line too long",
+        })
+    }
+}
+
+impl core::error::Error for LineError {}
+
+/// The terminal's side of the serial line: gathers bytes into lines, one
+/// command a line, and ends each line at `\n` (a `\r` before it is ignored).
+#[derive(Clone, Debug, Default)]
+pub struct Terminal {
+    line: heapless::String<LINE>,
+    overflowed: bool,
+}
+
+impl Terminal {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Feeds one byte; at the end of a line, the command it held. An empty
+    /// line is no command and gets no answer.
+    pub fn push(&mut self, byte: u8) -> Option<Result<Command, LineError>> {
+        match byte {
+            b'\r' => None,
+            b'\n' => {
+                let command = match (self.overflowed, self.line.trim()) {
+                    (true, _) => Some(Err(LineError::TooLong)),
+                    (false, "") => None,
+                    (false, "status") => Some(Ok(Command::Status)),
+                    (false, _) => Some(Err(LineError::Unknown)),
+                };
+                self.line.clear();
+                self.overflowed = false;
+                command
+            }
+            _ => {
+                // Bytes past the limit are dropped; the line is refused whole.
+                self.overflowed |= self.line.push(char::from(byte)).is_err();
+                None
+            }
+        }
+    }
+}
+
+/// The rig's state, as the terminal reports it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Status {
+    pub temperature: Temperature,
+    pub heating: bool,
+}
+
+impl fmt::Display for Status {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let heater = if self.heating { "on" } else { "off" };
+        write!(f, "{}, heater {heater}", self.temperature)
+    }
+}
+// ANCHOR_END: terminal
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every command the terminal finds in `bytes`, in order.
+    fn commands(bytes: &[u8]) -> heapless::Vec<Result<Command, LineError>, 8> {
+        let mut terminal = Terminal::new();
+        bytes
+            .iter()
+            .filter_map(|&byte| terminal.push(byte))
+            .collect()
+    }
+
+    #[test]
+    fn the_terminal_takes_one_command_a_line() {
+        assert_eq!(
+            commands(b"status\n\r\nstatus\r\ntemp?\n  status \n"),
+            [
+                Ok(Command::Status),
+                Ok(Command::Status),
+                Err(LineError::Unknown),
+                Ok(Command::Status),
+            ]
+        );
+        // No line ending yet, no command.
+        assert!(commands(b"status").is_empty());
+    }
+
+    #[test]
+    fn a_line_too_long_is_refused_whole_and_the_next_one_counts() {
+        let mut bytes = [b'x'; LINE + 8].to_vec();
+        bytes.extend_from_slice(b"\nstatus\n");
+        assert_eq!(
+            commands(&bytes),
+            [Err(LineError::TooLong), Ok(Command::Status)]
+        );
+    }
+
+    #[test]
+    fn the_status_reads_like_the_console() {
+        let status = Status {
+            temperature: Temperature::from_centi(4560),
+            heating: false,
+        };
+        assert_eq!(status.to_string(), "45.60 °C, heater off");
+    }
 
     #[test]
     fn the_datasheets_nominal_pulse_is_25_degrees() {

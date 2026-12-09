@@ -15,7 +15,7 @@ esp-bootloader-esp-idf 0.6.0, embassy-executor 0.10.0, embassy-time 0.5.2 (the v
 firmware's `Cargo.lock` resolves `0.5.1` to), embassy-sync 0.8.0, embassy-futures 0.1.2,
 embassy-embedded-hal 0.6.0 and static_cell 2.1.1; then oxivgl 0.9.2, esp-radio
 1.0.0-beta.1, embassy-net 0.9.1, edge-dhcp 0.8.1, the protocol and storage crates of
-Chapters 19 to 21, esp32sim's library at `f788546f`, and the book's own `sim-harness`
+Chapters 19 to 21, esp32sim's library at `dbd421ae`, and the book's own `sim-harness`
 and `lab-board`. The code fences are fragments, marked `rust,ignore`: they show the
 shape of a call, not a program that compiles on its own. The chapters' programs are the
 compiled versions.
@@ -738,7 +738,7 @@ let running = dpi.send(true, ring).map_err(|(error, _, _)| error)?; // continuou
 | `Config::default().with_frequency(rate)` | DPI `Config` | the pixel clock; esp-hal doubles it internally for the divider-of-2 erratum |
 | `FrameTiming { horizontal_blank_front_porch, .. }` | struct | its "front porch" is sync plus back porch in datasheet terms |
 | `Format { enable_2byte_mode: true, .. }` | struct | one 16-bit pixel on sixteen lines |
-| `dpi.send(next_frame_en, buf)` | `Result<DpiTransfer, (DmaError, Dpi, Buf)>` | `true` with a descriptor ring; `false` never completes in esp32sim `f788546f` |
+| `dpi.send(next_frame_en, buf)` | `Result<DpiTransfer, (DmaError, Dpi, Buf)>` | `true` with a descriptor ring; `false` never completes in esp32sim `dbd421ae` |
 | `unsafe impl DmaTxBuffer` | `prepare() -> Preparation` | `start`, `accesses_psram`, `burst_transfer`, `check_owner`, `auto_write_back` |
 | `DmaAlignedMut::new(slice)?.writeback()` | `esp_hal::dma::aligned` | checks a PSRAM buffer for DMA and writes its cache lines back |
 | `interrupt::bind_handler(Interrupt::DMA_OUT_CH0, h)` | `()` | after `Dpi::new`; enable `out_int().ena()`'s `out_eof` |
@@ -789,9 +789,8 @@ if let Some(gesture) = recognizer.update(report.sample()) { /* Tap, LongPress, S
   at least twice the other.
 - Emulator: scripts `<secs> touch x y 1|0 [contact]`; `--web PORT` turns page clicks
   into touches. The GT911, CST820 and CST92xx models keep a touch until it is read.
-  `waveshare-amoled175`'s CST9217 takes contacts 0 and 1, every other board contact 0.
-  `waveshare-lcd4b`'s GT911 has no INT line; `custom`'s FT5x06 takes no script input
-  at `f788546f`.
+  `waveshare-amoled175`'s CST9217 takes contacts 0 and 1, `custom`'s FT5x06 contacts
+  0 to 4, every other board contact 0. `waveshare-lcd4b`'s GT911 has no INT line.
 - Tests: `TouchScript::new().stroke(at, &circle(c, r, n)).press(at, p, hold)
   .swipe(at, from, to, duration).text()` writes a script;
   `.stroke_with(Contact(1), at, &path)` moves a second finger.
@@ -1221,6 +1220,7 @@ rwdt.set_stage_action(RwdtStage::Stage1, RwdtStageAction::ResetCpu); // after en
 rwdt.feed();
 let reason: Option<SocResetReason> = esp_hal::system::reset_reason();
 let cause = esp_hal::system::wakeup_cause();          // after a sleep (S3)
+let by_timer = cause.contains(WakeupSource::Timer);   // the RTC timer woke it
 
 #[esp_hal::ram(unstable(rtc_fast, persistent))]       // zeroed after a power-on only
 static KEPT: [portable_atomic::AtomicU32; 7] = [const { AtomicU32::new(0) }; 7];
@@ -1312,8 +1312,9 @@ The book's peer is `lab-heater`; a harness line's `peer=lab-heater` makes
 - **S31:** its bus calls `advance_to` (in nanoseconds), `i2c_devices`, `gpio_changes`,
   `spi_transfer` and the input hooks, but not `gpio_output_at`, `uart_tx`, `uart_rx`,
   `released_inputs`, `touch_at` or `lcd_frame`; the CLI refuses `socket:` on it.
-- esp-hal's `Uart::new` never returns in esp32sim `f788546f` (the S3's UARTs, the S31's
-  UART1), which is why the heater rig talks through GPIOs only (Trial T14).
+- esp-hal's `Uart::new` returns on the S3 since esp32sim `dbd421ae` (#478), and the
+  heater rig answers a bench computer on UART1; on the S31's UART1 it still never
+  returns (Trial T14).
 - The CLI cannot load a board of your own: `--board` takes esp32sim's boards and
   `socket:`. A model called at every tick wants `opt-level = 3` in the host's dev
   profile (Chapter 25).
@@ -1499,7 +1500,7 @@ runs one.
 | missing in esp-hal 1.2.3 | — | I²S, LEDC, MCPWM, PCNT, LCD_CAM, temperature sensor |
 | radio (esp-radio 1.0.0-beta.1) | Wi-Fi and BLE | Wi-Fi, no BLE |
 | sleep (esp-hal 1.2.3) | `LowPower`: light and deep sleep | no sleep driver |
-| in esp32sim (Chapter 23) | RTC watchdog at half time; sleep never ends | watchdogs do not count; a reset clears LP memory |
+| in esp32sim (Chapter 23) | RTC watchdog at half time; deep sleep ends at the RTC timer only, light sleep never | watchdogs do not count; a reset clears LP memory |
 | MAC address in esp32sim (Chapter 19) | in the eFuse | none on a bare chip: set one before the radio starts; `--board mosaico` has one |
 | a board of your own (Chapter 24) | the hooks Chapter 24 uses; `socket:` boards | fewer hooks (no UART, no `gpio_output_at`); no `socket:` |
 | the Lab Monitor (Chapter 25) | chime on the ES8311, WS2812 ring on the RMT, tilt sensor, BLE build | on-screen ring and alarm only |

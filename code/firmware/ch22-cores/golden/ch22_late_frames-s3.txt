@@ -18,6 +18,6 @@ late_frames: thread mode: frame 40 woke 108 ms late
 late_frames: thread mode: frame 41 woke 75 ms late
 late_frames: thread mode: frame 42 woke 42 ms late
 late_frames: thread mode: frame 43 woke 9 ms late
-late_frames: thread mode: 60 frames, 19 late, worst 305878 us
+late_frames: thread mode: 60 frames, 19 late, worst 305877 us
 late_frames: interrupt executor: 60 frames, 0 late, worst 6 us
 late_frames: done

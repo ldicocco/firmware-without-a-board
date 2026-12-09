@@ -1,0 +1,65 @@
+# Chapter 15's three-fingers script, written by
+# code/host/firmware-tests/tests/ch15_touch.rs (SIM_BLESS=1).
+1.500 touch 80 120 1
+1.500 touch 160 120 1 1
+1.500 touch 240 120 1 2
+1.510 touch 80 131 1
+1.510 touch 160 130 1 1
+1.510 touch 240 131 1 2
+1.520 touch 80 141 1
+1.520 touch 160 141 1 1
+1.520 touch 240 141 1 2
+1.530 touch 80 152 1
+1.530 touch 160 151 1 1
+1.530 touch 240 152 1 2
+1.540 touch 80 162 1
+1.540 touch 160 162 1 1
+1.540 touch 240 163 1 2
+1.550 touch 80 173 1
+1.550 touch 160 172 1 1
+1.550 touch 240 173 1 2
+1.560 touch 80 183 1
+1.560 touch 160 183 1 1
+1.560 touch 240 184 1 2
+1.570 touch 80 194 1
+1.570 touch 160 193 1 1
+1.570 touch 240 195 1 2
+1.580 touch 80 204 1
+1.580 touch 160 203 1 1
+1.580 touch 240 205 1 2
+1.590 touch 80 215 1
+1.590 touch 160 214 1 1
+1.590 touch 240 216 1 2
+1.600 touch 80 225 1
+1.600 touch 160 224 1 1
+1.600 touch 240 227 1 2
+1.610 touch 80 236 1
+1.610 touch 160 235 1 1
+1.610 touch 240 237 1 2
+1.620 touch 80 246 1
+1.620 touch 160 245 1 1
+1.620 touch 240 248 1 2
+1.630 touch 80 257 1
+1.630 touch 160 256 1 1
+1.630 touch 240 259 1 2
+1.640 touch 80 267 1
+1.640 touch 160 266 1 1
+1.640 touch 240 269 1 2
+1.650 touch 80 278 1
+1.650 touch 160 277 1 1
+1.650 touch 240 280 1 2
+1.660 touch 80 288 1
+1.660 touch 160 287 1 1
+1.660 touch 240 280 0 2
+1.670 touch 80 299 1
+1.670 touch 160 297 1 1
+1.680 touch 80 309 1
+1.680 touch 160 308 1 1
+1.690 touch 80 320 1
+1.690 touch 160 318 1 1
+1.700 touch 80 320 0
+1.700 touch 160 329 1 1
+1.710 touch 160 339 1 1
+1.720 touch 160 350 1 1
+1.730 touch 160 360 1 1
+1.740 touch 160 360 0 1

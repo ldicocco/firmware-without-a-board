@@ -1,5 +1,12 @@
 ch15_multitouch: on the esp32s3
 touch: FT5x06 family, chip 0x55, polled
 ready: 3 s
-multitouch: 200 reports, 0 strokes
+fingers: #0 (80, 120), #1 (160, 120), #2 (240, 120)
+fingers: #0 (80, 299), #1 (160, 297)
+stroke 3: 11 points from (240, 120) to (240, 280)
+fingers: #1 (160, 329)
+stroke 1: 13 points from (80, 120) to (80, 309)
+fingers: none
+stroke 2: 16 points from (160, 120) to (160, 360)
+multitouch: 200 reports, 3 strokes
 ch15_multitouch: done

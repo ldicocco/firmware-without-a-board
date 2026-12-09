@@ -2,6 +2,6 @@ serialize: Report { time: 1796083205, temperature: 22.24, humidity: 44.19, press
 serialize: postcard         21 bytes  85 9c b8 d8 06 85 eb b1 41 8f c2 30 42 00 20 7d 44 14 ae ec 42
 serialize: serde-json-core  91 bytes  {"time":1796083205,"temperature":22.24,"humidity":44.19,"pressure":1012.5,"current":118.34}
 serialize: serde_json       91 bytes, 128 on the heap
-serialize: 1000 encodings take 612 / 12047 / 16833 µs
+serialize: 1000 encodings take 613 / 12046 / 16834 µs
 serialize: heap peak 128 bytes
 serialize: done

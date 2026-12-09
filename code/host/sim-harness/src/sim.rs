@@ -659,7 +659,7 @@ impl Sim {
     }
 
     /// How many times the chip was reset after power-on (a panic, a watchdog, a
-    /// software reset).
+    /// software reset, a wake from deep sleep).
     pub fn reboots(&self) -> u64 {
         self.machine.reboots()
     }

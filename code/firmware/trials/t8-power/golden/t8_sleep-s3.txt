@@ -3,6 +3,6 @@ t8 sleep: light sleep for 100 ms at 15 ms
 t8 sleep: phase 0x1, reset Some(SysRtcWdt), wakeup WakeupReason(EnumSet()), boot 2 in RTC memory
 t8 sleep: light sleep never returned; the watchdog reset the chip
 t8 sleep: deep sleep for 200 ms at 5 ms
-t8 sleep: phase 0x3, reset Some(SysRtcWdt), wakeup WakeupReason(EnumSet()), boot 3 in RTC memory
-t8 sleep: after deep sleep, woken by its timer: false
+t8 sleep: phase 0x3, reset Some(CoreDeepSleep), wakeup WakeupReason(EnumSet(Timer)), boot 3 in RTC memory
+t8 sleep: after deep sleep, woken by its timer: true
 t8 sleep: done

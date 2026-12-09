@@ -14,7 +14,7 @@ small Box: 0x3fcdb700 (internal RAM, reclaimed from the bootloader)
 large Vec: 0x3c090800 (PSRAM)
 DMA buffer, internal: 0x3fcdb740 (internal RAM, reclaimed from the bootloader), 1000 bytes, address mod 64 = 0
 DMA buffer, external: 0x3c0a8800 (PSRAM), 1024 bytes, address mod 64 = 0
-32 KiB written and read in internal RAM: 512 us (sum 0x1fff000)
-32 KiB written and read in PSRAM: 512 us (sum 0x1fff000)
+32 KiB written and read in internal RAM: 513 us (sum 0x1fff000)
+32 KiB written and read in PSRAM: 513 us (sum 0x1fff000)
 heap: 626728 bytes in use, 626728 at most
 ch08_psram: done

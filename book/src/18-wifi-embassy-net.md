@@ -41,7 +41,7 @@ chapter says where.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `f788546f`, on the bare
+Every run in this chapter is emulated, in esp32sim at revision `dbd421ae`, on the bare
 module (`--board none`): the network is the emulator's, not a board's, so no board
 model is needed.
 
@@ -173,7 +173,7 @@ The two access points sit on channel 6 at -40 dBm because their specs name no ch
 and no strength; a spec such as `ssid=lab,chan=11,rssi=-60` changes both.
 
 > [!NOTE]
-> **S31:** at `f788546f`, the S31 ignores `--wifi-nearby` without a word, so its scan
+> **S31:** at `dbd421ae`, the S31 ignores `--wifi-nearby` without a word, so its scan
 > lists only `lab` and `guest`. The S31's machine does not pass the nearby networks
 > to its Wi-Fi model, which the S3's does. It is one of the emulator gaps that Trial
 > T5 recorded; nothing else in the chapter depends on it.
@@ -792,7 +792,7 @@ in the NAT when the air was cut at the moment it was sent ("Data in flight" amon
 pitfalls). None of them shows on a desk where the router never restarts.
 
 > [!NOTE]
-> **Emulator:** at `f788546f`, a station whose access point leaves the air is never
+> **Emulator:** at `dbd421ae`, a station whose access point leaves the air is never
 > told. A real station's driver notices the missing beacons within a few seconds and
 > reports `BeaconTimeout` (reason 200), and an access point that comes back answers a
 > stranger's data with a deauthentication (reason 7), which the station reports too.

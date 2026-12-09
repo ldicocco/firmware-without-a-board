@@ -16,7 +16,8 @@ pub struct TouchScript {
 }
 
 /// Which finger a gesture is made with: 0, the first, unless a board's controller
-/// reports more than one (`waveshare-amoled175` reports two).
+/// reports more than one (`waveshare-amoled175`'s reports two, an FT5x06 on the
+/// `custom` board five).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Contact(pub u8);
 

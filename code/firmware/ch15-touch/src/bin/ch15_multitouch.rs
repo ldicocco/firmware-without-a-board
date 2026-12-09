@@ -1,15 +1,13 @@
-// harness: emulate chips=s3 exit-on="ch15_multitouch: done" max-seconds=10 args="--board custom --device 0:0x38:ft5x06"
-//! Chapter 15: an FT5x06 on esp32sim's `custom` board, the one controller of the
-//! four that reports more than one finger. The program polls it for three seconds,
-//! prints the fingers whenever they change, and prints each finger's stroke when it
-//! lifts. The CLI gives this controller no input at the pinned revision of
-//! esp32sim, so a run of its own sees no finger; the emulated test in
-//! `firmware-tests` places two (ESP32-S3 only). `ch15_two_fingers` follows two
-//! fingers from a script, on a board whose controller takes them.
+// harness: emulate chips=s3 exit-on="ch15_multitouch: done" max-seconds=10 args="--board custom --device 0:0x38:ft5x06 --script code/firmware/ch15-touch/scripts/three-fingers.txt"
+//! Chapter 15: an FT5x06 on esp32sim's `custom` board, the controller of the four
+//! that reports up to five fingers. The program polls it for three seconds,
+//! prints the fingers whenever one lands or lifts, and prints each finger's stroke
+//! when it lifts. Three fingers come from a script (ESP32-S3 only: the `custom`
+//! board is the S3's in the CLI).
 //!
 //! From the repository's root:
 //! `tools/fw.py s3 run -p ch15-touch --bin ch15_multitouch -- --board custom
-//! --device 0:0x38:ft5x06`
+//! --device 0:0x38:ft5x06 --script code/firmware/ch15-touch/scripts/three-fingers.txt`
 
 #![no_std]
 #![no_main]
@@ -73,7 +71,8 @@ async fn main(_spawner: Spawner) {
             }
         };
         reports += 1;
-        if report.points != last.points {
+        // A finger landed or lifted: the IDs changed, not only the places.
+        if !report.ids().eq(last.ids()) {
             println!("fingers: {report}");
         }
         for stroke in tracer.update(&report.points).ended {

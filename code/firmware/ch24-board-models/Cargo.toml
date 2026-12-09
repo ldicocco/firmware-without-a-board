@@ -40,6 +40,8 @@ embassy-time = { workspace = true }
 embassy-sync = { workspace = true }
 embassy-embedded-hal = { workspace = true }
 embedded-hal-async = { workspace = true }
+# The terminal's answers, written whole.
+embedded-io-async = { workspace = true }
 # The thermocouple's own chip select around an async SPI bus.
 embedded-hal-bus = { workspace = true, features = ["async"] }
 static_cell = { workspace = true }

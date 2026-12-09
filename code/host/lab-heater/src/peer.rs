@@ -8,7 +8,7 @@ use std::io::{self, BufRead, Write};
 use std::time::Duration;
 
 use ch24_board_models_logic::heater::{TMP05_OFFSET, TMP05_SLOPE};
-use ch24_board_models_logic::wiring::HEATER_RIG;
+use ch24_board_models_logic::wiring::{HEATER_RIG, TERMINAL_BAUD};
 use serde_json::{Value, json};
 
 use crate::block::{Block, Fault};
@@ -23,6 +23,20 @@ pub const LOW_TIME: Duration = Duration::from_millis(76);
 /// When the probe's first period starts.
 pub const FIRST_PERIOD: Duration = Duration::from_millis(10);
 // ANCHOR_END: constants
+
+// ANCHOR: bench
+/// The UART the bench computer's line reaches on the chip.
+pub const TERMINAL_PORT: u8 = 1;
+
+/// What the bench computer sends the rig over the serial line, and when: the
+/// rig's status three times, and once a command the rig does not know.
+pub const BENCH: [(Duration, &str); 4] = [
+    (Duration::from_secs(5), "status\n"),
+    (Duration::from_secs(10), "status\n"),
+    (Duration::from_millis(12_500), "temp?\n"),
+    (Duration::from_secs(15), "status\n"),
+];
+// ANCHOR_END: bench
 
 /// What went wrong between the peer and the emulator.
 #[derive(Debug)]
@@ -76,6 +90,9 @@ pub struct Summary {
     pub gate: Vec<(Duration, bool)>,
     pub cutout_opened: Option<Duration>,
     pub resets: u64,
+    /// The lines the chip sent back on the serial line, each with the time
+    /// its last byte went into the UART.
+    pub answers: Vec<(Duration, String)>,
 }
 
 // ANCHOR: rig
@@ -91,6 +108,10 @@ pub struct Rig {
     gate: Vec<(Duration, bool)>,
     /// Whether the cutout's and the probe's lines are driven yet.
     started: bool,
+    /// How many of the bench computer's commands are on the line.
+    sent: usize,
+    /// The chip's answer so far, until its line ends.
+    line: Vec<u8>,
     summary: Summary,
 }
 // ANCHOR_END: rig
@@ -103,6 +124,8 @@ impl Rig {
             rising: true,
             gate: Vec::new(),
             started: false,
+            sent: 0,
+            line: Vec::new(),
             summary: Summary::default(),
         }
     }
@@ -126,14 +149,17 @@ impl Rig {
                 self.gpio_out(message)?;
                 Vec::new()
             }
+            "uart_tx" => {
+                self.uart_tx(message)?;
+                Vec::new()
+            }
             "reset" => {
                 self.summary.resets += 1;
                 Vec::new()
             }
             "sync" => self.sync(time(message, "t")?),
             "stop" => return Ok(None),
-            // `uart_tx` is not sent to a peer that lists no UARTs, and later
-            // versions of the protocol add messages only on request.
+            // Later versions of the protocol add messages only on request.
             _ => Vec::new(),
         };
         Ok(Some(answer))
@@ -142,9 +168,10 @@ impl Rig {
 
     // ANCHOR: hello
     /// The rig speaks first at once, to drive its lines. It watches the
-    /// heater's gate, but answers nothing the chip does, so it names no
-    /// latency: what the gate does shows in the probe's next edge, which comes
-    /// at a time the rig names anyway.
+    /// heater's gate and listens to UART1, but answers nothing the chip does,
+    /// so it names no latency: what the gate does shows in the probe's next
+    /// edge, and the bench computer sends its commands at times of its own,
+    /// both of which the rig names anyway.
     fn hello(&self, hello: &Value) -> Result<Value, PeerError> {
         if hello["version"].as_u64() != Some(VERSION) {
             return Err(PeerError::Protocol(format!(
@@ -158,7 +185,7 @@ impl Rig {
             "name": "lab-heater",
             "quiet_until": 0,
             "latency": null,
-            "uarts": [],
+            "uarts": [TERMINAL_PORT],
             "gpio": [HEATER_RIG.heater],
         }))
     }
@@ -182,6 +209,26 @@ impl Rig {
         }
         Ok(())
     }
+
+    // ANCHOR: uart_tx
+    /// The chip wrote to UART1: part of an answer, or the end of one.
+    fn uart_tx(&mut self, message: &Value) -> Result<(), PeerError> {
+        let written = time(message, "t_end")?;
+        let data = message["data"]
+            .as_str()
+            .ok_or_else(|| PeerError::Protocol("uart_tx without data".into()))?;
+        for byte in unhex(data)? {
+            if byte == b'\n' {
+                let answer = String::from_utf8_lossy(&self.line).into_owned();
+                self.summary.answers.push((written, answer));
+                self.line.clear();
+            } else {
+                self.line.push(byte);
+            }
+        }
+        Ok(())
+    }
+    // ANCHOR_END: uart_tx
 
     // ANCHOR: sync
     /// Emulated time has reached `now`: every edge of the probe's output due
@@ -214,8 +261,19 @@ impl Rig {
             out.push(drive(at, HEATER_RIG.probe, self.rising));
             self.rising = !self.rising;
         }
+        while let Some(&(at, command)) = BENCH.get(self.sent)
+            && at <= now
+        {
+            out.push(json!({"type": "uart_rx", "t": nanos(at),
+                            "pin": HEATER_RIG.terminal_rx, "baud": TERMINAL_BAUD,
+                            "data": hex(command.as_bytes())}));
+            self.sent += 1;
+        }
         self.follow_gate(now);
-        out.push(json!({"type": "done", "quiet_until": nanos(self.next_edge)}));
+        let next_command = BENCH.get(self.sent).map(|&(at, _)| at);
+        let quiet_until =
+            next_command.map_or(self.next_edge, |at| at.min(self.next_edge));
+        out.push(json!({"type": "done", "quiet_until": nanos(quiet_until)}));
         out
     }
     // ANCHOR_END: sync
@@ -258,6 +316,25 @@ fn time(message: &Value, key: &str) -> Result<Duration, PeerError> {
 
 fn nanos(t: Duration) -> u64 {
     u64::try_from(t.as_nanos()).unwrap_or(u64::MAX)
+}
+
+/// Bytes as the protocol carries them: two hex digits each.
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+/// The bytes two hex digits each stand for.
+fn unhex(text: &str) -> Result<Vec<u8>, PeerError> {
+    (0..text.len())
+        .step_by(2)
+        .map(|at| {
+            text.get(at..at + 2)
+                .and_then(|pair| u8::from_str_radix(pair, 16).ok())
+                .ok_or_else(|| {
+                    PeerError::Protocol(format!("data that is not hex: {text}"))
+                })
+        })
+        .collect()
 }
 
 // ANCHOR: serve
@@ -304,6 +381,7 @@ mod tests {
             .unwrap();
         assert_eq!(hello[0]["quiet_until"], 0);
         assert_eq!(hello[0]["gpio"], json!([5]));
+        assert_eq!(hello[0]["uarts"], json!([1]));
         rig
     }
 
@@ -354,6 +432,50 @@ mod tests {
         assert_eq!(rig.summary().gate, vec![(Duration::from_millis(50), true)]);
         let warmed = rig.block().temperature() - crate::AMBIENT;
         assert!((2.7..2.9).contains(&warmed), "{warmed}");
+    }
+
+    #[test]
+    fn the_bench_computer_asks_at_its_own_times() {
+        let mut rig = rig_after_hello();
+        sync(&mut rig, 0);
+        // The probe's edges come every few tens of milliseconds; a sync just
+        // before the first command names the command's time if it comes first.
+        let mut at = 0;
+        while at < 4_990_000 {
+            let answer = sync(&mut rig, at);
+            at = answer.last().unwrap()["quiet_until"].as_u64().unwrap() / 1000 + 1;
+        }
+        let answer = sync(&mut rig, 5_000_001);
+        let command = answer.iter().find(|m| m["type"] == "uart_rx").unwrap();
+        assert_eq!(
+            *command,
+            json!({"type": "uart_rx", "t": 5_000_000_000_u64, "pin": 21,
+                   "baud": 115_200, "data": "7374617475730a"})
+        );
+    }
+
+    #[test]
+    fn the_chips_answer_is_kept_line_by_line() {
+        let mut rig = rig_after_hello();
+        // "45.60 °C, heat" then "er off\n", as two FIFO fills.
+        for (t_end, data) in [
+            (5_001_000, "34352e363020c2b0432c2068656174"),
+            (5_002_000, "6572206f66660a"),
+        ] {
+            let message = json!({"type": "uart_tx", "t": t_end - 500, "t_end": t_end,
+                                 "port": 1, "tx": [17], "rx": 21, "baud": 115_200,
+                                 "data": data});
+            rig.handle(&message).unwrap();
+        }
+        assert_eq!(
+            rig.summary().answers,
+            vec![(
+                Duration::from_nanos(5_002_000),
+                "45.60 °C, heater off".to_owned()
+            )]
+        );
+        let odd = json!({"type": "uart_tx", "t": 0, "t_end": 0, "data": "4"});
+        assert!(rig.handle(&odd).is_err());
     }
 
     #[test]

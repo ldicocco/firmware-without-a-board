@@ -1,7 +1,8 @@
 //! Chapter 23 on the emulated chips: updates served by a server inside the
 //! test, installed and confirmed, rolled back when they crash on trial, refused
 //! when damaged, and survived when the power goes off halfway; and on the S3,
-//! a supervisor and the RTC watchdog recovering from three kinds of fault.
+//! a supervisor and the RTC watchdog recovering from three kinds of fault, and
+//! a sensor node waking from deep sleep on its timer.
 
 use std::fs;
 use std::time::Duration;
@@ -200,3 +201,28 @@ fn the_watchdog_and_the_crash_record_lead_to_safe_mode() -> Result<(), SimError>
     Ok(())
 }
 // ANCHOR_END: recovery
+
+// ANCHOR: deep_sleep
+#[test]
+fn deep_sleep_wakes_on_the_timer_once_a_minute() -> Result<(), SimError> {
+    let firmware = Firmware::build(Chip::S3, "ch23-robust", "ch23_deep_sleep")?;
+    let mut sim = Sim::builder(&firmware).boot()?;
+    let wakes = [(1, "power-on"), (2, "timer"), (3, "timer")]
+        .into_iter()
+        .map(|(wake, by)| {
+            let line = format!("sleep: wake {wake} ({by})");
+            sim.run_until_console(&line, Duration::from_secs(70))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    // A minute asleep between two wakes, plus the few milliseconds of a wake.
+    for pair in wakes.windows(2) {
+        let between = pair[1] - pair[0];
+        assert!(
+            (Duration::from_secs(60)..Duration::from_millis(60_100)).contains(&between),
+            "{between:?} between two wakes"
+        );
+    }
+    assert_eq!(sim.reboots(), 2);
+    Ok(())
+}
+// ANCHOR_END: deep_sleep

@@ -1,0 +1,6 @@
+sleep: wake 1 (power-on)
+sleep: 18 µA on average over 60006 ms: 111111 h on a 2000 mAh cell
+sleep: wake 2 (timer)
+sleep: 18 µA on average over 60006 ms: 111111 h on a 2000 mAh cell
+sleep: wake 3 (timer)
+sleep: 18 µA on average over 60006 ms: 111111 h on a 2000 mAh cell

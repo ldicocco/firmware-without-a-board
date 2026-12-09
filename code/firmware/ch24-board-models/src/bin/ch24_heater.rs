@@ -1,33 +1,39 @@
 // harness: emulate chips=s3 exit-on="ch24_heater: done" max-seconds=40 peer=lab-heater
 //! Chapter 24: a heater block held at 45 °C by an on-off thermostat. Its probe,
 //! a TMP05, sends the temperature as the ratio of a pulse's high and low times
-//! on GPIO 18; the program switches the heater on GPIO 5 and watches the
-//! block's thermal cutout on GPIO 6. The block and its probe are a program in
-//! another process, code/host's `lab-heater`, which esp32sim reaches through
-//! `--board socket:` (the S3 only, of the book's chips) and which keeps
-//! emulated time with the chip.
+//! on GPIO 18; the program switches the heater on GPIO 5, watches the block's
+//! thermal cutout on GPIO 6, and answers a bench computer's commands on UART1
+//! (TX on GPIO 17, RX on GPIO 21). The block, its probe and the bench computer
+//! are a program in another process, code/host's `lab-heater`, which esp32sim
+//! reaches through `--board socket:` (the S3 only, of the book's chips) and
+//! which keeps emulated time with the chip.
 //!
 //! From the repository's root, the peer first, since it listens:
 //! `cargo run -q --manifest-path code/host/Cargo.toml -p lab-heater -- /tmp/heater.sock &`
 //! `tools/fw.py s3 run -p ch24-board-models --bin ch24_heater -- --board
-//! socket:/tmp/heater.sock --max-seconds 40`
+//! socket:/tmp/heater.sock --max-seconds 40 --exit-on "ch24_heater: done"`
 
 #![no_std]
 #![no_main]
 
-use core::fmt;
+use core::cell::Cell;
+use core::fmt::{self, Write as _};
 
 use ch06_sensor_pipeline_logic::Temperature;
 use ch24_board_models::{heater_rig, start_rig};
-use ch24_board_models_logic::heater::{Thermostat, tmp05};
+use ch24_board_models_logic::heater::{Command, Status, Terminal, Thermostat, tmp05};
 use embassy_executor::Spawner;
+use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::channel::Channel;
 use embassy_time::{Duration, Instant, with_timeout};
+use embedded_io_async::Write as _;
 use esp_backtrace as _;
+use esp_hal::Async;
 use esp_hal::clock::CpuClock;
 use esp_hal::gpio::Input;
 use esp_hal::timer::timg::TimerGroup;
+use esp_hal::uart::Uart;
 use esp_println::println;
 
 esp_bootloader_esp_idf::esp_app_desc!();
@@ -40,6 +46,11 @@ const SILENT: Duration = Duration::from_millis(500);
 
 /// Readings from the probe's task to the thermostat.
 static READINGS: Channel<CriticalSectionRawMutex, Temperature, 8> = Channel::new();
+
+/// The rig's latest reading and the heater's state, for the terminal: `main`
+/// writes it at every reading, the terminal reads it at every command.
+static STATUS: Mutex<CriticalSectionRawMutex, Cell<Option<Status>>> =
+    Mutex::new(Cell::new(None));
 
 /// Milliseconds shown as seconds with one decimal: "12.3 s".
 struct Seconds(u64);
@@ -72,6 +83,38 @@ async fn probe(mut line: Input<'static>) {
 }
 // ANCHOR_END: probe
 
+// ANCHOR: terminal
+/// Answers the bench computer on UART1: one line for each command line.
+#[embassy_executor::task]
+async fn terminal(mut uart: Uart<'static, Async>) {
+    let mut terminal = Terminal::new();
+    let mut received = [0; 16];
+    loop {
+        let count = match uart.read_async(&mut received).await {
+            Ok(count) => count,
+            Err(error) => {
+                println!("terminal: {error}");
+                continue;
+            }
+        };
+        for command in received[..count].iter().filter_map(|&b| terminal.push(b)) {
+            let mut answer = heapless::String::<64>::new();
+            // 64 bytes hold every answer, so the writes cannot run out of room.
+            let _ = match command {
+                Ok(Command::Status) => match STATUS.lock(Cell::get) {
+                    Some(status) => writeln!(answer, "{status}"),
+                    None => writeln!(answer, "no reading yet"),
+                },
+                Err(error) => writeln!(answer, "error: {error}"),
+            };
+            if let Err(error) = uart.write_all(answer.as_bytes()).await {
+                println!("terminal: {error}");
+            }
+        }
+    }
+}
+// ANCHOR_END: terminal
+
 #[esp_rtos::main]
 async fn main(spawner: Spawner) {
     let peripherals =
@@ -85,6 +128,7 @@ async fn main(spawner: Spawner) {
         Err(error) => panic!("heater rig: {error}"),
     };
     spawner.spawn(probe(rig.probe).expect("one probe task"));
+    spawner.spawn(terminal(rig.terminal).expect("one terminal task"));
 
     // ANCHOR: control
     let mut thermostat =
@@ -131,6 +175,13 @@ async fn main(spawner: Spawner) {
             None if readings.is_multiple_of(10) => println!("{at}: {temperature}"),
             None => {}
         }
+        let heating = heating_since.is_some();
+        STATUS.lock(|status| {
+            status.set(Some(Status {
+                temperature,
+                heating,
+            }))
+        });
         readings += 1;
     }
     rig.heater.set_low();

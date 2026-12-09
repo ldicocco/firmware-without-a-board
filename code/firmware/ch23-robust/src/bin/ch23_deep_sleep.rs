@@ -1,8 +1,9 @@
-// harness: build-only chips=s3
+// harness: emulate chips=s3 exit-on="sleep: wake 3" max-seconds=200
 //! A battery sensor node's cycle on the S3: wake, measure, report, and sleep
 //! a minute in deep sleep, where the chip draws microamps. A counter in RTC
-//! fast memory outlives the sleep. Build-only: the emulated S3's sleep never
-//! ends (Trial T8), so this one runs on a board.
+//! fast memory outlives the sleep. esp32sim wakes the emulated S3 from deep
+//! sleep on its RTC timer since revision `dbd421ae`; a run stops at the third
+//! wake, two minutes of emulated time after the power came on.
 
 #![no_std]
 #![no_main]
@@ -14,8 +15,8 @@ use ch23_robust as _;
 // ANCHOR_END: link_hooks
 use ch23_robust_logic::power::{Budget, Phase, S3_DEEP_SLEEP_UA};
 use esp_backtrace as _;
-use esp_hal::rtc_cntl::SocResetReason;
 use esp_hal::rtc_cntl::sleep::{LowPower, RtcSleepConfig};
+use esp_hal::rtc_cntl::{SocResetReason, WakeupSource};
 use esp_hal::time::{Duration, Instant};
 use esp_println::println;
 use portable_atomic::{AtomicU32, Ordering};
@@ -46,10 +47,12 @@ fn main() -> ! {
         WAKES.store(0, Ordering::Relaxed);
     }
     let wake = WAKES.fetch_add(1, Ordering::Relaxed) + 1;
-    println!(
-        "sleep: wake {wake}, cause {:?}",
-        esp_hal::system::wakeup_cause()
-    );
+    let by = match (woke, esp_hal::system::wakeup_cause()) {
+        (false, _) => "power-on",
+        (true, cause) if cause.contains(WakeupSource::Timer) => "timer",
+        (true, _) => "another source",
+    };
+    println!("sleep: wake {wake} ({by})");
 
     // The work of the cycle: a reading and a report would go here.
     let awake_ms = Instant::now().duration_since_epoch().as_millis();

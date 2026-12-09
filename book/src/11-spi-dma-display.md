@@ -485,7 +485,7 @@ tools/fw.py s3 run -p ch11-spi-dma-display --bin ch11_draw_cost -- --board custo
 {{#include ../../code/firmware/ch11-spi-dma-display/golden/ch11_draw_cost-s3.txt}}
 ```
 
-(Emulated, esp32sim at revision `f788546f`, as every run in this chapter.) The last
+(Emulated, esp32sim at revision `dbd421ae`, as every run in this chapter.) The last
 column is the bytes' time on a 40 MHz wire, which the emulator leaves out. The clear,
 153,611 bytes in 44 transactions, is the 31 ms the introduction promised.
 

@@ -532,22 +532,21 @@ goes to esp32sim, which is where `--exit-on` and `--max-seconds` came from.
 ### Reading the boot log
 
 Here is the console of the S3 run, everything the chip printed, from the ROM's first
-line to the program's last (emulated, esp32sim at revision `f788546f`, the S3 image
+line to the program's last (emulated, esp32sim at revision `dbd421ae`, the S3 image
 built with `esp-1.98`):
 
 ```text
 ESP-ROM:esp32s3-20210327
 Build:Mar 27 2021
 rst:0x1 (POWERON),boot:0xf (SPI_FAST_FLASH_BOOT)
-configspi:0x00000008
-SPIWP:0x00
+SPIWP:0xee
 mode:DIO, clock div:2
 load:0x3fce2820,len:0x13b0
 load:0x403c8700,len:0xd74
 load:0x403cb700,len:0x2ef8
 entry 0x403c88f4
-I (7) boot: ESP-IDF v6.1-829-g9a97f6c54ec 2nd stage bootloader
-I (7) boot: chip revision: v0.0
+I (6) boot: ESP-IDF v6.1-829-g9a97f6c54ec 2nd stage bootloader
+I (7) boot: chip revision: v0.2
 I (7) boot.esp32s3: Boot SPI Speed : 40MHz
 I (7) boot.esp32s3: SPI Mode       : DIO
 I (7) boot.esp32s3: SPI Flash Size : 4MB
@@ -556,7 +555,7 @@ I (7) boot: ## Label            Usage          Type ST Offset   Length
 I (7) boot:  0 nvs              WiFi data        01 02 00009000 00006000
 I (7) boot:  1 phy_init         RF data          01 01 0000f000 00001000
 I (7) boot:  2 factory          factory app      00 00 00010000 003f0000
-I (8) esp_image: segment 0: paddr=00010020 vaddr=3c000020 size=01b18h (  6936) map
+I (7) esp_image: segment 0: paddr=00010020 vaddr=3c000020 size=01b18h (  6936) map
 I (8) esp_image: segment 1: paddr=00011b40 vaddr=3fc89a5c size=0085ch (  2140) load
 I (9) esp_image: segment 2: paddr=000123a4 vaddr=40378000 size=01a5ch (  6748) load
 I (9) esp_image: segment 3: paddr=00013e08 vaddr=00000000 size=0c210h ( 49680) 
@@ -572,7 +571,7 @@ ch01_hello: done
 Three programs wrote this, one after the other, and you can tell where each one takes
 over.
 
-**The mask ROM** writes the first ten lines. It reports its own build date (March 2021
+**The mask ROM** writes the first nine lines. It reports its own build date (March 2021
 for the S3's ROM), the reset cause (`POWERON`, the chip was just switched on) and the
 boot mode, which the chip reads from its strapping pins: `SPI_FAST_FLASH_BOOT`, start
 from flash, as opposed to waiting for a firmware download over the serial port. Then
@@ -761,7 +760,7 @@ each, and esp-println's `auto` mode prints on the USB port only if a computer is
 connected to it.
 
 Two things are worth checking against the emulator. First, the boot log: your board's
-flash is probably larger than 4 MiB and its chip revision is not `v0.0`, but the
+flash is probably larger than 4 MiB and its chip revision may not be `v0.2`, but the
 sequence should be the same. Second, the toolchain: if you can, build the program with
 a newer `esp` toolchain too and see whether it starts. The book's pin on `esp-1.98`
 rests on an emulated run only, and a report of what happens on silicon is welcome.

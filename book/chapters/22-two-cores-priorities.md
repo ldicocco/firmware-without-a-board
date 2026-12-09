@@ -34,7 +34,7 @@ chapter also says what it can tell you about two cores and what it cannot.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `f788546f`, on the bare
+Every run in this chapter is emulated, in esp32sim at revision `dbd421ae`, on the bare
 module (`--board none`).
 
 | Program | ESP32-S3 | ESP32-S31 | What it shows |
@@ -343,7 +343,7 @@ late_frames: thread mode: frame 21 woke 21 ms late
 late_frames: thread mode: frame 34 woke 305 ms late
 ...
 late_frames: thread mode: frame 43 woke 9 ms late
-late_frames: thread mode: 60 frames, 19 late, worst 305878 us
+late_frames: thread mode: 60 frames, 19 late, worst 305877 us
 ```
 
 Read it against the timeline. The first handshake starts 400 ms after the loop, and
@@ -853,18 +853,18 @@ split: main runs on ProCpu
 split: the display loop runs on AppCpu
 split: a handshake took 314 ms
 split: 1 s: core 0 busy 26.51 %, core 1 busy 0.01 %
-split: 1 s: display 30 frames, 0 late, worst 10 us, showing reading 6 (21.56 C)
+split: 1 s: display 30 frames, 0 late, worst 9 us, showing reading 6 (21.56 C)
 split: a handshake took 314 ms
 split: 2 s: core 0 busy 31.00 %, core 1 busy 0.01 %
-split: 2 s: display 60 frames, 0 late, worst 10 us, showing reading 17 (21.57 C)
+split: 2 s: display 60 frames, 0 late, worst 9 us, showing reading 17 (21.57 C)
 split: a handshake took 314 ms
 split: 3 s: core 0 busy 31.00 %, core 1 busy 0.01 %
-split: 3 s: display 90 frames, 0 late, worst 10 us, showing reading 27 (21.57 C)
+split: 3 s: display 90 frames, 0 late, worst 9 us, showing reading 27 (21.57 C)
 split: done
 ```
 
 The display loop is on core 1 (`AppCpu`; core 0 is `ProCpu`), and in three seconds,
-with three handshakes on the other core, no frame woke more than 10 µs late. Core 1 is
+with three handshakes on the other core, no frame woke more than 9 µs late. Core 1 is
 almost idle: drawing nothing, a loop at 30 frames a second is a hundredth of a percent of
 a core. Core 0 is busy about 31 % of each second, which is one 314 ms handshake per
 second; the first window is longer, since it starts at boot, before the display's

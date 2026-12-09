@@ -204,8 +204,9 @@ impl core::error::Error for PinMismatch {}
 
 // ANCHOR: heater_rig
 /// The heater rig of the socket board (S3): a TMP05 probe whose pulses come
-/// in on one pin, a heater the chip switches through a MOSFET, and a thermal
-/// cutout, a switch on the heater block that opens when it overheats.
+/// in on one pin, a heater the chip switches through a MOSFET, a thermal
+/// cutout, a switch on the heater block that opens when it overheats, and a
+/// serial line to a bench computer on UART1.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HeaterRig {
     /// The probe's output.
@@ -215,28 +216,34 @@ pub struct HeaterRig {
     /// The cutout: closed, it holds the line low; open, the chip's pull-up
     /// takes it high.
     pub cutout: u8,
+    /// UART1's TX: the chip's answers, to the bench computer.
+    pub terminal_tx: u8,
+    /// UART1's RX: the bench computer's commands.
+    pub terminal_rx: u8,
 }
 
 pub const HEATER_RIG: HeaterRig = HeaterRig {
     probe: 18,
     heater: 5,
     cutout: 6,
+    terminal_tx: 17,
+    terminal_rx: 21,
 };
 
+/// The serial line's speed, on both ends.
+pub const TERMINAL_BAUD: u32 = 115_200;
+
 impl HeaterRig {
-    /// Checks the pins a program took against the rig's wiring.
-    pub fn check_pins(
-        &self,
-        probe: u8,
-        heater: u8,
-        cutout: u8,
-    ) -> Result<(), PinMismatch> {
+    /// Checks the pins a program took, `taken`, against the rig's wiring.
+    pub fn check_pins(&self, taken: &HeaterRig) -> Result<(), PinMismatch> {
         check(
             "heater rig",
             [
-                ("the probe", self.probe, probe),
-                ("the heater", self.heater, heater),
-                ("the cutout", self.cutout, cutout),
+                ("the probe", self.probe, taken.probe),
+                ("the heater", self.heater, taken.heater),
+                ("the cutout", self.cutout, taken.cutout),
+                ("the terminal's TX", self.terminal_tx, taken.terminal_tx),
+                ("the terminal's RX", self.terminal_rx, taken.terminal_rx),
             ],
         )
     }
@@ -335,10 +342,15 @@ mod tests {
             error.to_string(),
             "mosaico: SCL is wired to GPIO 3, the program took GPIO 9"
         );
-        assert_eq!(HEATER_RIG.check_pins(18, 5, 6), Ok(()));
+        assert_eq!(HEATER_RIG.check_pins(&HEATER_RIG), Ok(()));
+        let swapped = HeaterRig {
+            terminal_tx: 21,
+            terminal_rx: 17,
+            ..HEATER_RIG
+        };
         assert_eq!(
-            HEATER_RIG.check_pins(18, 4, 6).unwrap_err().signal,
-            "the heater"
+            HEATER_RIG.check_pins(&swapped).unwrap_err().signal,
+            "the terminal's TX"
         );
     }
 

@@ -406,7 +406,7 @@ So the clock and the alarm are different counters. That does not matter on a boa
 where both count real time. It matters in the emulator.
 
 > [!NOTE]
-> **Emulator:** at revision `f788546f`, esp32sim's S3 timer-group model counts the
+> **Emulator:** at revision `dbd421ae`, esp32sim's S3 timer-group model counts the
 > 80 MHz APB clock whatever clock the timer selects, and esp-hal 1.2.3 selects the
 > 40 MHz crystal clock for the S3's timer groups. A timer-group timer on the emulated
 > S3 therefore runs twice as fast as it should, and an alarm set for 250 ms fires after
@@ -727,10 +727,12 @@ async fn main(spawner: Spawner) {
 
     Timer::after(RUN_TIME).await;
     println!(
-        "ch05_tasks: done at {} ms, {} presses",
-        Instant::now().as_millis(),
-        PRESSES.load(Ordering::Relaxed)
+        "ch05_tasks: {} presses at {} ms",
+        PRESSES.load(Ordering::Relaxed),
+        Instant::now().as_millis()
     );
+    // Last, and on a line of its own: `--exit-on` stops the run at these words.
+    println!("ch05_tasks: done");
 }
 ```
 
@@ -770,7 +772,7 @@ tools/fw.py s3 run -p ch05-embassy --bin ch05_tasks -- --board atech14 \
 ```
 
 For the S31, replace `s3` with `s31` and `atech14` with `mosaico`. Here is what the S3
-printed (emulated, esp32sim at revision `f788546f`, the S3 image built with
+printed (emulated, esp32sim at revision `dbd421ae`, the S3 image built with
 `esp-1.98`, as every run in this chapter):
 
 ```text
@@ -788,7 +790,8 @@ heartbeat: 2006 ms, 4 presses
 button: press 5 at 2300 ms
 heartbeat: 2506 ms, 5 presses
 heartbeat: 3006 ms, 5 presses
-ch05_tasks: done at 3256 ms, 5 presses
+ch05_tasks: 5 presses at 3256 ms
+ch05_tasks: done
 ```
 
 The clean presses count once each. The bouncing press at 1.7 s, three edges in
@@ -813,7 +816,8 @@ heartbeat: 2000 ms, 4 presses
 button: press 5 at 2296 ms
 heartbeat: 2500 ms, 5 presses
 heartbeat: 3000 ms, 5 presses
-ch05_tasks: done at 3250 ms, 5 presses
+ch05_tasks: 5 presses at 3250 ms
+ch05_tasks: done
 ```
 
 The same events, in the same order, with every press 4 ms earlier and every tick 6 ms

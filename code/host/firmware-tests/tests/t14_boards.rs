@@ -62,7 +62,7 @@ fn socket_run(chip: Chip) -> Result<(Vec<String>, Rig), Box<dyn Error>> {
         chip.board_clock_hz(),
     )?;
     let mut sim = Sim::builder(&firmware).board_model(board).boot()?;
-    // The program does not get past starting UART1 (see below).
+    // On the S31 the program does not get past starting UART1 (see below).
     sim.run_for(Duration::from_secs(3))?;
     let lines = sim.program_lines();
     drop(sim);
@@ -73,8 +73,9 @@ fn socket_run(chip: Chip) -> Result<(Vec<String>, Rig), Box<dyn Error>> {
 
 /// The socket board on both chips, through the library: the peer's drives
 /// reach either chip, the chip's outputs reach the peer from the S3 only, and
-/// esp-hal's UART driver starts on neither (plan, Section 14). When a later
-/// esp32sim closes a gap, this test fails and says which.
+/// esp-hal's UART driver starts on the S3 only (plan, Section 14), since
+/// esp32sim's `dbd421ae`. When a later esp32sim closes a gap, this test fails
+/// and says which.
 #[test]
 fn the_socket_board_through_the_library() -> Result<(), Box<dyn Error>> {
     for chip in Chip::ALL {
@@ -88,7 +89,9 @@ fn the_socket_board_through_the_library() -> Result<(), Box<dyn Error>> {
         assert_eq!(periods, 5, "{chip}");
         let gate = rig.summary().gate.len();
         assert_eq!(gate, if chip == Chip::S3 { 2 } else { 0 }, "{chip}");
-        assert!(has("uart1: starting") && !has("uart1: started"), "{chip}");
+        assert!(has("uart1: starting"), "{chip}");
+        assert_eq!(has("uart1: started: true"), chip == Chip::S3, "{chip}");
+        assert_eq!(has("uart1: started"), chip == Chip::S3, "{chip}");
     }
     Ok(())
 }

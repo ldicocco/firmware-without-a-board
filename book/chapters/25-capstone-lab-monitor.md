@@ -41,7 +41,7 @@ firmware.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `f788546f`, on the
+Every run in this chapter is emulated, in esp32sim at revision `dbd421ae`, on the
 lab board of Chapter 24: `waveshare-lcd4b` for the ESP32-S3, `mosaico` for the
 ESP32-S31, each with the sensor board on its I²C bus. The one exception is the run on
 the plain carriers near the end, which shows the product without its sensor board.

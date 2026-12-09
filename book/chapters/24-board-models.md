@@ -26,7 +26,7 @@ The chapter ends with a board that lives in another process. esp32sim's `--board
 socket:` hands the chip's pins to a program at the other end of a socket, and that
 program keeps emulated time with the chip. The book's example is a small heater block
 with a temperature probe and a thermal cutout, simulated in Rust, which the firmware
-holds at 45 °C. And because a board that helps you will help the next person, the
+holds at 45 °C while a bench computer asks it, over a serial line, how it is doing. And because a board that helps you will help the next person, the
 last section is about giving a model back to esp32sim.
 
 **In this chapter you will learn:**
@@ -46,7 +46,7 @@ last section is about giving a model back to esp32sim.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `f788546f`.
+Every run in this chapter is emulated, in esp32sim at revision `dbd421ae`.
 
 | Program | ESP32-S3 | ESP32-S31 | Board |
 | --- | --- | --- | --- |
@@ -66,7 +66,8 @@ both come up below.
 
 Trial T14 checked the approach on both chips before the chapter was written. It found
 the library route open on both, and two limits of the socket board that shaped its
-example. Its numbers are quoted where they matter.
+example; esp32sim has since lifted one of them on the S3. Its numbers are quoted where
+they matter.
 
 ## How esp32sim is built
 
@@ -149,7 +150,7 @@ the calls they make, and the table holds at the pinned revision:
 | `released_inputs`, `touch_at`, `lcd_frame` | yes | no |
 
 > [!NOTE]
-> **Emulator:** at `f788546f` the S31's bus calls a board for time, I²C devices, SPI,
+> **Emulator:** at `dbd421ae` the S31's bus calls a board for time, I²C devices, SPI,
 > GPIO output levels (`gpio_changes`) and GPIO inputs, but not for UARTs or for
 > `gpio_output_at`. A board that needs those on the S31 waits for esp32sim to add
 > them; the socket board below is one.
@@ -1899,7 +1900,7 @@ same readings. The model counted eight frames, all with chip select low, and no
 transaction without it.
 
 > [!NOTE]
-> **Emulator:** both chips call `spi_transfer` for GP-SPI2 and GP-SPI3 at `f788546f`,
+> **Emulator:** both chips call `spi_transfer` for GP-SPI2 and GP-SPI3 at `dbd421ae`,
 > and both deliver what it returns by DMA: the S31 already did at the book's earlier
 > pin, the S3 since commit `1dd0575d` (6 December 2026, merged with #462). Transfers take no time on the
 > wire, as Chapter 11 measured. On the S31's Mosaico, SPI2 is the panel's and SPI3 the
@@ -1940,41 +1941,51 @@ the transfer, which no exchange over a socket can do at the chip's speed.
 
 ### What Trial T14 found
 
-The first plan for this chapter was a serial temperature probe on UART1. T14 tried it,
-and the program never got past starting the UART. On the S3, esp-hal 1.2.3's `Uart::new`
-writes the UART's `REG_UPDATE` bit (bit 31 of `UART_ID_REG`, offset 0x80) to move the
-new settings into the UART's clock domain, and waits for the hardware to clear it.
-esp32sim's S3 UART model treats that register as plain storage, so the bit stays set
-and the driver waits forever. On the S31 esp32sim models UART0 only, and UART1's
-`REG_UPDATE` at 0x98 never clears either.
+The first plan for this chapter was a serial temperature probe on UART1. T14 tried it
+at the book's earlier pin, `f788546f`, and the program never got past starting the
+UART. On the S3, esp-hal 1.2.3's `Uart::new` writes the UART's `REG_UPDATE` bit (bit 31
+of `UART_ID_REG`, offset 0x80) to move the new settings into the UART's clock domain,
+and waits for the hardware to clear it. esp32sim's S3 UART model treated that register
+as plain storage, so the bit stayed set and the driver waited forever. On the S31
+esp32sim models UART0 only, and UART1's `REG_UPDATE` at 0x98 never clears either. The
+socket board's UART path itself worked: esp32sim's own tests drive it with small
+hand-written guests that never write `REG_UPDATE`.
+
+The book sent the S3's half upstream as a pull request,
+[#478](https://github.com/mikroverk/esp32sim/pull/478): the bit now clears when it is
+written, on the S3 and on the C3. It was merged on
+9 December 2026, and `dbd421ae` contains it.
 
 > [!NOTE]
-> **Emulator:** at `f788546f`, esp-hal's UART driver does not start on the emulated S3
-> (any UART) or on the S31's UART1: `Uart::new` spins in `sync_regs`. The book's other
-> programs print through USB-Serial-JTAG and never meet it. The socket board's UART
-> path itself works (esp32sim's own tests drive it with small hand-written guests), so
-> the example below uses GPIOs, and the gap is on the book's list to report upstream.
+> **Emulator:** since `dbd421ae`, esp-hal's `Uart::new` returns on the emulated S3, for
+> every UART. On the S31's UART1 it still spins in `sync_regs`, since esp32sim models
+> that chip's UART0 only. The book's other programs print through USB-Serial-JTAG and
+> never met either.
 
-The GPIO side worked on the first try, in both directions, so the probe changed to one
-that needs nothing but a pin: a TMP05 from Analog Devices. A TMP05 has no bus. It
+By then the GPIO side had worked on the first try, in both directions, and the probe
+had changed to one that needs nothing but a pin: a TMP05 from Analog Devices. A TMP05 has no bus. It
 drives its output high for a time TH and low for a time TL, over and over, and the
 temperature is in their ratio: T = 421 − 751 × TH / TL, in degrees Celsius. At 25 °C
 the datasheet gives TH = 40 ms and TL = 76 ms. Such a probe asks more of a socket
 board than a UART would: every edge must arrive at its exact emulated time, or the
-temperature comes out wrong.
+temperature comes out wrong. The probe stayed, and the serial line came back in
+another role once the S3's UART started: a bench computer's line to the rig, which
+asks how the block is doing.
 
 ### The heater rig
 
 The rig is a heater block of about 11 g of aluminium, a 30 W heater switched by a
 MOSFET on GPIO 5, the TMP05 on GPIO 18, and a thermal cutout on GPIO 6: a switch on the
 block that holds the line low while closed and opens when the block reaches 60 °C,
-after which the chip's pull-up takes the line high. Its wiring joins the rest in the
-logic crate:
+after which the chip's pull-up takes the line high. A bench computer's serial line
+reaches UART1, its TX on GPIO 17 and its RX on GPIO 21, at 115,200 baud. Its wiring
+joins the rest in the logic crate:
 
 ```rust
 /// The heater rig of the socket board (S3): a TMP05 probe whose pulses come
-/// in on one pin, a heater the chip switches through a MOSFET, and a thermal
-/// cutout, a switch on the heater block that opens when it overheats.
+/// in on one pin, a heater the chip switches through a MOSFET, a thermal
+/// cutout, a switch on the heater block that opens when it overheats, and a
+/// serial line to a bench computer on UART1.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HeaterRig {
     /// The probe's output.
@@ -1984,28 +1995,34 @@ pub struct HeaterRig {
     /// The cutout: closed, it holds the line low; open, the chip's pull-up
     /// takes it high.
     pub cutout: u8,
+    /// UART1's TX: the chip's answers, to the bench computer.
+    pub terminal_tx: u8,
+    /// UART1's RX: the bench computer's commands.
+    pub terminal_rx: u8,
 }
 
 pub const HEATER_RIG: HeaterRig = HeaterRig {
     probe: 18,
     heater: 5,
     cutout: 6,
+    terminal_tx: 17,
+    terminal_rx: 21,
 };
 
+/// The serial line's speed, on both ends.
+pub const TERMINAL_BAUD: u32 = 115_200;
+
 impl HeaterRig {
-    /// Checks the pins a program took against the rig's wiring.
-    pub fn check_pins(
-        &self,
-        probe: u8,
-        heater: u8,
-        cutout: u8,
-    ) -> Result<(), PinMismatch> {
+    /// Checks the pins a program took, `taken`, against the rig's wiring.
+    pub fn check_pins(&self, taken: &HeaterRig) -> Result<(), PinMismatch> {
         check(
             "heater rig",
             [
-                ("the probe", self.probe, probe),
-                ("the heater", self.heater, heater),
-                ("the cutout", self.cutout, cutout),
+                ("the probe", self.probe, taken.probe),
+                ("the heater", self.heater, taken.heater),
+                ("the cutout", self.cutout, taken.cutout),
+                ("the terminal's TX", self.terminal_tx, taken.terminal_tx),
+                ("the terminal's RX", self.terminal_rx, taken.terminal_rx),
             ],
         )
     }
@@ -2180,11 +2197,149 @@ while start.elapsed() < RUN {
         None if readings.is_multiple_of(10) => println!("{at}: {temperature}"),
         None => {}
     }
+    let heating = heating_since.is_some();
+    STATUS.lock(|status| {
+        status.set(Some(Status {
+            temperature,
+            heating,
+        }))
+    });
     readings += 1;
 }
 rig.heater.set_low();
 if let Some(since) = heating_since {
     heated += Instant::now() - since;
+}
+```
+
+After each reading, `main` also leaves the temperature and the heater's state where the
+serial line can find them: a `Cell` behind a blocking mutex, since the latest value is
+all the line needs and nothing waits for it.
+
+### A serial line
+
+The bench computer sends one command a line, ended by `\n`, and gets one line back.
+The logic crate gathers bytes into lines and lines into commands, so that the host can
+test it. A line too long for its buffer is refused whole, so that its tail cannot pass
+for a command of its own:
+
+```rust
+/// The longest command line the terminal takes, without its line ending.
+pub const LINE: usize = 32;
+
+/// What a bench computer can ask the rig over its serial line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Command {
+    /// The latest reading and the heater's state.
+    Status,
+}
+
+/// A line that is no command.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LineError {
+    Unknown,
+    TooLong,
+}
+
+impl fmt::Display for LineError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Unknown => "unknown command",
+            Self::TooLong => "line too long",
+        })
+    }
+}
+
+impl core::error::Error for LineError {}
+
+/// The terminal's side of the serial line: gathers bytes into lines, one
+/// command a line, and ends each line at `\n` (a `\r` before it is ignored).
+#[derive(Clone, Debug, Default)]
+pub struct Terminal {
+    line: heapless::String<LINE>,
+    overflowed: bool,
+}
+
+impl Terminal {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Feeds one byte; at the end of a line, the command it held. An empty
+    /// line is no command and gets no answer.
+    pub fn push(&mut self, byte: u8) -> Option<Result<Command, LineError>> {
+        match byte {
+            b'\r' => None,
+            b'\n' => {
+                let command = match (self.overflowed, self.line.trim()) {
+                    (true, _) => Some(Err(LineError::TooLong)),
+                    (false, "") => None,
+                    (false, "status") => Some(Ok(Command::Status)),
+                    (false, _) => Some(Err(LineError::Unknown)),
+                };
+                self.line.clear();
+                self.overflowed = false;
+                command
+            }
+            _ => {
+                // Bytes past the limit are dropped; the line is refused whole.
+                self.overflowed |= self.line.push(char::from(byte)).is_err();
+                None
+            }
+        }
+    }
+}
+
+/// The rig's state, as the terminal reports it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Status {
+    pub temperature: Temperature,
+    pub heating: bool,
+}
+
+impl fmt::Display for Status {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let heater = if self.heating { "on" } else { "off" };
+        write!(f, "{}, heater {heater}", self.temperature)
+    }
+}
+```
+
+The firmware starts UART1 with the rest of the rig, at 115,200 baud and otherwise
+esp-hal's defaults (eight data bits, no parity, one stop bit), and a task answers on
+it. `read_async` waits until bytes have arrived and returns those there are, however
+few; `write_all` comes from embedded-io-async's `Write` trait, as for Chapter 18's
+sockets, and writes an answer to its end:
+
+```rust
+/// Answers the bench computer on UART1: one line for each command line.
+#[embassy_executor::task]
+async fn terminal(mut uart: Uart<'static, Async>) {
+    let mut terminal = Terminal::new();
+    let mut received = [0; 16];
+    loop {
+        let count = match uart.read_async(&mut received).await {
+            Ok(count) => count,
+            Err(error) => {
+                println!("terminal: {error}");
+                continue;
+            }
+        };
+        for command in received[..count].iter().filter_map(|&b| terminal.push(b)) {
+            let mut answer = heapless::String::<64>::new();
+            // 64 bytes hold every answer, so the writes cannot run out of room.
+            let _ = match command {
+                Ok(Command::Status) => match STATUS.lock(Cell::get) {
+                    Some(status) => writeln!(answer, "{status}"),
+                    None => writeln!(answer, "no reading yet"),
+                },
+                Err(error) => writeln!(answer, "error: {error}"),
+            };
+            if let Err(error) = uart.write_all(answer.as_bytes()).await {
+                println!("terminal: {error}");
+            }
+        }
+    }
 }
 ```
 
@@ -2290,16 +2445,17 @@ function like `exp` may round differently on another host's math library, and th
 probe's readings end up in golden files.
 
 The protocol side is a `Rig` that answers one message at a time. Its `hello` asks for
-GPIO 5's changes, asks for no UART (by default a peer is sent every UART's bytes, the
-console's included), and promises nothing about answers, because the rig answers
-nothing the chip does. What the heater does shows in the probe's next edge, which
-comes at a time the rig names anyway:
+GPIO 5's changes and for UART1's bytes only (by default a peer is sent every UART's
+bytes, the console's included), and promises nothing about answers, because the rig
+answers nothing the chip does. What the heater does shows in the probe's next edge,
+and the bench computer speaks at times of its own; the rig names both anyway:
 
 ```rust
 /// The rig speaks first at once, to drive its lines. It watches the
-/// heater's gate, but answers nothing the chip does, so it names no
-/// latency: what the gate does shows in the probe's next edge, which comes
-/// at a time the rig names anyway.
+/// heater's gate and listens to UART1, but answers nothing the chip does,
+/// so it names no latency: what the gate does shows in the probe's next
+/// edge, and the bench computer sends its commands at times of its own,
+/// both of which the rig names anyway.
 fn hello(&self, hello: &Value) -> Result<Value, PeerError> {
     if hello["version"].as_u64() != Some(VERSION) {
         return Err(PeerError::Protocol(format!(
@@ -2313,15 +2469,34 @@ fn hello(&self, hello: &Value) -> Result<Value, PeerError> {
         "name": "lab-heater",
         "quiet_until": 0,
         "latency": null,
-        "uarts": [],
+        "uarts": [TERMINAL_PORT],
         "gpio": [HEATER_RIG.heater],
     }))
 }
 ```
 
-At each sync the rig sends every edge due by then, each stamped with its own time,
-and names the next edge as its `quiet_until`. Before each edge it runs the block up to
-the edge's time, applying the heater's changes at the times the chip made them:
+The bench computer is a schedule in the same crate: three requests for the status, and
+one command the rig does not know.
+
+```rust
+/// The UART the bench computer's line reaches on the chip.
+pub const TERMINAL_PORT: u8 = 1;
+
+/// What the bench computer sends the rig over the serial line, and when: the
+/// rig's status three times, and once a command the rig does not know.
+pub const BENCH: [(Duration, &str); 4] = [
+    (Duration::from_secs(5), "status\n"),
+    (Duration::from_secs(10), "status\n"),
+    (Duration::from_millis(12_500), "temp?\n"),
+    (Duration::from_secs(15), "status\n"),
+];
+```
+
+At each sync the rig sends every edge due by then, each stamped with its own time, and
+every command due by then as `uart_rx`: bytes on the line into GPIO 21 at 115,200 baud,
+the first starting at the command's time. Its `quiet_until` is the earlier of the next
+edge and the next command. Before each edge it runs the block up to the edge's time,
+applying the heater's changes at the times the chip made them:
 
 ```rust
 /// Emulated time has reached `now`: every edge of the probe's output due
@@ -2354,8 +2529,19 @@ fn sync(&mut self, now: Duration) -> Vec<Value> {
         out.push(drive(at, HEATER_RIG.probe, self.rising));
         self.rising = !self.rising;
     }
+    while let Some(&(at, command)) = BENCH.get(self.sent)
+        && at <= now
+    {
+        out.push(json!({"type": "uart_rx", "t": nanos(at),
+                        "pin": HEATER_RIG.terminal_rx, "baud": TERMINAL_BAUD,
+                        "data": hex(command.as_bytes())}));
+        self.sent += 1;
+    }
     self.follow_gate(now);
-    out.push(json!({"type": "done", "quiet_until": nanos(self.next_edge)}));
+    let next_command = BENCH.get(self.sent).map(|&(at, _)| at);
+    let quiet_until =
+        next_command.map_or(self.next_edge, |at| at.min(self.next_edge));
+    out.push(json!({"type": "done", "quiet_until": nanos(quiet_until)}));
     out
 }
 ```
@@ -2368,6 +2554,30 @@ pub fn high_time(celsius: f64) -> Duration {
     let nanos = (LOW_TIME.as_nanos() as f64 * ratio).round();
     // The part's range, -40 to 150 °C, gives high times of 47 to 27 ms.
     Duration::from_nanos(nanos as u64)
+}
+```
+
+What the chip writes on UART1 comes back as `uart_tx`, with the time its first byte
+went into the TX FIFO (`t`) and the time its last one did (`t_end`). The rig keeps the
+bytes until a line ends, and the line with the time it ended:
+
+```rust
+/// The chip wrote to UART1: part of an answer, or the end of one.
+fn uart_tx(&mut self, message: &Value) -> Result<(), PeerError> {
+    let written = time(message, "t_end")?;
+    let data = message["data"]
+        .as_str()
+        .ok_or_else(|| PeerError::Protocol("uart_tx without data".into()))?;
+    for byte in unhex(data)? {
+        if byte == b'\n' {
+            let answer = String::from_utf8_lossy(&self.line).into_owned();
+            self.summary.answers.push((written, answer));
+            self.line.clear();
+        } else {
+            self.line.push(byte);
+        }
+    }
+    Ok(())
 }
 ```
 
@@ -2412,7 +2622,7 @@ From the command line, the peer first, since the emulator connects to it:
 ```text
 cargo run -q --manifest-path code/host/Cargo.toml -p lab-heater -- /tmp/heater.sock &
 tools/fw.py s3 run -p ch24-board-models --bin ch24_heater -- \
-    --board socket:/tmp/heater.sock --max-seconds 40
+    --board socket:/tmp/heater.sock --max-seconds 40 --exit-on "ch24_heater: done"
 ```
 
 `tools/run_examples.py` does the same for a program whose harness line says
@@ -2424,32 +2634,53 @@ ch24_heater: on the esp32s3
 0.1 s: heater on at 22.00 °C
 1.2 s: 23.82 °C
 2.4 s: 27.07 °C
-3.6 s: 30.41 °C
+3.5 s: 30.40 °C
 4.7 s: 33.69 °C
 5.9 s: 36.92 °C
 7.0 s: 40.08 °C
-8.1 s: 43.18 °C
+8.1 s: 43.17 °C
 9.1 s: heater off at 45.60 °C
 9.3 s: 46.17 °C
-10.4 s: 46.82 °C
-11.6 s: 46.51 °C
+10.4 s: 46.81 °C
+11.6 s: 46.50 °C
 12.7 s: 46.10 °C
 13.8 s: 45.69 °C
 15.0 s: 45.29 °C
 16.1 s: 44.90 °C
-17.3 s: 44.51 °C
-17.4 s: heater on at 44.46 °C
+17.3 s: 44.50 °C
+17.4 s: heater on at 44.47 °C
 18.4 s: heater off at 45.60 °C
-19.5 s: 46.62 °C
+19.5 s: 46.61 °C
 ch24_heater: done, 175 readings, heater on 49 % of the time, 4 switches
 ```
 
 The block warms at nearly 3 °C a second at first, the heater goes off at 45.6 °C, and
 the reading goes on rising to 46.8 °C. That overshoot is the probe's lag: the block
 was already hotter than the probe said when the heater went off. A real thermostat on
-a real block behaves the same way, and this one learned it without a board. The run's
-20 s of emulated time took 0.7 s of wall time and 352 exchanges, two per period of the
-probe; the emulator's report says so on its `[socket]` line.
+a real block behaves the same way, and this one learned it without a board.
+
+The bench computer's side of the run is in the peer's report, on its standard error
+when the emulator hangs up:
+
+```text
+lab-heater: 356 syncs, 176 readings, 4 gate changes, cutout closed
+lab-heater: 5.000 s > status
+lab-heater: 5.001 s < 34.34 °C, heater on
+lab-heater: 10.000 s > status
+lab-heater: 10.001 s < 46.77 °C, heater off
+lab-heater: 12.500 s > temp?
+lab-heater: 12.501 s < error: unknown command
+lab-heater: 15.000 s > status
+lab-heater: 15.001 s < 45.33 °C, heater off
+```
+
+At 115,200 baud a command's seven bytes take 608 µs on the line, and each answer was
+in the TX FIFO within 15 µs of the command's last byte: at 5.000623 s for the first.
+The answer's own 21 bytes then take 1.8 ms more on a real line; `t_end` says when the
+chip wrote them, not when they left. The run's 20 s of emulated time took a fraction
+of a second of wall time and 356 exchanges: two per period of the probe, and one for
+each command. The emulator's report says so on its `[socket]` line, with the 27 bytes
+the rig sent and the 88 the chip answered.
 
 The same run works from a test. The harness gives a test esp32sim's `SocketBoard`
 through `board_model`, since it is a `BoardModel` like any other, from esp32sim's
@@ -2506,14 +2737,31 @@ fn the_thermostat_holds_the_block_near_45_degrees() -> Result<(), Box<dyn Error>
     let block = rig.block().temperature();
     assert!((43.5..47.5).contains(&block), "{block}");
     golden::check(&golden_file("ch24_heater", chip), &lines)?;
+    // The bench computer got an answer to each command within 2 ms: a
+    // command's seven bytes take 0.6 ms on the line at 115,200 baud.
+    let answers = &rig.summary().answers;
+    let said: Vec<&str> = answers.iter().map(|(_, line)| line.as_str()).collect();
+    assert_eq!(
+        said,
+        [
+            "34.34 °C, heater on",
+            "46.77 °C, heater off",
+            "error: unknown command",
+            "45.33 °C, heater off",
+        ]
+    );
+    for (&(asked, _), &(answered, _)) in BENCH.iter().zip(answers) {
+        assert!(answered - asked < Duration::from_millis(2), "{answered:?}");
+    }
     Ok(())
 }
 ```
 
 The console is the same as the command line's, line for line, and the test checks it
 against the same lines. It also checks what only the peer knows: the rig saw as many
-gate changes as the program reports switches, and the block itself, not the probe,
-ends within the band.
+gate changes as the program reports switches, the block itself, not the probe, ends
+within the band, and the bench computer got the four answers it should have, each
+within 2 ms of its command.
 
 A second test breaks the rig. With `Fault::StuckOn` the heater's MOSFET has failed
 short, and the heater stays on whatever the chip says:
@@ -2553,12 +2801,12 @@ fn a_stuck_heater_trips_the_cutout() -> Result<(), Box<dyn Error>> {
 
 ```text
 8.1 s: 43.50 °C
-8.9 s: heater off at 45.63 °C
+8.9 s: heater off at 45.62 °C
 9.3 s: 46.53 °C
 10.4 s: 49.50 °C
 11.6 s: 52.41 °C
-12.7 s: 55.26 °C
-13.8 s: 58.06 °C
+12.7 s: 55.27 °C
+13.8 s: 58.07 °C
 cutout open at 58.61 °C: heater off
 ch24_heater: done, 122 readings, heater on 62 % of the time, 2 switches
 ```
@@ -2575,7 +2823,8 @@ would be hard to run on a bench, where the fault means a burnt heater.
 > nanosecond clock: the peer's drives reached the chip (GPIO 6 read low, and five
 > periods of the TMP05 measured within 2 µs of the S3's), but the chip's outputs did
 > not reach the peer, since the S31's bus does not call `gpio_output_at`, and T14's
-> program stopped at starting UART1. `ch24_heater` therefore runs on the S3 only.
+> program stopped at starting UART1, which `dbd421ae` does not model yet. `ch24_heater`
+> therefore runs on the S3 only.
 
 ## Contributing a model upstream
 
@@ -2601,8 +2850,9 @@ the run of an unchanged program (an Arduino library, an esp-hal example) against
 model, and a check that nothing else got slower or different, since every board and
 every firmware shares the bus. For the gaps the book finds, its policy (decision 14 of
 its plan) is an issue or a pull request on esp32sim, with the author's approval, and a
-fallback in the chapter until the change is merged; the UART's `REG_UPDATE` above is
-one such gap.
+fallback in the chapter until the change is merged. The S3's `REG_UPDATE` above went
+that way, from T14's finding to #478 and a serial line in the rig; the S31's UART1 is
+still on the list.
 
 ## Putting it together: the Lab Monitor's board
 
@@ -2639,8 +2889,10 @@ for the S3, and the heater rig, which stays an example of a board in another pro
   the block's mass decide how far past the setpoint it goes. Measure it, then put the
   numbers into `lab-heater`'s constants, and the emulated runs will predict the next
   change to the thermostat.
-- **A UART probe.** On silicon, esp-hal's UART driver starts, and a serial probe on
-  UART1 is an afternoon's work.
+- **Talk to the rig by hand.** A USB-to-serial adapter on GPIO 17 and 21 (its RX to
+  the chip's TX) and a terminal program at 115,200 baud hold the bench computer's
+  conversation. Many terminal programs end a line with `\r` alone; the terminal
+  ignores `\r` and waits for `\n`, so set yours to send both.
 - **Give the converter time.** The MAX31855 needs up to 100 ms for a conversion, after
   power-on and after every read. The model answers at once; the part sends the last
   frame again, or at power-on one that is not yet meaningful.
@@ -2670,9 +2922,9 @@ for the S3, and the heater rig, which stays an example of a board in another pro
 - **A peer that answers late.** A socket peer must send, at a sync, everything it will
   say about what it has received, with later times where needed. One that waits for the
   next sync may never get one.
-- **A peer that listens to every UART.** Without `"uarts": []` in its `hello`, the peer
-  receives the console's bytes too, each an event it promised to answer within its
-  latency.
+- **A peer that listens to every UART.** Without `"uarts"` in its `hello`, the peer
+  receives every UART's bytes, the console's too, each an event it promised to answer
+  within its latency. `lab-heater` asks for UART1's alone.
 - **A part that answers every transaction.** A model that ignores chip select answers
   transactions meant for other parts on the bus. Follow chip select, and count what
   the part was not selected for, as `ThermocoupleBoard` does.
@@ -2703,10 +2955,12 @@ for the S3, and the heater rig, which stays an example of a board in another pro
   bytes it returns reach memory by DMA on both chips, so the MAX31855's driver runs
   unchanged over esp-hal's `SpiDma` and `embedded-hal-bus`'s `ExclusiveDevice`.
 - `--board socket:` puts a board in another process, keeping emulated time with
-  `quiet_until` and `latency`. It carries UARTs and GPIOs on the S3. At the pinned
-  revision esp-hal's UART driver does not start in esp32sim, so the chapter's heater rig
-  speaks through a TMP05's pulses, timed to the microsecond.
-- Models worth sharing go upstream with tests and evidence, after an issue.
+  `quiet_until` and `latency`. It carries UARTs and GPIOs on the S3. The chapter's
+  heater rig speaks through a TMP05's pulses, timed to the microsecond, and answers a
+  bench computer on UART1, whose esp-hal driver starts on the emulated S3 since
+  `dbd421ae`.
+- Models worth sharing go upstream with tests and evidence, after an issue. The S3's
+  `REG_UPDATE` fix, #478, went that way.
 
 ## Exercises
 
@@ -2745,9 +2999,18 @@ for the S3, and the heater rig, which stays an example of a board in another pro
    (Chapter 11), the SPI twin of Chapter 9's shared I²C. In the model, a `Thermocouple` per chip select, and two
    selects low at once is a bug worth an assertion.
 
-6. **A model upstream.** Write esp32sim's issue for the S3's `REG_UPDATE`: what
-   esp-hal 1.2.3 writes, what it waits for, what the model does, and the smallest
-   program that shows it.
-   *Hint:* `t14_socket` stops at "uart1: starting"; the `--profile` flag of esp32sim
-   shows the loop's address, and the S3's `UART_ID_REG` is described in the TRM's UART
-   chapter. Do not file it from a test run: check the newest esp32sim first.
+6. **A model upstream.** Write esp32sim's issue for the S31's UART1: what esp-hal 1.2.3
+   writes when it starts the UART, what it waits for, what the model does, and the
+   smallest program that shows it.
+   *Hint:* on the S31, `t14_socket` stops at "uart1: starting"; the `--profile` flag of
+   esp32sim shows the loop's address. #478 is the S3's half of the same story: read its
+   tests before writing yours. Do not file it from a test run: check the newest
+   esp32sim first.
+
+7. **A setpoint from the bench.** Give the terminal a second command, `set 40.5`, that
+   moves the thermostat's setpoint, answers with the new one, and refuses a setpoint
+   above the cutout's 60 °C. Add it to the bench computer's schedule and check that the
+   block settles near the new setpoint.
+   *Hint:* parse the number in the logic crate and test it there, out of range and
+   malformed included. The thermostat lives in `main`; send it the new setpoint through
+   an Embassy `Signal` (Chapter 6), which keeps only the latest.

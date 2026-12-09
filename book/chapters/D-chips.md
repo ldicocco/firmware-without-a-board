@@ -12,7 +12,7 @@ Everything here was checked on 7 December 2026 against esp-hal 1.2.3 (its linker
 scripts, its `README.md` and the generated chip metadata of `esp-metadata-generated`
 0.5.3) and esp32sim's `main` at `50efed94` (its `README.md` and `docs/`), brought up
 to date on 8 December with what the chapters found as they were written, and moved to
-esp32sim's `f788546f` on 9 December. Both move
+esp32sim's `f788546f` and then `dbd421ae` on 9 December. Both move
 quickly, the S31 most of all, so treat the support columns as a snapshot.
 
 ## At a glance
@@ -136,7 +136,7 @@ that chip, so the module is not compiled for it.
 | Block | S3: esp-hal | S3: esp32sim | S31: esp-hal | S31: esp32sim |
 | --- | --- | --- | --- | --- |
 | GPIO and its interrupts | yes | full | yes | pads and IO_MUX; interrupts since #396 |
-| UART | yes | partial: 128-byte RX FIFO; `Uart::new` never returns (T14) | yes | UART0 only; board side not wired; `Uart::new` never returns (T14) |
+| UART | yes | partial: 128-byte RX FIFO; `Uart::new` returns since #478 (T14) | yes | UART0 only; board side not wired; `Uart::new` never returns on UART1 (T14) |
 | USB-Serial-JTAG | partial | full | partial | yes |
 | I²C master | yes | full | yes | yes (the Mosaico's sensors) |
 | SPI master | yes | yes, MISO by DMA too (since `1dd0575d`) | yes | GP-SPI2 in quad mode, GP-SPI3, MISO by DMA |
@@ -152,7 +152,7 @@ that chip, so the module is not compiled for it.
 | LCD_CAM (RGB panels, camera) | partial | partial: RGB/DPI and camera | no | no |
 | PSRAM | partial | octal PSRAM, full | partial | serial PSRAM and its MMU window |
 | SD/MMC host | partial | partial: `--sd`, `--sd-rw` | partial | not listed |
-| Light and deep sleep | partial | registers only: a sleep never ends (T8) | no | not listed |
+| Light and deep sleep | partial | deep sleep woken by the RTC timer (#487); light sleep never ends (T8) | no | not listed |
 | Wi-Fi | partial | virtual access points | see the note below | virtual access points |
 | Bluetooth LE | partial | virtual controller (`--ble`) | no | no |
 
@@ -176,7 +176,8 @@ the S3, and `docs/esp32s31.md` and `docs/boards.md` for the S31.
 > runs but returns the same word twice in a row, which matters for TLS (Chapter 19). The
 > LEDC row is worth a look: esp32sim models the S31's LEDC, but esp-hal 1.2.3 does not
 > compile its LEDC driver for the chip, and the reverse holds for the RMT and the ADC.
-> The watchdog, RTC memory and sleep rows are Trial T8's results (Chapter 23).
+> The watchdog, RTC memory and sleep rows are Trial T8's results (Chapter 23), with the
+> S3's deep sleep, which esp32sim models since `dbd421ae`.
 
 ## Toolchains and targets
 
@@ -220,15 +221,15 @@ silicon, but does not run in the emulator.
 | 12 | LEDs, PWM, encoders, motors | yes (`atech14`: RMT, LEDC, PCNT) | partial: the motor as a plain GPIO; WS2812s as an SPI bit stream, whose colors need a board model to show (Chapter 24); no LEDC, PCNT or MCPWM driver, and no RMT model |
 | 13 | ADC and I²S | yes (`atech14`: ADC1, I2S0 out, I2S1 in) | no: no ADC model in esp32sim, no I²S driver in esp-hal 1.2.3 |
 | 14 | Framebuffers, large panels | yes (`waveshare-lcd4b`'s RGB panel from PSRAM; `waveshare-amoled18-v2`'s CO5300 with TE) | partial: the Mosaico's CO5300 with TE; no LCD_CAM driver and no RGB panel |
-| 15 | Touch | yes (GT911, CST820, FT5x06, and `waveshare-amoled175`'s CST9217 with two fingers) | yes (CST9220, one finger) |
+| 15 | Touch | yes (GT911, CST820, the `custom` board's FT5x06 with three fingers, and `waveshare-amoled175`'s CST9217 with two) | yes (CST9220, one finger) |
 | 16 | LVGL | yes (`waveshare-lcd4b`) | yes (`mosaico`) |
 | 17 | A touch dashboard | yes (the dashboard on `waveshare-lcd4b`, the round instrument on `waveshare-amoled18-v2`) | partial: the round instrument; the dashboard is for a square panel by design |
 | 18–19 | Wi-Fi, protocols, TLS | yes | yes (`--wifi-nearby` is ignored; without a board, a server needs the firmware to set a MAC address, since the eFuse holds none) |
 | 20 | Bluetooth LE | on a board only: esp32sim's `--ble` expects ESP-IDF's controller interface; the GATT server is tested on the host | no: neither esp-radio nor esp32sim has BLE for the S31 |
 | 21 | Storage | yes (flash, kept between runs with `--flash-file`; SD cards with `--sd`) | yes (flash, kept with `--flash-file`; no SD card model) |
 | 22 | Two cores | yes | yes (an idle second core spins in the emulator, so runs take longer in wall time) |
-| 23 | Power, watchdogs, updates | yes for the watchdog, crash record, safe mode and updates with rollback; sleep on a board only (the emulated S3 never wakes) | yes for updates with rollback; the watchdog program is built only (the RTC watchdog does not count, and a reset clears LP memory); no sleep driver |
-| 24 | Board models | yes (`lab-board` on `waveshare-lcd4b`; a MAX31855 on SPI, read by DMA; a heater rig in another process through `socket:`) | yes (`lab-board` on `mosaico`; the MAX31855); `socket:` carries GPIO inputs only through the library, and the CLI refuses it |
+| 23 | Power, watchdogs, updates | yes for the watchdog, crash record, safe mode, deep sleep with a timer wake and updates with rollback; light sleep on a board only (the emulated S3 never wakes from it) | yes for updates with rollback; the watchdog program is built only (the RTC watchdog does not count, and a reset clears LP memory); no sleep driver |
+| 24 | Board models | yes (`lab-board` on `waveshare-lcd4b`; a MAX31855 on SPI, read by DMA; a heater rig in another process through `socket:`, with a serial line on UART1) | yes (`lab-board` on `mosaico`; the MAX31855); `socket:` carries GPIO inputs only through the library, and the CLI refuses it |
 | 25 | Capstone | yes (`waveshare-lcd4b` on `lab-board`: chime, LED ring, tilt sensor, watchdog, updates, configuration page; BLE built only) | yes (`mosaico` on `lab-board`: the round face with an on-screen ring and alarm, updates, configuration page); no chime, no LED ring |
 | 26 | From emulator to silicon | yes (`ch26_version`) | yes (`ch26_version`) |
 

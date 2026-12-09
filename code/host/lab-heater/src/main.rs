@@ -1,14 +1,16 @@
 //! `lab-heater PATH [--stuck-on]`: listens on the Unix socket PATH, serves one
 //! run of esp32sim's `--board socket:PATH` as the heater rig, and prints what
-//! it saw. `--stuck-on` fails the heater's MOSFET short.
+//! it saw and what the bench computer said with the chip. `--stuck-on` fails
+//! the heater's MOSFET short.
 
 use std::error::Error;
 use std::io::BufReader;
 use std::os::unix::net::UnixListener;
 use std::path::PathBuf;
+use std::time::Duration;
 use std::{env, fs, process};
 
-use lab_heater::{Fault, Rig, serve};
+use lab_heater::{BENCH, Fault, Rig, serve};
 
 fn main() {
     if let Err(error) = run() {
@@ -46,5 +48,11 @@ fn run() -> Result<(), Box<dyn Error>> {
             .cutout_opened
             .map_or("closed".to_owned(), |at| format!("opened at {at:?}")),
     );
+    // Each command, and the answer that came back for it.
+    let seconds = |t: Duration| format!("{:.3} s", t.as_secs_f64());
+    for (&(asked, command), (answered, answer)) in BENCH.iter().zip(&summary.answers) {
+        eprintln!("lab-heater: {} > {}", seconds(asked), command.trim_end());
+        eprintln!("lab-heater: {} < {answer}", seconds(*answered));
+    }
     Ok(())
 }

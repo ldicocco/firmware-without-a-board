@@ -37,7 +37,7 @@ a test can make a broker lose a message at the moment it chooses.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `f788546f`, on the bare
+Every run in this chapter is emulated, in esp32sim at revision `dbd421ae`, on the bare
 module (`--board none`), as in Chapter 18.
 
 | Program | ESP32-S3 | ESP32-S31 | What it shows |
@@ -192,9 +192,9 @@ one of serde-json-core, which the `assert_eq!` checks.
 
 | Encoder | Size | Heap | 1,000 encodings, S3 / S31 | Flash, S3 / S31 |
 | --- | --- | --- | --- | --- |
-| postcard | 21 bytes | none | 612 / 503 µs | 2,296 / 2,532 bytes |
-| serde-json-core | 91 bytes | none | 12,047 / 11,340 µs | 38,072 / 39,338 bytes |
-| serde_json | 91 bytes | 128 bytes | 16,833 / 14,534 µs | 31,952 / 33,268 bytes |
+| postcard | 21 bytes | none | 613 / 503 µs | 2,296 / 2,532 bytes |
+| serde-json-core | 91 bytes | none | 12,046 / 11,340 µs | 38,072 / 39,338 bytes |
+| serde_json | 91 bytes | 128 bytes | 16,834 / 14,534 µs | 31,952 / 33,268 bytes |
 
 The flash column is what each encoder adds to `ch19_serialize`, encoding and decoding:
 the size of the program with all three, less the size without that one. The times are

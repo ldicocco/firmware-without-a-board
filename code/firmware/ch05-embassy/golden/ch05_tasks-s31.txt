@@ -12,4 +12,5 @@ heartbeat: 2000 ms, 4 presses
 button: press 5 at 2296 ms
 heartbeat: 2500 ms, 5 presses
 heartbeat: 3000 ms, 5 presses
-ch05_tasks: done at 3250 ms, 5 presses
+ch05_tasks: 5 presses at 3250 ms
+ch05_tasks: done

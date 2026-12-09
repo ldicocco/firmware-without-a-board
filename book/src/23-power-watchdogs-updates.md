@@ -18,10 +18,10 @@ follows. In this chapter the update server is the test itself, and the bootloade
 picks the firmware is the real one, ESP-IDF's, running in the emulator.
 
 The emulator also has limits that matter more here than anywhere else in the book. It
-does not model current, so it cannot tell you how much power you saved. Its S3 never
-wakes from sleep, its S31's watchdogs do not run, and its S3's RTC watchdog fires
-early. Trial T8 measured all of that before this chapter was written, and the chapter
-is precise about which results come from where.
+does not model current, so it cannot tell you how much power you saved. Its S3 wakes
+from deep sleep on its timer but never from light sleep, its S31's watchdogs do not
+run, and its S3's RTC watchdog fires early. Trial T8 measured all of that before this
+chapter was written, and the chapter is precise about which results come from where.
 
 **In this chapter you will learn:**
 
@@ -38,20 +38,21 @@ is precise about which results come from where.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `f788546f`, on the bare
+Every run in this chapter is emulated, in esp32sim at revision `dbd421ae`, on the bare
 module (`--board none`), unless it says otherwise.
 
 | Program | ESP32-S3 | ESP32-S31 | What it shows |
 | --- | --- | --- | --- |
 | `ch23_watchdog_recovery` | yes | builds only | a supervisor, three planted faults, a crash record, safe mode |
 | `ch23_ota`, `_v2`, `_broken` | yes | yes | an update downloaded, checked, confirmed, or rolled back |
-| `ch23_deep_sleep` | board only | no | a sensor node's cycle in deep sleep |
+| `ch23_deep_sleep` | yes | no | a sensor node's cycle in deep sleep |
 
 The updates run the same on both chips. The watchdog program needs two things the
 emulated S31 does not have yet: an RTC watchdog that counts, and RTC memory that keeps
 its contents through a reset. Sleep needs a driver that esp-hal 1.2.3 does not have for
-the S31, and on the S3 an emulator that wakes the chip again. Trial T8 found each of
-these limits; the sections below say what it measured.
+the S31. On the S3, esp32sim wakes the chip from deep sleep on its timer, and from
+light sleep not at all. Trial T8 found each of these limits; the sections below say
+what it measured, and what changed since.
 
 Two crates hold the code:
 
@@ -268,7 +269,7 @@ can, and reads it back at the next boot.
 
 The chip itself records why it last started. `esp_hal::system::reset_reason()` returns
 an `Option<SocResetReason>`, whose variants are named as each chip's reference manual
-names them. These are the ones Trial T8 saw:
+names them. These are the ones Trial T8 and this chapter's programs saw:
 
 | Event | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |
@@ -901,10 +902,37 @@ never returns. `ch23_deep_sleep` is a sensor node's whole cycle:
 
 The program runs once per wake, from the top. A real node would read its sensor and
 send the reading before it sleeps; this one counts its wakes in RTC fast memory and
-prints the budget it is on. Whether RTC fast memory keeps its contents through deep
-sleep depends on its power domain staying on. `RtcSleepConfig` on the S3 has a field
-for that, `rtc_fastmem_pd_en`, but esp-hal 1.2.3 does not apply it to the hardware, so
-the count growing from one wake to the next is the first thing to check on a board.
+prints the budget it is on. On the emulated S3, three wakes take two minutes of
+emulated time and less than a second of yours:
+
+```text
+{{#include ../../code/firmware/ch23-robust/golden/ch23_deep_sleep-s3.txt}}
+```
+
+Between two wakes the chip does nothing for a minute: both cores are parked, and only
+the RTC timer counts. Each wake is a reset. esp32sim's log shows `chip reset at
+t=60.016s: cause 0x5 (DEEPSLEEP)`, the ROM's first line says `rst:0x5 (DSLEEP)`, the
+bootloader runs again, and `main` starts over and finds the count where the last wake
+left it.
+
+The budget line is honest only about time. The emulated node is awake for 6 ms, from
+the reset to the budget, because it reads and sends nothing, so the average is 18 µA
+and a cell would last 111,111 hours, almost 13 years. A node that joins Wi-Fi is awake
+for seconds; "A power budget" below does that arithmetic.
+
+Whether RTC fast memory keeps its contents through deep sleep depends on its power
+domain staying on. `RtcSleepConfig` on the S3 has a field for that,
+`rtc_fastmem_pd_en`, but esp-hal 1.2.3 does not apply it to the hardware. esp32sim
+keeps the RTC memories through every deep sleep, whatever the configuration says, so
+the count growing here proves the program's logic, not the chip's. On a board it is
+the first thing to check.
+
+The emulated test checks the timing as well: a minute between two wakes, and two
+resets in three wakes.
+
+```rust
+{{#include ../../code/host/firmware-tests/tests/ch23_robust.rs:deep_sleep}}
+```
 
 > [!NOTE]
 > **Changed in esp-hal 1.x:** older examples create a `TimerWakeupSource` with a
@@ -914,12 +942,16 @@ the count growing from one wake to the next is the first thing to check on a boa
 > sleep.
 
 > [!NOTE]
-> **Emulator:** esp32sim's S3 never ends a sleep. Its RTC controller has no sleep logic,
-> so the hardware never reports a wake or a rejection, and esp-hal waits for one
-> forever. In Trial T8 a 100 ms light sleep and a 200 ms deep sleep each ended only when
-> a 2 s RTC watchdog reset the chip, and the reset reason after the deep sleep was the
-> watchdog's, not `CoreDeepSleep`. That is why `ch23_deep_sleep` is built but not run,
-> and why its numbers are the datasheet's.
+> **Emulator:** esp32sim models deep sleep on the S3 since revision `dbd421ae`
+> (esp32sim's #487). The sleep request with the digital domain's power-down parks both
+> cores, and the RTC timer's alarm wakes the chip with a `CoreDeepSleep` reset and the
+> timer as the cause. The timer is the only wake source modeled: a GPIO, touch or ULP
+> wake never comes. Light sleep is not modeled at all, so the hardware never reports a
+> wake or a rejection, and esp-hal's `sleep_light` waits for one forever. In Trial T8,
+> before that revision, a 100 ms light sleep and a 200 ms deep sleep each ended only
+> when a 2 s RTC watchdog reset the chip; the deep sleep now ends on time, the light
+> sleep still does not. The emulator models no current, so this section's currents
+> are the datasheet's.
 
 > [!NOTE]
 > **S31:** esp-hal 1.2.3 has no sleep driver for the S31: `LowPower` does not exist
@@ -939,9 +971,10 @@ Embassy's timers read stays continuous. Take a `WakeLock`
 while a peripheral is in the middle of something that sleep would interrupt, a DMA
 transfer or a UART receive.
 
-In the emulator this also freezes at the first idle moment (T8): the S3's automatic light
-sleep, behind a watchdog, ended in the watchdog's reset after one second. Whether
-Embassy's timers stay exact across light sleep is a question for a board.
+In the emulator this still freezes at the first idle moment, since esp32sim does not
+model light sleep (T8): the S3's automatic light sleep, behind a watchdog, ended in the
+watchdog's reset after one second. Whether Embassy's timers stay exact across light
+sleep is a question for a board.
 
 ### A power budget
 
@@ -1070,9 +1103,10 @@ The capstone in Chapter 25 takes the whole of `ch23-robust`:
   back after its panic and refused afterwards, damaged and foreign images refused, and a
   power cut halfway left 1.0.0 running.
 - Light sleep pauses the chip and continues; deep sleep powers almost all of it down and
-  wakes through a reset. The emulator never wakes the S3, and esp-hal 1.2.3 has no sleep
-  driver for the S31. For a node that wakes once a minute, the time awake decides the
-  battery's life.
+  wakes through a reset. The emulated S3 wakes from deep sleep on its timer, a minute's
+  cycle in a fraction of a second, but never from light sleep, and esp-hal 1.2.3 has no
+  sleep driver for the S31. For a node that wakes once a minute, the time awake decides
+  the battery's life.
 
 ## Exercises
 

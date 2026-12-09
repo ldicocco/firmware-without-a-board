@@ -34,7 +34,7 @@ chapter also says what it can tell you about two cores and what it cannot.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `f788546f`, on the bare
+Every run in this chapter is emulated, in esp32sim at revision `dbd421ae`, on the bare
 module (`--board none`).
 
 | Program | ESP32-S3 | ESP32-S31 | What it shows |
@@ -449,7 +449,7 @@ On the S3:
 ```
 
 The display loop is on core 1 (`AppCpu`; core 0 is `ProCpu`), and in three seconds,
-with three handshakes on the other core, no frame woke more than 10 µs late. Core 1 is
+with three handshakes on the other core, no frame woke more than 9 µs late. Core 1 is
 almost idle: drawing nothing, a loop at 30 frames a second is a hundredth of a percent of
 a core. Core 0 is busy about 31 % of each second, which is one 314 ms handshake per
 second; the first window is longer, since it starts at boot, before the display's

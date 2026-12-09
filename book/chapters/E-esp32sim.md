@@ -9,7 +9,7 @@ the library crates the book's host code uses, and how the book's `tools/fw.py` a
 `docs/cli.md` lists every flag, `docs/boards.md` every board, and
 `docs/peripherals.md` and `docs/esp32s31.md` what each chip models.
 
-Everything here was checked against esp32sim's `main` at `f788546f` (8 December 2026):
+Everything here was checked against esp32sim's `main` at `dbd421ae` (9 December 2026):
 its `docs/`, its source, and the `--help` of the CLI built from it.
 
 ## The revision the book pins
@@ -17,8 +17,8 @@ its `docs/`, its source, and the `--help` of the CLI built from it.
 | | |
 | --- | --- |
 | Repository | <https://github.com/mikroverk/esp32sim> (MIT) |
-| Revision | `main` at `f788546f`, 8 December 2026 |
-| Latest release | `v0.4.0`, 15 November 2026, 491 commits earlier |
+| Revision | `main` at `dbd421ae`, 9 December 2026 |
+| Latest release | `v0.4.0`, 15 November 2026, 528 commits earlier |
 | Built with | `cargo build --release -p esp32sim` (Appendix A) |
 
 The book pins a git revision rather than a release because `v0.4.0` lacks fixes and
@@ -34,6 +34,9 @@ features its programs need, all of them on `main`:
 | #471 | the S31's flash as the firmware wrote it, read while the chip runs | the harness's `power_off` on the S31 (Chapter 21) |
 | #462 | GP-SPI's received bytes through the S3's GDMA | SPI reads by DMA (Chapter 24) |
 | #458, #459 | `waveshare-amoled175`, whose CST9217 reports two fingers | two fingers from a script (Chapter 15) |
+| #482 | the `custom` board's FT5x06 takes the script's touches, contacts 0 to 4, and the page's | three fingers from a script (Chapter 15) |
+| #487 | the S3's deep sleep, woken by the RTC timer | the sensor node that sleeps a minute at a time (Chapter 23) |
+| #478 | the S3's UART `REG_UPDATE` clears when written, so esp-hal's `Uart::new` returns | the heater rig's serial line (Chapter 24) |
 
 When a release contains all of them, the book moves to it (open decision 7 of the
 plan), and this appendix will name that release.
@@ -62,7 +65,7 @@ revision instead, until a release has the fixes above.
 ```sh
 git clone https://github.com/mikroverk/esp32sim
 cd esp32sim
-git checkout f788546f
+git checkout dbd421ae
 cargo build --release -p esp32sim
 ```
 
@@ -174,11 +177,11 @@ flags.
 | Flag | What it does | Chapters |
 | --- | --- | --- |
 | `--wifi SPEC` | a virtual access point, `ssid=lab,psk=lab-pass-2026`, with DHCP, DNS and SNTP on 10.0.2.0/24 (the station is 10.0.2.15); repeat it for more, up to 8 | 18, 19, 23, 25 |
-| `--wifi-nearby SPEC` | a network a scan lists but the station cannot join, `ssid=Workshop,chan=11,rssi=-67` (`secure=1` for a protected one); needs `--wifi`; ignored on the S31 at `f788546f` | 18 |
+| `--wifi-nearby SPEC` | a network a scan lists but the station cannot join, `ssid=Workshop,chan=11,rssi=-67` (`secure=1` for a protected one); needs `--wifi`; ignored on the S31 at `dbd421ae` | 18 |
 | `--wifi-sta SPEC` | a virtual station that joins the firmware's own access point, `ssid=NAME,psk=PASSPHRASE` | 18 |
 | `--net nat\|none[,epoch=S]` | forward traffic to the host's network (default) or refuse it; `epoch` fixes the SNTP clock for reproducible runs | 18, 19, 23, 25 |
-| `--hostfwd tcp:HOST:HOSTPORT-GUEST:GUESTPORT` | publish a firmware port on the host, such as `tcp:127.0.0.1:8080-:80` (also `udp:`); needs `--wifi` with `--net nat`, or `--wifi-sta`, which forwards to the firmware's own access point (Chapter 18's setup page). On the S31 without a board, only once the firmware has set a MAC address, since that chip's eFuse holds none at `f788546f` (Chapter 19); on `--board mosaico` the eFuse has one (Chapter 25) | 18, 19 |
-| `--ble` | the virtual Bluetooth LE controller (S3); needs the application's `--elf`, and finds its functions by ESP-IDF's names, so esp-radio's firmware cannot use it at `f788546f` (Trial T6) | 20, 26 |
+| `--hostfwd tcp:HOST:HOSTPORT-GUEST:GUESTPORT` | publish a firmware port on the host, such as `tcp:127.0.0.1:8080-:80` (also `udp:`); needs `--wifi` with `--net nat`, or `--wifi-sta`, which forwards to the firmware's own access point (Chapter 18's setup page). On the S31 without a board, only once the firmware has set a MAC address, since that chip's eFuse holds none at `dbd421ae` (Chapter 19); on `--board mosaico` the eFuse has one (Chapter 25) | 18, 19 |
+| `--ble` | the virtual Bluetooth LE controller (S3); needs the application's `--elf`, and finds its functions by ESP-IDF's names, so esp-radio's firmware cannot use it at `dbd421ae` (Trial T6) | 20, 26 |
 
 ### Debugging
 
@@ -195,7 +198,7 @@ flags.
 | `--break PC`, `--watch ADDR` | stop when a core reaches PC, or when the word at ADDR changes, with a register dump | 2, 5, 7, 25, 26 |
 | `--peek ADDR,N`, `--disasm ADDR,N` | dump memory, or disassemble N instructions, at the end of the run | 2, 7, 14 |
 | `--stop-after-exceptions N` | stop after N exceptions, for a run that faults in a loop | 7 |
-| `--regstat F` | access counts per register, written at exit; refused on the S31 at `f788546f` | 7 |
+| `--regstat F` | access counts per register, written at exit; refused on the S31 at `dbd421ae` | 7 |
 | `--no-jit` | run the interpreter instead of compiled blocks: the oracle when a result looks wrong | 7 |
 | `--approximate-timing` | a timing model instead of one cycle per instruction (S3 only, with `--approximate-memory` and `--approximate-cache`); not in `docs/cli.md` at the pin, and no run in the book uses it | 7 |
 | `--stub SYMBOL[=VALUE]` | return VALUE at once when execution reaches a function; needs `--elf` | (not used) |
@@ -209,7 +212,8 @@ Two environment variables matter: `ESP32SIM_ROM_DIR` (where the ROMs are) and
 
 ### Resets
 
-A software reset or a watchdog reset does not end a run: esp32sim logs it (`[emu] chip
+A software reset, a watchdog reset or a wake from deep sleep does not end a run:
+esp32sim logs it (`[emu] chip
 reset at t=3.256s: cause 0x10 (RTCWDT_RTC_RESET)`) and boots again from the mask ROM,
 through the bootloader, within the same emulated time. The flash keeps what the
 firmware wrote. What else survives differs by chip at the pinned revision (Trial T8,
@@ -221,7 +225,8 @@ Chapter 23):
 | RTC timer | keeps counting | starts again from zero |
 | RTC watchdog | stages fire at half the programmed time; no interrupt status | does not count |
 | Timer-group watchdogs | never fire | do not count |
-| Light and deep sleep | never end | no driver in esp-hal 1.2.3 |
+| Deep sleep | ends at the RTC timer's alarm, with reset cause 5 (`DSLEEP`); no other source wakes it | no driver in esp-hal 1.2.3 |
+| Light sleep | never ends | no driver in esp-hal 1.2.3 |
 
 The bootloader is the real one in the image, so OTA slot choices after a reset are the
 same as on a board.
@@ -247,7 +252,7 @@ input is as reproducible as one without. One action per line, `<seconds> <comman
 | `release` | `PIN` | release a button (drive it high) | (not used) |
 | `gpio` | `PIN 0\|1` | drive an input pin low or high | 3, 4, 5 |
 | `knob` | `cw\|ccw [DETENTS]` | turn the board's rotary encoder | 12 |
-| `touch` | `X Y 1\|0 [CONTACT]` | press the touch panel at (X, Y), or release it; CONTACT 1 is a second finger, on a board whose controller reports two (`waveshare-amoled175`) | 15, 16, 17 |
+| `touch` | `X Y 1\|0 [CONTACT]` | press the touch panel at (X, Y), or release it; CONTACT numbers a finger after the first: 1 on `waveshare-amoled175`, whose CST9217 reports two, and 1 to 4 on the `custom` board's `ft5x06` | 15, 16, 17 |
 | `adc` | `PIN VOLTS` | a constant voltage on an ADC pad | 13 |
 | `adcwave` | `PIN FILE RATE_HZ` | a voltage waveform from a file of samples | 13 |
 | `serial` | `TEXT` | a line into the USB-Serial-JTAG console | (not used) |
@@ -274,7 +279,7 @@ high. A PIN is a GPIO number or a name the board gives it:
 | Chip | `--board` | Notes |
 | --- | --- | --- |
 | ESP32-S3 | `atech14` (default), `waveshare-lcd4b`, `waveshare-amoled18-v2`, `waveshare-amoled175`, `waveshare-cam`, `stopwatch`, `custom`, `none` | `waveshare-lcd4b`, `waveshare-amoled18-v2`, `waveshare-amoled175` and `waveshare-cam` need `--flash-mb 16 --psram-mb 8`; `stopwatch` defaults to them. `waveshare-amoled175` (alias `amoled175`) is the one whose touch controller, a CST9217, reports two fingers (Chapter 15) |
-| ESP32-S3 | `socket:PATH`, `tcp:HOST:PORT` | a board in another process that keeps emulated time, with GPIO and UART (`docs/socket-board.md`; also the classic ESP32 and the C6). Chapter 24's `lab-heater` is one, on GPIO; UART through it hung in `Uart::new` (Trial T14) |
+| ESP32-S3 | `socket:PATH`, `tcp:HOST:PORT` | a board in another process that keeps emulated time, with GPIO and UART (`docs/socket-board.md`; also the classic ESP32 and the C6). Chapter 24's `lab-heater` is one, on GPIO and UART1. esp-hal's `Uart::new` hung on the S3 before `dbd421ae` (Trial T14, #478) |
 | ESP32-S31 | `mosaico` (alias `esp-mosaico`), `none` | `mosaico` sets 16 MiB of flash and 16 MiB of PSRAM. The CLI refuses `socket:`; through the library a `SocketBoard` reaches the S31's GPIO inputs, but the chip's outputs and its UART never reach the peer (T14) |
 | both, through the library | `lab-board` (the book's) | the Lab Monitor's carrier, `waveshare-lcd4b` or `mosaico`, with its sensor board; the CLI cannot load it (Chapters 24 and 25) |
 
@@ -307,7 +312,10 @@ The I²C models:
 | Magnetic field | `bmm150`, `qmc5883l`, `qmc5883p`, `lis2mdl`, `lsm303dlhc-mag` |
 | Light, color, distance, thermal | `tcs34725`, `vl6180x`, `amg8833` |
 | Power, health | `ina226`, `max30100`, `max30102` |
-| Display, touch, keyboard | `sh1106`, `ft5x06`, `cardkb2` |
+| Display, touch, keyboard | `sh1106`, `serlcd`, `ft5x06`, `cardkb2` |
+| Clock | `pcf8523` |
+| GPIO expanders | `pcf8574`, `pcf8574a`, `mcp23008`, `mcp23017` |
+| Haptics, radio | `drv2605l`, `rda5807m` |
 | NFC | `pn532` at 0x24, a card reader with an ISO 14443A tag (a MIFARE Classic 1K or an NTAG213) |
 
 The addresses of the parts the book wires:
@@ -333,7 +341,9 @@ a second device in either. Plan the addresses: an `ina226` and an `sht21` both a
 at 0x40 by default, so give the `ina226` another of its addresses (`0:0x41:ina226`),
 and a `tcs34725` and a `vl6180x` cannot share 0x29 on one bus: put the
 `vl6180x`, which accepts any address, elsewhere. The `ft5x06` and the `aht20` share
-0x38, so not both on one bus either.
+0x38, so not both on one bus either. The models new at `dbd421ae`, which the book does
+not use, crowd the same addresses: the `pcf8523` answers at 0x68 like the `amg8833`,
+the `pcf8574a` at 0x38 to 0x3F, and the `rda5807m` takes both 0x10 and 0x11.
 
 The I²C models attach to a controller, not to pins: bus 0 is `I2C0` and bus 1 is
 `I2C1`, whichever GPIOs the firmware routes them to. They measure fixed values unless
@@ -343,10 +353,10 @@ the INA226 (Chapter 9). The motion sensors follow `--imu-motion 1`.
 
 > [!NOTE]
 > **Emulator:** the `cardkb2` model has a keyboard FIFO, but its host input is not
-> yet exposed by the CLI, so a script cannot type on it at `f788546f`. A host test can:
+> yet exposed by the CLI, so a script cannot type on it at `dbd421ae`. A host test can:
 > it holds the model through `SharedDevice` and calls its `press` (Chapter 17's
-> exercises). The `ft5x06` takes no script or page input on the `custom` board at
-> `f788546f`; a test that holds it sets its points (Chapter 15). The QMI8658 on
+> exercises). The `ft5x06` takes the script's touches, contacts 0 to 4, and the
+> page's, since `dbd421ae` (Chapter 15). The QMI8658 on
 > `waveshare-amoled18-v2` reads zeros unless `--imu-motion 1` is given, where a board
 > at rest would read 1 g (Chapter 17). The panels take software SPI or a GP-SPI host
 > routed onto the same pins, but nothing is read back on MISO. A board of your own
@@ -442,16 +452,16 @@ Both chip crates have the same names as esp-hal's register crates for the chips
 dependency graph:
 
 ```toml
-# esp32sim's crates at the revision the book pins (plan, decision 10): main at f788546f,
-# 8 December 2026. Both chip crates are renamed, since esp-hal's register crates have the
+# esp32sim's crates at the revision the book pins (plan, decision 10): main at dbd421ae,
+# 9 December 2026. Both chip crates are renamed, since esp-hal's register crates have the
 # same names (`esp32s3`, `esp32s31`).
 [workspace.dependencies]
-esp-soc = { git = "https://github.com/mikroverk/esp32sim.git", rev = "f788546f9e2a301c03c9cfb1d58c08893f4aa45b" }
-esp32sim-s3 = { package = "esp32s3", git = "https://github.com/mikroverk/esp32sim.git", rev = "f788546f9e2a301c03c9cfb1d58c08893f4aa45b" }
-esp32sim-s31 = { package = "esp32s31", git = "https://github.com/mikroverk/esp32sim.git", rev = "f788546f9e2a301c03c9cfb1d58c08893f4aa45b" }
-esp-periph = { git = "https://github.com/mikroverk/esp32sim.git", rev = "f788546f9e2a301c03c9cfb1d58c08893f4aa45b" }
+esp-soc = { git = "https://github.com/mikroverk/esp32sim.git", rev = "dbd421aef19322325c9a2def1774826ffce27e1b" }
+esp32sim-s3 = { package = "esp32s3", git = "https://github.com/mikroverk/esp32sim.git", rev = "dbd421aef19322325c9a2def1774826ffce27e1b" }
+esp32sim-s31 = { package = "esp32s31", git = "https://github.com/mikroverk/esp32sim.git", rev = "dbd421aef19322325c9a2def1774826ffce27e1b" }
+esp-periph = { git = "https://github.com/mikroverk/esp32sim.git", rev = "dbd421aef19322325c9a2def1774826ffce27e1b" }
 # The command line's crate, for its socket board (Chapter 24): a board in another process.
-esp32sim = { git = "https://github.com/mikroverk/esp32sim.git", rev = "f788546f9e2a301c03c9cfb1d58c08893f4aa45b" }
+esp32sim = { git = "https://github.com/mikroverk/esp32sim.git", rev = "dbd421aef19322325c9a2def1774826ffce27e1b" }
 ```
 
 The book's harness, `sim-harness`, wraps the crates for tests. Most of what a test

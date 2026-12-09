@@ -169,9 +169,9 @@ What you see is the console the emulator showed you, with a few differences. The
 first line names the reset cause, which now depends on how espflash reset the chip: a
 reset through a bridge's EN line shows as `POWERON`, one through the S3's USB port with
 a cause of its own (the S3's ROM knows `USB_UART_CHIP_RESET` and `USB_JTAG_CHIP_RESET`).
-The bootloader reports your chip's real revision instead of `v0.0`, and the flash size
-espflash wrote into the image header (16 MB on the capstone's boards, where the emulator
-said 4 MB or 8 MB). Then your program prints, as it did in esp32sim. The first lines can
+The bootloader reports your chip's real revision, which may not be the emulator's
+`v0.2`, and the flash size espflash wrote into the image header (16 MB on the
+capstone's boards, where the emulator said 4 MB or 8 MB). Then your program prints, as it did in esp32sim. The first lines can
 be missing: the ROM and the bootloader print within milliseconds of the reset, and on
 the USB port the monitor may open after them. Press Ctrl-R in the monitor to see a boot
 from its start.
@@ -879,7 +879,7 @@ security eFuses:
 ```
 
 Run on the emulated S3 (`tools/fw.py s3 run -p ch26-silicon --bin ch26_version`, esp32sim
-at revision `f788546f`), the program's lines are:
+at revision `dbd421ae`), the program's lines are:
 
 ```text
 ch26_version: ch26-silicon 1.4.0 on the esp32s3
@@ -1097,7 +1097,7 @@ One case is still open, and it is the cleanest example of the method. In Trial T
 `ch01_hello` built with `esp-1.98` ran in esp32sim, while the same source built with
 `esp-1.99` or `esp-1.100` stopped during start-up. Built again with `esp-1.99`
 (rustc 1.99.0.0) for this chapter and booted the same way, the run ends here
-(emulated, esp32sim `f788546f`; the ROM's and bootloader's lines are as in Chapter 1,
+(emulated, esp32sim `dbd421ae`; the ROM's and bootloader's lines are as in Chapter 1,
 and the application prints nothing):
 
 ```text
@@ -1143,7 +1143,7 @@ the plan keeps it on the list to report, with the author's approval (decision 14
 ```text
 Title: S3 timer groups count at the APB clock when the crystal is selected
 
-Setup: esp32sim main at f788546f (CLI, macOS, Apple M4 Pro); firmware built with
+Setup: esp32sim main at dbd421ae (CLI, macOS, Apple M4 Pro); firmware built with
 esp-hal 1.2.3 and esp-rtos 0.4.0 (Rust esp-1.98), imaged with espflash 4.7.0
 save-image --merge, booted with --chip s3 --boot rom.
 

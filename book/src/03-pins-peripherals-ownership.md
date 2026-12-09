@@ -539,7 +539,7 @@ cost:
 {{#include ../../code/firmware/ch03-pins/src/bin/ch03_blinky_button.rs:report}}
 ```
 
-On the S3 the loop went round 6,819,308 times in 2,198 ms, about 3,100 times a
+On the S3 the loop went round 6,819,309 times in 2,198 ms, about 3,100 times a
 millisecond, to take one sample per millisecond. On the S31, 15,766,067 times in
 2,201 ms. Nearly every pass does nothing but read a timer and a pin and find nothing
 due. That is polling: correct, responsive to a millisecond, and as expensive as
@@ -654,7 +654,7 @@ it would from the real one. Add `--vcd ch03.vcd` or `--buslog ch03.txt` to see t
 pins.
 
 The program's console on the S3, from the golden file the book's examples runner
-checks every run against (emulated, esp32sim at revision `f788546f`, the S3 image
+checks every run against (emulated, esp32sim at revision `dbd421ae`, the S3 image
 built with `esp-1.98`):
 
 ```text

@@ -151,9 +151,11 @@ async fn main(spawner: Spawner) {
 
     Timer::after(RUN_TIME).await;
     println!(
-        "ch05_tasks: done at {} ms, {} presses",
-        Instant::now().as_millis(),
-        PRESSES.load(Ordering::Relaxed)
+        "ch05_tasks: {} presses at {} ms",
+        PRESSES.load(Ordering::Relaxed),
+        Instant::now().as_millis()
     );
+    // Last, and on a line of its own: `--exit-on` stops the run at these words.
+    println!("ch05_tasks: done");
 }
 // ANCHOR_END: main

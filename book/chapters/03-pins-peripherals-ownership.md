@@ -700,7 +700,7 @@ println!("polling: {raw_presses} presses seen raw, {presses} debounced");
 println!("ch03_blinky_button: done");
 ```
 
-On the S3 the loop went round 6,819,308 times in 2,198 ms, about 3,100 times a
+On the S3 the loop went round 6,819,309 times in 2,198 ms, about 3,100 times a
 millisecond, to take one sample per millisecond. On the S31, 15,766,067 times in
 2,201 ms. Nearly every pass does nothing but read a timer and a pin and find nothing
 due. That is polling: correct, responsive to a millisecond, and as expensive as
@@ -878,7 +878,7 @@ it would from the real one. Add `--vcd ch03.vcd` or `--buslog ch03.txt` to see t
 pins.
 
 The program's console on the S3, from the golden file the book's examples runner
-checks every run against (emulated, esp32sim at revision `f788546f`, the S3 image
+checks every run against (emulated, esp32sim at revision `dbd421ae`, the S3 image
 built with `esp-1.98`):
 
 ```text
@@ -897,7 +897,7 @@ blinky: saw the button pressed 0 times
  2802 ms  release 2, held 196 ms
  3298 ms  press 3
  3698 ms  release 3, held 400 ms
-polling: 6819308 passes of the loop in 2198 ms
+polling: 6819309 passes of the loop in 2198 ms
 polling: 6 presses seen raw, 3 debounced
 ch03_blinky_button: done
 ```

@@ -36,7 +36,7 @@ the RMT it cannot use.
 ## What runs where
 
 Four peripherals, two chips, and two questions for each: does esp-hal 1.2.3 have a
-driver, and does esp32sim at revision `f788546f` model it?
+driver, and does esp32sim at revision `dbd421ae` model it?
 
 | Peripheral | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |
@@ -460,7 +460,7 @@ tools/fw.py s31 run -p ch12-leds-pwm-encoders --bin ch12_haptics -- --board mosa
 {{#include ../../code/firmware/ch12-leds-pwm-encoders/golden/ch12_haptics-s31.txt}}
 ```
 
-(Emulated, esp32sim at revision `f788546f`, as every run in this chapter.) The script
+(Emulated, esp32sim at revision `dbd421ae`, as every run in this chapter.) The script
 presses the AI button at 1 s, and the heater raises the alarm at 3.4 s and clears it
 at 6.3 s. The `pixels` lines say 4 µs for 264 bytes, which on a wire take 660 µs: the
 emulator's SPI, as in Chapter 11, completes transfers without wire time. The Mosaico's

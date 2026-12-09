@@ -240,7 +240,7 @@ tools/fw.py s3 run -p ch02-no-std --bin ch02_panic -- --max-seconds 1
 ```
 
 After the two good means, the panic handler prints this (emulated, esp32sim at revision
-`f788546f`, the S3 image built with `esp-1.98`, as every run in this chapter):
+`dbd421ae`, the S3 image built with `esp-1.98`, as every run in this chapter):
 
 ```text
 ====================== PANIC ======================
@@ -951,7 +951,7 @@ down to `_stack_end`, the end of `.bss`. Its size follows from everything else:
   stack guard, instead of letting the stack silently overwrite your statics.
 
 > [!NOTE]
-> **Emulator:** esp32sim at `f788546f` does not model the data watchpoint that the
+> **Emulator:** esp32sim at `dbd421ae` does not model the data watchpoint that the
 > stack guard relies on: on the S3 it keeps the debug registers' values without
 > comparing them to addresses, and the S31's trigger registers are not modeled either.
 > In the emulator, a stack overflow therefore runs on through `.bss` and `.data` until
@@ -1128,7 +1128,7 @@ The boot log of a board looks like the emulator's, on the serial port that `espf
 monitor` opens. The ROM's `boot:` value reports the strapping pins it read at reset
 (`0xf`, `SPI_FAST_FLASH_BOOT`, on the emulated S3); holding an S3 board's Boot button
 during reset selects the ROM's download mode instead. The `chip revision:` line names
-your chip's real revision rather than `v0.0`.
+your chip's real revision, which may differ from the emulator's `v0.2`.
 
 Then try the panic. Flash `ch02_panic` with `espflash flash --monitor` and the monitor
 prints the function names beside the backtrace's addresses for you; compare them with
