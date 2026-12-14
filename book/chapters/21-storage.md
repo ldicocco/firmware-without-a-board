@@ -41,7 +41,7 @@ next boot finds.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `dbd421ae`, on the bare
+Every run in this chapter is emulated, in esp32sim at revision `09d66784`, on the bare
 module (`--board none`).
 
 | Program | ESP32-S3 | ESP32-S31 | What it shows |
@@ -1964,7 +1964,7 @@ python3 tools/fw.py s3 run -p ch21-storage --bin ch21_sd_log -- \
 The program prints:
 
 ```text
-sd: card ready in 1307 us
+sd: card ready in 1310 us
 sd: READINGS.CSV holds 198 bytes
 sd: done
 ```

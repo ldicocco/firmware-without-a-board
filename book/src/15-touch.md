@@ -35,7 +35,7 @@ console output can be a golden file.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `dbd421ae`, on the board
+Every run in this chapter is emulated, in esp32sim at revision `09d66784`, on the board
 the table names.
 
 | Program | ESP32-S3 | ESP32-S31 |
@@ -813,7 +813,7 @@ them as above.
 > line drives contact 0, so the one-finger scripts are unchanged. With `--web` on this
 > board, the page takes two pointers on a touch screen, and with a mouse, Alt-drag
 > adds contact 1 opposite the pointer through the panel's center, for a pinch. At
-> revision `dbd421ae` one other board takes more: `custom`, for an FT5x06 on its bus,
+> revision `09d66784` one other board takes more: `custom`, for an FT5x06 on its bus,
 > as the next program shows. Every other board takes contact 0 only, the Mosaico's
 > CST9220 included, which is why the program does not run on the S31.
 

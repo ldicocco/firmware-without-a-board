@@ -40,7 +40,7 @@ LVGL's one task talks to the rest of the firmware.
 
 ## What runs where
 
-Every run on a chip in this chapter is emulated, in esp32sim at revision `dbd421ae`, on
+Every run on a chip in this chapter is emulated, in esp32sim at revision `09d66784`, on
 the board the table names.
 
 | Program | ESP32-S3 | ESP32-S31 | Computer |
@@ -1322,7 +1322,7 @@ ch16_widgets: on the esp32s3
 touch: GT911 (firmware 0x1060), 480 × 480, polled every 15 ms
 sensor: limit 25.00 °C at 1700 ms
 sensor: alarm raised at 25.03 °C (sampled at 2300 ms)
-sensor: disarmed at 3000 ms
+sensor: disarmed at 3100 ms
 sensor: armed at 4100 ms
 ch16_widgets: done
 ```
@@ -1342,15 +1342,15 @@ ch16_widgets: done
 The drag ended at 1.71 seconds, and the sensor task applied the new limit at its sample
 at 1,700 ms of its own clock, which started a little after the chip. With the limit at
 25 °C, the rising heater raised the alarm at 2,300 ms, an alarm that the old limit would
-have raised only at 3,400 ms (Chapter 6). The arm reached the sensor at 4,100 ms on
-both chips, but the disarm a sample apart: at 3,000 ms on the S3 and 3,100 ms on the
-S31. The GT911 is polled every 15 ms and the CST9220 interrupts, so each tap reached
-LVGL at a slightly different time, and the sensor's 100 ms ticks rounded the difference
-up or down. The emulator moves these times too. Before the book's current esp32sim
-revision, the CST9220's model reported a finger as it was at the moment of the read,
-and the S31 disarmed at 3,000 ms and armed at 4,000 ms; since `f788546f` it holds a
-tap until the firmware has read it, as the GT911's model always did, and each tap ends
-a sample later. How long LVGL takes to draw a frame moves them as well. A golden file
+have raised only at 3,400 ms (Chapter 6). The disarm reached the sensor at 3,100 ms
+and the arm at 4,100 ms, on both chips. The GT911 is polled every 15 ms and the CST9220
+interrupts, so each tap reached LVGL at a slightly different time, and the sensor's
+100 ms ticks round the difference up or down: here both chips land on the same samples,
+but at revision `dbd421ae` the S3 disarmed a sample earlier, at 3,000 ms. The emulator
+moves these times too. Before `f788546f`, the CST9220's model reported a finger as it
+was at the moment of the read, and the S31 disarmed at 3,000 ms and armed at 4,000 ms;
+since then it holds a tap until the firmware has read it, as the GT911's model always
+did, and each tap ends a sample later. How long LVGL takes to draw a frame moves them as well. A golden file
 that records times of touch-driven events records all of that, which is why the
 emulated test below compares the settings in order, without their times.
 

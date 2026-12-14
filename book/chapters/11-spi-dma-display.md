@@ -439,6 +439,7 @@ handful of commands do almost everything:
 | RAMWR | 0x2C | starts writing pixels into the window, left to right, top to bottom |
 | MADCTL | 0x36 | memory access order: rotation, mirroring, RGB or BGR |
 | COLMOD | 0x3A | pixel format, such as 0x55 for 16 bits per pixel |
+| WRDISBV | 0x51 | brightness, 0 to 255, on a panel that sets its own, such as an AMOLED |
 
 Drawing anything comes down to "set a window, write its pixels": CASET with four bytes,
 RASET with four bytes, RAMWR followed by width × height pixels. The panel keeps the
@@ -931,7 +932,7 @@ canvas: 14 transactions, 30811 bytes, 6162 us of data at 40 MHz
 ch11_draw_cost: done
 ```
 
-(Emulated, esp32sim at revision `dbd421ae`, as every run in this chapter.) The last
+(Emulated, esp32sim at revision `09d66784`, as every run in this chapter.) The last
 column is the bytes' time on a 40 MHz wire, which the emulator leaves out. The clear,
 153,611 bytes in 44 transactions, is the 31 ms the introduction promised.
 
@@ -1087,6 +1088,7 @@ const WRITE_PIXELS: u8 = 0x32;
 const SLEEP_OUT: u8 = 0x11;
 const PIXEL_FORMAT: u8 = 0x3a;
 const DISPLAY_ON: u8 = 0x29;
+const BRIGHTNESS: u8 = 0x51;
 const COLUMNS: u8 = 0x2a;
 const ROWS: u8 = 0x2b;
 const MEMORY_WRITE: u8 = 0x2c;
@@ -1136,7 +1138,11 @@ S31's DMA channel, `DMA_AXI_CH0` on its AXI-GDMA. `into_async` at the end makes 
 driver an `SpiDma<Async>`. The copy buffers are small, since only commands go through
 them. The pixels have a `DmaTxBuf` of their own, 30,800 bytes, which the panel moves
 into each transfer, as `send_pixels` showed. Before this, `Panel::new` switches the
-supply on, holds reset low for 10 ms and waits 120 ms after releasing it.
+supply on, holds reset low for 10 ms and waits 120 ms after releasing it. After it, the
+driver sends four commands: SLPOUT, COLMOD with 0x55, DISPON, and WRDISBV with 0xFF.
+An AMOLED has no backlight, each pixel makes its own light, and the CO5300's data sheet
+gives WRDISBV a power-on value of 0 (§7.5.38): without the last command the panel is
+awake and on, and dark.
 
 The S31's draw is where the canvas pays off fully:
 
@@ -1356,17 +1362,17 @@ tools/fw.py s3 run -p ch11-spi-dma-display --bin ch11_first_screen -- --board cu
 ch11_first_screen: on the esp32s3, a 240 × 320 panel
 display: cleared, title drawn, 71 transactions, 171233 bytes
 sampler: alarm raised at 28.11 °C (sampled at 3400 ms)
-display: redrawn temperature 45, highest 37, alarm 2: 1176 transactions, 2588124 bytes
-display: showing 29.91 °C (sampled at 4500 ms), alarm true
+display: redrawn temperature 44, highest 37, alarm 2: 1162 transactions, 2557313 bytes
+display: showing 29.97 °C (sampled at 4400 ms), alarm true
 ch11_first_screen: done
 ```
 
-![The Lab Monitor's first screen on the ESP32-S3's ILI9341, 240 × 320, after 4.5 seconds: a blue title bar reading Lab Monitor, a Temperature tile showing 29.91 °C at 4500 ms, a Highest tile showing 30.01 °C, and a red Alarm tile reading ALARM.](../images/screens/ch11-first-screen-s3.png)
+![The Lab Monitor's first screen on the ESP32-S3's ILI9341, 240 × 320, after 4.5 seconds: a blue title bar reading Lab Monitor, a Temperature tile showing 29.97 °C at 4400 ms, a Highest tile showing 30.01 °C, and a red Alarm tile reading ALARM.](../images/screens/ch11-first-screen-s3.png)
 
-The temperature tile was redrawn 45 times, once per reading. The highest value
+The temperature tile was redrawn 44 times, once per reading. The highest value
 changed 37 times, and stood still whenever a noisy reading came in below it. The alarm
 tile was drawn twice: once at the start, once when the alarm rose at 3,400 ms. Those
-84 tile updates took 1,176 transactions, 14 each.
+83 tile updates took 1,162 transactions, 14 each.
 
 On the S31:
 
@@ -1377,7 +1383,7 @@ tools/fw.py s31 run -p ch11-spi-dma-display --bin ch11_first_screen -- --board m
 
 ```text
 ch11_first_screen: on the esp32s31, a 480 × 480 panel
-display: cleared, title drawn, 23 transactions, 478509 bytes
+display: cleared, title drawn, 24 transactions, 478514 bytes
 sampler: alarm raised at 28.11 °C (sampled at 3400 ms)
 display: redrawn temperature 44, highest 37, alarm 2: 249 transactions, 2558060 bytes
 display: showing 29.97 °C (sampled at 4400 ms), alarm true
@@ -1388,9 +1394,8 @@ ch11_first_screen: done
 
 The same tiles, centered on the larger panel, at 3 transactions each. A tile costs
 almost the same bytes as on the S3, 30,820 against 30,811: the same pixels, plus four
-header bytes per transaction. The S31's run shows one reading fewer, ending at
-4,400 ms: the deadline and the sampler's ticks fall at slightly different moments on
-the two chips, and there the 4,500 ms tick comes just after the deadline. The PNG
+header bytes per transaction. Both runs end at the reading of 4,400 ms: the sampler's
+4,500 ms tick comes just after the program's deadline. The PNG
 shows the whole square; the round glass shows the circle inside it, and the column
 fits within.
 

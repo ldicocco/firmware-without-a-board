@@ -36,7 +36,7 @@ that, is the subject of "Why the S31 cannot follow yet", near the end.
 ## What runs where
 
 Trial T10 ran esp-hal 1.2.3's ADC and I²S drivers against esp32sim at revision
-`dbd421ae` (`trials/t10-audio-adc`):
+`09d66784` (`trials/t10-audio-adc`):
 
 | Peripheral | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |
@@ -517,11 +517,10 @@ ch13_adc_logger: on the esp32s3
  3256 ms: supply good
  3506 ms: supply 12.00 V (raw 12.01 V to 12.01 V)
  3756 ms: supply 12.01 V (raw 12.01 V to 12.01 V)
- 4006 ms: supply 12.01 V (raw 12.01 V to 12.01 V)
 ch13_adc_logger: done
 ```
 
-(Emulated, esp32sim at revision `dbd421ae`, as every run in this chapter.) Read it from
+(Emulated, esp32sim at revision `09d66784`, as every run in this chapter.) Read it from
 the top. The supply shows 12.01 V, not 12.00: the calibrated reading of 2 V is 2001 or
 2002 mV, and the divider multiplies that millivolt by six. At 1006 ms the raw maximum
 shows the 15 V spike, and the filtered value does not move. At 2006 ms the raw minimum

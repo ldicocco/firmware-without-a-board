@@ -515,13 +515,14 @@ driver may wait for room in a buffer, which is exactly what a handler must not d
 handler records that a period ended; the main code does the reporting.
 
 > [!NOTE]
-> **Emulator:** At the pinned revision, esp32sim counts the S3's timer groups at the
-> 80 MHz APB clock whatever clock the timer selects. esp-hal 1.2.3 selects the 40 MHz
-> crystal clock for them, so on the emulated S3 a timer-group `PeriodicTimer` fires
-> twice as often as it should: a 500 ms period comes out as 250 ms, as the first version
-> of this program showed. The S31's model follows the selection, and the SYSTIMER is
-> right on both chips, which is why the program uses an alarm of the SYSTIMER. On a
-> board, either kind is fine.
+> **Emulator:** Until revision `09d66784`, esp32sim counted the S3's timer groups at
+> the 80 MHz APB clock whatever clock the timer selected. esp-hal 1.2.3 selects the
+> 40 MHz crystal clock for them, so on the emulated S3 a timer-group `PeriodicTimer`
+> fired twice as often as it should: a 500 ms period came out as 250 ms, as the first
+> version of this program showed. The SYSTIMER was right on both chips, which is why
+> the program uses one of its alarms. The book reported the gap upstream with the
+> register's description and a short program, and the fix (#480) is in the revision
+> the book pins: in the emulator, as on a board, either kind keeps time.
 
 ## Sleeping between interrupts
 
@@ -628,7 +629,7 @@ tools/fw.py s3 run -p ch04-interrupts --bin ch04_edge_counter -- \
 
 The script's path is relative to the directory you run the command from, which is the
 repository's root here and in the harness line at the top of the program. Here is what
-the S3 printed (emulated, esp32sim at revision `dbd421ae`, the S3 image built with
+the S3 printed (emulated, esp32sim at revision `09d66784`, the S3 image built with
 `esp-1.98`, as every run in this chapter):
 
 ```text
@@ -729,8 +730,6 @@ see that latency.
   the handler, print in `main`.
 - **Assuming 64-bit atomics.** `AtomicU64` does not exist on either chip. Use a 32-bit
   value, or a critical section.
-- **Trusting a timer group on the emulated S3.** Until esp32sim honors the timer's clock
-  selection, use a SYSTIMER alarm when timing matters in the emulator.
 
 ## What Chapter 5 solves
 

@@ -34,7 +34,7 @@ chapter also says what it can tell you about two cores and what it cannot.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `dbd421ae`, on the bare
+Every run in this chapter is emulated, in esp32sim at revision `09d66784`, on the bare
 module (`--board none`).
 
 | Program | ESP32-S3 | ESP32-S31 | What it shows |
@@ -334,8 +334,8 @@ late_frames: one handshake computes for 313 ms on the esp32s3
 late_frames: thread mode: frame 13 woke 284 ms late
 late_frames: thread mode: frame 14 woke 251 ms late
 late_frames: thread mode: frame 15 woke 218 ms late
-late_frames: thread mode: frame 16 woke 186 ms late
-late_frames: thread mode: frame 17 woke 153 ms late
+late_frames: thread mode: frame 16 woke 185 ms late
+late_frames: thread mode: frame 17 woke 152 ms late
 late_frames: thread mode: frame 18 woke 120 ms late
 late_frames: thread mode: frame 19 woke 87 ms late
 late_frames: thread mode: frame 20 woke 54 ms late
@@ -343,7 +343,7 @@ late_frames: thread mode: frame 21 woke 21 ms late
 late_frames: thread mode: frame 34 woke 305 ms late
 ...
 late_frames: thread mode: frame 43 woke 9 ms late
-late_frames: thread mode: 60 frames, 19 late, worst 305877 us
+late_frames: thread mode: 60 frames, 19 late, worst 305800 us
 ```
 
 Read it against the timeline. The first handshake starts 400 ms after the loop, and
@@ -420,7 +420,7 @@ println!("late_frames: interrupt executor: {}", DONE.wait().await);
 The result, on the S3 and on the S31 alike:
 
 ```text
-late_frames: interrupt executor: 60 frames, 0 late, worst 6 us
+late_frames: interrupt executor: 60 frames, 0 late, worst 8 us
 ```
 
 Six microseconds is the time from the timer's alarm to the task's first line: the
@@ -851,22 +851,22 @@ On the S3:
 ```text
 split: main runs on ProCpu
 split: the display loop runs on AppCpu
-split: a handshake took 314 ms
-split: 1 s: core 0 busy 26.51 %, core 1 busy 0.01 %
-split: 1 s: display 30 frames, 0 late, worst 9 us, showing reading 6 (21.56 C)
-split: a handshake took 314 ms
-split: 2 s: core 0 busy 31.00 %, core 1 busy 0.01 %
-split: 2 s: display 60 frames, 0 late, worst 9 us, showing reading 17 (21.57 C)
-split: a handshake took 314 ms
-split: 3 s: core 0 busy 31.00 %, core 1 busy 0.01 %
-split: 3 s: display 90 frames, 0 late, worst 9 us, showing reading 27 (21.57 C)
+split: a handshake took 313 ms
+split: 1 s: core 0 busy 26.49 %, core 1 busy 0.01 %
+split: 1 s: display 30 frames, 0 late, worst 11 us, showing reading 6 (21.56 C)
+split: a handshake took 313 ms
+split: 2 s: core 0 busy 30.97 %, core 1 busy 0.01 %
+split: 2 s: display 60 frames, 0 late, worst 11 us, showing reading 17 (21.57 C)
+split: a handshake took 313 ms
+split: 3 s: core 0 busy 30.97 %, core 1 busy 0.01 %
+split: 3 s: display 90 frames, 0 late, worst 11 us, showing reading 27 (21.57 C)
 split: done
 ```
 
 The display loop is on core 1 (`AppCpu`; core 0 is `ProCpu`), and in three seconds,
-with three handshakes on the other core, no frame woke more than 9 µs late. Core 1 is
+with three handshakes on the other core, no frame woke more than 11 µs late. Core 1 is
 almost idle: drawing nothing, a loop at 30 frames a second is a hundredth of a percent of
-a core. Core 0 is busy about 31 % of each second, which is one 314 ms handshake per
+a core. Core 0 is busy about 31 % of each second, which is one 313 ms handshake per
 second; the first window is longer, since it starts at boot, before the display's
 first frame, so the same handshake is a smaller share of it.
 
@@ -1214,7 +1214,7 @@ Chapter 25 tells the story, with the runs that showed it.
   a 313 ms handshake on the S3 made 19 of 60 frames late, by up to 306 ms.
 - An `InterruptExecutor` polls its tasks from a software interrupt's handler, at a
   priority, so they preempt thread mode. The same display loop on one at priority 2 was
-  at most 6 µs late on both chips. Inside, it is still cooperative.
+  at most 8 µs late on the S3 and 6 µs on the S31. Inside, it is still cooperative.
 - The chips have four software interrupts: esp-rtos's scheduler takes one per core, and
   each interrupt executor takes one of the rest.
 - esp-hal's async drivers are not `Send`. Create a driver blocking, pass it, call

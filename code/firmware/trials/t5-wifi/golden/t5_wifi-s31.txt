@@ -3,12 +3,13 @@ t5: heap before the radio: 0
 t5: radio on at 29 ms, heap 49788
 t5: heard "lab" on channel 6 at -40 dBm, Some(Wpa2Personal)
 t5: heard "guest" on channel 6 at -40 dBm, Some(None)
-t5: scan done at 171 ms
-t5: joined "lab" on channel 6 at 1109 ms
-t5: address 10.0.2.15/24 gateway Some(10.0.2.2) dns [10.0.2.3] at 1110 ms
+t5: heard "Neighbour" on channel 11 at -78 dBm, Some(Wpa2Personal)
+t5: scan done at 181 ms
+t5: joined "lab" on channel 6 at 1120 ms
+t5: address 10.0.2.15/24 gateway Some(10.0.2.2) dns [10.0.2.3] at 1121 ms
 t5: heap with the network up: 50588
 t5: example.com is [Ipv4(10.0.2.3)]
 t5: SNTP says 1796083202 s since 1970
 t5: TCP connect: ConnectionReset
 t5: heap peak 53760, now 50588
-t5: done at 2212 ms
+t5: done at 2222 ms

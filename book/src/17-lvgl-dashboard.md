@@ -40,7 +40,7 @@ emulated panel, and a test compares the two frames pixel by pixel.
 
 ## What runs where
 
-Every run on a chip in this chapter is emulated, in esp32sim at revision `dbd421ae`, on
+Every run on a chip in this chapter is emulated, in esp32sim at revision `09d66784`, on
 the board the table names.
 
 | Program | ESP32-S3 | ESP32-S31 | Computer |
@@ -792,7 +792,7 @@ rolled sideways at rest.
 
 ![The round instrument on the ESP-Mosaico after eight seconds: a black face with a ring of cyan major ticks and gray minor ticks, the heading 193° S in white at the top, a cyan level ring in the middle with its bubble low on the left, a needle whose red north end points down and to the right toward a red N, a gray south end, a light hub, the title Lab Monitor in cyan, and ESP32-S31 • up 7 s in gray at the bottom.](../images/screens/ch17-round-instrument-s31.png)
 
-![The same face on the Waveshare AMOLED 1.8's 368 × 448 panel from the ESP32-S3: the ring of ticks, the roll -60° at the top, the bubble low on the left of its ring, no needle, Lab Monitor, and ESP32-S3 • up 8 s.](../images/screens/ch17-round-instrument-s3.png)
+![The same face on the Waveshare AMOLED 1.8's 368 × 448 panel from the ESP32-S3: the ring of ticks, the roll -60° at the top, the bubble low on the left of its ring, no needle, Lab Monitor, and ESP32-S3 • up 7 s.](../images/screens/ch17-round-instrument-s3.png)
 
 The AMOLED 1.8's panel is a rectangle, so the ring is as large as its width allows, 344
 pixels, and the heading and title sit at the same fraction of the ring's radius as on
@@ -800,7 +800,7 @@ the Mosaico, not at the C demo's 146 pixels, which on the smaller ring would cro
 ticks.
 
 > [!NOTE]
-> **On a board:** the Mosaico's screen says "up 7 s" although the console has printed
+> **On a board:** both screens say "up 7 s" although the console has printed
 > its eighth second. The screen shows the last frame LVGL finished, and the motion task
 > runs ahead of it by up to a refresh and a flush. Render time on silicon decides how
 > far behind the face runs; measure it there before you promise a smooth needle.

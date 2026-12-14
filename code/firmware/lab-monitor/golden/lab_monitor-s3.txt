@@ -13,5 +13,5 @@ tilt: mpu6500 at 0x69: I²C bus: The device did not acknowledge its address
 no sensors: is the sensor board plugged in?
 speaker: es8311 ready, 16 kHz
 status: blue: offline
-link: online at 10.0.2.15 after 1202 ms
+link: online at 10.0.2.15 after 1201 ms
 supervisor: watching 2 tasks

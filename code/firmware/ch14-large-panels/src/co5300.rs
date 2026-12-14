@@ -27,6 +27,7 @@ const SLEEP_OUT: u8 = 0x11;
 const TEARING_ON: u8 = 0x35;
 const PIXEL_FORMAT: u8 = 0x3a;
 const DISPLAY_ON: u8 = 0x29;
+const BRIGHTNESS: u8 = 0x51;
 const COLUMNS: u8 = 0x2a;
 const ROWS: u8 = 0x2b;
 const MEMORY_WRITE: u8 = 0x2c;
@@ -64,7 +65,8 @@ pub struct Co5300 {
 
 impl Co5300 {
     // ANCHOR: new
-    /// Wakes the panel: sleep out, 16-bit pixels, the tearing signal on, display on.
+    /// Wakes the panel: sleep out, 16-bit pixels, the tearing signal on, display on,
+    /// full brightness.
     /// The panel must be powered and out of reset; that is the board's business.
     pub async fn new(
         spi: SpiDma<'static, Async>,
@@ -84,6 +86,7 @@ impl Co5300 {
         panel.command(PIXEL_FORMAT, &[0x55]).await?; // 16 bits a pixel
         panel.command(TEARING_ON, &[0x00]).await?; // TE in the vertical blanking
         panel.command(DISPLAY_ON, &[]).await?;
+        panel.command(BRIGHTNESS, &[0xff]).await?; // 0 at power-on: dark
         Ok(panel)
     }
     // ANCHOR_END: new

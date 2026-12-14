@@ -9,6 +9,6 @@ fast: tick 2 at 206 ms
 slow: tick 1 at 256 ms
 fast: tick 3 at 306 ms
 fast: tick 4 at 406 ms
-fast: tick 5 at 506 ms
 slow: tick 2 at 506 ms
+fast: tick 5 at 506 ms
 t1: done at 606 ms

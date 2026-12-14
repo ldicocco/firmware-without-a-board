@@ -46,7 +46,7 @@ last section is about giving a model back to esp32sim.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `dbd421ae`.
+Every run in this chapter is emulated, in esp32sim at revision `09d66784`.
 
 | Program | ESP32-S3 | ESP32-S31 | Board |
 | --- | --- | --- | --- |
@@ -150,7 +150,7 @@ the calls they make, and the table holds at the pinned revision:
 | `released_inputs`, `touch_at`, `lcd_frame` | yes | no |
 
 > [!NOTE]
-> **Emulator:** at `dbd421ae` the S31's bus calls a board for time, I²C devices, SPI,
+> **Emulator:** at `09d66784` the S31's bus calls a board for time, I²C devices, SPI,
 > GPIO output levels (`gpio_changes`) and GPIO inputs, but not for UARTs or for
 > `gpio_output_at`. A board that needs those on the S31 waits for esp32sim to add
 > them; the socket board below is one.
@@ -1900,7 +1900,7 @@ same readings. The model counted eight frames, all with chip select low, and no
 transaction without it.
 
 > [!NOTE]
-> **Emulator:** both chips call `spi_transfer` for GP-SPI2 and GP-SPI3 at `dbd421ae`,
+> **Emulator:** both chips call `spi_transfer` for GP-SPI2 and GP-SPI3 at `09d66784`,
 > and both deliver what it returns by DMA: the S31 already did at the book's earlier
 > pin, the S3 since commit `1dd0575d` (6 December 2026, merged with #462). Transfers take no time on the
 > wire, as Chapter 11 measured. On the S31's Mosaico, SPI2 is the panel's and SPI3 the
@@ -2823,7 +2823,7 @@ would be hard to run on a bench, where the fault means a burnt heater.
 > nanosecond clock: the peer's drives reached the chip (GPIO 6 read low, and five
 > periods of the TMP05 measured within 2 µs of the S3's), but the chip's outputs did
 > not reach the peer, since the S31's bus does not call `gpio_output_at`, and T14's
-> program stopped at starting UART1, which `dbd421ae` does not model yet. `ch24_heater`
+> program stopped at starting UART1, which `09d66784` does not model yet. `ch24_heater`
 > therefore runs on the S3 only.
 
 ## Contributing a model upstream

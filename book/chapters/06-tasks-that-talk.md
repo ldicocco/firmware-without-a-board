@@ -484,7 +484,7 @@ at 90 ms, and every subscriber would have seen every message, at the slowest one
 The whole output of the program is its golden file,
 `code/firmware/ch06-sensor-pipeline/golden/ch06_backpressure-s31.txt`, and the S3's
 differs only in the chip's name on its first line. (All runs in this chapter are
-emulated: esp32sim at revision `dbd421ae`, on `--board none` unless a section says
+emulated: esp32sim at revision `09d66784`, on `--board none` unless a section says
 otherwise, with the S3 image built with `esp-1.98`.)
 
 ### Sizing a queue

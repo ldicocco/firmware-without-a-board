@@ -41,7 +41,7 @@ chapter says where.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `dbd421ae`, on the bare
+Every run in this chapter is emulated, in esp32sim at revision `09d66784`, on the bare
 module (`--board none`): the network is the emulator's, not a board's, so no board
 model is needed.
 
@@ -241,10 +241,11 @@ The two access points sit on channel 6 at -40 dBm because their specs name no ch
 and no strength; a spec such as `ssid=lab,chan=11,rssi=-60` changes both.
 
 > [!NOTE]
-> **S31:** at `dbd421ae`, the S31 ignores `--wifi-nearby` without a word, so its scan
-> lists only `lab` and `guest`. The S31's machine does not pass the nearby networks
-> to its Wi-Fi model, which the S3's does. It is one of the emulator gaps that Trial
-> T5 recorded; nothing else in the chapter depends on it.
+> **S31:** the S31's scan lists the same four networks since esp32sim's pull request
+> #484, which is in the revision the book pins. Before it, the S31's machine did not
+> pass the nearby networks to its Wi-Fi model, so its scan listed only `lab` and
+> `guest`: one of the emulator gaps Trial T5 recorded, and one the book closed
+> upstream.
 
 ## Joining a network
 
@@ -1680,7 +1681,7 @@ in the NAT when the air was cut at the moment it was sent ("Data in flight" amon
 pitfalls). None of them shows on a desk where the router never restarts.
 
 > [!NOTE]
-> **Emulator:** at `dbd421ae`, a station whose access point leaves the air is never
+> **Emulator:** at `09d66784`, a station whose access point leaves the air is never
 > told. A real station's driver notices the missing beacons within a few seconds and
 > reports `BeaconTimeout` (reason 200), and an access point that comes back answers a
 > stranger's data with a deauthentication (reason 7), which the station reports too.
@@ -1710,10 +1711,10 @@ What is behind the access points is `--net`'s choice:
   Every golden file in this chapter comes from such a run.
 
 At the end of a run, esp32sim prints what happened on the air and on the network. The
-S31's scan-and-join run, with its two access points:
+S31's scan-and-join run, with its two access points and two nearby networks:
 
 ```text
-[emu] wifi: 26 frames sent by the station, 65 received (0 dropped: no descriptor); AP 'lab': 11 beacons, 19 probe responses, 3 data frames from the station, state Associated; AP 'guest': 10 beacons, 19 probe responses, 0 data frames from the station, state Idle
+[emu] wifi: 26 frames sent by the station, 103 received (0 dropped: no descriptor); AP 'lab': 9 beacons, 19 probe responses, 3 data frames from the station, state Associated; AP 'guest': 11 beacons, 19 probe responses, 0 data frames from the station, state Idle
 [emu] net: 1 DHCP leases, 0 ARP replies, 0 DNS answers, 0 NTP answers, 0 TCP refused, 0 pings, 0 frames ignored
 ```
 

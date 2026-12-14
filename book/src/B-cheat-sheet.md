@@ -15,7 +15,7 @@ esp-bootloader-esp-idf 0.6.0, embassy-executor 0.10.0, embassy-time 0.5.2 (the v
 firmware's `Cargo.lock` resolves `0.5.1` to), embassy-sync 0.8.0, embassy-futures 0.1.2,
 embassy-embedded-hal 0.6.0 and static_cell 2.1.1; then oxivgl 0.9.2, esp-radio
 1.0.0-beta.1, embassy-net 0.9.1, edge-dhcp 0.8.1, the protocol and storage crates of
-Chapters 19 to 21, esp32sim's library at `dbd421ae`, and the book's own `sim-harness`
+Chapters 19 to 21, esp32sim's library at `09d66784`, and the book's own `sim-harness`
 and `lab-board`. The code fences are fragments, marked `rust,ignore`: they show the
 shape of a call, not a program that compiles on its own. The chapters' programs are the
 compiled versions.
@@ -716,8 +716,9 @@ let mut display = Builder::new(ILI9341Rgb565, interface)
 | `Rgb565` | embedded-graphics | `into_storage().to_be_bytes()` for the wire |
 
 - DCS: SLPOUT 0x11, DISPON 0x29, CASET 0x2A, RASET 0x2B, RAMWR 0x2C, MADCTL 0x36,
-  COLMOD 0x3A (0x55 = 16 bits), RAMWRC 0x3C. The CO5300 over QSPI: 0x02 then the
-  command in the address's middle byte for registers, 0x32 for pixels on four lines.
+  COLMOD 0x3A (0x55 = 16 bits), RAMWRC 0x3C, WRDISBV 0x51 (brightness). The CO5300
+  over QSPI: 0x02 then the command in the address's middle byte for registers, 0x32 for
+  pixels on four lines; its brightness starts at 0, so send WRDISBV 0xFF after DISPON.
 - `--tft-png F` saves what the panel shows, `--gram-png F` its memory; the harness's
   `sim.frame()` gives the pixels to a test.
 
@@ -738,7 +739,7 @@ let running = dpi.send(true, ring).map_err(|(error, _, _)| error)?; // continuou
 | `Config::default().with_frequency(rate)` | DPI `Config` | the pixel clock; esp-hal doubles it internally for the divider-of-2 erratum |
 | `FrameTiming { horizontal_blank_front_porch, .. }` | struct | its "front porch" is sync plus back porch in datasheet terms |
 | `Format { enable_2byte_mode: true, .. }` | struct | one 16-bit pixel on sixteen lines |
-| `dpi.send(next_frame_en, buf)` | `Result<DpiTransfer, (DmaError, Dpi, Buf)>` | `true` with a descriptor ring; `false` never completes in esp32sim `dbd421ae` |
+| `dpi.send(next_frame_en, buf)` | `Result<DpiTransfer, (DmaError, Dpi, Buf)>` | `true` with a descriptor ring; `false` never completes in esp32sim `09d66784` |
 | `unsafe impl DmaTxBuffer` | `prepare() -> Preparation` | `start`, `accesses_psram`, `burst_transfer`, `check_owner`, `auto_write_back` |
 | `DmaAlignedMut::new(slice)?.writeback()` | `esp_hal::dma::aligned` | checks a PSRAM buffer for DMA and writes its cache lines back |
 | `interrupt::bind_handler(Interrupt::DMA_OUT_CH0, h)` | `()` | after `Dpi::new`; enable `out_int().ena()`'s `out_eof` |
@@ -1030,7 +1031,7 @@ Some(&mut gateway)), &mut socket, &mut buffer)` over an `edge_nal_embassy::Udp` 
 - Credentials at build time: `option_env!("LAB_SSID")` and friends (Chapter 21 moves
   them to flash).
 - Emulator: `--wifi ssid=lab,psk=...` (the station gets 10.0.2.15), `--net none,epoch=S`
-  for reproducible runs, `--pcap F`; `--wifi-nearby` is ignored on the S31.
+  for reproducible runs, `--pcap F`.
 - **S31** without a board: its eFuse holds no MAC address, so a firmware that serves
   ports sets one before the radio starts (Chapter 19):
   `esp_hal::efuse::override_mac_address(MacAddress::new_eui48(mac))` when

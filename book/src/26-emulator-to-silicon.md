@@ -398,7 +398,7 @@ says so.
   the edges. Put a spare pin high in the handler and measure the latency from edge to
   handler with a logic analyzer: the emulator delivers an interrupt at the next
   instruction (`--irq-latency` reported 0). On a board, a timer-group timer is as good
-  as the SYSTIMER; the emulated S3 counted its timer groups twice as fast. S31: with a
+  as the SYSTIMER, and since #480 it is in the emulator too. S31: with a
   debugger attached, `wait_for_interrupt` returns at once, so the wake-up count measures
   the loop.
 - **Chapter 5, Embassy.** The first timestamp's offset (6 ms on the emulated S3) will
@@ -590,7 +590,7 @@ Skip padding:      false
 App/part. size:    1,453,456/3,145,728 bytes, 46.20%
 ```
 
-and on the S31, `App/part. size: 1,526,128/3,145,728 bytes, 48.51%`. That is the
+and on the S31, `App/part. size: 1,526,272/3,145,728 bytes, 48.52%`. That is the
 application image, segments and headers, against the 3 MiB slot of Chapter 25's
 partition table; Chapter 1's `ch01_hello` takes 87,504 bytes on the S3 and 45,280 on
 the S31. The ELF files are much larger, 19.4 MiB and 25.1 MiB, because of their debug
@@ -604,12 +604,12 @@ these are the ones that take space on the chip (bytes, from the release builds):
 
 | Section | S3 | S31 | What it is |
 | --- | --- | --- | --- |
-| `.text` | 1,019,005 | 1,097,114 | code run from flash |
-| `.rodata`, `.rodata.wifi` | 364,840 | 380,916 | constants in flash: fonts, LVGL's tables, strings |
+| `.text` | 1,019,017 | 1,097,228 | code run from flash |
+| `.rodata`, `.rodata.wifi` | 364,824 | 380,956 | constants in flash: fonts, LVGL's tables, strings |
 | `.rwtext`, `.rwtext.wifi` (and the S31's `.trap`) | 46,952 | 28,808 | code copied to RAM: interrupt handlers, `#[ram]` functions, the radio's |
 | `.data`, `.data.wifi` | 21,272 | 18,920 | statics with initial values, copied to RAM |
-| `.bss` | 247,336 | 247,064 | zeroed statics: task pools, LVGL's pool and draw buffers, socket buffers |
-| `.stack` | 25,176 | 151,576 | the main stack: what main RAM leaves over |
+| `.bss` | 247,336 | 247,080 | zeroed statics: task pools, LVGL's pool and draw buffers, socket buffers |
+| `.stack` | 25,176 | 151,560 | the main stack: what main RAM leaves over |
 | `.dram2_uninit` | 73,728 | 65,536 | the bootloader's reclaimed RAM, the heap here |
 
 The image is roughly the sum of the first four rows. The S3 runs more code from RAM
@@ -759,8 +759,8 @@ target directory beside fw.py's so that its builds stay as they are:
 | `codegen-units = 16` | fails to build | 1,529,936 (+0.2 %) | fails to build | 45,440 (+0.4 %) |
 | `lto = "off"`, 16 units | 1,600,912 (+10.1 %) | 1,701,840 (+11.4 %) | 99,456 (+13.7 %) | 52,880 (+16.8 %) |
 
-The first row differs from the figures above by under 1 KiB (1,453,456 and 1,526,128
-from fw.py's own target directory); the comparison is within each column. What the
+The first row differs from the figures above by under 1 KiB (1,453,456 and 1,526,272
+from fw.py's own target directory, after a later change to the panel driver); the comparison is within each column. What the
 numbers say:
 
 - **`"s"` is the right default.** `"z"` saves another 2 % on the capstone and costs
@@ -879,7 +879,7 @@ security eFuses:
 ```
 
 Run on the emulated S3 (`tools/fw.py s3 run -p ch26-silicon --bin ch26_version`, esp32sim
-at revision `dbd421ae`), the program's lines are:
+at revision `09d66784`), the program's lines are:
 
 ```text
 ch26_version: ch26-silicon 1.4.0 on the esp32s3
@@ -1081,7 +1081,7 @@ each settled a different way:
 
 | Kind | Examples from the book | What settles it |
 | --- | --- | --- |
-| The model contradicts the documentation | the S3's timer groups count the 80 MHz APB clock whatever clock is selected (Chapter 4); the S3's RTC watchdog lacks stage 0's multiplier and fires at half time (Chapter 23); the S3's UART never clears `REG_UPDATE`, so `Uart::new` spins (Chapter 24) | the TRM and ESP-IDF's headers; a bug report with the register and the reference |
+| The model contradicts the documentation | the S3's timer groups counted the 80 MHz APB clock whatever clock was selected (Chapter 4, fixed by #480); the S3's RTC watchdog lacks stage 0's multiplier and fires at half time (Chapter 23); the S3's UART never cleared `REG_UPDATE`, so `Uart::new` spun (Chapter 24, fixed by #478) | the TRM and ESP-IDF's headers; a bug report with the register and the reference |
 | The model leaves something out | no RMT on the S31 (Chapter 12), no sleep on the S3 (Chapter 23), the S31's watchdogs do not count, the S3's data watchpoints never fire (Chapter 25), `--ble` does not know esp-radio's controller (Chapter 20) | the emulator's documentation; a feature request, not a bug report |
 | A library may be wrong, and only silicon can say | esp-hal 1.2.3's `Rwdt::set_timeout` divides every stage where the hardware stretches stage 0 only (Chapter 23); its S3 sleep configuration ignores `rtc_fastmem_pd_en`; LVGL on the S31's second core beside esp-radio hangs, in esp32sim or in esp-rtos (Chapter 25) | a measurement on a board, then a report to the library or to the emulator |
 | A choice, not a fault | the NAT acknowledges TCP data before the host has it, as QEMU's does; it dials 10.0.2.2 literally, where QEMU's reaches the host (Chapter 18) | a discussion upstream, and a note in your own documentation |
@@ -1097,13 +1097,13 @@ One case is still open, and it is the cleanest example of the method. In Trial T
 `ch01_hello` built with `esp-1.98` ran in esp32sim, while the same source built with
 `esp-1.99` or `esp-1.100` stopped during start-up. Built again with `esp-1.99`
 (rustc 1.99.0.0) for this chapter and booted the same way, the run ends here
-(emulated, esp32sim `dbd421ae`; the ROM's and bootloader's lines are as in Chapter 1,
+(emulated, esp32sim `09d66784`; the ROM's and bootloader's lines are as in Chapter 1,
 and the application prints nothing):
 
 ```text
-[emu] stop: Simcall(1073742467) — core0 855143 + core1 0 insns in 0.0s wall = 94.8 Minsn/s; emulated 0.004s (855168 cycles); 100 exceptions, 0 interrupts
+[emu] stop: Simcall(1073742467) — core0 849958 + core1 0 insns in 0.0s wall = 75.6 Minsn/s; emulated 0.004s (849984 cycles); 83 exceptions, 0 interrupts
 [emu] last bus fault: write 0x1c38ff54
-core0: pc=40000288   ps=00050b36 wb=11 ws=0a00 sar=9 lcount=0 exccause=29 excvaddr=1c38ff54 epc1=403786f5 intenable=00c80402 interrupt=00000000 ccount=1274327 insns=855143
+core0: pc=40000288   ps=00050936 wb=11 ws=0a80 sar=9 lcount=0 exccause=29 excvaddr=1c38ff54 epc1=403786f5 intenable=00c80402 interrupt=00000000 ccount=1244041 insns=849958
 ```
 
 `exccause=29` is a store to an address that maps to nothing, `0x1c38ff54`, and
@@ -1111,7 +1111,7 @@ core0: pc=40000288   ps=00050b36 wb=11 ws=0a00 sar=9 lcount=0 exccause=29 excvad
 the S3 runtime's handler for exceptions (xtensa-lx-rt's `__default_naked_exception`,
 which its linker script gives that second name, and the name Trial T1 recorded): the
 exception handler itself faulted, with a stack pointer (`a1 = 0x1c38ff00`) that points
-nowhere, after 100 exceptions. T1's image stored to `0x1bd1c664` instead: the
+nowhere, after 83 exceptions. T1's image stored to `0x1bd1c664` instead: the
 addresses moved with the rebuild, the failure did not. Something in the start-up
 code that 1.99 emits went wrong earlier, and the handler made it worse.
 
@@ -1132,13 +1132,19 @@ run on a board:
 Until one of the two is known, the book keeps `esp-1.98` (decision 12 of the plan, and
 Appendix A says why). If you have an S3 board, this is a check worth an afternoon.
 
+One more run narrows the case. Built with `esp-1.100` against esp-hal 1.3.0, whose S3
+runtime is xtensa-lx-rt 0.24.0 instead of 0.23.0, the same `ch01_hello` starts and
+prints its three steps in esp32sim (`09d66784`, 14 December 2026). So the fault needs
+both the 0.23.0 start-up code and a newer compiler. Either side can still be wrong, and
+a board still decides. The book stays on esp-hal 1.2.3 for now, because esp-hal 1.3's
+start-up on the S31 writes the core's CLINT, which esp32sim's S31 does not map yet.
+
 ### Writing the report
 
 Chapter 7 told the story of esp32sim's issue #280 and what made it work: the setup
 first, one finding per item, evidence for each claim, a fix only where the evidence is
 solid, the smallest program that shows it, and what you did not check. Here is that
-shape applied to the first row of the table above, as a draft. It has not been filed;
-the plan keeps it on the list to report, with the author's approval (decision 14).
+shape applied to the first row of the table above, as the book drafted it:
 
 ```text
 Title: S3 timer groups count at the APB clock when the crystal is selected
@@ -1171,6 +1177,14 @@ attached. And the last line says where the evidence ends, so nobody spends a day
 what you already know. Before you file, search the open issues, try the emulator's
 latest `main`, and keep your workaround in the code with a link to the issue, so you
 remember to remove it when the fix lands.
+
+This one was filed as esp32sim's issue
+[#479](https://github.com/mikroverk/esp32sim/issues/479) on 9 December 2026, with the
+C3's timer groups added, since its model had the same gap and the same register. The
+fix came as pull request [#480](https://github.com/mikroverk/esp32sim/pull/480), which
+also covered the C6 (where PCR selects the clock, issue #486) and was merged the next
+day. The revision the book pins has it. Chapter 4's program keeps its SYSTIMER alarm:
+that was the workaround, and with the fix either timer is right.
 
 ## Putting it together
 

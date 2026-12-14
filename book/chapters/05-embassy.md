@@ -406,19 +406,15 @@ So the clock and the alarm are different counters. That does not matter on a boa
 where both count real time. It matters in the emulator.
 
 > [!NOTE]
-> **Emulator:** at revision `dbd421ae`, esp32sim's S3 timer-group model counts the
-> 80 MHz APB clock whatever clock the timer selects, and esp-hal 1.2.3 selects the
-> 40 MHz crystal clock for the S3's timer groups. A timer-group timer on the emulated
-> S3 therefore runs twice as fast as it should, and an alarm set for 250 ms fires after
-> 125 ms. Your program still prints the right times: esp-rtos checks every alarm
-> against the SYSTIMER, finds it early, and programs the timer again for what remains,
-> which again fires at half of it. The cost is extra interrupts. Recorded with `--vcd`,
-> the first 250 ms wait of the blink task, due at 256.3 ms, took alarm interrupts at
-> 131.3, 193.8, 225.1, 240.7, 248.5 and 252.4 ms, each halfway to the deadline, and
-> more after them; over three seconds this program took 329 interrupts on the S3
-> against 95 on the S31. Exercise 3 moves esp-rtos to a SYSTIMER alarm, and the S3's
-> count drops to 96. The SYSTIMER model is correct, and the S31's timer groups are not
-> affected.
+> **Emulator:** until revision `09d66784`, esp32sim's S3 timer-group model counted
+> the 80 MHz APB clock whatever clock the timer selected, while esp-hal 1.2.3 selects
+> the 40 MHz crystal clock for the S3's timer groups. An alarm set for 250 ms fired
+> after 125 ms. Programs still printed the right times: esp-rtos checks every alarm
+> against the SYSTIMER, so it found each one early and programmed the timer again for
+> what remained, which again fired at half of it. Only the interrupt count gave it away, 329
+> in three seconds of this program on the S3 against 95 on the S31. Chapter 7 shows how
+> such a count points to a limit, and Chapter 26 how the report went upstream. The fix,
+> esp32sim's #480, is in the revision the book pins, and both chips now take 95.
 
 > [!NOTE]
 > **S31:** esp32sim counts the S31's timer-group timers since its pull request #392.
@@ -772,7 +768,7 @@ tools/fw.py s3 run -p ch05-embassy --bin ch05_tasks -- --board atech14 \
 ```
 
 For the S31, replace `s3` with `s31` and `atech14` with `mosaico`. Here is what the S3
-printed (emulated, esp32sim at revision `dbd421ae`, the S3 image built with
+printed (emulated, esp32sim at revision `09d66784`, the S3 image built with
 `esp-1.98`, as every run in this chapter):
 
 ```text
@@ -862,18 +858,17 @@ the boot); the difference is what it executed in between:
 
 | | Chapter 4 | Chapter 5 |
 | --- | --- | --- |
-| S3 instructions, 0.1 s to 3.0 s | 33,911 | 345,167 |
-| S3 interrupts, first 3 s | 12 | 329 |
+| S3 instructions, 0.1 s to 3.0 s | 33,911 | 141,937 |
+| S3 interrupts, first 3 s | 12 | 95 |
 | S31 interrupts, first 3 s | 12 | 95 |
 
-345,167 instructions in 696 million cycles is one cycle in two thousand, where
+141,937 instructions in 696 million cycles is about one cycle in five thousand, where
 Chapter 1's `Delay` loop executed in every cycle. The S31's profile agrees: 99.87% of
 the run, boot included, at the idle hook. Chapter 5's program executes more than
 Chapter 4's because it does more (it blinks, and waits for releases too) and the
-executor has its own cost. On the emulated S3 the timer-group problem inflates both
-numbers: with a SYSTIMER alarm (Exercise 3), the run's instructions drop from 1,861,952
-to 1,658,159 and its interrupts from 329 to 96. What a sleeping core draws can only be
-measured on a board.
+executor has its own cost. Before esp32sim's fix for the S3's timer groups (the note
+above), the S3's alarms fired early and its numbers were 345,167 instructions and 329
+interrupts. What a sleeping core draws can only be measured on a board.
 
 > [!NOTE]
 > **Emulator:** on the S31, the report's instruction count includes the cycles the core
@@ -986,8 +981,9 @@ emulator:
    before and after the change, and compare the interrupts and instructions in the
    `stop:` line of the report.
    *Hint:* `SystemTimer` is in `esp_hal::timer::systimer`. Before the change the S3
-   takes 329 interrupts in three seconds; read the per-line counts below the `stop:`
-   line to see which source they came from.
+   takes 95 interrupts in three seconds, and about as many after it, since both timers
+   keep time; read the per-line counts below the `stop:` line to see the source move
+   from TIMG0 to the SYSTIMER.
 
 4. **A second button.** Add a second button on GPIO 15, counted by a second instance
    of the same task function. Give the task a `name: &'static str` argument and print

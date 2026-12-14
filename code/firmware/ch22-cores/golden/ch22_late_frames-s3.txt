@@ -2,8 +2,8 @@ late_frames: one handshake computes for 313 ms on the esp32s3
 late_frames: thread mode: frame 13 woke 284 ms late
 late_frames: thread mode: frame 14 woke 251 ms late
 late_frames: thread mode: frame 15 woke 218 ms late
-late_frames: thread mode: frame 16 woke 186 ms late
-late_frames: thread mode: frame 17 woke 153 ms late
+late_frames: thread mode: frame 16 woke 185 ms late
+late_frames: thread mode: frame 17 woke 152 ms late
 late_frames: thread mode: frame 18 woke 120 ms late
 late_frames: thread mode: frame 19 woke 87 ms late
 late_frames: thread mode: frame 20 woke 54 ms late
@@ -14,10 +14,10 @@ late_frames: thread mode: frame 36 woke 239 ms late
 late_frames: thread mode: frame 37 woke 206 ms late
 late_frames: thread mode: frame 38 woke 173 ms late
 late_frames: thread mode: frame 39 woke 140 ms late
-late_frames: thread mode: frame 40 woke 108 ms late
-late_frames: thread mode: frame 41 woke 75 ms late
-late_frames: thread mode: frame 42 woke 42 ms late
+late_frames: thread mode: frame 40 woke 107 ms late
+late_frames: thread mode: frame 41 woke 74 ms late
+late_frames: thread mode: frame 42 woke 41 ms late
 late_frames: thread mode: frame 43 woke 9 ms late
-late_frames: thread mode: 60 frames, 19 late, worst 305877 us
-late_frames: interrupt executor: 60 frames, 0 late, worst 6 us
+late_frames: thread mode: 60 frames, 19 late, worst 305800 us
+late_frames: interrupt executor: 60 frames, 0 late, worst 8 us
 late_frames: done

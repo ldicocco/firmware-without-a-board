@@ -41,7 +41,7 @@ firmware.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `dbd421ae`, on the
+Every run in this chapter is emulated, in esp32sim at revision `09d66784`, on the
 lab board of Chapter 24: `waveshare-lcd4b` for the ESP32-S3, `mosaico` for the
 ESP32-S31, each with the sensor board on its I²C bus. The one exception is the run on
 the plain carriers near the end, which shows the product without its sensor board.
@@ -499,7 +499,7 @@ builds shows what the page takes:
 | --- | --- | --- |
 | S3 main stack | 34.5 KiB (35,360 bytes) | 24.6 KiB (25,176 bytes) |
 | S3 main stack, Bluetooth LE build | 39.4 KiB | 29.5 KiB (30,176 bytes) |
-| S31 main stack | 157.5 KiB | 148 KiB (151,576 bytes) |
+| S31 main stack | 157.5 KiB | 148 KiB (151,560 bytes) |
 | Heap free before the tasks (S3, S31) | 73,728, 81,920 bytes | unchanged |
 
 Of the 10,184 bytes on the S3, the two server tasks take 9,136 (`page::web::POOL`,
@@ -602,12 +602,12 @@ tcs34725 at 0x29: ready
 amg8833 at 0x68: ready
 speaker: es8311 ready, 16 kHz
 status: blue: offline
-link: online at 10.0.2.15 after 1203 ms
+link: online at 10.0.2.15 after 1201 ms
 supervisor: watching 2 tasks
 bench: level (0.0°)
-time: set at 2204 ms
+time: set at 2202 ms
 ota: no update: the server answered 404
-mqtt: connected to localhost at 2208 ms
+mqtt: connected to localhost at 2206 ms
 mqtt: subscribed to lab/bench-3/set/+
 lab: 08:09 21.5 °C 45 % 1013 hPa 120 mA, light 4000, surface 21.50 °C
 lab: 08:19 27.0 °C 45 % 1013 hPa 120 mA, light 4000, surface 21.50 °C
@@ -629,7 +629,7 @@ lab: 08:39 30.8 °C 45 % 1013 hPa 120 mA, light 4000, surface 21.50 °C
 lab: 08:49 24.0 °C 45 % 1013 hPa 120 mA, light 4000, surface 21.50 °C
 mqtt: connection lost at 55590 ms: network: ConnectionReset
 link: lost the network at 56090 ms: Ok(BeaconTimeout)
-link: online at 10.0.2.15 after 57126 ms
+link: online at 10.0.2.15 after 57127 ms
 mqtt: connected to localhost at 58129 ms
 mqtt: subscribed to lab/bench-3/set/+
 start: stable for a minute; the crash count starts again
@@ -724,17 +724,17 @@ On the S3, the first phase:
 ota: lab-monitor 1.0.0 in Ota0: a confirmed image
 ...
 ota: downloading 1453456 bytes into Ota1
-mqtt: connected to localhost at 2208 ms
+mqtt: connected to localhost at 2206 ms
 ota: lab-monitor 1.1.0 is newer: taking it
 mqtt: subscribed to lab/bench-3/set/+
-ota: 1.1.0 written to Ota1, 1453456 bytes in 2810 ms, read back
+ota: 1.1.0 written to Ota1, 1453456 bytes in 2800 ms, read back
 ota: Ota1 selected; restarting
 lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 12 status LEDs on GPIO 15, tilt (mpu6500 at 0x69), Bluetooth LE
 start: 2 after a Software reset: the firmware restarted itself
 ota: lab-monitor 1.1.0 in Ota1: a new image's first boot: on trial
 ...
 status: blue: offline
-link: online at 10.0.2.15 after 1203 ms
+link: online at 10.0.2.15 after 1201 ms
 ota: online, sensors started: 1.1.0 confirmed
 supervisor: watching 2 tasks
 status: green: all is well
@@ -748,7 +748,7 @@ again, since a power-on clears the crash record):
 ```text
 ota: lab-monitor 1.1.1 is newer: taking it
 mqtt: subscribed to lab/bench-3/set/+
-ota: 1.1.1 written to Ota0, 1453616 bytes in 2810 ms, read back
+ota: 1.1.1 written to Ota0, 1453616 bytes in 2800 ms, read back
 ota: Ota0 selected; restarting
 lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 12 status LEDs on GPIO 15, tilt (mpu6500 at 0x69), Bluetooth LE
 start: 2 after a Software reset: the firmware restarted itself
@@ -769,7 +769,7 @@ ota: 1.1.1 failed its trial; it will not be taken again
 ota: no update: 1.1.1 was installed before and rolled back
 ```
 
-The 1.1.0 image is 1,453,456 bytes on the S3 and 1,526,128 on the S31, in 3 MiB slots;
+The 1.1.0 image is 1,453,456 bytes on the S3 and 1,526,288 on the S31, in 3 MiB slots;
 the download and its check take 2.8 s and 2.5 s of emulated time. The broken image
 panics 39 ms into its first boot, before it could claim itself, so the next boot finds
 a trial that did not end, rolls back, and remembers the version it refused.
@@ -861,9 +861,9 @@ On the S3, `lab_monitor_faults` plants a fault per boot, eight seconds in, as Ch
 
 ```text
 faults: the sensors task goes wrong: Hang
-supervisor: the sensors task has been silent for 1141 ms (its limit is 1000 ms); the watchdog is no longer fed
+supervisor: the sensors task has been silent for 1139 ms (its limit is 1000 ms); the watchdog is no longer fed
 lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 12 status LEDs on GPIO 15, tilt (mpu6500 at 0x69), Bluetooth LE
-start: 2 after a Watchdog reset: the sensors task stopped reporting 8953 ms into boot 1
+start: 2 after a Watchdog reset: the sensors task stopped reporting 8951 ms into boot 1
 ...
 faults: the display task goes wrong: Spin
 lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 12 status LEDs on GPIO 15, tilt (mpu6500 at 0x69), Bluetooth LE
@@ -885,7 +885,7 @@ status: magenta: safe mode
 board: touch GT911, firmware 4192
 sensors: off in safe mode
 speaker: es8311 ready, 16 kHz
-link: online at 10.0.2.15 after 1202 ms
+link: online at 10.0.2.15 after 1201 ms
 supervisor: watching 1 task
 ```
 
@@ -965,7 +965,7 @@ tilt: mpu6500 at 0x69: I²C bus: The device did not acknowledge its address
 no sensors: is the sensor board plugged in?
 speaker: es8311 ready, 16 kHz
 status: blue: offline
-link: online at 10.0.2.15 after 1202 ms
+link: online at 10.0.2.15 after 1201 ms
 supervisor: watching 2 tasks
 ```
 

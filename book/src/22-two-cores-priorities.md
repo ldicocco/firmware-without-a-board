@@ -34,7 +34,7 @@ chapter also says what it can tell you about two cores and what it cannot.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `dbd421ae`, on the bare
+Every run in this chapter is emulated, in esp32sim at revision `09d66784`, on the bare
 module (`--board none`).
 
 | Program | ESP32-S3 | ESP32-S31 | What it shows |
@@ -449,9 +449,9 @@ On the S3:
 ```
 
 The display loop is on core 1 (`AppCpu`; core 0 is `ProCpu`), and in three seconds,
-with three handshakes on the other core, no frame woke more than 9 µs late. Core 1 is
+with three handshakes on the other core, no frame woke more than 11 µs late. Core 1 is
 almost idle: drawing nothing, a loop at 30 frames a second is a hundredth of a percent of
-a core. Core 0 is busy about 31 % of each second, which is one 314 ms handshake per
+a core. Core 0 is busy about 31 % of each second, which is one 313 ms handshake per
 second; the first window is longer, since it starts at boot, before the display's
 first frame, so the same handshake is a smaller share of it.
 
@@ -713,7 +713,7 @@ Chapter 25 tells the story, with the runs that showed it.
   a 313 ms handshake on the S3 made 19 of 60 frames late, by up to 306 ms.
 - An `InterruptExecutor` polls its tasks from a software interrupt's handler, at a
   priority, so they preempt thread mode. The same display loop on one at priority 2 was
-  at most 6 µs late on both chips. Inside, it is still cooperative.
+  at most 8 µs late on the S3 and 6 µs on the S31. Inside, it is still cooperative.
 - The chips have four software interrupts: esp-rtos's scheduler takes one per core, and
   each interrupt executor takes one of the rest.
 - esp-hal's async drivers are not `Send`. Create a driver blocking, pass it, call

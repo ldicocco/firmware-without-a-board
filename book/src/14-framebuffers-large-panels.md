@@ -36,7 +36,7 @@ book's chip-independent design meets a device with real bandwidth.
 ## What runs where
 
 Trial T3 ran esp-hal 1.2.3's LCD_CAM and SPI drivers against esp32sim at revision
-`dbd421ae` (`trials/t3-displays`). Every run in this chapter is on that revision.
+`09d66784` (`trials/t3-displays`). Every run in this chapter is on that revision.
 
 | Program | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |
@@ -655,10 +655,29 @@ come back, and every later call returns `Error::Lost` rather than panicking.
 {{#include ../../code/firmware/ch14-large-panels/src/co5300.rs:new}}
 ```
 
-`new` sends the panel the four commands both boards need. Powering the panel and
-taking it out of reset is the board's business, and it differs: the Mosaico switches
-the supply with GPIO 60 and resets the panel with GPIO 44, while Waveshare's board
-does both through a TCA9554 and an AXP2101 power manager.
+`new` sends the panel the five commands both boards need. The last, WRDISBV (0x51)
+with 0xFF, is easy to forget: an AMOLED has no backlight to switch on, and the CO5300's
+data sheet gives its brightness a power-on value of 0 (§7.5.38), so a panel that is
+awake, on and full of pixels can still be dark. Powering the panel and taking it out of
+reset is the board's business, and it differs: the Mosaico switches the supply with
+GPIO 60 and resets the panel with GPIO 44, while Waveshare's board does both through a
+TCA9554 and an AXP2101 power manager.
+
+> [!NOTE]
+> **Emulator:** esp32sim keeps the CO5300's sleep, display on/off and brightness since
+> revision `09d66784` (pull requests #473 and #494), and the Mosaico's report prints
+> them at the end of a run. While the display is off or the panel asleep, the emulated
+> screen is black, as the glass would be; brightness is reported but not drawn. That
+> report is how the book's driver lost its blind spot. Without WRDISBV, `ch14_amoled`'s
+> run on the Mosaico ended with
+>
+> ```text
+> [emu] mosaico: CO5300 54 RAMWR, 10121472 pixels, display on, awake, brightness 0; power on, reset released; 0 transactions dropped; gpio events 10; speaker amp off
+> ```
+>
+> a perfect picture in the emulator and, by the data sheet, a black one on a board.
+> With it, the line says `brightness 255`. Waveshare's AMOLED 1.8 keeps the same state
+> but does not print it.
 
 ### Where the boards differ
 
@@ -883,8 +902,10 @@ flush callback Chapter 16 builds on for the Mosaico. The board modules are the f
   between frames, as a one-shot loop does, makes some panels blank or roll.
 - **Porches.** Timings from another panel may give a picture that is shifted, wraps at
   an edge or flickers. Start from the values the board's own firmware uses.
-- **AMOLED power.** Power the panel before releasing reset; on the way down, send
-  display off (0x28) and sleep in (0x10) before cutting the supply.
+- **AMOLED power.** Power the panel before releasing reset, and set its brightness
+  (0x51), which starts at 0; on the way down, send display off (0x28) and sleep in
+  (0x10) before cutting the supply. The Mosaico's report in esp32sim shows the state
+  the firmware left the panel in.
 - **Tearing.** The emulator cannot show a tear. A phone's slow-motion video of a moving
   needle can: run the sweep with `Pace::Free` and `Pace::Te` and compare.
 - **TE on Waveshare's board.** esp32sim's TE on GPIO 13 is a fixed 60 Hz square wave
@@ -906,7 +927,7 @@ flush callback Chapter 16 builds on for the Mosaico. The board modules are the f
 - **Binding the interrupt too early.** Creating the DPI driver disables the DMA
   channel's interrupt; bind the handler afterward.
 - **One-shot DPI in the emulator.** `send(false, …)` never completes in esp32sim
-  `dbd421ae`; use a descriptor ring and continuous mode.
+  `09d66784`; use a descriptor ring and continuous mode.
 - **A refill that is too slow.** Long critical sections elsewhere, or a lower interrupt
   priority than the work around it, and blocks are missed.
 - **The column offset.** A CO5300 picture shifted left by 16 pixels on Waveshare's

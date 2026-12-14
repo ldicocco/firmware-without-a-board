@@ -26,7 +26,7 @@ one: the report that got esp-hal firmware running on esp32sim in the first place
 - what the emulator cannot show you, how to tell when you have reached its limits, and
   how to report an emulator bug so that it gets fixed
 
-Every run in this chapter is emulated: esp32sim at revision `dbd421ae`, on its default
+Every run in this chapter is emulated: esp32sim at revision `09d66784`, on its default
 board for `fw.py` (`--board none`), with the S3 image built with `esp-1.98`.
 
 ## Three bugs in one run
@@ -729,7 +729,7 @@ helped: `Wdt::disable` is inlined and has no symbol of its own.)
 > to the end-of-run report, not to `--log-periph`. The same report has a second line,
 > "15 unmodelled peripheral registers used as storage", for registers that esp32sim
 > lets the program write and read back without modeling them. `--regstat`, which counts
-> accesses per register on other chips, is refused on the S31 at `dbd421ae`.
+> accesses per register on other chips, is refused on the S31 at `09d66784`.
 
 ## Emulated time and wall time
 
@@ -805,8 +805,9 @@ symptoms. These are the ones worth checking first:
 - Counts in the report that the program does not explain: exceptions on the S31, which
   has no register windows, or interrupts far beyond what your timers should need.
 
-The last sign is in this chapter's runs. The fixed program's report ends with
-`394 interrupts` on the S3 and `80 interrupts` on the S31. esp-rtos takes an interrupt
+The last sign appeared in this chapter's runs while the book pinned esp32sim at
+`dbd421ae`. The fixed program's report ended with `394 interrupts` on the S3 and `80
+interrupts` on the S31. esp-rtos takes an interrupt
 from its timer, TIMG0's timer 0, at each wake-up time it needs, so count the calls to
 its handler, with the mangled name from `nm`:
 
@@ -818,7 +819,7 @@ tools/fw.py s3 run -p ch07-debugging --bin ch07_bugs_fixed -- \
   | grep '^\[fn\]' | cut -d' ' -f3 | head -12
 ```
 
-The S3 calls the handler 340 times and the S31 26 times. The S31's first calls come at
+The S3 called the handler 340 times and the S31 26 times. The S31's first calls came at
 0.1040, 0.1790 and 0.2040 s, the wake-up times of the tasks. The S3's first twelve:
 
 ```text
@@ -843,14 +844,20 @@ after 25 ms, then after 12.5, halving the distance until the deadline is reached
 pattern like that has one explanation: the timer counts twice as fast as the program
 thinks. Chapter 5's Emulator note under "Which hardware keeps the time" has the
 cause. esp-hal 1.2.3 selects the 40 MHz crystal as the S3's timer-group clock, and
-esp32sim's model at `dbd421ae` counts at the 80 MHz APB clock whatever the timer
-selects. The S31's model counts from the selected clock, so the S31 is right.
+esp32sim's model at `dbd421ae` counted at the 80 MHz APB clock whatever the timer
+selected. The S31's model counted from the selected clock, so the S31 was right.
 
-The output is still correct, because esp-rtos copes with early alarms and the
+The output was still correct, because esp-rtos copes with early alarms and the
 timestamps come from the SYSTIMER, which counts at the right rate. That is how an
 emulator limit usually hides: the program works, and only a count in the report is
 odd. A driver that trusted a timer-group alarm on the S3 without checking the time
-would wake twice too early in the emulator, and you would now know where to look.
+would have woken twice too early in the emulator.
+
+The book reported this one upstream (Chapter 26 shows the report), and the fix,
+esp32sim's pull request #480, is in the revision the book pins now. Run the same
+command there and the S3 calls the handler 27 times, first at 0.1063, 0.1813 and
+0.2063 s, the tasks' wake-up times as on the S31, and its report ends with `81
+interrupts`.
 
 When you reach a limit, do three things. Check whether it is known, in the docs and in
 esp32sim's open issues. Keep a fallback for your program in the meantime: a host test,
@@ -893,7 +900,7 @@ that week with a reading from a board, in
 within a day, checked every register fact against ESP-IDF's headers, and both pull
 requests were merged on 24 and 25 October, in time for release `v0.4.0`. Item 5 took
 longer: the fix that landed, [#373](https://github.com/mikroverk/esp32sim/pull/373),
-came from another user who had met the same fault, and `dbd421ae` contains it.
+came from another user who had met the same fault, and `09d66784` contains it.
 
 What made it work is easy to copy:
 

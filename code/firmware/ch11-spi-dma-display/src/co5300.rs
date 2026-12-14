@@ -33,6 +33,7 @@ const WRITE_PIXELS: u8 = 0x32;
 const SLEEP_OUT: u8 = 0x11;
 const PIXEL_FORMAT: u8 = 0x3a;
 const DISPLAY_ON: u8 = 0x29;
+const BRIGHTNESS: u8 = 0x51;
 const COLUMNS: u8 = 0x2a;
 const ROWS: u8 = 0x2b;
 const MEMORY_WRITE: u8 = 0x2c;
@@ -115,6 +116,7 @@ impl Panel {
         panel.command(SLEEP_OUT, &[]).await?;
         panel.command(PIXEL_FORMAT, &[0x55]).await?; // 16 bits a pixel
         panel.command(DISPLAY_ON, &[]).await?;
+        panel.command(BRIGHTNESS, &[0xff]).await?; // 0 at power-on: dark
         Ok(panel)
     }
 

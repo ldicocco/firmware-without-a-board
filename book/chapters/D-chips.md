@@ -12,8 +12,8 @@ Everything here was checked on 7 December 2026 against esp-hal 1.2.3 (its linker
 scripts, its `README.md` and the generated chip metadata of `esp-metadata-generated`
 0.5.3) and esp32sim's `main` at `50efed94` (its `README.md` and `docs/`), brought up
 to date on 8 December with what the chapters found as they were written, and moved to
-esp32sim's `f788546f` and then `dbd421ae` on 9 December. Both move
-quickly, the S31 most of all, so treat the support columns as a snapshot.
+esp32sim's `f788546f` and then `dbd421ae` on 9 December, and to `09d66784` on 14
+December. Both move quickly, the S31 most of all, so treat the support columns as a snapshot.
 
 ## At a glance
 
@@ -189,7 +189,7 @@ the S3, and `docs/esp32s31.md` and `docs/boards.md` for the S31.
 | Linker | Espressif's Xtensa GCC (from espup) | Rust's own |
 | espflash | any 4.x | 4.5.0 or newer |
 | `ch01_hello` app image | 87,504 bytes | 45,280 bytes |
-| the capstone's app image (Chapter 26) | 1,453,456 bytes | 1,526,128 bytes |
+| the capstone's app image (Chapter 26) | 1,453,456 bytes | 1,526,272 bytes |
 | a clean release build of the capstone (Chapter 26) | 78.7 s | 77.2 s |
 
 Upstream LLVM does not support Xtensa yet, which is why the S3 needs a fork of the
@@ -224,7 +224,7 @@ silicon, but does not run in the emulator.
 | 15 | Touch | yes (GT911, CST820, the `custom` board's FT5x06 with three fingers, and `waveshare-amoled175`'s CST9217 with two) | yes (CST9220, one finger) |
 | 16 | LVGL | yes (`waveshare-lcd4b`) | yes (`mosaico`) |
 | 17 | A touch dashboard | yes (the dashboard on `waveshare-lcd4b`, the round instrument on `waveshare-amoled18-v2`) | partial: the round instrument; the dashboard is for a square panel by design |
-| 18–19 | Wi-Fi, protocols, TLS | yes | yes (`--wifi-nearby` is ignored; without a board, a server needs the firmware to set a MAC address, since the eFuse holds none) |
+| 18–19 | Wi-Fi, protocols, TLS | yes | yes (without a board, a server needs the firmware to set a MAC address, since the eFuse holds none) |
 | 20 | Bluetooth LE | on a board only: esp32sim's `--ble` expects ESP-IDF's controller interface; the GATT server is tested on the host | no: neither esp-radio nor esp32sim has BLE for the S31 |
 | 21 | Storage | yes (flash, kept between runs with `--flash-file`; SD cards with `--sd`) | yes (flash, kept with `--flash-file`; no SD card model) |
 | 22 | Two cores | yes | yes (an idle second core spins in the emulator, so runs take longer in wall time) |

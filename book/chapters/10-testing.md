@@ -696,16 +696,16 @@ your computer while the firmware builds for the chips. It takes esp32sim's crate
 git, at the revision the book pins:
 
 ```toml
-# esp32sim's crates at the revision the book pins (plan, decision 10): main at dbd421ae,
-# 9 December 2026. Both chip crates are renamed, since esp-hal's register crates have the
+# esp32sim's crates at the revision the book pins (plan, decision 10): main at 09d66784,
+# 13 December 2026. Both chip crates are renamed, since esp-hal's register crates have the
 # same names (`esp32s3`, `esp32s31`).
 [workspace.dependencies]
-esp-soc = { git = "https://github.com/mikroverk/esp32sim.git", rev = "dbd421aef19322325c9a2def1774826ffce27e1b" }
-esp32sim-s3 = { package = "esp32s3", git = "https://github.com/mikroverk/esp32sim.git", rev = "dbd421aef19322325c9a2def1774826ffce27e1b" }
-esp32sim-s31 = { package = "esp32s31", git = "https://github.com/mikroverk/esp32sim.git", rev = "dbd421aef19322325c9a2def1774826ffce27e1b" }
-esp-periph = { git = "https://github.com/mikroverk/esp32sim.git", rev = "dbd421aef19322325c9a2def1774826ffce27e1b" }
+esp-soc = { git = "https://github.com/mikroverk/esp32sim.git", rev = "09d6678441d15be65fe33c1a1f292c8996dc0d6a" }
+esp32sim-s3 = { package = "esp32s3", git = "https://github.com/mikroverk/esp32sim.git", rev = "09d6678441d15be65fe33c1a1f292c8996dc0d6a" }
+esp32sim-s31 = { package = "esp32s31", git = "https://github.com/mikroverk/esp32sim.git", rev = "09d6678441d15be65fe33c1a1f292c8996dc0d6a" }
+esp-periph = { git = "https://github.com/mikroverk/esp32sim.git", rev = "09d6678441d15be65fe33c1a1f292c8996dc0d6a" }
 # The command line's crate, for its socket board (Chapter 24): a board in another process.
-esp32sim = { git = "https://github.com/mikroverk/esp32sim.git", rev = "dbd421aef19322325c9a2def1774826ffce27e1b" }
+esp32sim = { git = "https://github.com/mikroverk/esp32sim.git", rev = "09d6678441d15be65fe33c1a1f292c8996dc0d6a" }
 ```
 
 Both chip crates are renamed, since esp-hal's register crates are called `esp32s3`
@@ -841,7 +841,7 @@ reading: 25.00 °C (sampled at 4000 ms)
 reading: 25.00 °C (sampled at 6000 ms)
 ```
 
-(Emulated, esp32sim at revision `dbd421ae`, as every run in this chapter.) That is the
+(Emulated, esp32sim at revision `09d66784`, as every run in this chapter.) That is the
 whole story the command line can tell. The model measures 25 °C until something
 changes it, nothing on the command line can, and so the alarm never fires. The code
 that matters most, the alarm and the lost sensor, never runs. On the S31 it is worse:

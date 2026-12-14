@@ -354,7 +354,7 @@ The start of the program, after the bus you saw above:
 {{#include ../../code/firmware/ch09-i2c-drivers/golden/ch09_tmp102-s3.txt:1:6}}
 ```
 
-(Emulated, esp32sim at revision `dbd421ae`, as every run in this chapter.) The
+(Emulated, esp32sim at revision `09d66784`, as every run in this chapter.) The
 configuration is the power-up default, field by field, through the derived `Debug`. The
 temperature is 25 °C because that is what esp32sim's TMP102 model measures until
 someone changes it. The model has a setter for that, but no command-line flag, and

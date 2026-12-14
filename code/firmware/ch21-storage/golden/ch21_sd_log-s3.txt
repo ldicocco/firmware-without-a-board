@@ -1,3 +1,3 @@
-sd: card ready in 1307 us
+sd: card ready in 1310 us
 sd: READINGS.CSV holds 198 bytes
 sd: done

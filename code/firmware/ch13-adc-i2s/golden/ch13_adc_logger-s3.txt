@@ -16,5 +16,4 @@ ch13_adc_logger: on the esp32s3
  3256 ms: supply good
  3506 ms: supply 12.00 V (raw 12.01 V to 12.01 V)
  3756 ms: supply 12.01 V (raw 12.01 V to 12.01 V)
- 4006 ms: supply 12.01 V (raw 12.01 V to 12.01 V)
 ch13_adc_logger: done
