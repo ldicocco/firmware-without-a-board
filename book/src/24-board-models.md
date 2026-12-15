@@ -626,6 +626,15 @@ same for both:
 {{#include ../../code/firmware/ch24-board-models/src/lib.rs:thermocouple}}
 ```
 
+MISO gets the pin's pull-up first. Without a converter, nothing drives the line, and
+the driver can only tell that from a frame if the line then reads all ones. esp32sim
+reads all ones from an undriven line either way. A real S3 does not: without the
+pull-up, the line floated low on the author's board, and the driver read eight frames
+of 0 °C at the tip and 0 °C at the junction, a frame that a converter could send. The
+pull-up has to survive `with_miso`, which sets the pin up again without one, so the
+bus gets the input's signal from `peripheral_input()`. That signal is frozen: the SPI
+driver connects it and leaves the pin's configuration alone.
+
 The `let Ok(device) = ...` with no `else` is not an oversight. Setting an esp-hal GPIO
 cannot fail, its error type is `Infallible`, and Rust accepts a pattern that leaves out
 a case that cannot exist.

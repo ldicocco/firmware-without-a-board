@@ -1613,7 +1613,7 @@ tcs34725 at 0x29: ready
 amg8833 at 0x68: ready
 speaker: es8311 ready, 16 kHz
 status: blue: offline
-link: online at 10.0.2.15 after 1201 ms
+link: online at 10.0.2.15 after 1200 ms
 supervisor: watching 2 tasks
 bench: level (0.0°)
 time: set at 2202 ms
@@ -1893,7 +1893,7 @@ start: 2 after a Software reset: the firmware restarted itself
 ota: lab-monitor 1.1.0 in Ota1: a new image's first boot: on trial
 ...
 status: blue: offline
-link: online at 10.0.2.15 after 1201 ms
+link: online at 10.0.2.15 after 1202 ms
 ota: online, sensors started: 1.1.0 confirmed
 supervisor: watching 2 tasks
 status: green: all is well
@@ -2283,7 +2283,7 @@ tilt: mpu6500 at 0x69: I²C bus: The device did not acknowledge its address
 no sensors: is the sensor board plugged in?
 speaker: es8311 ready, 16 kHz
 status: blue: offline
-link: online at 10.0.2.15 after 1201 ms
+link: online at 10.0.2.15 after 1200 ms
 supervisor: watching 2 tasks
 ```
 

@@ -1643,9 +1643,12 @@ pub fn start_thermocouple(
     let config = spi::master::Config::default()
         .with_frequency(Rate::from_mhz(4))
         .with_mode(Mode::_0);
+    // MISO with its pull-up, so that a missing converter reads as all ones. A
+    // frozen signal keeps it: `with_miso` would set the pin up without a pull.
+    let miso = Input::new(parts.miso, InputConfig::default().with_pull(Pull::Up));
     let bus = Spi::new(parts.spi, config)?
         .with_sck(parts.sclk)
-        .with_miso(parts.miso)
+        .with_miso(miso.peripheral_input())
         .with_dma(parts.dma)
         // A frame is four bytes; the buffers hold the DMA's copies.
         .with_buffers(esp_hal::dma_rx_buffer!(32)?, esp_hal::dma_tx_buffer!(32)?)
@@ -1656,6 +1659,15 @@ pub fn start_thermocouple(
     Ok(Max31855::new(device))
 }
 ```
+
+MISO gets the pin's pull-up first. Without a converter, nothing drives the line, and
+the driver can only tell that from a frame if the line then reads all ones. esp32sim
+reads all ones from an undriven line either way. A real S3 does not: without the
+pull-up, the line floated low on the author's board, and the driver read eight frames
+of 0 °C at the tip and 0 °C at the junction, a frame that a converter could send. The
+pull-up has to survive `with_miso`, which sets the pin up again without one, so the
+bus gets the input's signal from `peripheral_input()`. That signal is frozen: the SPI
+driver connects it and leaves the pin's configuration alone.
 
 The `let Ok(device) = ...` with no `else` is not an oversight. Setting an esp-hal GPIO
 cannot fail, its error type is `Infallible`, and Rust accepts a pattern that leaves out
