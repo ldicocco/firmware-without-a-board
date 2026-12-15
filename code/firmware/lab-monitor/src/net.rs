@@ -142,13 +142,20 @@ pub async fn mqtt(stack: Stack<'static>, initial: LabState) {
     let _ = CLOCK.init(clock);
     let (mut rx, mut tx) = ([0; 1024], [0; 1024]);
     let mut settings = SettingsJson::from(&initial);
+    // Whether the last lookup found no address, so that a name the network's
+    // DNS does not know is reported once rather than every two seconds.
+    let mut unresolved = false;
     loop {
         link.get_and(|state| state.is_online()).await;
         let answer = stack.dns_query(BROKER, DnsQueryType::A).await;
         let Some(address) = answer.ok().and_then(|found| found.first().copied()) else {
+            if !core::mem::replace(&mut unresolved, true) {
+                println!("mqtt: {BROKER} has no address at {} ms", millis());
+            }
             Timer::after(Duration::from_secs(2)).await;
             continue;
         };
+        unresolved = false;
         let mut socket = TcpSocket::new(stack, &mut rx, &mut tx);
         match with_timeout(Duration::from_secs(5), socket.connect((address, MQTT_PORT)))
             .await

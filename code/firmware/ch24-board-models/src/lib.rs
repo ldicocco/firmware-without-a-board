@@ -290,9 +290,12 @@ pub fn start_thermocouple(
     let config = spi::master::Config::default()
         .with_frequency(Rate::from_mhz(4))
         .with_mode(Mode::_0);
+    // MISO with its pull-up, so that a missing converter reads as all ones. A
+    // frozen signal keeps it: `with_miso` would set the pin up without a pull.
+    let miso = Input::new(parts.miso, InputConfig::default().with_pull(Pull::Up));
     let bus = Spi::new(parts.spi, config)?
         .with_sck(parts.sclk)
-        .with_miso(parts.miso)
+        .with_miso(miso.peripheral_input())
         .with_dma(parts.dma)
         // A frame is four bytes; the buffers hold the DMA's copies.
         .with_buffers(esp_hal::dma_rx_buffer!(32)?, esp_hal::dma_tx_buffer!(32)?)

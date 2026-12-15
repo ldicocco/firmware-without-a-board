@@ -11,7 +11,7 @@ tcs34725 at 0x29: ready
 amg8833 at 0x68: ready
 speaker: es8311 ready, 16 kHz
 status: blue: offline
-link: online at 10.0.2.15 after 1201 ms
+link: online at 10.0.2.15 after 1200 ms
 supervisor: watching 2 tasks
 bench: tilted 90.0°
 time: set at 2202 ms

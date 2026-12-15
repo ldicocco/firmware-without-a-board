@@ -3,8 +3,9 @@
 //! DMA twice a second on either chip. Each read is one 32-bit transaction on
 //! the converter's own chip select, a GPIO the program drives.
 //!
-//! On the command line, on `--board none`, nothing answers: MISO reads all
-//! ones, which the driver knows is no converter. The tests put one there, with
+//! On the command line, on `--board none`, nothing answers: MISO, pulled up,
+//! reads all ones, which the driver knows is no converter; so does a real
+//! board without the part. The tests put one there, with
 //! code/host's `lab-board::ThermocoupleBoard`, a board model that watches chip
 //! select and answers the transaction.
 //!

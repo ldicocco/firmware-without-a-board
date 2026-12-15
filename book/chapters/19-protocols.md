@@ -2787,6 +2787,32 @@ it outside the `select`, once a header has won.
 ### Reconnecting
 
 ```rust
+/// Why the publisher cannot reach the broker yet.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Waiting {
+    /// The name has no address: a network whose DNS does not know it.
+    NoAddress,
+    /// The broker's computer answered with a reset: nothing listens there.
+    Refused,
+}
+
+impl fmt::Display for Waiting {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoAddress => write!(f, "{BROKER} has no address"),
+            Self::Refused => write!(f, "{BROKER}:{MQTT_PORT} refused"),
+        }
+    }
+}
+
+/// Says why the readings wait, once for each new reason rather than at every
+/// attempt.
+fn wait(last: &mut Option<Waiting>, now: Waiting) {
+    if last.replace(now) != Some(now) {
+        println!("mqtt: {now}; readings wait");
+    }
+}
+
 /// Keeps a session with the broker until `STOP`, reconnecting after failures.
 /// `STOP` may come while there is no session, which the loop checks without
 /// taking the signal, or during one, which takes it and says goodbye.
@@ -2798,10 +2824,11 @@ async fn publisher(stack: Stack<'static>, clock: WallClock) {
         first: true,
     };
     let (mut rx, mut tx) = ([0; 1024], [0; 1024]);
-    let mut refused = false;
+    let mut waiting = None;
     while !STOP.signaled() {
         let answer = stack.dns_query(BROKER, DnsQueryType::A).await;
         let Some(address) = answer.ok().and_then(|found| found.first().copied()) else {
+            wait(&mut waiting, Waiting::NoAddress);
             Timer::after(Duration::from_secs(2)).await;
             continue;
         };
@@ -2809,12 +2836,9 @@ async fn publisher(stack: Stack<'static>, clock: WallClock) {
         match with_timeout(Duration::from_secs(5), socket.connect((address, MQTT_PORT)))
             .await
         {
-            Ok(Ok(())) => refused = false,
+            Ok(Ok(())) => waiting = None,
             Ok(Err(ConnectError::ConnectionReset)) => {
-                if !refused {
-                    println!("mqtt: {BROKER}:{MQTT_PORT} refused; readings wait");
-                    refused = true;
-                }
+                wait(&mut waiting, Waiting::Refused);
                 Timer::after(Duration::from_secs(2)).await;
                 continue;
             }
@@ -2847,7 +2871,10 @@ async fn publisher(stack: Stack<'static>, clock: WallClock) {
 ```
 
 The publisher is Chapter 18's sender with MQTT inside. It resolves the broker, connects
-with its own deadline, and reports a refusal once rather than every two seconds. Once
+with its own deadline, and says why the readings wait once for each new reason rather
+than every two seconds: a name that has no address, which is what `localhost` gets
+from a real network's DNS, or a refusal. `Option::replace` hands back the reason it
+replaces, so a reason is printed only when it is not the last one again. Once
 connected, it sets the socket's timeout to 15 seconds, one and a half keep-alive
 periods: the device pings every 5 seconds, so 15 seconds without a byte from the broker
 means that the connection is dead, even if no error says so. The session runs until it
