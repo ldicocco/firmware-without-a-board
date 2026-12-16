@@ -14,9 +14,9 @@ status: blue: offline
 link: online at 10.0.2.15 after 1200 ms
 supervisor: watching 2 tasks
 bench: level (0.0°)
-time: set at 2201 ms
+time: set at 2202 ms
 ota: no update: the server answered 404
-mqtt: connected to localhost at 2205 ms
+mqtt: connected to localhost at 2206 ms
 mqtt: subscribed to lab/bench-3/set/+
 page: new settings from the form
 lab: limit 26.50 °C, saved

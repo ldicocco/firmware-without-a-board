@@ -1,5 +1,5 @@
 // harness: emulate chips=s3 exit-on="t10: done" max-seconds=6 args="--board atech14 --script code/firmware/trials/t10-audio-adc/scripts/adc.txt --adc 3 --adc 7 --adc 11"
-//! Trial T10, ADC part (ESP32-S3): esp-hal 1.2.3's one-shot ADC against esp32sim's
+//! Trial T10, ADC part (ESP32-S3): esp-hal's one-shot ADC against esp32sim's
 //! ADC1 and ADC2 models. Raw counts on GPIO 3 (ADC1) and GPIO 11 (ADC2), curve-fitted
 //! millivolts on GPIO 7 (ADC1), at 11 dB, while a script sets the pads' voltages and
 //! then plays a ramp into GPIO 3. Blocking reads first, then the async driver, whose

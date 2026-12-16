@@ -354,8 +354,8 @@ The linker's numbers for the S31's `ch16_lvgl_hello` against Chapter 15's
 
 | Section | `ch15_gestures` | `ch16_lvgl_hello` | `ch16_widgets` |
 | --- | --- | --- | --- |
-| `.text` and `.rodata` (flash) | 110,534 bytes | 493,696 bytes | 580,786 bytes |
-| `.bss` (internal RAM, zeroed) | 17,576 bytes | 193,996 bytes | 194,388 bytes |
+| `.text` and `.rodata` (flash) | 121,910 bytes | 504,098 bytes | 591,272 bytes |
+| `.bss` (internal RAM, zeroed) | 22,168 bytes | 198,716 bytes | 199,100 bytes |
 
 LVGL adds about 380 KB of code and data to the flash image, and the two larger fonts of
 `ch16_widgets` another 87 KB. In internal RAM it adds 176 KB of statics: the pool, the
@@ -364,7 +364,7 @@ two draw buffers and the heap.
 Flash has room for that; internal RAM is tighter, and on the S3 it costs something you
 might not expect. esp-hal's linker script gives the S3's statics and the main stack one
 region of 334 KiB (Appendix D), and the stack gets whatever the statics leave. The S3's
-linker reports it as `.stack`: 285,984 bytes in `ch15_gestures`, 109,120 bytes in
+linker reports it as `.stack`: 286,236 bytes in `ch15_gestures`, 108,992 bytes in
 `ch16_lvgl_hello`. A hundred kilobytes of stack is still plenty for these programs, but
 it is the budget that Chapter 18's Wi-Fi and Chapter 22's second core will draw on too.
 On the S31, esp-hal's RAM region is 436 KiB, and the same statics leave more room.
@@ -485,14 +485,14 @@ async fn feed_pointer(mut touch: board::Touch) {
 `join` runs both futures in one task. Neither returns: the flush loops forever, and so
 does the pointer.
 
-`start` puts it together. It starts the interrupt executor on the second software
-interrupt (esp-rtos took the first in `esp_rtos::start`), registers the semaphore for
-interrupt context, spawns the devices task, and starts LVGL with its buffers and
-pointer:
+`start` puts it together. It starts the interrupt executor on the third software
+interrupt, `FROM_CPU_INTR2` (on the S3, esp-hal keeps the first two for itself:
+Chapter 22 has the table), registers the semaphore for interrupt context, spawns the
+devices task, and starts LVGL with its buffers and pointer:
 
 ```rust
 /// The interrupt executor the board's drivers run on.
-static DEVICES: StaticCell<InterruptExecutor<1>> = StaticCell::new();
+static DEVICES: StaticCell<InterruptExecutor<2>> = StaticCell::new();
 
 /// LVGL, ready to run a view, and its pointer device: LVGL forgets the pointer
 /// when it is dropped.
@@ -506,7 +506,7 @@ pub struct Lvgl {
 /// Call it once: its buffers are static.
 pub fn start(
     parts: board::Parts,
-    interrupt: FROM_CPU_INTR1<'static>,
+    interrupt: FROM_CPU_INTR2<'static>,
 ) -> Result<Lvgl, WidgetError> {
     let executor = DEVICES
         .init(InterruptExecutor::new(interrupt))
@@ -856,12 +856,12 @@ async fn main(_spawner: Spawner) {
     // semaphore. LVGL's widgets and its scratch while it renders are in its pool.
     esp_alloc::heap_allocator!(size: 32 * 1024);
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     println!("ch16_lvgl_hello: on the {}", esp_hal::chip!());
 
     let parts = ch16_lvgl::board_parts!(peripherals);
     let lvgl =
-        ch16_lvgl::start(parts, peripherals.FROM_CPU_INTR1).expect("LVGL starts");
+        ch16_lvgl::start(parts, peripherals.FROM_CPU_INTR2).expect("LVGL starts");
     // Held while the UI runs: dropping it would remove LVGL's input device.
     let _pointer = lvgl.pointer;
     lvgl.ui.run(Hello::default(), RenderConfig::default()).await
@@ -1295,12 +1295,12 @@ async fn main(spawner: Spawner) {
         esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
     esp_alloc::heap_allocator!(size: 32 * 1024);
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     println!("ch16_widgets: on the {}", esp_hal::chip!());
 
     let parts = ch16_lvgl::board_parts!(peripherals);
     let lvgl =
-        ch16_lvgl::start(parts, peripherals.FROM_CPU_INTR1).expect("LVGL starts");
+        ch16_lvgl::start(parts, peripherals.FROM_CPU_INTR2).expect("LVGL starts");
     spawner.spawn(sensor(SETTINGS.receiver()).expect("one sensor task"));
 
     let bench = Bench::new(Links {
@@ -1345,17 +1345,18 @@ ch16_widgets: done
 The drag ended at 1.71 seconds, and the sensor task applied the new limit at its sample
 at 1,700 ms of its own clock, which started a little after the chip. With the limit at
 25 °C, the rising heater raised the alarm at 2,300 ms, an alarm that the old limit would
-have raised only at 3,400 ms (Chapter 6). The disarm reached the sensor at 3,100 ms
-and the arm at 4,100 ms, on both chips. The GT911 is polled every 15 ms and the CST9220
+have raised only at 3,400 ms (Chapter 6). The disarm reached the sensor at 3,100 ms on
+both chips, and the arm at 4,100 ms. The GT911 is polled every 15 ms and the CST9220
 interrupts, so each tap reached LVGL at a slightly different time, and the sensor's
-100 ms ticks round the difference up or down: here both chips land on the same samples,
-but at revision `dbd421ae` the S3 disarmed a sample earlier, at 3,000 ms. The emulator
-moves these times too. Before `f788546f`, the CST9220 had a model of its own, and the
-S31 disarmed at 3,000 ms and armed at 4,000 ms; since then it holds a tap until the
-firmware has read it, as the GT911's model always did, and each tap ends a sample
-later. How long LVGL takes to draw a frame moves them as well. A golden file that
-records times of touch-driven events records all of that, which is why the emulated
-test below compares the settings in order, without their times.
+100 ms ticks round the difference up or down: two builds of the same source have armed
+the S3 at 4,000 and at 4,100 ms, and at revision `dbd421ae` the S3 disarmed a sample
+earlier, at 3,000 ms. The emulator moves these times too. Before `f788546f`, the
+CST9220 had a model of its own, and the S31 disarmed at 3,000 ms and armed at 4,000 ms;
+since then it holds a tap until the firmware has read it, as the GT911's model always
+did, and each tap ends a sample later. How long LVGL takes to draw a frame moves them as
+well. A golden file that records times of touch-driven events records all of that,
+which is why the emulated test below compares the settings in order, without their
+times.
 
 ![The bench panel on Waveshare's 4-inch board after ch16_widgets on the ESP32-S3: the title Bench temperature in gray, 29.87 °C in large white digits with a red alarm LED to its right, a blue bar two thirds full, the line Alarm above 25 °C, a slider with its knob a third of the way along, and a blue switch that is on, labeled Armed.](../images/screens/ch16-widgets-s3.png)
 

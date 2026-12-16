@@ -115,7 +115,8 @@ have a board, you can use it. Every program in the book flashes with one command
 Appendix I lists them all, with what each one needs on a board. The book's own
 programs went that way once it was written: every S3 program the book emulates was run
 on a Freenove ESP32-S3 camera board, from the same flash image, and its console
-compared with the emulator's, in December 2026. Where a program's logic decides the
+compared with the emulator's, in December 2026, with the images built on esp-hal 1.2.3
+before the book moved to 1.3. Where a program's logic decides the
 output, the board printed what the emulator prints; where they differ, the differences
 are the limits the chapters name, such as time, the speed of flash and memory, and two
 cores that really run at once. The board also found two problems in the book's own
@@ -291,18 +292,14 @@ these versions:
 | Rust for the S3 | Espressif's fork `esp-1.100` (1.100.0.0), installed by espup |
 | Rust for the S31 and the host | stable 1.100.1; nightly only for `code/desktop` |
 
-<!-- hal13: esp32sim revision after #505 merges -->
-
 The firmware workspace's `Cargo.toml` lists the rest, and Appendix A has the tools.
 esp32sim is pinned by revision because its latest release, `v0.4.0`, lacks fixes the
-programs need (Appendix E); on the S31, esp-hal 1.3 also needs the model of the core's
-CLINT that the book's pull request #505 adds, and on the S3, the RMT fix of its pull
-request #506. The S3's toolchain is pinned by name, `esp-1.100`, the fork for Rust
-1.100, which esp-hal 1.3.0 and its companion crates require. The book was first written on esp-hal 1.2.3 with the fork 1.98.1.0, because
-the newer forks built esp-hal 1.2.3's start-up code into images that faulted before
-`main`, in the emulator and on a board alike: a bug fixed in esp-hal 1.3.0, which
-Chapter 26 traces. When you read code for other versions, Appendix C maps the old
-names to these.
+programs need (Appendix E), two of them for esp-hal 1.3 itself: the S31 core's CLINT,
+which esp-hal's start-up writes (the book's pull request #505), and the RMT's read
+address on the S3 (its pull request #506). The S3's toolchain is pinned by name,
+`esp-1.100`, the fork for Rust 1.100, which esp-hal 1.3.0 and its companion crates
+require. When you read code for other versions, Appendix C maps the old names to
+these.
 
 ## Conventions
 

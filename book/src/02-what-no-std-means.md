@@ -503,8 +503,8 @@ instruction-bus address; statics are linked at the data-bus address; and the lin
 script makes sure the two never claim the same bytes.
 
 Chapter 1's boot log already showed it. The S3's application had a `load` segment of
-`0x1a5c` bytes at `0x4037_8000`, its RAM code, and its data started at `0x3fc8_9a5c`,
-exactly `0x1a5c` bytes past `0x3fc8_8000`. The S3's script reserves in DRAM as many
+`0x1a90` bytes at `0x4037_8000`, its RAM code, and its data started at `0x3fc8_9a90`,
+exactly `0x1a90` bytes past `0x3fc8_8000`. The S3's script reserves in DRAM as many
 bytes as the code takes in IRAM, with a section called `.rwdata_dummy`.
 
 ### The S31: one flat map
@@ -553,8 +553,9 @@ others). The `build.rs` of every crate in the book passes it to the linker with
 
 - **`memory.x`** declares the regions, `MEMORY { ... }`, with their origins and
   lengths: the address ranges of the table above.
-- **The chip's script** (`esp32s3.x`, `esp32s31.x`) gives the regions their roles with
-  `REGION_ALIAS`: `ROTEXT` and `RODATA` for flash, `RWTEXT` for code in RAM, `RWDATA`
+- **The aliases** give the regions their roles with `REGION_ALIAS` (on the S3 in
+  `alias.x`, which esp-bootloader-esp-idf's build script writes; on the S31 in its
+  `linkall.x`): `ROTEXT` and `RODATA` for flash, `RWTEXT` for code in RAM, `RWDATA`
   for data in RAM.
 - **The shared section scripts** (`ld/sections/*.x`) say which input sections go to
   which role, in which order.
@@ -952,8 +953,9 @@ book has not run this on silicon yet; if you do, compare the two outcomes.
 
 > [!NOTE]
 > **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I),
-> `ch02_memory_map` and `ch02_panic` printed exactly what esp32sim prints: every address
-> of the memory map, the panic message, and the backtrace, address for address. The ROM
+> `ch02_memory_map` and `ch02_panic`, built with esp-hal 1.2.3 at the time, printed
+> exactly what esp32sim printed for the same images: every address of the memory map,
+> the panic message, and the backtrace, address for address. The ROM
 > read the strapping pins as `boot:0x8` where the emulator reports `0xf`, both
 > `SPI_FAST_FLASH_BOOT`, and the bootloader named revision v0.2, the emulator's. The
 > stack overflow of Exercise 5 has not been run on the board yet.

@@ -260,7 +260,7 @@ println!(
 | | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |
 | `Handshake::run`, emulated time | 313 ms | 128 ms |
-| Chapter 19's TLS handshake, emulated time | 319 ms | 132 ms |
+| Chapter 19's TLS handshake, emulated time | 320 ms | 132 ms |
 
 Almost all of a real handshake's time is these four computations; the hashing, the AES
 and the network add a few milliseconds. The stand-in is close enough to reproduce the
@@ -336,14 +336,14 @@ late_frames: thread mode: frame 14 woke 251 ms late
 late_frames: thread mode: frame 15 woke 218 ms late
 late_frames: thread mode: frame 16 woke 185 ms late
 late_frames: thread mode: frame 17 woke 152 ms late
-late_frames: thread mode: frame 18 woke 120 ms late
-late_frames: thread mode: frame 19 woke 87 ms late
-late_frames: thread mode: frame 20 woke 54 ms late
-late_frames: thread mode: frame 21 woke 21 ms late
+late_frames: thread mode: frame 18 woke 119 ms late
+late_frames: thread mode: frame 19 woke 86 ms late
+late_frames: thread mode: frame 20 woke 53 ms late
+late_frames: thread mode: frame 21 woke 20 ms late
 late_frames: thread mode: frame 34 woke 305 ms late
 ...
-late_frames: thread mode: frame 43 woke 9 ms late
-late_frames: thread mode: 60 frames, 19 late, worst 305800 us
+late_frames: thread mode: frame 43 woke 8 ms late
+late_frames: thread mode: 60 frames, 19 late, worst 305794 us
 ```
 
 Read it against the timeline. The first handshake starts 400 ms after the loop, and
@@ -363,7 +363,7 @@ late_frames: thread mode: frame 15 woke 33 ms late
 late_frames: thread mode: frame 29 woke 99 ms late
 late_frames: thread mode: frame 30 woke 66 ms late
 late_frames: thread mode: frame 31 woke 33 ms late
-late_frames: thread mode: 60 frames, 6 late, worst 99118 us
+late_frames: thread mode: 60 frames, 6 late, worst 99119 us
 ```
 
 The burst is worth a second look. A display loop that is a quarter of a second behind
@@ -417,10 +417,10 @@ println!("late_frames: interrupt executor: {}", DONE.wait().await);
 - The display loop is spawned on the new executor. `main`, still on the thread-mode
   executor, runs the same two handshakes.
 
-The result on the S3, and the same on the S31 with 6 µs:
+The result on the S3, and the same on the S31 with 5 µs:
 
 ```text
-late_frames: interrupt executor: 60 frames, 0 late, worst 8 us
+late_frames: interrupt executor: 60 frames, 0 late, worst 7 us
 ```
 
 Those few microseconds are the time from the timer's alarm to the task's first line:
@@ -460,21 +460,24 @@ urgent work is on time, and the long work absorbs the delay.
 ### The software-interrupt budget
 
 Each chip has four software interrupts, `FROM_CPU_INTR0` to `FROM_CPU_INTR3`, and each
-interrupt executor needs one of its own. esp-rtos already uses some:
+interrupt executor needs one of its own. On the S3, esp-hal keeps two for itself:
 
-| Software interrupt | Used by |
-| --- | --- |
-| `FROM_CPU_INTR0` | `esp_rtos::start`: the scheduler on core 0 |
-| `FROM_CPU_INTR1` | `esp_rtos::start_second_core`: the scheduler on core 1 |
-| `FROM_CPU_INTR2` | free: an interrupt executor |
-| `FROM_CPU_INTR3` | free: an interrupt executor |
+| Software interrupt | S3 | S31 |
+| --- | --- | --- |
+| `FROM_CPU_INTR0` | esp-hal: requests from core 1 to core 0, thread switches included | free |
+| `FROM_CPU_INTR1` | esp-hal: the same, from core 0 to core 1 | free |
+| `FROM_CPU_INTR2` | free: an interrupt executor | free |
+| `FROM_CPU_INTR3` | free: an interrupt executor | free |
 
-So a firmware that uses both cores has two software interrupts left for interrupt
-executors. One that uses only core 0 can take `FROM_CPU_INTR1` too, which is what
-Chapters 16 and 17 did for the executor that runs LVGL's flush. The type system keeps
-count for you: each is a peripheral singleton, so you cannot hand one to two owners. A
-firmware that adds the second core to those chapters' programs must move LVGL's executor
-to `FROM_CPU_INTR2` first, or the compiler will remind it.
+On the S3 each core switches its own threads in `Software0`, an interrupt inside the
+core. The S31 does both, its own switches and the requests between the cores, in each
+core's machine software interrupt, the CLINT's (esp32sim models it since the book's pull
+request #505, for issue #504), so all four are left. The book's
+programs run on both chips, so they keep to the S3's budget: two interrupt executors,
+on `FROM_CPU_INTR2` and `FROM_CPU_INTR3`, whether one core runs or two. Chapters 16
+and 17 put the executor that runs LVGL's flush on `FROM_CPU_INTR2`. The type system
+keeps count for you: each is a peripheral singleton, so you cannot hand one to two
+owners, and the S3's two reserved ones are not in `Peripherals` at all.
 
 ### Drivers on another executor
 
@@ -516,7 +519,7 @@ now at priority 2, but its driver's interrupt, which moves bytes from the UART's
 128-byte receive FIFO into the driver's buffer, is still at 1. While a priority-2 task
 runs, that interrupt waits, and a fast stream of bytes can overflow the FIFO.
 `esp_hal::interrupt::enable(Interrupt::UART0, Priority::Priority2)` after `into_async`
-raises it to match. It is an unstable API in esp-hal 1.2.3, which the book's workspace
+raises it to match. It is an unstable API in esp-hal 1.3.0, which the book's workspace
 enables, so check it when you move to a newer release.
 
 ## The second core
@@ -538,23 +541,18 @@ on core 1 and runs a function there, as that core's main thread:
 fn main() -> ! {
     let peripherals = esp_hal::init(esp_hal::Config::default());
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     println!("split: main runs on {:?}", Cpu::current());
 
     static STACK: StaticCell<Stack<8192>> = StaticCell::new();
     let stack = STACK.init(Stack::new());
-    esp_rtos::start_second_core(
-        peripherals.CPU_CTRL,
-        peripherals.FROM_CPU_INTR1,
-        stack,
-        || {
-            static EXECUTOR: StaticCell<Executor> = StaticCell::new();
-            EXECUTOR.init(Executor::new()).run_with_callbacks(
-                |spawner| spawner.spawn(ui().expect("one display loop")),
-                Meter(&CORE1),
-            )
-        },
-    );
+    esp_rtos::start_second_core(peripherals.CPU_CTRL, stack, || {
+        static EXECUTOR: StaticCell<Executor> = StaticCell::new();
+        EXECUTOR.init(Executor::new()).run_with_callbacks(
+            |spawner| spawner.spawn(ui().expect("one display loop")),
+            Meter(&CORE1),
+        )
+    });
 
     let handshake = Handshake::new().expect("the fixed keys are valid");
     static EXECUTOR: StaticCell<Executor> = StaticCell::new();
@@ -570,8 +568,8 @@ fn main() -> ! {
 ```
 
 - `esp_rtos::start` comes first; the second core cannot start without it.
-- `CPU_CTRL` is the peripheral that releases core 1 from reset, and `FROM_CPU_INTR1` the
-  software interrupt core 1's scheduler needs (the budget above).
+- `CPU_CTRL` is the peripheral that releases core 1 from reset. The interrupts core 1's
+  scheduler needs are esp-hal's (the budget above), so the call does not take one.
 - `Stack<8192>` is core 1's main stack, 8 KiB, in a `StaticCell` because it must outlive
   the call. Every task and every non-async function that core 1's executor runs uses
   it, so size it by the deepest call chain, and measure it, as Chapter 19 measured the
@@ -852,13 +850,13 @@ On the S3:
 split: main runs on ProCpu
 split: the display loop runs on AppCpu
 split: a handshake took 313 ms
-split: 1 s: core 0 busy 26.49 %, core 1 busy 0.01 %
+split: 1 s: core 0 busy 26.48 %, core 1 busy 0.01 %
 split: 1 s: display 30 frames, 0 late, worst 11 us, showing reading 6 (21.56 C)
 split: a handshake took 313 ms
-split: 2 s: core 0 busy 30.97 %, core 1 busy 0.01 %
+split: 2 s: core 0 busy 30.96 %, core 1 busy 0.01 %
 split: 2 s: display 60 frames, 0 late, worst 11 us, showing reading 17 (21.57 C)
 split: a handshake took 313 ms
-split: 3 s: core 0 busy 30.97 %, core 1 busy 0.01 %
+split: 3 s: core 0 busy 30.96 %, core 1 busy 0.01 %
 split: 3 s: display 90 frames, 0 late, worst 11 us, showing reading 27 (21.57 C)
 split: done
 ```
@@ -874,7 +872,7 @@ On the S31 the handshake is 128 ms, so core 0 is about 13 % busy:
 
 ```text
 split: 1 s: core 0 busy 12.93 %, core 1 busy 0.00 %
-split: 1 s: display 30 frames, 0 late, worst 7 us, showing reading 9 (21.59 C)
+split: 1 s: display 30 frames, 0 late, worst 8 us, showing reading 9 (21.59 C)
 ```
 
 Now look at the readings the display showed: 6, 17 and 27 on the S3, 9, 19 and 29 on
@@ -1030,14 +1028,14 @@ for (round, way) in (1..).zip(Way::ALL) {
 
 | Way | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |
-| `LoadStore` | 168,760 of 200,000, 5 ms | 181,252 of 200,000, 5 ms |
+| `LoadStore` | 168,770 of 200,000, 5 ms | 181,253 of 200,000, 5 ms |
 | `FetchAdd` | 200,000, 8 ms | 200,000, 6 ms |
-| `CriticalSection` | 200,000, 22 ms | 200,000, 25 ms |
+| `CriticalSection` | 200,000, 21 ms | 200,000, 20 ms |
 
-The load-and-store lost 31,240 additions on the S3 and 18,748 on the S31. Each time,
+The load-and-store lost 31,230 additions on the S3 and 18,747 on the S31. Each time,
 one core loaded the counter, the other core stored a new value, and the first then
 stored its old value plus one over it. Both correct ways count all 200,000. The atomic is
-three to four times cheaper: a critical section disables interrupts, takes the
+about three times cheaper: a critical section disables interrupts, takes the
 spin lock with an atomic of its own, and gives both back, for every single addition.
 Use an atomic for one number, and a critical section for anything bigger than an atomic
 can hold.
@@ -1050,12 +1048,13 @@ been one.
 
 ### Flash and the other core
 
-Chapter 21 met the last shared thing: the flash chip. While esp-storage programs or
-erases flash, the chip cannot fetch code from it, so a core running from flash would
-fetch garbage. On one core that is no problem, since the core is the one writing. With
-two, esp-storage's plain `FlashStorage` refuses to write while the other core runs and
-returns `OtherCoreRunning`. `FlashStorage::multicore_auto_park()` parks the other core
-for each write and resumes it after. Trial T9 checked both behaviors in the emulator.
+Chapter 21 met the last shared thing: the flash chip. While esp-hal's flash driver
+programs or erases flash, the chip cannot fetch code from it, so a core running from
+flash would fetch garbage. On one core that is no problem, since the core is the one
+writing. With two, the driver's `Config` decides: `MultiCoreStrategy::Error` refuses
+while the other core runs and returns `OtherCoreRunning`, and the default,
+`MultiCoreStrategy::AutoPark`, parks the other core for each operation and resumes it
+after. Trial T9 checked both behaviors in the emulator.
 
 Parking a core is the bluntest priority of all: a save that erases a sector stops
 core 1 for the length of the erase, display loop included. Chapter 21's keeper saves
@@ -1160,8 +1159,8 @@ Chapter 25 tried this map, and it did not survive the whole product. On the emul
 S31, LVGL on core 1 beside esp-radio never drew a frame; on the S3, a stack for the
 second core did not fit in main RAM beside everything else. The capstone runs on one
 core on both chips, with this chapter's first answer alone: the board's work (LVGL's
-flushes, touch, the sensors) on an interrupt executor at priority 2, on the
-`FROM_CPU_INTR1` that a one-core firmware has free, and the rest in thread mode.
+flushes, touch, the sensors) on an interrupt executor at priority 2, on
+`FROM_CPU_INTR2`, and the rest in thread mode.
 Chapter 25 tells the story, with the runs that showed it.
 
 ## On a board
@@ -1186,12 +1185,13 @@ Chapter 25 tells the story, with the runs that showed it.
 > [!NOTE]
 > **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), the cores
 > really overlapped. `ch22_shared`'s load-and-store lost 4 additions of 200,000, where
-> esp32sim's turns of 64 instructions lost 31,240, and the three ways took 37, 45 and
-> 101 ms against 5, 8 and 22. A handshake computed for about 1,206 ms against 313, so in
+> esp32sim's turns of 64 instructions lost 31,230, and the three ways took 37, 45 and
+> 101 ms against 5, 8 and 21. A handshake computed for about 1,206 ms against 313, so in
 > `ch22_late_frames` the thread-mode loop missed 39 frames for 19 and woke up to 1.18 s
 > late. The interrupt executor kept every frame on time in both, its worst 95 µs against
-> 8, and so did the second core in `ch22_split_cores`, its worst 241 µs against 11. The
-> pins on a logic analyzer and core 1's stack have not been looked at yet.
+> 7, and so did the second core in `ch22_split_cores`, its worst 241 µs against 11. The
+> board ran the programs as built with esp-hal 1.2.3; the esp32sim figures are esp-hal
+> 1.3's. The pins on a logic analyzer and core 1's stack have not been looked at yet.
 
 ## Common pitfalls
 
@@ -1199,8 +1199,9 @@ Chapter 25 tells the story, with the runs that showed it.
   call will save you. Move the urgent task up a priority or to the other core.
 - **Long work on an interrupt executor.** Its tasks starve thread mode. Keep each poll
   short.
-- **The same software interrupt twice.** `FROM_CPU_INTR0` belongs to `esp_rtos::start`
-  and `FROM_CPU_INTR1` to the second core. Two interrupt executors are what remain.
+- **The same software interrupt twice.** Each is a singleton, so the compiler refuses a
+  second owner; on the S3, `FROM_CPU_INTR0` and `FROM_CPU_INTR1` belong to esp-hal.
+  Two interrupt executors are what remain.
 - **A mismatched const parameter.** `InterruptExecutor::<N>` takes only
   `FROM_CPU_INTR<N>`. A compiler error about a missing `Instance<N>` means the two
   disagree.
@@ -1212,8 +1213,8 @@ Chapter 25 tells the story, with the runs that showed it.
   cores touch needs `CriticalSectionRawMutex`.
 - **Read, then write.** A load followed by a store loses updates between cores, though
   each is atomic. Use `fetch_add` and its relatives, or a critical section.
-- **A plain `FlashStorage` with two cores.** It returns `OtherCoreRunning`. Use
-  `multicore_auto_park()`.
+- **The flash driver set to refuse.** With `MultiCoreStrategy::Error` and two cores,
+  every operation returns `OtherCoreRunning`. Keep the default, `AutoPark`.
 - **Trusting the emulator's interleaving.** A race the emulator does not show can show
   on silicon. Reason about shared data; do not test for its absence.
 
@@ -1224,9 +1225,10 @@ Chapter 25 tells the story, with the runs that showed it.
   a 313 ms handshake on the S3 made 19 of 60 frames late, by up to 306 ms.
 - An `InterruptExecutor` polls its tasks from a software interrupt's handler, at a
   priority, so they preempt thread mode. The same display loop on one at priority 2 was
-  at most 8 µs late on the S3 and 6 µs on the S31. Inside, it is still cooperative.
-- The chips have four software interrupts: esp-rtos's scheduler takes one per core, and
-  each interrupt executor takes one of the rest.
+  at most 7 µs late on the S3 and 5 µs on the S31. Inside, it is still cooperative.
+- The chips have four software interrupts: on the S3, esp-hal keeps one per core for
+  requests from the other core, and each interrupt executor
+  takes one of the rest; the S31 leaves all four.
 - esp-hal's async drivers are not `Send`. Create a driver blocking, pass it, call
   `into_async` in its task, and raise its interrupt to its task's priority.
 - `esp_rtos::start_second_core` runs a function on core 1 with its own stack, after

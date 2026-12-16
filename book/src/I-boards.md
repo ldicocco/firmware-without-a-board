@@ -212,7 +212,7 @@ speaker, microphone or SD card wiring of the boards the chapters use. The progra
 use the network joined a home router's WPA2 network. No collector, broker or update
 server was running on it.
 
-The runs used esp32sim at the revision the book pins (`09d66784`), the `esp-1.98`
+The runs used esp32sim at `09d66784`, the revision the book pinned then, the `esp-1.98`
 toolchain, espflash 4.7.0 and esp-hal 1.2.3, on 15 and 16 December 2026, with
 `tools/board_run.py` as above, and fw.py's `flash` for the toolchain cases at the end.
 The book has since moved to esp-hal 1.3.0 and the `esp-1.100` toolchain (Appendix A).

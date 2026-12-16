@@ -1302,11 +1302,11 @@ cheap.
 
 ## Running every check
 
-The book has no continuous integration service, by decision (plan, decision 13). Its
-checks run on the author's machine before every commit, from one command:
+All of the book's checks run on the author's machine before every commit (plan,
+decision 13), from one command:
 
 ```sh
-. ~/export-esp-1.98.sh    # the Xtensa GCC for the S3 (or ~/export-esp.sh, Appendix A)
+. ~/export-esp-1.100.sh    # the Xtensa GCC for the S3 (or ~/export-esp.sh, Appendix A)
 python3 tools/run_examples.py --tests
 ```
 
@@ -1332,7 +1332,7 @@ For a project of your own on a CI service, the same checks make four jobs:
    chip's target and for the host.
 2. **Host tests:** `cargo test` on the logic crates. These need only stable Rust and
    run on any runner in seconds; make them the first gate.
-3. **Firmware builds:** both chips, with espup's `esp-1.98` and its GCC for the S3 and
+3. **Firmware builds:** both chips, with espup's `esp-1.100` and its GCC for the S3 and
    stable Rust for the S31, then espflash's images. Cache the toolchains and both
    target directories, which are most of the job's time.
 4. **Emulated tests:** the host workspace's `cargo test`, with the mask ROMs from

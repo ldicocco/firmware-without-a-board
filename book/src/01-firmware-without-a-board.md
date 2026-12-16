@@ -182,9 +182,8 @@ bootloader jumped to them (some 850,000 instructions after power-on, most of the
 ROM's and the bootloader's), inside the runtime's exception handler, with a stack
 pointer that was already garbage. A real S3 board later failed the same way, so the
 fault lay in what the newer toolchains built from esp-hal 1.2.3's start-up code, not in
-the emulator: a known bug, fixed in esp-hal 1.3.0. The book built the S3 with
-`esp-1.98` until it moved to esp-hal 1.3.0, and builds it with `esp-1.100` now;
-Chapter 26 tells the whole case.
+the emulator: a known bug, fixed in esp-hal 1.3.0, which is why the book builds the
+S3 with `esp-1.100` and esp-hal 1.3.0 together. Chapter 26 tells the whole case.
 
 ### One workspace, two toolchains
 
@@ -537,8 +536,6 @@ goes to esp32sim, which is where `--exit-on` and `--max-seconds` came from.
 
 ### Reading the boot log
 
-<!-- hal13: esp32sim revision after #505 merges -->
-
 Here is the console of the S3 run, everything the chip printed, from the ROM's first
 line to the program's last (emulated, esp32sim at revision `09d66784`, the S3 image
 built with `esp-1.100`):
@@ -785,7 +782,8 @@ with the stable toolchain, `--target riscv32imafc-unknown-none-elf`, `--features
 and `--chip esp32s31`, or with `tools/fw.py s31 flash`.
 
 > [!NOTE]
-> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), `ch01_hello`
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), with images
+> built on esp-hal 1.2.3 at the time, `ch01_hello`
 > printed the same five lines as in esp32sim, timestamps included. The boot log showed
 > what the paragraph above predicts: the same sequence and the same segments, chip
 > revision v0.2 as in the emulator, and a reset cause of `USB_UART_CHIP_RESET` from
@@ -806,9 +804,7 @@ and `--chip esp32s31`, or with `tools/fw.py s31 flash`.
   espup wrote its default file).
 - **The wrong toolchain for the S3.** `cargo +esp` uses whatever `espup` installed
   last. With a fork older than `esp-1.100`, Cargo refuses to build, because esp-hal
-  1.3.0 requires Rust 1.100. With esp-hal 1.2.3 the trap was the other way round: a
-  fork newer than `esp-1.98` built images that faulted before `main`, inside the
-  runtime's exception handler (Chapter 26).
+  1.3.0 requires Rust 1.100. Name the version, as `tools/fw.py` does.
 - **A run that never ends.** Without `--exit-on` or `--max-seconds`, esp32sim runs your
   firmware's final `loop` forever. Always give a limit.
 - **An empty console.** The program printed on the other console. Try `--console all`

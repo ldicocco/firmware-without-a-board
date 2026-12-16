@@ -14,7 +14,7 @@ use sequential_storage::map::{MapConfig, MapStorage};
 use sequential_storage::queue::{QueueConfig, QueueStorage};
 
 // ANCHOR: ram_flash
-/// NOR flash in RAM, with esp-storage's sizes: 4-byte words, 4 KiB sectors.
+/// NOR flash in RAM, with esp-hal's flash sizes: 4-byte words, 4 KiB sectors.
 /// Programming can only clear bits, erasing sets a sector to ones, and with
 /// `cut_after` set the power goes after that many operations: the operation
 /// that would exceed it fails and writes nothing more.

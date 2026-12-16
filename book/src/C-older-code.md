@@ -139,7 +139,7 @@ esp-hal 1.2, including this book's earlier code, meets these differences:
 | a burst configuration on the DMA buffer (`BurstConfig`, `ExternalBurstConfig`) | `driver.apply_dma_config(&DmaConfig::default().with_external_burst(DmaExternalBurst::Size64))` | `Preparation::burst_transfer` became `burst_align: Option<BurstSize>` |
 | esp-storage's `FlashStorage::new(FLASH)`, `.multicore_auto_park()` | `esp_hal::flash::Flash::new(peripherals.FLASH, Config::default())?` | parks the other core by default (`MultiCoreStrategy::AutoPark`); `MultiCoreStrategy::Error` returns `OtherCoreRunning`; `Flash::write` and `erase` are `unsafe` |
 | any `opt-level` for esp-hal | `opt-level` 2 or 3 for esp-hal | `[profile.release.package.esp-hal] opt-level = 2`, and the same for `dev` |
-| S3: `FROM_CPU_INTR0` and `FROM_CPU_INTR1` in `Peripherals` | S3: only `FROM_CPU_INTR2` and `FROM_CPU_INTR3` | esp-hal keeps the first two for switching threads and calls between the cores; the S31 leaves all four free |
+| S3: `FROM_CPU_INTR0` and `FROM_CPU_INTR1` in `Peripherals` | S3: only `FROM_CPU_INTR2` and `FROM_CPU_INTR3` | esp-hal keeps the first two for calls between the cores, through which one core also asks the other to switch threads; the S31 leaves all four free |
 
 On the S31, esp-hal 1.3.0 adds the drivers 1.2.3 lacked for I²S, PCNT, LCD_CAM's RGB
 display and camera, PARL_IO, sleep, the temperature sensor, flash and Bluetooth; LEDC

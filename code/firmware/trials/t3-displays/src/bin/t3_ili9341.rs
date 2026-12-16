@@ -1,5 +1,5 @@
 // harness: emulate chips=s3 exit-on="t3: done" max-seconds=5 args="--board custom --device 12:11:10:9:ili9341"
-//! Trial T3: esp-hal 1.2.3's SPI2 with DMA, `embedded-hal-bus`'s `ExclusiveDevice`
+//! Trial T3: esp-hal's SPI2 with DMA, `embedded-hal-bus`'s `ExclusiveDevice`
 //! and `mipidsi` 0.10.0 driving esp32sim's ILI9341 on the `custom` board.
 
 #![no_std]

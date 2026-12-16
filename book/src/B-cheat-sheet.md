@@ -181,7 +181,7 @@ async fn main(spawner: Spawner) {
 }
 ```
 
-Both macros come from the same procedural macro crate (`esp-hal-procmacros` 0.23.0);
+Both macros come from the same procedural macro crate (`esp-hal-procmacros` 0.24.0);
 esp-rtos re-exports it as `esp_rtos::main`.
 
 ## `esp_hal::init` and `Config`
@@ -210,8 +210,8 @@ let peripherals = esp_hal::init(config); // Peripherals: every peripheral, once
 
 > [!NOTE]
 > **S31:** the peripheral set differs. esp-hal 1.3.0 has no LEDC or MCPWM driver for
-> the S31; it added I²S, PCNT, LCD_CAM (RGB panels and camera), PARL_IO, sleep, the
-> temperature sensor, flash and Bluetooth, which 1.2.3 lacked. Its DMA for SPI is the
+> the S31; it drives the S31's I²S, PCNT, LCD_CAM (RGB panels and camera), PARL_IO,
+> sleep, temperature sensor, flash and Bluetooth. Its DMA for SPI is the
 > AXI GDMA (`DMA_AXI_CH0`) rather than `DMA_CH0`. Appendix D has the full table.
 
 ## GPIO (`esp_hal::gpio`)
@@ -323,7 +323,7 @@ esp_rtos::start(timg0.timer0);
 
 - `start(timer: impl TimerSource)`. The timer source can be a TIMG `Timer`, a SYSTIMER
   `Alarm`, an `AnyTimer` or a `OneShotTimer`. It must be called from thread mode on the
-  first core. The interrupts it switches threads in are esp-hal's (esp-rtos 0.5).
+  first core. It takes no software interrupt: esp-hal owns the context switch.
 - `start_with_idle_hook(timer, hook)` replaces the default idle behavior (wait for
   an interrupt), for example with a light-sleep hook where esp-rtos supports one
   (Chapter 23).
@@ -360,8 +360,8 @@ The closure must be `Send + 'static`. Data both cores touch needs a
 store of a shared counter lose increments between cores, `fetch_add` does not
 (Chapter 22).
 
-On the S3, esp-hal keeps `FROM_CPU_INTR0` and `FROM_CPU_INTR1` for switching threads and
-for requests between the cores, so interrupt executors use `FROM_CPU_INTR2` and
+On the S3, esp-hal keeps `FROM_CPU_INTR0` and `FROM_CPU_INTR1` for calls between the
+cores, through which one core also asks the other to switch threads, so interrupt executors use `FROM_CPU_INTR2` and
 `FROM_CPU_INTR3`; the S31 leaves all four free. `InterruptExecutor::<N>` takes
 `FROM_CPU_INTR<N>`, and `start` binds it on the calling core. Tasks spawned through a
 `SendSpawner` must have `Send` arguments, and esp-hal's async drivers are not `Send`:
@@ -525,8 +525,8 @@ println!("{}", esp_alloc::HEAP.stats());
   `internal-heap-stats` feature adds peak use and totals, at a cost on every allocation.
 - `MemoryCapability::Internal` and `External` mark regions. With `allocator-api2` (or
   nightly's `allocator_api`), `Vec::new_in(esp_alloc::ExternalMemory)` allocates from
-  PSRAM only and `InternalMemory` from internal RAM only. 0.11 adds
-  `DmaCompatibleInternalMemory` and `DmaCompatibleExternalMemory`, which align for DMA.
+  PSRAM only and `InternalMemory` from internal RAM only.
+  `DmaCompatibleInternalMemory` and `DmaCompatibleExternalMemory` also align for DMA.
 - PSRAM is configured at run time through `esp_hal::psram::PsramConfig`
   (**unstable**); on the S3 its default mode tries octal PSRAM, then quad. `size: PsramSize::AutoDetect` reads the
   size from the PSRAM chip's MR2; `PsramSize::Size(n)` names it. In the emulator the
@@ -745,7 +745,7 @@ let running = dpi.send(true, ring).map_err(|(error, _, _)| error)?; // continuou
 | `Format { enable_2byte_mode: true, .. }` | struct | one 16-bit pixel on sixteen lines |
 | `dpi.send(next_frame_en, buf)` | `Result<DpiTransfer, (DmaError, Dpi, Buf)>` | `true` with a descriptor ring; `false` never completes in esp32sim `09d66784` |
 | `unsafe impl DmaTxBuffer` | `prepare() -> Preparation` | `start`, `accesses_psram`, `burst_align`, `check_owner`, `auto_write_back` |
-| `dpi.apply_dma_config(&DmaConfig::default().with_external_burst(DmaExternalBurst::Size64))` | `Result<(), DmaConfigError>` | `esp_hal::lcd_cam`; the PSRAM burst, on the driver since esp-hal 1.3 |
+| `dpi.apply_dma_config(&DmaConfig::default().with_external_burst(DmaExternalBurst::Size64))` | `Result<(), DmaConfigError>` | `esp_hal::lcd_cam`; the PSRAM burst, set on the driver |
 | `DmaAlignedMut::new(slice)?.writeback()` | `esp_hal::dma::aligned` | checks a PSRAM buffer for DMA and writes its cache lines back |
 | `interrupt::bind_handler(Interrupt::DMA_OUT_CH0, h)` | `()` | after `Dpi::new`; enable `out_int().ena()`'s `out_eof` |
 | `DMA::regs().ch(0).out_eof_des_addr()` | register | the descriptor that raised the last EOF |
@@ -1257,7 +1257,7 @@ table.booted_partition()?;                            // the running slot
 - esp-backtrace features `custom-pre-backtrace` and `custom-halt` call the two functions
   by name; link the crate that defines them (`use that_crate as _;`).
 - `OtaImageState`: `New`, `PendingVerify`, `Valid`, `Invalid`, `Aborted`, `Undefined`;
-  `#[non_exhaustive]` since esp-bootloader-esp-idf 0.7.0, so a `match` needs a `_` arm.
+  `#[non_exhaustive]`, so a `match` needs a `_` arm.
   espflash 4.7.0's bootloader skips `Invalid` slots but does not roll back by itself.
 - Sleep (S3, esp-hal 1.3.0): `LowPower::new(peripherals.LPWR)`,
   `set_wakeup_deadline(Instant)`, `sleep_light(RtcSleepConfig::default())`,
@@ -1390,9 +1390,8 @@ image and stops with an error if it is missing, unless you pass
 `--ignore-app-descriptor`.
 
 The same crate reads the partition table and handles OTA updates (Chapters 21 and 23).
-In 0.6.0, `PartitionEntry::as_flash_region` replaced `as_embedded_storage`; since 0.7.0
-it returns a `Result`, and the partition table, flash and OTA APIs need the crate's
-`unstable-hal` feature.
+`PartitionEntry::as_flash_region` returns a `Result`, and the partition table, flash and
+OTA APIs need the crate's `unstable-hal` feature.
 
 Reading it back, as `ch26_version` does (Chapter 26):
 

@@ -417,10 +417,10 @@ The run stops before the panic. At the end, esp32sim prints the twenty functions
 executed the most instructions (here the first three):
 
 ```text
-[profile-blocks] top 20 functions of 138136351 instructions (4664 blocks seen)
-   98.81%     136496578  <embassy_executor[266115f04bbd8758]::raw::TaskStorage<ch07_find_the_bug[700768efc01fa812]::__sampler_task::__sampler_task_inner_function::{closure#0}>>::poll
-    0.42%        583797  ets_delay_us
-    0.32%        444844  403cd000
+[profile-blocks] top 20 functions of 138071661 instructions (4669 blocks seen)
+   98.84%     136465168  <embassy_executor[84cae4ab58a0eb29]::raw::TaskStorage<ch07_find_the_bug[1626b98763138bbb]::__sampler_task::__sampler_task_inner_function::{closure#0}>>::poll
+    0.42%        586257  ets_delay_us
+    0.34%        466370  403cd000
 ```
 
 esp32sim prints symbol names as the ELF stores them, mangled. Piping through
@@ -461,25 +461,25 @@ tools/fw.py s3 run -p ch07-debugging --bin ch07_find_the_bug -- \
 The `sed` at the end shortens each demangled line to the task's name:
 
 ```text
-[fn] i=928475 t=0.0039s c0 embassy_main task polled
-[fn] i=1501033 t=0.0063s c0 sampler task polled
-[fn] i=1501713 t=0.0063s c0 heartbeat task polled
-[fn] i=1504814 t=0.1063s c0 sampler task polled
-[fn] i=19521797 t=0.2063s c0 sampler task polled
-[fn] i=37535982 t=0.2813s c0 heartbeat task polled
-[fn] i=37544191 t=0.3063s c0 sampler task polled
-[fn] i=55561184 t=0.4063s c0 sampler task polled
-[fn] i=73578003 t=0.5063s c0 heartbeat task polled
-[fn] i=73582406 t=0.5063s c0 sampler task polled
+[fn] i=962264 t=0.0040s c0 embassy_main task polled
+[fn] i=1532188 t=0.0064s c0 sampler task polled
+[fn] i=1532880 t=0.0064s c0 heartbeat task polled
+[fn] i=1536099 t=0.1064s c0 sampler task polled
+[fn] i=19544837 t=0.2064s c0 sampler task polled
+[fn] i=37550783 t=0.2814s c0 heartbeat task polled
+[fn] i=37556331 t=0.3064s c0 sampler task polled
+[fn] i=55565020 t=0.4064s c0 sampler task polled
+[fn] i=73574423 t=0.5064s c0 heartbeat task polled
+[fn] i=73576943 t=0.5064s c0 sampler task polled
 ```
 
 `i` is the number of instructions executed so far, `t` the emulated time. The sampler
 is polled every 100 ms, as its `Ticker` asks. Look at the instruction counts: between
-the sampler's polls at 0.1063 s and 0.2063 s, the core executed 18 million
+the sampler's polls at 0.1064 s and 0.2064 s, the core executed 18 million
 instructions. At 240 MHz that is 75 ms of work, inside a single poll. The heartbeat
-was due at 0.2563 s and was polled at 0.2813 s, when the sampler's second poll ended.
-The heartbeat at 0.5063 s was on time, because the sampler's poll at 0.4063 s had
-finished by 0.4813 s.
+was due at 0.2564 s and was polled at 0.2814 s, when the sampler's second poll ended.
+The heartbeat at 0.5064 s was on time, because the sampler's poll at 0.4064 s had
+finished by 0.4814 s.
 
 The 75 ms is `CONVERSION_MS`, and it points straight at `convert`:
 
@@ -815,7 +815,7 @@ symptoms. These are the ones worth checking first:
   has no register windows, or interrupts far beyond what your timers should need.
 
 The last sign appeared in this chapter's runs while the book pinned esp32sim at
-`dbd421ae`. The fixed program's report ended with `394 interrupts` on the S3 and `80
+`dbd421ae` and built with esp-hal 1.2.3. The fixed program's report ended with `394 interrupts` on the S3 and `80
 interrupts` on the S31. esp-rtos takes an interrupt
 from its timer, TIMG0's timer 0, at each wake-up time it needs, so count the calls to
 its handler, with the mangled name from `nm`:
@@ -852,7 +852,7 @@ finds it early, and arms the timer for the remaining 50 ms, and the interrupt co
 after 25 ms, then after 12.5, halving the distance until the deadline is reached. A
 pattern like that has one explanation: the timer counts twice as fast as the program
 thinks. Chapter 5's Emulator note under "Which hardware keeps the time" has the
-cause. esp-hal 1.2.3 selects the 40 MHz crystal as the S3's timer-group clock, and
+cause. esp-hal selects the 40 MHz crystal as the S3's timer-group clock, and
 esp32sim's model at `dbd421ae` counted at the 80 MHz APB clock whatever the timer
 selected. The S31's model counted from the selected clock, so the S31 was right.
 
@@ -864,8 +864,8 @@ would have woken twice too early in the emulator.
 
 The book reported this one upstream (Chapter 26 shows the report), and the fix,
 esp32sim's pull request #480, is in the revision the book pins now. Run the same
-command there and the S3 calls the handler 27 times, first at 0.1063, 0.1813 and
-0.2063 s, the tasks' wake-up times as on the S31, and its report ends with `81
+command there and the S3 calls the handler 28 times, first at 0.1064, 0.1814 and
+0.2064 s, the tasks' wake-up times as on the S31, and its report ends with `82
 interrupts`.
 
 When you reach a limit, do three things. Check whether it is known, in the docs and in

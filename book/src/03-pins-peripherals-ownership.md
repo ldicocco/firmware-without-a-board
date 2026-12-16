@@ -437,16 +437,16 @@ run's bus log:
 ```text
 # buslog: t=seconds since reset, g<pin>^=high g<pin>v=low
 # 30 gpio edges
-0.006015  g21^
-0.006016  g21v
-0.006035  g21^
+0.006123  g21^
+0.006124  g21v
+0.006132  g21^
 ... 0.250s idle ...
-0.256048  g21v
+0.256137  g21v
 0.300000  g17v
 ... 0.100s idle ...
 0.400000  g17^
 ... 0.106s idle ...
-0.506060  g21^
+0.506142  g21^
 ```
 
 The first two edges are `reads_back` driving GPIO 21 high and low, within a
@@ -461,22 +461,22 @@ At the end of every run, esp32sim prints what the cores did. Here is the S3's li
 this chapter's program:
 
 ```text
-[emu] stop: Halted — core0 889061275 + core1 0 insns in 4.1s wall = 217.6 Minsn/s; emulated 3.704s (889061376 cycles); 195 exceptions, 0 interrupts
+[emu] stop: Halted — core0 889061318 + core1 0 insns in 4.3s wall = 208.7 Minsn/s; emulated 3.704s (889061376 cycles); 109 exceptions, 0 interrupts
 ```
 
-In 3.704 seconds of emulated time, core 0 ran 889,061,275 instructions in 889,061,376
+In 3.704 seconds of emulated time, core 0 ran 889,061,318 instructions in 889,061,376
 cycles. In this run esp32sim counted one cycle per instruction, so those two numbers
-say that the core executed an instruction on all but about a hundred of the
+say that the core executed an instruction on all but about sixty of the
 3.7 seconds' cycles. It was never idle: while the program waited for 250 ms to pass, it
-was reading the timer. The S31's run says the same at its own clock rate: 1,185,480,704
-instructions in 1,185,480,704 cycles, in 3.705 seconds at 320 MHz.
+was reading the timer. The S31's run says the same at its own clock rate: 1,185,546,240
+instructions in 1,185,546,240 cycles, in 3.705 seconds at 320 MHz.
 
 Compare a program that waits differently. Trial T1's Embassy program, in
 `code/firmware/trials/t1-embassy`, runs two tasks that wake on timers for 600 ms and
 lets the core sleep in between. Its S3 run ended with this line:
 
 ```text
-[emu] stop: Halted — core0 1591763 + core1 0 insns in 0.0s wall = 67.3 Minsn/s; emulated 0.606s (145555638 cycles); 184 exceptions, 23 interrupts
+[emu] stop: Halted — core0 1591243 + core1 0 insns in 0.0s wall = 81.1 Minsn/s; emulated 0.607s (145621344 cycles); 116 exceptions, 23 interrupts
 ```
 
 1.6 million instructions in 145.6 million cycles: the core was busy for about one

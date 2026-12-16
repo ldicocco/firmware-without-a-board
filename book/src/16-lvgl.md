@@ -288,8 +288,8 @@ The linker's numbers for the S31's `ch16_lvgl_hello` against Chapter 15's
 
 | Section | `ch15_gestures` | `ch16_lvgl_hello` | `ch16_widgets` |
 | --- | --- | --- | --- |
-| `.text` and `.rodata` (flash) | 110,534 bytes | 493,696 bytes | 580,786 bytes |
-| `.bss` (internal RAM, zeroed) | 17,576 bytes | 193,996 bytes | 194,388 bytes |
+| `.text` and `.rodata` (flash) | 121,910 bytes | 504,098 bytes | 591,272 bytes |
+| `.bss` (internal RAM, zeroed) | 22,168 bytes | 198,716 bytes | 199,100 bytes |
 
 LVGL adds about 380 KB of code and data to the flash image, and the two larger fonts of
 `ch16_widgets` another 87 KB. In internal RAM it adds 176 KB of statics: the pool, the
@@ -298,7 +298,7 @@ two draw buffers and the heap.
 Flash has room for that; internal RAM is tighter, and on the S3 it costs something you
 might not expect. esp-hal's linker script gives the S3's statics and the main stack one
 region of 334 KiB (Appendix D), and the stack gets whatever the statics leave. The S3's
-linker reports it as `.stack`: 285,984 bytes in `ch15_gestures`, 109,120 bytes in
+linker reports it as `.stack`: 286,236 bytes in `ch15_gestures`, 108,992 bytes in
 `ch16_lvgl_hello`. A hundred kilobytes of stack is still plenty for these programs, but
 it is the budget that Chapter 18's Wi-Fi and Chapter 22's second core will draw on too.
 On the S31, esp-hal's RAM region is 436 KiB, and the same statics leave more room.
@@ -674,11 +674,11 @@ The drag ended at 1.71 seconds, and the sensor task applied the new limit at its
 at 1,700 ms of its own clock, which started a little after the chip. With the limit at
 25 °C, the rising heater raised the alarm at 2,300 ms, an alarm that the old limit would
 have raised only at 3,400 ms (Chapter 6). The disarm reached the sensor at 3,100 ms on
-both chips, and the arm at 4,000 ms on the S3 and 4,100 ms on the S31. The GT911 is
-polled every 15 ms and the CST9220 interrupts, so each tap reached LVGL at a slightly
-different time, and the sensor's 100 ms ticks round the difference up or down: with
-esp-hal 1.2.3 both chips armed at 4,100 ms, and at revision `dbd421ae` the S3 disarmed a
-sample earlier, at 3,000 ms. The emulator moves these times too. Before `f788546f`, the
+both chips, and the arm at 4,100 ms. The GT911 is polled every 15 ms and the CST9220
+interrupts, so each tap reached LVGL at a slightly different time, and the sensor's
+100 ms ticks round the difference up or down: two builds of the same source have armed
+the S3 at 4,000 and at 4,100 ms, and at revision `dbd421ae` the S3 disarmed a sample
+earlier, at 3,000 ms. The emulator moves these times too. Before `f788546f`, the
 CST9220 had a model of its own, and the S31 disarmed at 3,000 ms and armed at 4,000 ms;
 since then it holds a tap until the firmware has read it, as the GT911's model always
 did, and each tap ends a sample later. How long LVGL takes to draw a frame moves them as

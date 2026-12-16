@@ -7,9 +7,10 @@
 //!   shared through a mutex inside the board's one task; the touch wakes on
 //!   its interrupt line, GPIO 6, and drops points outside the round glass.
 //!
-//! The product adds nothing else on this board: no tone (esp-hal 1.2.3 has
-//! no I²S driver for the S31), no LED ring and no tilt sensor, so the task
-//! leaves the links for them alone (Chapter 25's review).
+//! The product adds nothing else on this board: no tone (the book has not
+//! yet tried esp-hal's S31 I²S driver against esp32sim's model), no LED ring
+//! and no tilt sensor, so the task leaves the links for them alone (Chapter
+//! 25's review).
 //!
 //! `start` runs all of it on an interrupt executor of the core that calls it,
 //! and returns LVGL, ready for the Lab Monitor's view. `bsp-lcd4b` has the

@@ -8,7 +8,8 @@ one.
 
 Everything here was checked on 7 and 8 December 2026 on macOS (Apple silicon) with the
 versions named, as each chapter that needs a piece was written, and the esp32sim steps
-again whenever the book moved to a newer esp32sim, last on 14 December. The steps are
+again whenever the book moved to a newer esp32sim, last on 14 December, and the Rust
+steps again on 16 December, for esp-hal 1.3 and `esp-1.100`. The steps are
 the same on Linux. On Windows, use WSL 2.
 
 ## The pieces and why each is needed
@@ -27,8 +28,6 @@ the same on Linux. On Windows, use WSL 2.
 | Nightly Rust, SDL2 and a libclang | nightly 1.101.0, SDL2 2.32 | LVGL on the desktop (`code/desktop`, Chapter 16) |
 | defmt-print (optional) | 1.2.0 | decoding defmt logs (Chapter 7) |
 | cargo-bloat (optional) | 0.12.1 | what takes space in an image (Chapter 26) |
-
-<!-- hal13: esp32sim revision after #505 merges -->
 
 Why two toolchains? The ESP32-S31 has RISC-V cores, and upstream Rust supports its
 target, `riscv32imafc-unknown-none-elf`, on the stable channel with a prebuilt `core`
@@ -88,18 +87,12 @@ esp-15.2.0_20250920, whichever Rust version it installs, and the book's builds u
 Wherever the book writes `. ~/export-esp-1.100.sh`, read the name of your own file.
 
 > [!NOTE]
-> **Why `esp-1.100`, and why the book once used 1.98.1.0.** esp-hal 1.3.0 and its
-> companion crates need Rust 1.100, so an older fork cannot build the book's firmware.
-> The book was first written on esp-hal 1.2.3, and there the forks 1.99.0.0 and
-> 1.100.0.0 built and linked the firmware, but the ESP32-S3 images they produced
-> faulted at start-up in esp32sim, before `main` ran; images built by 1.98.1.0 ran. This
-> was found on 7 December 2026, and a real S3 board confirmed it on 16 December: the
-> same images printed nothing there and the RTC watchdog reset the chip, so the fault
-> was in the start-up code they built, not in the emulator (Chapter 26). It is a known
-> bug of xtensa-lx-rt 0.23.0, fixed by esp-hal's pull request #6497 in xtensa-lx-rt
-> 0.24.0 and esp-hal 1.3.0. The book moved to the newer fork together with esp-hal 1.3,
-> which on the S31 needed esp32sim to model the core's CLINT (Appendix E), and
-> `esp-1.98` is no longer needed.
+> **Why `esp-1.100`.** esp-hal 1.3.0 and its companion crates need Rust 1.100, so an
+> older fork cannot build the book's firmware. Keep the fork and esp-hal together: with
+> esp-hal 1.2.3, the forks 1.99.0.0 and 1.100.0.0 built S3 images that faulted at
+> start-up, in esp32sim and on a real board alike, a bug of xtensa-lx-rt 0.23.0 that
+> esp-hal's pull request #6497 fixed in xtensa-lx-rt 0.24.0 and esp-hal 1.3.0
+> (Chapter 26). Older code built with `esp-1.98` is from that time (Appendix C).
 
 ## espflash
 
@@ -136,8 +129,7 @@ same way when you need it: `cargo install cargo-bloat --version 0.12.1 --locked`
 esp32sim is not on crates.io. Its releases carry prebuilt binaries for macOS and
 Linux (<https://github.com/mikroverk/esp32sim/releases>), but the book needs fixes that
 came after the latest release, `v0.4.0`, so build it from the revision the book pins
-(Appendix E; on esp-hal 1.3 the S31's programs also need the CLINT of the book's pull
-request #505, and the S3's status ring the RMT fix of its pull request #506):
+(Appendix E):
 
 ```sh
 git clone https://github.com/mikroverk/esp32sim

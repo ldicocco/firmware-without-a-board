@@ -1,5 +1,5 @@
 // harness: emulate chips=s3 exit-on="t3: done" max-seconds=5 args="--board waveshare-amoled18-v2 --flash-mb 16 --psram-mb 8"
-//! Trial T3, S3 AMOLED part: esp-hal 1.2.3's SPI2 in quad mode with DMA driving
+//! Trial T3, S3 AMOLED part: esp-hal's SPI2 in quad mode with DMA driving
 //! esp32sim's model of the Waveshare ESP32-S3-Touch-AMOLED-1.8 V2 (CO5300, 368 × 448,
 //! RAM window from column 16), and the panel's TE signal on GPIO 13 as an async
 //! input: how far apart are its rising edges?

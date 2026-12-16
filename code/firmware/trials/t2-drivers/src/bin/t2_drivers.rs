@@ -1,5 +1,5 @@
 // harness: emulate chips=s31 exit-on="t2_drivers: done" max-seconds=5 args="--board mosaico --imu-motion 1"
-//! Trial T2: esp-hal 1.2.3's I²C master and RNG on the emulated ESP32-S31, against the
+//! Trial T2: esp-hal's I²C master and RNG on the emulated ESP32-S31, against the
 //! ESP-Mosaico's devices on I2C0 (SDA 56, SCL 3).
 
 #![no_std]

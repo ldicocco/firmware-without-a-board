@@ -1,6 +1,6 @@
 [package]
 name = "t2-drivers"
-description = "Trial T2: esp-hal 1.2.3's drivers against esp32sim's ESP32-S31 models"
+description = "Trial T2: esp-hal's drivers against esp32sim's ESP32-S31 models"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -175,8 +175,8 @@ trouble-host = { version = "0.7.0", default-features = false, features = [
 bt-hci = "0.9.0"
 # ANCHOR_END: ble
 # ANCHOR: storage
-# Storage (Chapter 21). esp-hal's `flash` driver reads and writes the flash
-# chip (esp-storage, which did this before esp-hal 1.3, is deprecated).
+# Storage (Chapter 21). esp-hal's `flash` driver reads, writes and erases the
+# flash chip.
 # esp-bootloader-esp-idf reads the partition table on top of it (its
 # `unstable-hal` feature), and its `embedded-storage` feature gives each
 # partition embedded-storage's NOR flash traits. sequential-storage keeps a

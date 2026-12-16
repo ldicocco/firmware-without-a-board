@@ -36,15 +36,15 @@ that, is the subject of "Why the S31 cannot follow yet", near the end.
 ## What runs where
 
 Trial T10 ran esp-hal's ADC and I²S drivers against esp32sim at revision `09d66784`
-(`trials/t10-audio-adc`). esp-hal 1.2.3, which the trial first ran with, had no I²S
-driver for the S31; esp-hal 1.3.0 has one, which the trial does not use yet:
+(`trials/t10-audio-adc`). esp-hal 1.3.0 has an I²S driver for the S31 too, which the
+trial does not use yet:
 
 | Peripheral | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |
 | ADC, one-shot | ADC1 and ADC2, blocking and async; calibration works | esp-hal driver, no esp32sim model: a conversion never completes |
-| I²S out | I2S0 and I2S1 with DMA; `--wav` captures it | esp32sim models it; esp-hal driver since 1.3, not yet tried |
-| I²S in, standard | 16 and 32-bit slots; `--i2s-tone`, `--mic-wav` | esp32sim models it; esp-hal driver since 1.3, not yet tried |
-| I²S in, PDM | I2S0, with the hardware PDM-to-PCM converter | esp-hal driver since 1.3, not yet tried |
+| I²S out | I2S0 and I2S1 with DMA; `--wav` captures it | esp32sim models it; esp-hal driver, not yet tried |
+| I²S in, standard | 16 and 32-bit slots; `--i2s-tone`, `--mic-wav` | esp32sim models it; esp-hal driver, not yet tried |
+| I²S in, PDM | I2S0, with the hardware PDM-to-PCM converter | esp-hal driver, not yet tried |
 
 So the three programs of this chapter, `ch13_adc_logger`, `ch13_alarm_tone` and
 `ch13_sound_level`, are limited to the S3 by `required-features`, as Chapter 12's were
@@ -256,8 +256,7 @@ tools/fw.py s3 run -p ch13-adc-i2s --bin ch13_adc_logger -- --board atech14 \
 
 (Emulated, esp32sim at revision `09d66784`, as every run in this chapter.) Read it from
 the top. The supply shows 12.00 V: the calibrated reading of the pin's 2 V is 2000 mV,
-and the divider multiplies it by six. (esp-hal 1.2.3 read 2001 or 2002 mV, so 12.01 V;
-1.3.0's calibration follows ESP-IDF 6.1.) At 1006 ms the raw maximum
+and the divider multiplies it by six. At 1006 ms the raw maximum
 shows the 15 V spike, and the filtered value does not move. At 2006 ms the raw minimum
 shows the sag, but the filtered value has not followed yet: the median let it through
 one sample late, and the average has taken only its first step. A quarter of a second
@@ -556,8 +555,8 @@ ADC model: its registers keep what is written, and a conversion never completes.
 T10's `t10_adc_s31` shows it with an async read and a timeout (`no conversion after
 500 ms`); a blocking read spins forever. For I²S it is the other way round: esp32sim
 models the S31's I2S0 and I2S1, with the Mosaico's ES8311 codec on I2S0 and `--wav`
-capturing its output, and esp-hal 1.3.0 added the S31 I²S driver that 1.2.3 lacked.
-This chapter's programs do not use it yet. Moving `ch13_alarm_tone` and
+capturing its output, and esp-hal 1.3.0 has an I²S driver for the S31. This chapter's
+programs do not use it yet. Moving `ch13_alarm_tone` and
 `ch13_sound_level` to both chips takes a trial of that driver against esp32sim's model,
 and the ES8311's I²C setup from Chapter 9's patterns; the logic crate already runs
 anywhere.

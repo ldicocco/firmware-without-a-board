@@ -17,8 +17,8 @@ Monitor's Bluetooth LE build is `-p lab-monitor --bin lab_monitor_ble --features
 
 The S3's toolchain is Espressif's fork, installed by `espup install --toolchain-version 1.100.0.0`
 (its GCC must be on PATH: `. ~/export-esp-1.100.sh`, the file Appendix A has espup write, or
-`. ~/export-esp.sh`, espup's default). With esp-hal 1.2.3, esp-1.99 and esp-1.100 linked firmware
-that faulted at start-up, in esp32sim and on an S3 board alike; esp-hal 1.3.0 fixed it (Chapter 26).
+`. ~/export-esp.sh`, espup's default). esp-hal 1.3.0 needs Rust 1.100, so the fork is named,
+not taken as whatever `esp` espup installed last (Chapter 1).
 
 `image` writes a merged flash image (bootloader, partition table, app) with espflash, which
 must be 4.5.0 or newer for the S31; `run` boots it in esp32sim from the chip's mask ROM.

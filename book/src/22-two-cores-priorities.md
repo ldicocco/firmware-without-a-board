@@ -130,7 +130,7 @@ How long does it take? The program measures it first:
 | | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |
 | `Handshake::run`, emulated time | 313 ms | 128 ms |
-| Chapter 19's TLS handshake, emulated time | 319 ms | 132 ms |
+| Chapter 19's TLS handshake, emulated time | 320 ms | 132 ms |
 
 Almost all of a real handshake's time is these four computations; the hashing, the AES
 and the network add a few milliseconds. The stand-in is close enough to reproduce the
@@ -282,14 +282,15 @@ interrupt executor needs one of its own. On the S3, esp-hal keeps two for itself
 
 | Software interrupt | S3 | S31 |
 | --- | --- | --- |
-| `FROM_CPU_INTR0` | esp-hal: core 0 switches threads, and takes requests from core 1 | free |
-| `FROM_CPU_INTR1` | esp-hal: the same for core 1 | free |
+| `FROM_CPU_INTR0` | esp-hal: requests from core 1 to core 0, thread switches included | free |
+| `FROM_CPU_INTR1` | esp-hal: the same, from core 0 to core 1 | free |
 | `FROM_CPU_INTR2` | free: an interrupt executor | free |
 | `FROM_CPU_INTR3` | free: an interrupt executor | free |
 
-The S31 switches threads in an interrupt of each core's own, and passes requests between
-the cores in each core's machine software interrupt, the CLINT's (esp32sim models it
-since the book's pull request #505, for issue #504), so all four are left. The book's
+On the S3 each core switches its own threads in `Software0`, an interrupt inside the
+core. The S31 does both, its own switches and the requests between the cores, in each
+core's machine software interrupt, the CLINT's (esp32sim models it since the book's pull
+request #505, for issue #504), so all four are left. The book's
 programs run on both chips, so they keep to the S3's budget: two interrupt executors,
 on `FROM_CPU_INTR2` and `FROM_CPU_INTR3`, whether one core runs or two. Chapters 16
 and 17 put the executor that runs LVGL's flush on `FROM_CPU_INTR2`. The type system
@@ -693,7 +694,8 @@ Chapter 25 tells the story, with the runs that showed it.
 > `ch22_late_frames` the thread-mode loop missed 39 frames for 19 and woke up to 1.18 s
 > late. The interrupt executor kept every frame on time in both, its worst 95 µs against
 > 7, and so did the second core in `ch22_split_cores`, its worst 241 µs against 11. The
-> pins on a logic analyzer and core 1's stack have not been looked at yet.
+> board ran the programs as built with esp-hal 1.2.3; the esp32sim figures are esp-hal
+> 1.3's. The pins on a logic analyzer and core 1's stack have not been looked at yet.
 
 ## Common pitfalls
 
@@ -729,7 +731,7 @@ Chapter 25 tells the story, with the runs that showed it.
   priority, so they preempt thread mode. The same display loop on one at priority 2 was
   at most 7 µs late on the S3 and 5 µs on the S31. Inside, it is still cooperative.
 - The chips have four software interrupts: on the S3, esp-hal keeps one per core for
-  switching threads and for requests between the cores, and each interrupt executor
+  requests from the other core, and each interrupt executor
   takes one of the rest; the S31 leaves all four.
 - esp-hal's async drivers are not `Send`. Create a driver blocking, pass it, call
   `into_async` in its task, and raise its interrupt to its task's priority.

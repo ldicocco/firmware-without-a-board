@@ -50,7 +50,7 @@ module (`--board none`), unless it says otherwise.
 
 The updates run the same on both chips. The watchdog program needs two things the
 emulated S31 does not have yet: an RTC watchdog that counts, and RTC memory that keeps
-its contents through a reset. Sleep on the S31 has a driver since esp-hal 1.3, which the
+its contents through a reset. esp-hal has a sleep driver for the S31 too, which the
 book has not tried in esp32sim yet, so the sleep program stays on the S3. On the S3,
 esp32sim wakes the chip from deep sleep on its timer, and from light sleep not at all.
 Trial T8 found each of these limits; the sections below say what it measured, and what
@@ -384,7 +384,7 @@ display task had stored its breadcrumb and gone to sleep after the network task 
 ### The panic path
 
 Chapter 7 showed esp-backtrace's panic handler: it prints the message and a backtrace,
-then halts. A device on its own should not halt. esp-backtrace 0.20 has two features for
+then halts. A device on its own should not halt. esp-backtrace 0.21 has two features for
 that, which call functions you provide:
 
 ```toml
@@ -780,30 +780,30 @@ The first test serves 2.0.0 to 1.0.0:
 {{#include ../../code/host/firmware-tests/tests/ch23_robust.rs:confirmed}}
 ```
 
-The console of the S3's run, which takes 5.0 s of emulated time:
+The console of the S3's run, which takes 5.1 s of emulated time:
 
 ```text
 ota: ch23-robust 1.0.0 in Ota0: a confirmed image
 link: online at 10.0.2.15 after 1136 ms
-ota: downloading 551728 bytes into Ota1
+ota: downloading 539360 bytes into Ota1
 ota: ch23-robust 2.0.0 is newer: taking it
 ota: 256 KiB written
 ota: 512 KiB written
-ota: 2.0.0 written to Ota1, 551728 bytes in 1634 ms, read back and selected; restarting
+ota: 2.0.0 written to Ota1, 539360 bytes in 1673 ms, read back and selected; restarting
 ota: ch23-robust 2.0.0 in Ota1: a new image's first boot: on trial
-link: online at 10.0.2.15 after 1137 ms
+link: online at 10.0.2.15 after 1136 ms
 ota: self-test passed and online: 2.0.0 confirmed
-ota: downloading 551728 bytes into Ota0
+ota: downloading 539360 bytes into Ota0
 ota: no update: 2.0.0 is not newer
 ota: done
 ```
 
-The image of 539 KiB took 1.6 s to download, check, write and read back, about
-330 KiB/s over the emulated Wi-Fi. After the restart, 2.0.0 found itself `New`, went on
+The image of 527 KiB took 1.7 s to download, check, write and read back, about
+315 KiB/s over the emulated Wi-Fi. After the restart, 2.0.0 found itself `New`, went on
 trial, came online and confirmed itself. Then it asked the server again, as every boot
 does, was offered itself, and refused before writing a byte to `ota_0`, where 1.0.0 is
 still kept. The test then cuts the power and boots the flash again, and 2.0.0 starts as
-a confirmed image. On the S31 the image is 636 KiB and takes 1.6 s as well.
+a confirmed image. On the S31 the image is 587 KiB and takes 1.6 s.
 
 ### Rolled back
 
@@ -814,7 +814,7 @@ The second test serves the broken 2.0.1:
 ```
 
 ```text
-ota: 2.0.1 written to Ota1, 551776 bytes in 1634 ms, read back and selected; restarting
+ota: 2.0.1 written to Ota1, 539296 bytes in 1673 ms, read back and selected; restarting
 ota: ch23-robust 2.0.1 in Ota1: a new image's first boot: on trial
 panicked at ch23-robust/src/bin/ch23_ota_broken.rs:35:24:
 index out of bounds: the len is 3 but the index is 3
@@ -823,7 +823,7 @@ ota: ch23-robust 2.0.1 in Ota1: an image on trial did not confirm itself: rollin
 ota: ch23-robust 1.0.0 in Ota0: back on the previous image after a rollback
 ota: 2.0.1 failed its trial; it will not be taken again
 link: online at 10.0.2.15 after 1136 ms
-ota: downloading 551776 bytes into Ota1
+ota: downloading 539296 bytes into Ota1
 ota: no update: 2.0.1 was installed before and rolled back
 ota: done
 ```
@@ -843,7 +843,7 @@ flipped in the middle, 2.0.0 cut 4 KiB short, and 2.0.0 built for the other chip
 ```
 
 The flipped bit is found by the checksum at the end of the segments, before the SHA-256
-is even compared: `ota: no update: refused: checksum 0x0d, expected 0x0c` on the S3. The
+is even compared: `ota: no update: refused: checksum 0xad, expected 0xac` on the S3. The
 short image ends before its digest, and the foreign one is refused from its header,
 after the first sector. None of them restarts the chip, and the half-written slot is
 never selected.
@@ -851,7 +851,7 @@ never selected.
 ### The power goes off
 
 The last update test cuts the power while the download is halfway, right after
-`ota: 256 KiB written`, 2.3 s after power-on on the S3:
+`ota: 256 KiB written`, 2.4 s after power-on on the S3:
 
 ```rust
 {{#include ../../code/host/firmware-tests/tests/ch23_robust.rs:power_cut}}
@@ -958,8 +958,8 @@ resets in three wakes.
 > are the datasheet's.
 
 > [!NOTE]
-> **S31:** esp-hal 1.2.3 had no sleep driver for the S31; esp-hal 1.3.0 has one, with
-> the same `LowPower`. The book has not tried it in esp32sim, so `ch23_deep_sleep`
+> **S31:** esp-hal 1.3.0 has a sleep driver for the S31 too, with the same
+> `LowPower`. The book has not tried it in esp32sim, so `ch23_deep_sleep`
 > stays on the S3. The S31 also runs from mains in this book.
 
 ### Sleep and Embassy

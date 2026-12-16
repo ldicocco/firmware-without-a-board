@@ -49,7 +49,7 @@ Trials T11 and T12 checked the S3's column on the `atech14` board: RMT drives th
 board's ring of twelve WS2812 LEDs on GPIO 8, PCNT decodes its encoder on GPIOs 5 and
 4, and LEDC fades an output whose frequency and duty the emulator reports. On the S31,
 a program that uses `esp_hal::ledc` does not compile, since esp-hal 1.3.0 has no LEDC
-driver for the chip. Its PCNT driver, new in esp-hal 1.3, compiles, but esp32sim does
+driver for the chip. Its PCNT driver compiles, but esp32sim does
 not model the S31's PCNT. The RMT driver compiles too, and on the emulated S31 its
 registers are plain storage: a transmission starts and never ends, so T11's S31 run
 gave up after 500 ms. So this chapter has an S3 program, the status ring,
@@ -227,8 +227,9 @@ is a future. Each channel is a peripheral of its own: `async_tx_channel` takes
 `RMT_CH0`, here with the six channels after it for their RAM, and makes it a transmit
 channel; on the S3 only channels 0 to 3 can transmit, and a tuple must hold neighbors
 in order, so a mistake shows at compile time. `CODES < RMT_BLOCKS * 48`, asserted where
-the constants are, keeps the frame within those blocks. The tick rate of 80 MHz keeps the clock's own ticks,
-and the driver fails if it cannot reach the rate asked for. The low idle level holds the
+the constants are, keeps the frame within those blocks. The tick rate of 80 MHz keeps the clock's own ticks;
+for another rate the driver picks the nearest period it can reach, and fails only for a
+rate above the group clock or below a 256th of it. The low idle level holds the
 line low between frames, which the LEDs read as the reset. The channel borrows the
 `Rmt`, which stays in `main` with it.
 
@@ -264,7 +265,10 @@ its model reports the LEDs in physical order, which the tests below rely on.
 
 > [!NOTE]
 > **Emulator:** the S3's RMT model covers transmit channels: the symbol RAM, the clock
-> divider, the end marker and the done interrupt. Receive is not modeled. The `atech14`
+> divider, the end marker and the done interrupt, and, since the book's pull request
+> #506, the read address (`MEM_RADDR_EX`) that esp-hal checks after every
+> transmission and all of the S3's RMT RAM, which a frame spread over seven blocks
+> needs. Receive is not modeled. The `atech14`
 > board decodes each transmission on GPIO 8 into the ring's colors, and on GPIOs 6 and
 > 43 into its two 3 × 3 grids. The end-of-run report shows them:
 > `[emu] ring: 12 updates, leds [[0, 255, 0], [0, 29, 0], [0, 29, 0], [0, 29, 0]]`,

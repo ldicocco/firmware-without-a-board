@@ -63,8 +63,8 @@ with code written for older releases.
   have moved on, select that version, or read the source in your registry.
 - **esp-hal's repository**, <https://github.com/esp-rs/esp-hal>, and its examples,
   <https://github.com/esp-rs/esp-hal/tree/main/examples>. The examples on `main` may
-  use API newer than 1.3.0. The repository's README holds the peripheral support
-  tables per chip that Appendix D summarizes, and its issues and pull requests,
+  use API newer than 1.3.0. The repository's README rates each driver as stable or
+  unstable, the ratings Appendix D uses, and its issues and pull requests,
   <https://github.com/esp-rs/esp-hal/issues>, are the first place to search when
   esp-hal misbehaves: Chapter 26's start-up fault was already there, with its fix
   (#6497).
@@ -247,7 +247,6 @@ previews while ESP-IDF supports it as one.
   `socket-board.md` for boards in another process, `networking-howto.md` for the
   virtual access points and the NAT, and `adding.md` for adding a board or a
   device. The book pins `main` at `09d66784` (Appendix E).
-  <!-- hal13: esp32sim revision after #505 merges -->
   `hardware-testing.md` describes how its S3 model is compared with silicon, instruction
   by instruction over JTAG (Chapter 26).
 - **The browser page**, <https://mikroverk.github.io/esp32sim/>. The emulator in a tab,

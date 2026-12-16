@@ -268,9 +268,8 @@ descriptors' owner bits, and `auto_write_back: false` not to write them back, so
 same ring can go round forever without the CPU handing descriptors back to the DMA.
 `accesses_psram` says whether the pieces are in PSRAM. `burst_align` is the alignment
 the buffer guarantees, the largest burst that every piece's start is a multiple of,
-which `new` works out from the addresses (`burst_for`). The burst size itself is no
-longer part of the buffer: since esp-hal 1.3 it is the driver's DMA configuration, which
-the next program sets.
+which `new` works out from the addresses (`burst_for`). The burst size is not the
+buffer's to choose: it is the driver's DMA configuration, which the next program sets.
 
 ### Scanning straight from PSRAM
 
@@ -310,8 +309,7 @@ written back.
 
 Before it starts the transfer, `start` asks the DMA for 64-byte bursts from external
 memory with `apply_dma_config`: PSRAM gives its best in bursts of a cache line, and
-every piece of the ring holds whole bursts. (Before esp-hal 1.3 the buffer chose the
-burst size, in `Preparation`'s `burst_transfer` field.)
+every piece of the ring holds whole bursts.
 
 The interrupt is the second new thing. The DPI driver owns DMA channel 0 but takes no
 interrupt from it, so the program binds its own handler to `DMA_OUT_CH0` and enables

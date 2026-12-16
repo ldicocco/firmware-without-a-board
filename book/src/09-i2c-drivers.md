@@ -650,8 +650,8 @@ tools such as Linux's `i2cdetect` offer both reads and zero-length writes.
 > [!NOTE]
 > **S31:** This program is Trial T2's I²C part. esp-hal 1.3.0's I²C master works on the
 > emulated S31 exactly as on the S3, including the acknowledge error for a missing
-> device. The same trial found that the S31's RNG returned the same word on every call
-> in esp32sim with esp-hal 1.2.3, which Chapter 19 takes up.
+> device. The same trial reads the S31's random number generator, whose emulated
+> words change from call to call but repeat from run to run, which Chapter 19 takes up.
 
 ### The fuel gauge, through a crate
 

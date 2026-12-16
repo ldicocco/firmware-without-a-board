@@ -1,8 +1,8 @@
 //! The activation of an update, cut at every step, on a model of the flash:
-//! the two entries of the OTA data, written as esp-bootloader-esp-idf 0.6.0
+//! the two entries of the OTA data, written as esp-bootloader-esp-idf 0.7.0
 //! writes them, the marker's sector, and the choice ESP-IDF's bootloader makes.
-//! Each sector write is an erase and then a program, as esp-storage does it;
-//! the model, like esp32sim, programs an entry all at once.
+//! Each sector write is an erase and then a program, as esp-bootloader-esp-idf
+//! writes an entry; the model, like esp32sim, programs an entry all at once.
 
 use ch23_robust_logic::SlotState;
 use lab_core::{AtBoot, Marker};

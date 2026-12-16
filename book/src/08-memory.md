@@ -56,7 +56,7 @@ out. Here the limits are hard and small, and the program knows them before it ru
 
 To see where things land, this chapter's crate, `ch08-memory`, has a small library
 shared by its three programs. Its `MemoryMap` names the region an address belongs to,
-from esp-hal's linker scripts and from symbols the scripts define at the edges of
+from the linker scripts and from symbols the scripts define at the edges of
 `.data`, `.bss` and the stack, as `ch02_memory_map` did:
 
 ```rust
@@ -135,22 +135,26 @@ them, and `-C` demangles Rust's names:
 ```sh
 xtensa-esp32s3-elf-nm -C -S --size-sort \
     code/firmware/target/esp-1.100/xtensa-esp32s3-none-elf/release/ch08_static_vs_heap \
-    | grep -i ' [bd] ' | tail -6
+    | grep -i ' [bd] ' | tail -7
 ```
 
 ```text
-3fc8bf38 000000f8 b ch08_static_vs_heap::__main::__embassy_main::POOL
-3fc8ab70 00000114 d esp_hal::soc::implementation::clocks::CLOCK_TREE
-3fc8b4a0 0000020c b ch08_static_vs_heap::HISTORY
-3fc8af48 00000558 d esp_rtos::scheduler::SCHEDULER
-3fc8b6b8 00000880 b ch08_static_vs_heap::burst::POOL
+3fc8bd88 000000f8 b ch08_static_vs_heap::__main::__embassy_main::POOL
+3c000020 00000100 D esp_app_desc
+3fc8ab40 0000017c d esp_hal::soc::implementation::clocks::CLOCK_TREE
+3fc8b2f0 0000020c b ch08_static_vs_heap::HISTORY
+3fc8ad68 00000580 d esp_rtos::scheduler::SCHEDULER
+3fc8b508 00000880 b ch08_static_vs_heap::burst::POOL
+3fc8c260 00000c00 b esp_rtos::task::SWITCH_STACKS
 3fcdb700 00010000 b ch08_static_vs_heap::__main::____embassy_main_task::____embassy_main_task_inner_function::{closure#0}::HEAP
 ```
 
 The letter is the symbol's section: `b` for `.bss`, `d` for `.data`. The task pool
 `burst::POOL` takes `0x880`, 2,176 bytes: the 2,048 of the array and 128 more for the
 task's header, its arguments and the rest of its state. `main`'s pool takes 248 bytes.
-`HISTORY`, which the next section explains, takes 524. The largest symbol of all is the
+`HISTORY`, which the next section explains, takes 524. `esp_app_desc` is the image's
+descriptor, in flash (Chapter 26), and esp-rtos's `SWITCH_STACKS`, 3 KiB, are the stacks
+its scheduler runs on, one per core. The largest symbol of all is the
 heap this chapter adds, 64 KiB, and its address, `0x3fcd_b700`, is past the end of the
 main RAM. More on that soon. Run the same command on the S31's ELF (in
 `target/stable/riscv32imafc-unknown-none-elf/release/`) and the sizes of the pools
@@ -163,7 +167,7 @@ larger and watches both the pool and the stack respond.
 
 Chapter 2 showed that the main stack is whatever remains of the main RAM after `.data`
 and `.bss`. Every byte a pool or a static takes comes off the stack. In
-`ch08_static_vs_heap` the stack still has 325,228 bytes on the S3, but nothing warns
+`ch08_static_vs_heap` the stack still has 321,644 bytes on the S3, but nothing warns
 you as it shrinks, until the link fails below esp-hal's floor of 8 KiB
 (`ESP_HAL_CONFIG_ENSURE_MAIN_STACK_MINIMUM`).
 
@@ -311,9 +315,10 @@ reset, and shows which chip's emulator keeps such memory across a reset.
 
 ### The bootloader's RAM
 
-Chapter 2 found that esp-hal's linker scripts end the application's main RAM where the
-bootloader's loader starts, and leave the rest, `dram2_seg`, for later. The ranges come
-from `ld/esp32s3/memory.x` and `ld/esp32s31/memory.x`:
+Chapter 2 found that the linker scripts end the application's main RAM where the
+bootloader's loader starts, and leave the rest, `dram2_seg`, for later. The scripts are
+esp-bootloader-esp-idf's, which owns the memory layout: its `ld/esp32s3/memory.x` and
+`ld/esp32s31/memory.x`, whose `build.rs` sets the ranges per chip:
 
 | | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |
@@ -328,8 +333,9 @@ image cannot carry anything to put there: it would overwrite the code doing the
 copying. Once your program starts, the bootloader is gone and the RAM is free. That is
 why `#[ram(reclaimed)]` accepts only data that needs no initial value, such as a
 `MaybeUninit` buffer, and why it is the ideal place for a heap: 64 KiB on either chip
-that cost the main stack nothing. (On the S3 it was 72 KiB until esp-bootloader-esp-idf
-0.7.0, which leaves the top 8 KiB to the second core's start-up, which wrote there.)
+that cost the main stack nothing. (On the S3 the bootloader's RAM runs 8 KiB higher,
+but esp-bootloader-esp-idf leaves that top 8 KiB to the second core's start-up, which
+writes there.)
 
 ## A heap with esp-alloc
 
@@ -371,7 +377,7 @@ a `no_std` crate.
 
 ### Regions and capabilities
 
-`EspHeap` holds up to three regions. Each region has *capabilities*, a set of
+`EspHeap` holds up to three regions by default (`ESP_ALLOC_CONFIG_MAX_REGIONS`). Each region has *capabilities*, a set of
 `MemoryCapability` values: `Internal` for internal RAM, `External` for PSRAM. When an
 allocation asks for capabilities, `EspHeap` walks its regions in the order they were
 added and uses the first one that has them and has room. A plain `Box::new` asks for

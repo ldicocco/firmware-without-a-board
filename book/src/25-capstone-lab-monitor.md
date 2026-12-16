@@ -263,7 +263,8 @@ The heap is set by the board, because the two chips need it in different places:
 
 That comment records the hardest bug of the chapter. With the S31's arrangement on
 both chips (64 KiB in the bootloader's RAM, 16 KiB in main RAM), the S3 crashed in the
-day-in-the-lab test, 662 ms after power-on, deep inside esp-radio:
+day-in-the-lab test, 662 ms after power-on, deep inside esp-radio (the book was on
+esp-hal 1.2.3 then, as the path shows):
 
 ```text
 panicked at .../esp-hal-1.2.3/src/exception_handler/mod.rs:10:5:
@@ -284,10 +285,9 @@ over Wi-Fi's state.
 
 Moving the S3's whole heap into the RAM the bootloader leaves gave the stack the 16 KiB
 the heap had held. Before the move, a start-up with Wi-Fi, MQTT and LVGL left at least
-32.5 KiB of the 80 KiB heap free, so it used at most 47.5 KiB. The heap first took
-72 KiB there, all of that RAM at the time; esp-bootloader-esp-idf 0.7.0 keeps its top
-8 KiB for the second core's start-up, and the 64 KiB left still leave about 16.5 KiB to
-spare, which is room enough. On the S31 nothing changed: its main RAM is larger, and
+32.5 KiB of the 80 KiB heap free, so it used at most 47.5 KiB. The heap takes the
+64 KiB of that RAM that esp-bootloader-esp-idf leaves (it keeps the top 8 KiB for the
+second core's start-up), about 16.5 KiB more than it needs, which is room enough. On the S31 nothing changed: its main RAM is larger, and
 leaves 141.9 KiB of stack, the configuration page included.
 
 The Bluetooth LE build needs about 38 KiB more of the same RAM, for esp-radio's
@@ -521,8 +521,7 @@ How much stack is enough, the build cannot say: only a run can. Painting the mai
 stack with a pattern at start-up and finding the deepest word that changed, which is
 Exercise 4, gave the answer on the lab board. Through the start-up, this section's
 test and the day in the lab, alarms included, the S3's main stack reached 21,096 bytes
-below its top, of 27,320, so 6,160 bytes (6.0 KiB) were never touched (with esp-hal
-1.2.3 it reached 19,880 bytes, of 25,176). That fits with the overflow earlier in the
+below its top, of 27,320, so 6,160 bytes (6.0 KiB) were never touched. That fits with the overflow earlier in the
 chapter, where 19 KiB was not enough on the lab board. It is room enough in the
 emulator. On a board, where esp-hal's stack guard works and
 LVGL's draws may go deeper with other data, it needs measuring again (Chapter 26 says
@@ -615,9 +614,9 @@ status: blue: offline
 link: online at 10.0.2.15 after 1200 ms
 supervisor: watching 2 tasks
 bench: level (0.0°)
-time: set at 2201 ms
+time: set at 2202 ms
 ota: no update: the server answered 404
-mqtt: connected to localhost at 2205 ms
+mqtt: connected to localhost at 2206 ms
 mqtt: subscribed to lab/bench-3/set/+
 lab: 08:09 21.5 °C 45 % 1013 hPa 120 mA, light 4000, surface 21.50 °C
 lab: 08:19 27.0 °C 45 % 1013 hPa 120 mA, light 4000, surface 21.50 °C
@@ -639,7 +638,7 @@ lab: 08:39 30.8 °C 45 % 1013 hPa 120 mA, light 4000, surface 21.50 °C
 lab: 08:49 24.0 °C 45 % 1013 hPa 120 mA, light 4000, surface 21.50 °C
 mqtt: connection lost at 55586 ms: network: ConnectionReset
 link: lost the network at 56086 ms: Ok(BeaconTimeout)
-link: online at 10.0.2.15 after 57123 ms
+link: online at 10.0.2.15 after 57122 ms
 mqtt: connected to localhost at 58125 ms
 mqtt: subscribed to lab/bench-3/set/+
 start: stable for a minute; the crash count starts again
@@ -733,11 +732,11 @@ On the S3, the first phase:
 ```text
 ota: lab-monitor 1.0.0 in Ota0: a confirmed image
 ...
-ota: downloading 1433344 bytes into Ota1
-mqtt: connected to localhost at 2205 ms
+ota: downloading 1432848 bytes into Ota1
+mqtt: connected to localhost at 2206 ms
 ota: lab-monitor 1.1.0 is newer: taking it
 mqtt: subscribed to lab/bench-3/set/+
-ota: 1.1.0 written to Ota1, 1433344 bytes in 2950 ms, read back
+ota: 1.1.0 written to Ota1, 1432848 bytes in 2949 ms, read back
 ota: Ota1 selected; restarting
 lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 12 status LEDs on GPIO 15, tilt (mpu6500 at 0x69), Bluetooth LE
 start: 2 after a Software reset: the firmware restarted itself
@@ -758,7 +757,7 @@ again, since a power-on clears the crash record):
 ```text
 ota: lab-monitor 1.1.1 is newer: taking it
 mqtt: subscribed to lab/bench-3/set/+
-ota: 1.1.1 written to Ota0, 1433408 bytes in 2950 ms, read back
+ota: 1.1.1 written to Ota0, 1432912 bytes in 2949 ms, read back
 ota: Ota0 selected; restarting
 lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 12 status LEDs on GPIO 15, tilt (mpu6500 at 0x69), Bluetooth LE
 start: 2 after a Software reset: the firmware restarted itself
@@ -779,7 +778,7 @@ ota: 1.1.1 failed its trial; it will not be taken again
 ota: no update: 1.1.1 was installed before and rolled back
 ```
 
-The 1.1.0 image is 1,433,344 bytes on the S3 and 1,477,808 on the S31, in 3 MiB slots;
+The 1.1.0 image is 1,432,848 bytes on the S3 and 1,477,296 on the S31, in 3 MiB slots;
 the download and its check take 3.0 s and 2.6 s of emulated time. The broken image
 panics 38 ms into its first boot, before it could claim itself, so the next boot finds
 a trial that did not end, rolls back, and remembers the version it refused.
@@ -801,15 +800,19 @@ them from the flash a cut leaves behind:
 One run finds when the line about the read-back reaches the console and when the device
 restarts. The line is printed before the marker is written, but the program goes on
 while the console's bytes make their way out, so the two can reach the harness in either
-order: in the run below the line arrives 123 µs after the marker lands on the S3, and in
-an earlier build of the same program it arrived 17 µs before. A line that comes after
+order: in the runs below the line arrives 9 µs before the marker lands on the S3 and
+92 µs after it on the S31. A line that comes after
 the marker is why the first version of the test, which started its search at the line,
 found the marker already there, so the search now starts 10 ms earlier, and the test checks that a cut
 there finds nothing written. Between the two, a bisection finds the first microsecond at
-which each write has landed, each probe a run from power-on that the harness cuts with
-`power_off`. Then the test cuts at each of those moments, one microsecond before each,
-and through the window between the selection and the state, boots from what each cut
-left, and checks the first line about the slots:
+which the marker has landed, and the first at which the state has, each probe a run
+from power-on that the harness cuts with `power_off`. A bisection needs an answer that
+changes once, and the window does not give one: the state's write erases the entry
+before it programs it, and the blank entry reads as `Marked` again. So the test steps
+back from the state 8 µs at a time until a cut lands inside the window, and bisects
+from there for where the sequence number opens it and where the erase closes it. Then
+it cuts at each of those four moments, one microsecond before each, and through the
+window, boots from what each cut left, and checks the first line about the slots:
 
 ```rust
 {{#include ../../code/host/firmware-tests/tests/ch25_updates.rs:power_cut}}
@@ -818,41 +821,45 @@ left, and checks the first line about the slots:
 On the S3 it prints what it found and where it cut:
 
 ```text
-s3: read back 4.15061355s, writes land at [4.1505971s, 4.150910804s, 4.15100316s], restart 4.151159683s
-s3: cut at 4.14061355s: Before
-s3: cut at 4.1505961s: Before
-s3: cut at 4.1505971s: Marked
-s3: cut at 4.15061355s: Marked
-s3: cut at 4.150909804s: Marked
-s3: cut at 4.150910804s: Window
-s3: cut at 4.150933893s: Window
-s3: cut at 4.150956982s: Window
-s3: cut at 4.150980071s: Marked
-s3: cut at 4.15100216s: Marked
-s3: cut at 4.15100316s: Activated
-s3: cut at 4.151159683s: Activated
+s3: read back 4.150340508s, writes land at [4.150349162s, 4.150620645s, 4.150681904s, 4.150712904s], restart 4.150886641s
+s3: cut at 4.140340508s: Before
+s3: cut at 4.150340508s: Before
+s3: cut at 4.150348162s: Before
+s3: cut at 4.150349162s: Marked
+s3: cut at 4.150619645s: Marked
+s3: cut at 4.150620645s: Window
+s3: cut at 4.150635959s: Window
+s3: cut at 4.150651273s: Window
+s3: cut at 4.150666587s: Window
+s3: cut at 4.150680904s: Window
+s3: cut at 4.150681904s: Marked
+s3: cut at 4.150711904s: Marked
+s3: cut at 4.150712904s: Activated
+s3: cut at 4.150886641s: Activated
 ```
 
-The marker lands 16 µs before the read-back line reaches the console, the new sequence
-number 314 µs after the marker, and the state `New` 92 µs after that; the restart
-follows 157 µs later. On the S31 the same three writes land at 3.558663 s, 3.558895 s
-and 3.558974 s, a window of 79 µs. Every one of the twelve cuts on each chip booted as
+The marker lands 9 µs after the read-back line reaches the console, the new sequence
+number 271 µs after the marker, the erase before the state's write 61 µs after that,
+and the state `New` 31 µs after the erase; the restart follows 174 µs later. On the
+S31 the marker, the sequence number, the erase and the state land at 3.557899 s,
+3.558131 s, 3.558184 s and 3.558210 s: a window of 53 µs. Every one of the fourteen
+cuts on each chip booted as
 `next_boot` says: the old version, confirmed, after a cut that found the old slot
 selected, and 1.1.0 on trial, then confirmed, after a cut that found the new one
 selected. Without the marker, the cuts inside the window would have started 1.1.0 as a
 settled image, which `lab-core`'s host test shows on its model of the flash.
 
-Three cuts read as `Marked` where a reader might expect otherwise: one microsecond before
-the sequence number lands, the last of the three cuts inside the window, and one
-microsecond before the state lands. Each write rewrites its entry's sector, erasing it
-first, and a cut between the erase and the programming leaves the entry blank; on both
-chips the window's last cut fell into the erase before the state's write. The bootloader then takes the other entry, the old
+Two cuts after the sequence number read as `Marked`: the one at the erase, and the one
+a microsecond before the state lands. Each write rewrites its entry's sector, erasing it
+first, and a cut between the erase and the programming leaves the entry blank, as it
+leaves it one microsecond before the sequence number lands. The bootloader then takes
+the other entry, the old
 slot runs, the boot clears a marker for a slot that is not selected, and the update
 comes again from the server. A blank entry is the bootloader's case, not the marker's,
 and it is safe because ESP-IDF's format keeps two entries for exactly this.
 
-The whole test takes about 33 minutes, nearly all of it in the bisection's runs from
-power-on, and 29 of them on the S31: esp32sim is slow to emulate esp-hal's flash driver
+The whole test takes about 40 minutes, nearly all of it in the search's runs from
+power-on, and most of them on the S31: esp32sim is slow to emulate esp-hal's flash driver
 there, since each time the driver turns the cache off or on, the emulator marks every
 page of the PSRAM as possibly changed code. It is the slowest test in the book, and the
 one that says the most about a product that will be updated in the field.
@@ -1048,7 +1055,7 @@ remains impossible on the S3, at the book's versions:
   Exercise 5 tries again now that the heap has left main RAM.
 
 The S31 keeps the reduced set mostly by necessity. esp-hal 1.3.0 has an I²S driver for
-it, which 1.2.3 lacked, but the book has not yet tried it against esp32sim's model
+it, but the book has not yet tried it against esp32sim's model
 (Chapter 13), so no chime; its RMT has no esp32sim model (Trial T11), so a WS2812 ring
 would go out as Chapter 12's SPI bit stream, which `lab-board` does not decode
 (Exercise 3). Two gaps are choices: the Mosaico's haptic motor is a plain GPIO that the
@@ -1089,8 +1096,8 @@ tried and confirmed or rolled back.
 > on GPIO 15 with its own 5 V supply and a level shifter. Check that GPIO 15 is free on
 > your revision of the Waveshare board, and that the ES8311's register values give a
 > sound you can hear: the emulator does not model them. On the Mosaico, a product
-> would add sound through an I²S driver when esp-hal has one (Chapter 13's chimes need
-> no change) and a pulse on the vibration motor, a plain GPIO, for an alarm (Chapter
+> would add sound through esp-hal's I²S driver for the S31, once it has been tried
+> (Chapter 13's chimes need no change) and a pulse on the vibration motor, a plain GPIO, for an alarm (Chapter
 > 12's motor code). Open the configuration page from a browser on the lab's network
 > and check that the browser's request fits picoserve's 1 KiB, and measure the S3's
 > main stack again with the page open. Chapter 26's checklist covers the rest, from

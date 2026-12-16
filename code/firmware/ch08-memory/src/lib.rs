@@ -1,5 +1,5 @@
 //! What Chapter 8's programs share: which part of the chip's memory an address
-//! belongs to. The ranges come from esp-hal 1.2.3's linker scripts
+//! belongs to. The ranges come from esp-bootloader-esp-idf's linker scripts
 //! (`ld/esp32s3/memory.x`, `ld/esp32s31/memory.x`), the edges of `.data`, `.bss`
 //! and the stack from symbols those scripts define, and PSRAM's range from the
 //! PSRAM driver at run time.

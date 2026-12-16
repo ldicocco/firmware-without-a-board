@@ -62,8 +62,9 @@ esp32sim models no such hardware for it. `ch20_ess_peripheral` prints nothing af
 bootloader's lines, because its first line comes after `BleConnector::new`, which never
 returns.
 
-The S31 cannot follow at all. esp-radio 1.0.0-beta.1 brings the S31's Wi-Fi but not its
-Bluetooth, and esp32sim has no S31 Bluetooth model.
+The S31 does not follow. esp-radio supports the S31's Bluetooth, together with its
+Wi-Fi, but esp32sim has no S31 Bluetooth model, so this chapter keeps its program on the
+S3.
 
 Three crates hold the code:
 
@@ -180,7 +181,7 @@ bt-hci = "0.9.0"
 ```
 
 trouble-host 0.7.0 is not the newest release. It is the one built on `bt-hci` 0.9,
-which esp-radio =1.0.0-beta.1's `BleConnector` implements; a later trouble-host on a
+which esp-radio =1.0.0-rc.0's `BleConnector` implements; a later trouble-host on a
 later `bt-hci` would not accept esp-radio's connector. The features keep only the
 peripheral role, the GATT server, its macros, and a default pool of packet buffers.
 
@@ -887,9 +888,9 @@ host rarely has more than one in flight. The MAC address comes from
 length.
 
 The program builds for the S3 with `tools/run_examples.py`, which runs it nowhere:
-its harness line is `build-only chips=s3`. The application is 340,944 bytes. Trial
+its harness line is `build-only chips=s3`. The application is 348,016 bytes. Trial
 T6's program, which only started the controller, was 225,312, so trouble-host, the
-server and the loop add about 115 KB.
+server and the loop add about 123 KB.
 
 On a board, the console shows the name the device advertises, then `advertising`, and
 an event per line from then on: a central connecting, limits changed or refused, and
@@ -1594,11 +1595,12 @@ order phones do. It also includes the order a radio occasionally produces.
 In Chapter 25, the capstone's Bluetooth LE build for the S3, `lab_monitor_ble`, runs a
 BLE task that calls `serve`. The lab task feeds it each reading and the settings, and a
 high limit that a phone writes goes back to the lab task as a command, which checks it
-and has the keeper save it, as it does for the panel's and the network's. The S31 has
-no such build: neither esp-radio nor esp32sim gives it Bluetooth, and the firmware
-refuses the `ble` feature without the S3. Since esp32sim cannot start esp-radio's
-controller, `lab_monitor_ble` is built and not run, the capstone's emulated runs leave
-the BLE task out, and this chapter's tests remain what checks it.
+and has the keeper save it, as it does for the panel's and the network's. The S31 has no
+such build: esp-radio gives the S31 Bluetooth, but esp32sim does not
+model it, and the firmware refuses the `ble` feature without the S3. Since esp32sim
+cannot start esp-radio's controller, `lab_monitor_ble` is built and not run, the
+capstone's emulated runs leave the BLE task out, and this chapter's tests remain what
+checks it.
 
 ## On a board
 
@@ -1685,9 +1687,9 @@ the BLE task out, and this chapter's tests remain what checks it.
   and the behavior across connections.
 - The tests found a hang a board would have shown rarely: a link lost before `accept`
   saw it. Advertising in rounds fixes it.
-- At the book's revision esp32sim cannot run esp-radio's BLE (Trial T6), and the S31
-  has no Bluetooth in esp-radio. Range, timing, pairing and coexistence with Wi-Fi are
-  for a board.
+- At the book's revision esp32sim cannot run esp-radio's BLE (Trial T6), and it has no
+  S31 Bluetooth model, though esp-radio has S31 Bluetooth. Range,
+  timing, pairing and coexistence with Wi-Fi are for a board.
 
 ## Exercises
 

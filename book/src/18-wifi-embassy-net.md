@@ -1021,8 +1021,9 @@ MQTT's at quality of service 1, closes that gap.
 > reading was unreachable, and the program left the network and rejoined it every six
 > seconds, as this chapter's design intends. Build it with your computer's address in
 > `LAB_COLLECTOR`. `ch18_setup_ap` put its access point on the air after 854 ms (498 in
-> esp32sim); no phone joined it. Signal strength over a day, antennas and routers that
-> restart have not been tried yet.
+> esp32sim); no phone joined it. The board ran the programs as built with esp-hal 1.2.3,
+> before the book moved to 1.3; the esp32sim figures are esp-hal 1.3's. Signal strength
+> over a day, antennas and routers that restart have not been tried yet.
 
 ## Common pitfalls
 

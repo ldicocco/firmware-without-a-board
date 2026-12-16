@@ -1,5 +1,5 @@
 // harness: emulate chips=s3 exit-on="t3: done" max-seconds=10 args="--board waveshare-lcd4b --flash-mb 16 --psram-mb 8"
-//! Trial T3, RGB part: esp-hal 1.2.3's LCD_CAM in DPI mode driving esp32sim's model
+//! Trial T3, RGB part: esp-hal's LCD_CAM in DPI mode driving esp32sim's model
 //! of the Waveshare ESP32-S3-Touch-LCD-4B (ST7701S, 480 × 480, 16-bit RGB). The
 //! panel's init commands go over a 9-bit SPI bit-banged on the TCA9554 expander's
 //! EXIO0 (CS), EXIO1 (MOSI) and EXIO2 (CLK). Then two scanouts, both continuous

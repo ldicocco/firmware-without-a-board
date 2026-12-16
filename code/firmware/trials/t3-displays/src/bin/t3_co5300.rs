@@ -1,5 +1,5 @@
 // harness: emulate chips=s31 exit-on="t3: done" max-seconds=5 args="--board mosaico"
-//! Trial T3: esp-hal 1.2.3's SPI2 in quad mode with DMA driving esp32sim's model of
+//! Trial T3: esp-hal's SPI2 in quad mode with DMA driving esp32sim's model of
 //! the ESP-Mosaico's CO5300 AMOLED (ESP32-S31).
 
 #![no_std]

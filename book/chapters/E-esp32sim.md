@@ -28,7 +28,7 @@ features its programs need, all of them on `main`:
 | --- | --- | --- |
 | #392 | the S31's timer groups | `embassy-time` on the S31, which esp-rtos drives from TIMG0 (Chapter 5) |
 | #396 | esp-hal's GPIO interrupts on the S31 | async GPIO on the S31 (Chapters 4 and 5) |
-| #452 | SPI1 reads through the ROM | esp-storage reading flash (Chapter 21) |
+| #452 | SPI1 reads through the ROM | reading flash through the ROM, as esp-hal's flash driver does (Chapter 21) |
 | #373 | the S3's CPENABLE reset value | the S3's CPU state at reset, as silicon has it |
 | #475 | the S3's eFuse holds a wafer revision | the bootloader reports chip revision v0.2, as a real S3 of that revision does (Chapter 1) |
 | #470 | `--flash-file`: a flash that outlives the run | settings across runs of the command line (Chapters 21 and 25) |
@@ -41,11 +41,14 @@ features its programs need, all of them on `main`:
 | #480 | the S3's timer groups count the crystal clock when a timer selects it | timer-group timers and esp-rtos's alarms at their set times on the S3 (Chapters 4, 5 and 7) |
 | #484 | the S31 lists `--wifi-nearby`'s networks in a scan | the S31's scan (Chapter 18) |
 | #473, #494 | the CO5300 keeps sleep, display on/off and brightness, and is black while off or asleep | the panel's state in the Mosaico's report, which showed the brightness the drivers left out (Chapters 11 and 14) |
+| #504, #505 | the S31's CLINT, whose machine software interrupt esp-hal 1.3 uses between the cores | every S31 program: esp-hal 1.3's start-up writes the CLINT's MSIP register (Chapters 22 and 26) |
+| #506 | the RMT reports `MEM_RADDR_EX`, and the S3's whole RMT RAM is decoded | the S3's status ring: esp-hal 1.3 checks the read address after every transmission, and the frame spans seven RAM blocks (Chapter 12) |
 
 When a release contains all of them, the book moves to it (open decision 7 of the
-plan), and this appendix will name that release. One more is open: the S31's CLINT
-(issue #504, the book's pull request #505), which esp-hal 1.3's start-up writes, and
-which the book needs before it can move to esp-hal 1.3 (Chapter 26).
+plan), and this appendix will name that release. The last two rows are the book's own
+pull requests for its move to esp-hal 1.3: without #505 every S31 program faults in
+its start-up, before `main`, and without #506 the S3's status ring ends every frame in
+`TxError::Underrun`.
 
 > [!NOTE]
 > **Emulator:** `esp32sim --version` prints `esp32sim 0.4.0` on `main` too: the
@@ -232,8 +235,8 @@ Chapter 23):
 | RTC timer | keeps counting | starts again from zero |
 | RTC watchdog | stages fire at half the programmed time; no interrupt status | does not count |
 | Timer-group watchdogs | never fire | do not count |
-| Deep sleep | ends at the RTC timer's alarm, with reset cause 5 (`DSLEEP`); no other source wakes it | no driver in esp-hal 1.2.3 |
-| Light sleep | never ends | no driver in esp-hal 1.2.3 |
+| Deep sleep | ends at the RTC timer's alarm, with reset cause 5 (`DSLEEP`); no other source wakes it | not tried: `docs/esp32s31.md` lists no sleep, and Trial T8 ran before esp-hal had an S31 driver |
+| Light sleep | never ends | not tried, as for deep sleep |
 
 The bootloader is the real one in the image, so OTA slot choices after a reset are the
 same as on a board.

@@ -668,8 +668,8 @@ The first test switches the power off right after a save and boots again:
 ```
 
 The second one does what the host test did, in emulated time. It runs to the reset
-that follows the save, then boots fresh chips and cuts their power at moments 4 µs
-apart, from that reset back to before the save began:
+that follows the save, then boots fresh chips and cuts their power at 45 moments 4 µs
+apart, from that reset back 176 µs, to before the save of about 90 µs began:
 
 ```rust
 {{#include ../../code/host/firmware-tests/tests/ch21_storage.rs:cut_during_save}}

@@ -16,7 +16,7 @@ chain through its log. This chapter opens it up.
 
 You will follow the chain on both chips in the emulator, read their memory maps side by
 side, see where the linker put your code, your statics and your stack, and find out
-what the 103 exceptions in `ch01_hello`'s S3 run were. Along the way you will make a
+what the 85 exceptions in `ch01_hello`'s S3 run were. Along the way you will make a
 program panic on purpose and turn its backtrace into function names.
 
 **In this chapter you will learn:**
@@ -101,9 +101,9 @@ three pieces work together:
    It contains the instructions the bootloader jumps to, and at the end it calls a
    function named `main` with the C calling convention.
 2. **The linker script**, which names that first instruction as the program's entry
-   point: `ENTRY(Reset)` in esp-hal's Xtensa script and `ENTRY(_start)` in its RISC-V
-   one. The entry address ends up in the image's header, where the bootloader reads
-   it.
+   point: `ENTRY(_esp_bootloader_entry)`, a symbol that esp-bootloader-esp-idf's
+   scripts make an alias of `Reset` on the S3 and of `_start` on the S31. The entry
+   address ends up in the image's header, where the bootloader reads it.
 3. **`#[esp_hal::main]`**, which turns your function into that `main`.
 
 For a function like `ch01_hello`'s, the macro hands it to the runtime's own entry macro
@@ -147,7 +147,7 @@ an Embassy executor. That is Chapter 5's business.
 ### What `esp_hal::init` does
 
 Every program in the book calls `esp_hal::init` first. It is ordinary code that runs
-after the start-up code, and esp-hal 1.2.3's `src/lib.rs` shows what it does, in order:
+after the start-up code, and esp-hal 1.3.0's `src/lib.rs` shows what it does, in order:
 
 - checks the chip's revision against the oldest esp-hal supports;
 - checks that the stack pointer lies inside the main stack;
@@ -156,7 +156,9 @@ after the start-up code, and esp-hal 1.2.3's `src/lib.rs` shows what it does, in
 - takes the `Peripherals` singleton and sets the clocks as the `Config` asks;
 - turns off the RTC and timer-group watchdogs, so a long-running program is not reset;
 - starts the time driver behind `Instant` and binds a default handler for GPIO
-  interrupts.
+  interrupts;
+- on a chip with two cores, installs the handler through which one core asks the other
+  to run a function (Chapter 22).
 
 ## The panic handler
 
@@ -240,7 +242,7 @@ tools/fw.py s3 run -p ch02-no-std --bin ch02_panic -- --max-seconds 1
 ```
 
 After the two good means, the panic handler prints this (emulated, esp32sim at revision
-`09d66784`, the S3 image built with `esp-1.98`, as every run in this chapter):
+`09d66784`, the S3 image built with `esp-1.100`, as every run in this chapter):
 
 ```text
 ====================== PANIC ======================
@@ -249,13 +251,13 @@ attempt to divide by zero
 
 Backtrace:
 
-0x42011fa1
-0x42012351
-0x42010770
-0x42010747
-0x4201077e
-0x420116f1
-0x403786ea
+0x42012639
+0x42012ca9
+0x42010878
+0x4201084f
+0x42010886
+0x42012146
+0x40378692
 ```
 
 (Around the message, the handler also prints terminal escape codes that turn the text
@@ -301,19 +303,19 @@ your `PATH`, include `addr2line`. Give it the ELF and the addresses:
 
 ```sh
 xtensa-esp32s3-elf-addr2line -pfiaCs \
-    -e code/firmware/target/esp-1.98/xtensa-esp32s3-none-elf/release/ch02_panic \
-    0x42011fa1 0x42012351 0x42010770 0x42010747 0x4201077e 0x420116f1 0x403786ea
+    -e code/firmware/target/esp-1.100/xtensa-esp32s3-none-elf/release/ch02_panic \
+    0x42012639 0x42012ca9 0x42010878 0x4201084f 0x42010886 0x42012146 0x40378692
 ```
 
 ```text
-0x42011fa1: core::panicking::panic_fmt at ch02_panic.c5e903d0fcbde24-cgu.0:?
-0x42012351: core::panicking::panic_const::panic_const_div_by_zero at panicking.rs:175
-0x42010770: ch02_panic::mean at ch02_panic.rs:33
-0x42010747: ch02_panic::newest_mean at ch02_panic.rs:40
-0x4201077e: ch02_panic::report at ch02_panic.rs:46
-0x420116f1: ch02_panic::__xtensa_lx_rt_main at ch02_panic.rs:63
+0x42012639: core::panicking::panic_fmt at ch02_panic.5481e9ee2a237a83-cgu.0:?
+0x42012ca9: core::panicking::panic_const::panic_const_div_by_zero at panicking.rs:175
+0x42010878: ch02_panic::mean at ch02_panic.rs:33
+0x4201084f: ch02_panic::newest_mean at ch02_panic.rs:40
+0x42010886: ch02_panic::report at ch02_panic.rs:46
+0x42012146: ch02_panic::__xtensa_lx_rt_main at ch02_panic.rs:63
  (inlined by) main at ch02_panic.rs:56
-0x403786ea: Reset at ??:?
+0x40378692: Reset at ??:?
 ```
 
 The flags ask for one readable line per address (`-p`), with the function (`-f`),
@@ -326,16 +328,16 @@ function inlined into it, which called `report`, `newest_mean` and `mean`, which
 The S31's backtrace, from the same program:
 
 ```text
-0x40006152
-0x40002fc0
-0x40002fd6
-0x40004014
-0x40002f4c
-0x40002a0e
-0x40002a0e
-0x40002a0e
-0x40002a0e
-0x40002a0e
+0x40004ad8
+0x40002dc6
+0x40002ddc
+0x40002f82
+0x40002cdc
+0x40002d06
+0x40002894
+0x40002894
+0x40002894
+0x40002894
 ```
 
 For RISC-V, `riscv32-esp-elf-addr2line` does the same job; ESP-IDF's tools install it,
@@ -344,13 +346,14 @@ S31's ELF correctly too in the book's checks, since DWARF's line tables do not d
 on the instruction set:
 
 ```text
-0x40006152: core::panicking::panic_const::panic_const_div_by_zero at ch02_panic.f8d4db54249a7165-cgu.0:?
-0x40002fc0: ch02_panic::mean at ch02_panic.rs:33
-0x40002fd6: ch02_panic::report at ch02_panic.rs:46
-0x40004014: main at ch02_panic.rs:63
-0x40002f4c: .L0  at mod.rs:91
- (inlined by) _start_rust at lib.rs:705
-0x40002a0e: .Lpcrel_hi56 at ch02_panic.f8d4db54249a7165-cgu.0:?
+0x40004ad8: core::panicking::panic_const::panic_const_div_by_zero at ch02_panic.3bb09c28d9f4dda1-cgu.0:?
+0x40002dc6: ch02_panic::mean at ch02_panic.rs:33
+0x40002ddc: ch02_panic::report at ch02_panic.rs:46
+0x40002f82: main at ch02_panic.rs:63
+0x40002cdc: esp_hal::soc::start_main at mod.rs:208
+ (inlined by) hal_main at mod.rs:185
+0x40002d06: _start_rust at lib.rs:705
+0x40002894: .Lpcrel_hi69 at ch02_panic.3bb09c28d9f4dda1-cgu.0:?
 ```
 
 Two things differ from the S3, and both are worth knowing before you debug with
@@ -363,12 +366,12 @@ returns. On RISC-V the compiler turns such a call into a jump (a *tail call*):
 make tail calls awkward, so the S3 keeps every frame. When a backtrace skips a function
 you are sure was called, a tail call is the usual reason.
 
-**The last address repeats.** `0x40002f4c` is esp-hal's `hal_main` inlined into
-riscv-rt's `_start_rust`, and `0x40002a0e` lies in riscv-rt's `_abs_start`, the first
-start-up code. That frame does not end the chain in a way esp-backtrace recognizes, so
-it repeats the address until it has printed its limit of ten frames
-(`ESP_BACKTRACE_CONFIG_BACKTRACE_FRAMES`). Everything below `main` is start-up code,
-and you can ignore it.
+**The last address repeats.** `0x40002cdc` is esp-hal's `hal_main`, with its
+`start_main` inlined, `0x40002d06` is riscv-rt's `_start_rust`, and `0x40002894` lies
+in riscv-rt's `_abs_start`, the first start-up code. That frame does not end the chain
+in a way esp-backtrace recognizes, so it repeats the address until it has printed its
+limit of ten frames (`ESP_BACKTRACE_CONFIG_BACKTRACE_FRAMES`). Everything below `main`
+is start-up code, and you can ignore it.
 
 An address only means something for the exact build it came from. Rebuild with one line
 changed and the same address may belong to a different function, so symbolize against
@@ -380,7 +383,7 @@ the ELF of the image that panicked.
 > stays a list of addresses. To look one up without leaving the emulator,
 > `--disasm ADDR,N` disassembles N instructions at the end of the run and names the
 > function each belongs to, in its mangled form
-> (`_RNvCslmwuA7FE1gf_10ch02_panic4mean+0x34`). Chapter 7 goes further with
+> (`_RNvCs57J7PYrGmxF_10ch02_panic4mean+0x34`). Chapter 7 goes further with
 > esp32sim's debugging flags.
 
 > [!NOTE]
@@ -437,8 +440,8 @@ The application at `0x10000` is an *ESP image*, the format the ROM also expects 
 bootloader. These are its first 48 bytes for the S3:
 
 ```text
-00010000: e905 0220 9486 3740 ee00 0000 0900 0000  ... ..7@........
-00010010: 0063 0000 0000 0001 2000 003c 581d 0000  .c...... ..<X...
+00010000: e905 0220 3c86 3740 ee00 0000 0900 0000  ... <.7@........
+00010010: 0063 0000 0000 0001 2000 003c 801b 0000  .c...... ..<....
 00010020: 3254 cdab 0000 0000 0000 0000 0000 0000  2T..............
 ```
 
@@ -450,18 +453,18 @@ The first 24 bytes are the image header. ESP-IDF defines it as `esp_image_header
 | 0 | magic, always `0xe9` | `e9` |
 | 1 | number of segments | 5 |
 | 2–3 | flash mode, then flash speed and size (4 bits each) | DIO; 40 MHz, 4 MB |
-| 4–7 | entry address | `0x40378694` |
+| 4–7 | entry address | `0x4037863c` |
 | 12–13 | chip ID | 9, the ESP32-S3 (the S31's image says `0x20`) |
 | 15–18 | lowest and highest chip revision the image supports | v0.0 to v0.99 |
 | 23 | 1 if a SHA-256 digest follows the image | 1 |
 
-The entry address `0x40378694` is `Reset`, the first instruction of the S3's start-up
-code: the linker script's `ENTRY(Reset)`, copied from the ELF header by espflash. The
-S31's header holds `0x40002c36` in the same place, its `_start`.
+The entry address `0x4037863c` is `Reset`, the first instruction of the S3's start-up
+code: the linker script's entry point, copied from the ELF header by espflash. The
+S31's header holds `0x40002ac0` in the same place, its `_start`.
 
 After the header come the segments, each an 8-byte header (load address, length) and
 its bytes. At `0x10018` is the first segment's header: load address `0x3c000020`,
-length `0x1d58`. After the last segment come padding, a one-byte checksum of all the
+length `0x1b80`. After the last segment come padding, a one-byte checksum of all the
 segment data, and the SHA-256 digest that byte 23 announced. The bootloader verifies
 both before it jumps; a flipped bit in flash stops the boot with an error instead of
 running damaged code.
@@ -476,8 +479,8 @@ magic word of the application descriptor.
 secure version for anti-rollback, the application's version and name (from Cargo's
 `CARGO_PKG_VERSION` and `CARGO_PKG_NAME`), the build's date and time, an ESP-IDF
 version string, the range of eFuse block revisions the image accepts, and the MMU page
-size it was linked for. The macro puts it in the section `.flash.appdesc`, and
-esp-hal's linker script places that section first in the read-only data. So the
+size it was linked for. The macro puts it in the section `.flash.appdesc`, and the
+linker script places that section first in the read-only data. So the
 descriptor always sits at the start of the first segment, `0x20` bytes into the image,
 where ESP-IDF's tools and bootloader look for it.
 
@@ -517,11 +520,11 @@ entry 0x2f06a2ba
 ```
 
 The last segment in each is the bootloader's *loader*, the code that copies segments.
-esp-hal's linker scripts end the application's main RAM exactly where it starts:
+The linker scripts end the application's main RAM exactly where it starts:
 `0x2f06_cfb0` on the S31, and on the S3 `0x3fcd_b700`, which is `0x403c_b700` seen
 through the data bus (the next section explains the two addresses). The RAM above that
-line, `dram2_seg` in the scripts, is free once the application runs; esp-hal leaves it
-for uses such as a heap (Chapter 8).
+line, `dram2_seg` in the scripts, is free once the application runs; the scripts leave
+it for uses such as a heap (Chapter 8).
 
 ## Two memory maps
 
@@ -539,9 +542,10 @@ draw it differently, and it shows in every address you print.
 | PSRAM, mapped | in the read-only data window, after the flash pages in use | `0x5000_0000`–`0x5400_0000` |
 | Low-power RAM | RTC fast `0x600f_e000`, RTC slow `0x5000_0000`, 8 KiB each | LP SRAM, `0x2e00_0000`, 32 KiB |
 
-Sources: esp-hal 1.2.3's `ld/esp32s3/memory.x` and `ld/esp32s31/memory.x`, its chip
-metadata (`esp-metadata-generated` 0.5.3) for the PSRAM origins, and esp32sim's
-`docs/esp32s31.md` for the S31's windows.
+Sources: esp-bootloader-esp-idf 0.7.0's `ld/esp32s3/memory.x`, `ld/esp32s31/memory.x`
+and `build.rs` (since esp-hal 1.3 the memory layout belongs to the bootloader support
+crate), esp-hal's chip metadata (`esp-metadata-generated` 0.7.0) for the PSRAM origins,
+and esp32sim's `docs/esp32s31.md` for the S31's windows.
 
 ### The S3: one SRAM, two addresses
 
@@ -553,8 +557,8 @@ instruction-bus address; statics are linked at the data-bus address; and the lin
 script makes sure the two never claim the same bytes.
 
 Chapter 1's boot log already showed it. The S3's application had a `load` segment of
-`0x1a5c` bytes at `0x4037_8000`, its RAM code, and its data started at `0x3fc8_9a5c`,
-exactly `0x1a5c` bytes past `0x3fc8_8000`. esp-hal's script reserves in DRAM as many
+`0x1a90` bytes at `0x4037_8000`, its RAM code, and its data started at `0x3fc8_9a90`,
+exactly `0x1a90` bytes past `0x3fc8_8000`. The S3's script reserves in DRAM as many
 bytes as the code takes in IRAM, with a section called `.rwdata_dummy`.
 
 ### The S31: one flat map
@@ -572,13 +576,13 @@ page of flash. The bootloader programs the MMU for every `map` segment. Because 
 MMU works in whole pages, a mapped segment must sit at the same offset within a page in
 flash as in the address space: `paddr % page == vaddr % page`.
 
-On both chips the pages are 64 KiB. esp-hal's linker scripts say so for both, and the
+On both chips the pages are 64 KiB. The linker scripts say so for both, and the
 emulator agrees: in an emulated S31 boot, the flash MMU's page-size field, read with
 `--break` at the application's entry and `--peek` on the MMU's configuration register,
 holds the value for 64 KiB pages, set by the mask ROM before the bootloader runs.
 
-That rule is where the S3's padding segment came from. On the S3, esp-hal's linker
-script comments that one physical page mapped for read-only data at `0x3c00_xxxx` is
+That rule is where the S3's padding segment came from. On the S3, the linker script
+comments that one physical page mapped for read-only data at `0x3c00_xxxx` is
 also visible at the same offset in the code window at `0x4200_xxxx`. So code cannot
 start in the first page: a section called `.rotext_dummy` skips as much of the code
 window as `.rodata` takes, rounds up to the next 64 KiB and adds `0x20`. That is why
@@ -593,14 +597,19 @@ mapped segment to the right flash offset. No padding segment is needed.
 
 ## What the linker places where
 
-The linker script is the contract between your program and the memory map. esp-hal
-ships one per chip, and the `build.rs` of every crate in the book passes it to the
-linker with `-Tlinkall.x`. It comes in three layers:
+The linker script is the contract between your program and the memory map. Since
+esp-hal 1.3 the memory layout belongs to the bootloader support crate, because it
+depends on how the application gets started: esp-bootloader-esp-idf ships one script
+per chip for the layout ESP-IDF's bootloader expects, and includes small fragments that
+esp-hal generates from its configuration (`esp_hal_config.x`, `esp_hal_rwdata.x` and
+others). The `build.rs` of every crate in the book passes it to the linker with
+`-Tlinkall.x`. It comes in three layers:
 
 - **`memory.x`** declares the regions, `MEMORY { ... }`, with their origins and
   lengths: the address ranges of the table above.
-- **The chip's script** (`esp32s3.x`, `esp32s31.x`) gives the regions their roles with
-  `REGION_ALIAS`: `ROTEXT` and `RODATA` for flash, `RWTEXT` for code in RAM, `RWDATA`
+- **The aliases** give the regions their roles with `REGION_ALIAS` (on the S3 in
+  `alias.x`, which esp-bootloader-esp-idf's build script writes; on the S31 in its
+  `linkall.x`): `ROTEXT` and `RODATA` for flash, `RWTEXT` for code in RAM, `RWDATA`
   for data in RAM.
 - **The shared section scripts** (`ld/sections/*.x`) say which input sections go to
   which role, in which order.
@@ -670,7 +679,7 @@ fn local_address_one_call_deeper() -> usize {
 `#[esp_hal::ram]` puts `scale` in `.rwtext`, so that it runs from internal RAM instead
 of from flash through the cache. Chapter 8 discusses when that is worth its RAM.
 
-To find the edges of the sections, the program asks the linker. esp-hal's script
+To find the edges of the sections, the program asks the linker. The linker script
 defines symbols such as `_bss_start` and `_stack_start` that have an address and no
 contents. Rust can name them as `extern` statics:
 
@@ -742,8 +751,8 @@ optimizing the locals into registers, which have no address. The region names co
 a small table per chip, the only place where the program differs between the two:
 
 ```rust
-/// The ESP32-S3's address map, as esp-hal 1.2.3's linker script and metadata give
-/// it. The same internal SRAM appears twice: at `0x4037_xxxx` for instruction
+/// The ESP32-S3's address map, as esp-bootloader-esp-idf's linker script and
+/// esp-hal's metadata give it. The same internal SRAM appears twice: at `0x4037_xxxx` for instruction
 /// fetches and at `0x3fcx_xxxx` for loads and stores.
 #[cfg(feature = "s3")]
 mod chip {
@@ -789,17 +798,17 @@ tools/fw.py s3 run -p ch02-no-std --bin ch02_memory_map -- --exit-on "ch02_memor
 ```text
 ch02_memory_map on the esp32s3
 ESP_APP_DESC               0x3c000020  flash, mapped for data (DROM)
-CALIBRATION                0x3c000ee4  flash, mapped for data (DROM)
-a string literal           0x3c000f21  flash, mapped for data (DROM)
-SAMPLE_PERIOD_MS           0x3fc89ea4  SRAM, data bus (DRAM)
-SAMPLES_TAKEN              0x3fc8a310  SRAM, data bus (DRAM)
-fn average                 0x420107b8  flash, mapped for code (IROM)
-fn scale (#[ram])          0x40378b5c  SRAM, instruction bus (IRAM)
+CALIBRATION                0x3c000e4e  flash, mapped for data (DROM)
+a string literal           0x3c000e8b  flash, mapped for data (DROM)
+SAMPLE_PERIOD_MS           0x3fc89e78  SRAM, data bus (DRAM)
+SAMPLES_TAKEN              0x3fc8a0a0  SRAM, data bus (DRAM)
+fn average                 0x420108c0  flash, mapped for code (IROM)
+fn scale (#[ram])          0x40378eac  SRAM, instruction bus (IRAM)
 a local in main            0x3fcdb62c  SRAM, data bus (DRAM)
-a local one call deeper    0x3fcdb5d0  SRAM, data bus (DRAM)
-.data starts at 0x3fc89a78
-.bss  0x3fc8a310..0x3fc8a371 (97 bytes)
-stack 0x3fcdb700 down to 0x3fc8a374 (324 KiB)
+a local one call deeper    0x3fcdb5b0  SRAM, data bus (DRAM)
+.data starts at 0x3fc89aac
+.bss  0x3fc8a0a0..0x3fc8a415 (885 bytes)
+stack 0x3fcdb700 down to 0x3fc8a418 (324 KiB)
 main's local is 212 bytes below the top of the stack
 SAMPLE_PERIOD_MS = 250, SAMPLES_TAKEN = 0
 average 1018 -> scaled 1030
@@ -811,18 +820,18 @@ And on the S31:
 ```text
 ch02_memory_map on the esp32s31
 ESP_APP_DESC               0x40000020  flash, mapped (code and data)
-CALIBRATION                0x400012f8  flash, mapped (code and data)
-a string literal           0x400013c9  flash, mapped (code and data)
-SAMPLE_PERIOD_MS           0x2f001640  HP SRAM (code and data)
-SAMPLES_TAKEN              0x2f001b5c  HP SRAM (code and data)
-fn average                 0x400031e0  flash, mapped (code and data)
-fn scale (#[ram])          0x2f000b7c  HP SRAM (code and data)
-a local in main            0x2f06cec4  HP SRAM (code and data)
-a local one call deeper    0x2f06ceac  HP SRAM (code and data)
-.data starts at 0x2f001544
-.bss  0x2f001b54..0x2f001b84 (48 bytes)
-stack 0x2f06cfb0 down to 0x2f001b84 (429 KiB)
-main's local is 236 bytes below the top of the stack
+CALIBRATION                0x400011f8  flash, mapped (code and data)
+a string literal           0x40001302  flash, mapped (code and data)
+SAMPLE_PERIOD_MS           0x2f00227c  HP SRAM (code and data)
+SAMPLES_TAKEN              0x2f002590  HP SRAM (code and data)
+fn average                 0x40002fba  flash, mapped (code and data)
+fn scale (#[ram])          0x2f001ac0  HP SRAM (code and data)
+a local in main            0x2f06cea4  HP SRAM (code and data)
+a local one call deeper    0x2f06ce8c  HP SRAM (code and data)
+.data starts at 0x2f002198
+.bss  0x2f002550..0x2f0029fc (1196 bytes)
+stack 0x2f06cfb0 down to 0x2f0029fc (425 KiB)
+main's local is 268 bytes below the top of the stack
 SAMPLE_PERIOD_MS = 250, SAMPLES_TAKEN = 0
 average 1018 -> scaled 1030
 ch02_memory_map: done
@@ -840,7 +849,7 @@ Line by line:
 - **The two locals** are near the top of RAM, the deeper one lower: the stack grows
   down, toward the statics.
 - **The stack** runs from the end of the application's RAM, below the bootloader's
-  loader, down to the end of `.bss`: 324 KiB on the S3, 429 KiB on the S31. `main`'s
+  loader, down to the end of `.bss`: 324 KiB on the S3, 425 KiB on the S31. `main`'s
   frame begins a couple of hundred bytes below the top, so the start-up code uses
   almost no stack.
 - **The values**, 250 and 0 as declared, prove that something ran before `main`.
@@ -854,8 +863,8 @@ consequence.
 > [!NOTE]
 > **S31:** Every address of the S31's map is in one of two windows, SRAM or flash, for
 > code and data alike. Its image needs no padding, and with compressed RISC-V
-> instructions its code is smaller: espflash reports 46,608 bytes for this program's
-> application on the S31 and 88,432 on the S3.
+> instructions its code is smaller: espflash reports 54,320 bytes for this program's
+> application on the S31 and 93,936 on the S3.
 
 ## Before `main`: the start-up code
 
@@ -866,7 +875,7 @@ that in a few hundred lines of assembly and Rust, short enough to read once.
 
 ### On the S3: `xtensa-lx-rt`'s `Reset`
 
-`Reset`, in `xtensa-lx-rt` 0.23.0's `src/lib.rs`, does this:
+`Reset`, in `xtensa-lx-rt` 0.24.0's `src/lib.rs`, does this:
 
 1. Disables interrupts and sets the stack pointer to `_stack_start_cpu0`, the top of the
    main stack.
@@ -874,9 +883,9 @@ that in a few hundred lines of assembly and Rust, short enough to read once.
    below), configures the CPU's caches and sets up interrupt handling.
 3. Calls `__zero_bss` to ask whether to zero `.bss` (by default, yes) and fills
    `_bss_start..._bss_end` with zeros.
-4. Calls `__init_data` to ask whether to copy `.data` from flash. esp-hal answers no:
-   on these chips the bootloader has already loaded `.data` into RAM as a `load`
-   segment, so there is nothing to copy.
+4. Calls `__init_data` to ask whether to copy `.data` from flash. esp-bootloader-esp-idf
+   answers no: on these chips the bootloader has already loaded `.data` into RAM as a
+   `load` segment, so there is nothing to copy.
 5. Clears the CPU's timer comparators, and points the vector base register (`VECBASE`)
    at the application's exception vectors, `_init_start`, `0x4037_8000`.
 6. Calls `__post_init`, in which esp-hal clears the low-power RAM's `.bss` sections.
@@ -889,16 +898,16 @@ the start-up code trusts it.
 ### On the S31: `riscv-rt`'s `_start`
 
 The S31's start-up code is `riscv-rt` 0.16.0's `_start` (in `src/asm.rs`), with hooks
-from `esp-riscv-rt` and esp-hal:
+from `esp-riscv-rt`, esp-hal and esp-bootloader-esp-idf:
 
 1. Disables interrupts and installs a trap handler for faults during start-up.
    esp-riscv-rt builds riscv-rt for a single hart (RISC-V's word for a core): the
    second core is not running, and stays idle until a program starts it (Chapter 22).
 2. Sets the global pointer `gp` and the stack pointer to `_stack_start`.
 3. Calls `__pre_init`, in which esp-riscv-rt clears the low-power RAM's `.bss`.
-4. Copies `.data` from `__sidata` to `__sdata..__edata`. esp-hal's script sets all three
-   to 0 (its comment: "don't init data - expect the bootloader to do it"), so the loop
-   copies nothing.
+4. Copies `.data` from `__sidata` to `__sdata..__edata`. esp-bootloader-esp-idf's
+   script sets all three to 0 (its comment: "don't init data - expect the bootloader to
+   do it"), so the loop copies nothing.
 5. Zeroes `.bss`, enables the floating-point unit, sets the frame pointer and jumps to
    `_start_rust`.
 6. `_start_rust` sets up the trap vectors and calls `hal_main`, in which esp-hal writes
@@ -916,16 +925,17 @@ above:
 
 ```sh
 tools/fw.py s3 run -p ch02-no-std --bin ch02_memory_map -- --max-seconds 5 \
-    --break 0x40378694 --peek 0x3fc89ea4,4
+    --break 0x4037863c --peek 0x3fc89e78,4
 ```
 
 `--break` stops the run when the CPU reaches the address, before the instruction there
 runs, and `--peek` dumps memory at the end of the run, which is now:
 
 ```text
-[emu] stop: Breakpoint(1077380756) — core0 850620 + core1 0 insns in 0.0s wall = 47.1 Minsn/s; emulated 0.004s (850624 cycles); 80 exceptions, 0 interrupts
+[emu] stop: Breakpoint(1077380668) — core0 877031 + core1 0 insns in 0.0s wall = 34.4 Minsn/s; emulated 0.004s (877056 cycles); 80 exceptions, 0 interrupts
 [peek after run]
-3fc89ea4: 000000fa
+3fc89e78: 000000fa
+3fc89e7c: 80000000
 ```
 
 `0xfa` is 250, in place before the application's first instruction. (`.bss` is zero at
@@ -941,7 +951,7 @@ down to `_stack_end`, the end of `.bss`. Its size follows from everything else:
 
 - **Every static you add takes from it.** Add a 16 KiB buffer as a static and the stack
   shrinks by 16 KiB (Exercise 1). There is no separate setting for its size.
-- **A link-time floor.** esp-hal's script asserts that at least
+- **A link-time floor.** esp-hal's `esp_hal_config.x` asserts that at least
   `ESP_HAL_CONFIG_ENSURE_MAIN_STACK_MINIMUM` bytes remain, 8 KiB by default, and the
   link fails with `Main stack is smaller than 8192 bytes.` otherwise.
 - **A guard at the bottom.** The start-up code writes a known value, `0xdeedbaad`, to
@@ -983,16 +993,17 @@ tools/fw.py s3 run -p ch02-no-std --bin ch02_memory_map -- \
 
 ```text
 [fn] i=9883 t=0.0000s c0 main(a2=0x400577a8 a3=0x400577a8 a4=0x40057e98) ret=0x40034c48
-[fn] i=850620 t=0.0035s c0 Reset(a2=0x0 a3=0x2 a4=0x42020000) ret=0x403ccd3a
-[fn] i=850627 t=0.0035s c0 __pre_init(a2=0x42020000 a3=0x3fceb330 a4=0x803cd237) ret=0x403786a9
-[fn] i=855476 t=0.0036s c0 _xtensa_lx_rt_zero_fill(a2=0x3fc8a310 a3=0x3fc8a371 a4=0x40378669) ret=0x403786bb
-[fn] i=855557 t=0.0036s c0 __init_data(a2=0x3fc8a374 a3=0x3fc8a371 a4=0x40378669) ret=0x403786c1
-[fn] i=855570 t=0.0036s c0 __post_init(a2=0x0 a3=0x3fc8a371 a4=0x40378669) ret=0x403786eb
-[fn] i=855575 t=0.0036s c0 _xtensa_lx_rt_zero_fill(a2=0x600fe000 a3=0x600fe000 a4=0xffffffe0) ret=0x4201078f
-[fn] i=855581 t=0.0036s c0 _xtensa_lx_rt_zero_fill(a2=0x50000000 a3=0x50000000 a4=0xffffffe0) ret=0x42010798
-[fn] i=855623 t=0.0036s c0 _xtensa_lx_rt_zero_fill(a2=0x600fe000 a3=0x600fe000 a4=0xffffffe0) ret=0x420107aa
-[fn] i=855629 t=0.0036s c0 _xtensa_lx_rt_zero_fill(a2=0x50000000 a3=0x50000000 a4=0xffffffe0) ret=0x420107b3
-[fn] i=855635 t=0.0036s c0 main(a2=0x4037866c a3=0x42013858 a4=0x420107b3) ret=0x403786f1
+[fn] i=877031 t=0.0037s c0 Reset(a2=0x0 a3=0x2 a4=0x42020000) ret=0x403ccd3a
+[fn] i=877038 t=0.0037s c0 __pre_init(a2=0x42020000 a3=0x3fceb330 a4=0x803cd237) ret=0x40378651
+[fn] i=881843 t=0.0037s c0 _xtensa_lx_rt_zero_fill(a2=0x3fc8a0a0 a3=0x3fc8a415 a4=0x40378611) ret=0x40378663
+[fn] i=882515 t=0.0037s c0 __init_data(a2=0x3fc8a418 a3=0x3fc8a415 a4=0x40378611) ret=0x40378669
+[fn] i=882528 t=0.0037s c0 __post_init(a2=0x0 a3=0x3fc8a415 a4=0x40378611) ret=0x40378693
+[fn] i=882533 t=0.0037s c0 _xtensa_lx_rt_zero_fill(a2=0x3fcdb700 a3=0x3fcdb700 a4=0xffffffe0) ret=0x4201088b
+[fn] i=882539 t=0.0037s c0 _xtensa_lx_rt_zero_fill(a2=0x600fe000 a3=0x600fe000 a4=0xffffffe0) ret=0x42010894
+[fn] i=882545 t=0.0037s c0 _xtensa_lx_rt_zero_fill(a2=0x50000000 a3=0x50000000 a4=0xffffffe0) ret=0x4201089d
+[fn] i=882583 t=0.0037s c0 _xtensa_lx_rt_zero_fill(a2=0x600fe000 a3=0x600fe000 a4=0xffffffe0) ret=0x420108af
+[fn] i=882589 t=0.0037s c0 _xtensa_lx_rt_zero_fill(a2=0x50000000 a3=0x50000000 a4=0xffffffe0) ret=0x420108b8
+[fn] i=882599 t=0.0037s c0 main(a2=0x42016e3c a3=0x42013d70 a4=0x420108be) ret=0x40378699
 ```
 
 Each line gives the instruction count (`i`), the emulated time, the core, the function
@@ -1001,12 +1012,13 @@ list of `Reset`'s steps:
 
 - The first `main` is the mask ROM's own, at instruction 9,883: the ROM is a C program
   too, and its symbols came from the ROM's ELF.
-- `Reset` is called 3.5 ms after power-on from `0x403c_cd3a`, the bootloader's loader.
-- `__pre_init` takes about 4,850 instructions, mostly configuring the caches.
-- The first zero-fill clears `0x3fc8_a310..0x3fc8_a371`, the `.bss` that
+- `Reset` is called 3.7 ms after power-on from `0x403c_cd3a`, the bootloader's loader.
+- `__pre_init` takes about 4,800 instructions, mostly configuring the caches.
+- The first zero-fill clears `0x3fc8_a0a0..0x3fc8_a415`, the `.bss` that
   `ch02_memory_map` printed. `__init_data` copies nothing.
-- `__post_init` zero-fills the low-power RAM's sections, empty in this program.
-- Your `main` starts about 5,000 instructions after `Reset`.
+- `__post_init` zero-fills the sections in the low-power RAM and in the RAM above the
+  main stack, all empty in this program.
+- Your `main` starts about 5,600 instructions after `Reset`.
 
 The arguments come from registers, so they mean something only for functions that take
 arguments; on Xtensa a function's first argument is in `a2`, the second in `a3`.
@@ -1020,28 +1032,27 @@ tools/fw.py s31 run -p ch02-no-std --bin ch02_memory_map -- \
 
 ```text
 [fn] i=6304 t=0.0000s c0 main(a0=0x0 a1=0x2f83f700 a2=0x2f83f700) ret=0x0
-[fn] i=931474 t=0.0029s c0 _start_rust(a0=0x0 a1=0x2 a2=0x1) ret=0x40002c7e
-[fn] i=935768 t=0.0029s c0 main(a0=0xdeedbaad a1=0x2f002000 a2=0x1080105d) ret=0x400031bc
+[fn] i=989257 t=0.0031s c0 _start_rust(a0=0x0 a1=0x2 a2=0x1) ret=0x40002b08
+[fn] i=993342 t=0.0031s c0 main(a0=0x0 a1=0x2 a2=0x1) ret=0x40002f50
 ```
 
-Again the ROM's `main` comes first. Your `main` arrives at 2.9 ms, about 4,300
-instructions after `_start_rust`, and its `a0` still holds `0xdeedbaad`, the stack
-guard value that `hal_main` wrote just before the call.
+Again the ROM's `main` comes first. Your `main` arrives at 3.1 ms, about 4,100
+instructions after `_start_rust`, which called it through `hal_main`.
 
 Rust's own functions are harder to trace by name. The compiler *mangles* their names
-to make them unique, `ch02_panic::mean` becoming `_RNvCslmwuA7FE1gf_10ch02_panic4mean`,
+to make them unique, `ch02_panic::mean` becoming `_RNvCs57J7PYrGmxF_10ch02_panic4mean`,
 with a hash in the middle, so a prefix like `ch02_panic` matches nothing. Chapter 7
 shows how to trace them.
 
-### The 103 exceptions
+### The 85 exceptions
 
 Chapter 1's S3 run of `ch01_hello` ended with a curious count:
 
 ```text
-[emu] stop: Halted — core0 361430985 + core1 0 insns in 1.7s wall = 210.6 Minsn/s; emulated 1.506s (361431040 cycles); 103 exceptions, 0 interrupts
+[emu] stop: Halted — core0 361496530 + core1 0 insns in 1.7s wall = 208.0 Minsn/s; emulated 1.506s (361496576 cycles); 85 exceptions, 0 interrupts
 ```
 
-A program that printed five lines and never failed took 103 exceptions. To find out
+A program that printed five lines and never failed took 85 exceptions. To find out
 which, you need a log of each one. esp32sim's `--trace` prints every instruction, which
 for 361 million instructions is far too much, and `--trace-from N` starts that log at
 instruction N. Exceptions, though, are logged from the start, whatever N is. So a
@@ -1058,7 +1069,7 @@ seconds, and the console fills with lines like these:
 ```text
           ** core0 exception cause 514 at 40049068 -> 40000080 (excvaddr 00000000)
           ** core0 exception cause 770 at 40044290 -> 400000c0 (excvaddr 00000000)
-          ** core0 exception cause 514 at 42014636 -> 40378080 (excvaddr 00000000)
+          ** core0 exception cause 514 at 42015c97 -> 40378080 (excvaddr 00000000)
 ```
 
 Each line says which exception, at which instruction, and where the core went to
@@ -1068,8 +1079,8 @@ handle it. The causes here are esp32sim's own numbering (in its source,
 | esp32sim cause | Exception | Count |
 | --- | --- | --- |
 | 513 (`0x201`) | WindowOverflow4 | 2 |
-| 514 (`0x202`) | WindowOverflow8 | 53 |
-| 770 (`0x302`) | WindowUnderflow8 | 48 |
+| 514 (`0x202`) | WindowOverflow8 | 44 |
+| 770 (`0x302`) | WindowUnderflow8 | 39 |
 
 None is a fault. They are how the Xtensa core manages its registers. An LX7 core has 64
 general registers, but an instruction can name only 16 of them, `a0` to `a15`: a
@@ -1081,16 +1092,17 @@ Then the core raises a *window overflow*, whose handler, a few instructions in
 in its stack frame. Returning to such a caller raises a *window underflow*, which loads
 them back. The 4 and 8 are the size of the spilled frame's call (`call4` or `call8`).
 
-The arrow shows whose handlers ran. 80 of the 103 went to `0x4000_00xx`, the mask
-ROM's vectors, used by the ROM and the bootloader before your program started (the
-`--break` at `Reset` above counted 80 too). The other 23 went to `0x4037_80xx`, the
-vectors at `_init_start` that `Reset` installed: a few while `esp_hal::init` set up the
-clocks (`addr2line` names `configure_cpu_clk` and two clock-tree functions at those
-addresses), the rest while `println!` formatted numbers and handed characters to the
-ROM's output routines, call chains deep enough to fill the window.
+The arrow shows whose handlers ran. 80 of the 85 went to `0x4000_00xx`, the mask ROM's
+vectors, used by the ROM and the bootloader before your program started (the `--break`
+at `Reset` above counted 80 too). The other 5 went to `0x4037_80xx`, the vectors at
+`_init_start` that `Reset` installed, all while `esp_hal::init` set up the clocks:
+`addr2line` names `configure_cpu_clk` and a clock-tree function at those addresses, and
+the ROM's ELF names `rom_get_i2c_read_mask` for the three that the clock code's calls
+into the ROM raised. Those call chains were deep enough to fill the window; the
+program's `println!` calls, this time, were not.
 
 So the count is a measure of call depth, not of trouble. `ch02_memory_map`, which
-prints more and through deeper formatting code, takes 221 on the S3. A real fault would
+prints more and through deeper formatting code, takes 145 on the S3. A real fault would
 show up differently: a cause such as a load from an invalid address, and esp-hal's
 handler panicking with `Exception occurred`. Chapter 7 shows one.
 
@@ -1108,16 +1120,16 @@ chapter:
 
 | | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |
-| Entry point | `Reset`, `0x4037_8694`, in IRAM | `_start`, `0x4000_2c36`, in flash |
-| Start-up code reached at | 3.5 ms, instruction 850,620 | 2.9 ms (`_start_rust`), instruction 931,474 |
+| Entry point | `Reset`, `0x4037_863c`, in IRAM | `_start`, `0x4000_2ac0`, in flash |
+| Start-up code reached at | 3.7 ms, instruction 877,031 | 3.1 ms (`_start_rust`), instruction 989,257 |
 | `.rodata` and the app descriptor | `0x3c00_0020` | `0x4000_0020` |
 | `.text` | `0x4201_0020` | right after `.rodata`, in the same window |
 | RAM code | `0x4037_8000`, instruction bus | `0x2f00_0000` |
-| `.data`, `.bss` | data bus, from `0x3fc8_9a78` | from `0x2f00_1544` |
-| Main stack | 324 KiB, down from `0x3fcd_b700` | 429 KiB, down from `0x2f06_cfb0` |
+| `.data`, `.bss` | data bus, from `0x3fc8_9aac` | from `0x2f00_2198` |
+| Main stack | 324 KiB, down from `0x3fcd_b700` | 425 KiB, down from `0x2f06_cfb0` |
 | `.data` loaded by | the bootloader | the bootloader |
 | `.bss` zeroed by | `xtensa-lx-rt`'s `Reset` | `riscv-rt`'s `_start` |
-| Exceptions to reach `done` | 221 (register windows) | 0 |
+| Exceptions to reach `done` | 145 (register windows) | 0 |
 
 When a later chapter adds a buffer, a task or a heap, it takes its memory from the
 picture in this table, and Chapter 8 starts its memory budget from it.
@@ -1141,8 +1153,9 @@ book has not run this on silicon yet; if you do, compare the two outcomes.
 
 > [!NOTE]
 > **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I),
-> `ch02_memory_map` and `ch02_panic` printed exactly what esp32sim prints: every address
-> of the memory map, the panic message, and the backtrace, address for address. The ROM
+> `ch02_memory_map` and `ch02_panic`, built with esp-hal 1.2.3 at the time, printed
+> exactly what esp32sim printed for the same images: every address of the memory map,
+> the panic message, and the backtrace, address for address. The ROM
 > read the strapping pins as `boot:0x8` where the emulator reports `0xf`, both
 > `SPI_FAST_FLASH_BOOT`, and the bootloader named revision v0.2, the emulator's. The
 > stack overflow of Exercise 5 has not been run on the board yet.
@@ -1173,8 +1186,9 @@ book has not run this on silicon yet; if you do, compare the two outcomes.
 - `#![no_std]` drops `std` and keeps `core`; `alloc` comes back with a heap. A mutable
   global becomes an atomic or a mutex.
 - `#![no_main]` hands the entry to the runtime: `Reset` on the S3, `_start` on the S31,
-  named in the linker script and copied into the image header. `#[esp_hal::main]`
-  exports your `fn main() -> !` under the name the start-up code calls.
+  named (through an alias) in the linker script and copied into the image header.
+  `#[esp_hal::main]` exports your `fn main() -> !` under the name the start-up code
+  calls.
 - A `no_std` program needs one `#[panic_handler]`. esp-backtrace's prints the message,
   the location and return addresses, then stops the CPU. `addr2line` with the build's
   ELF names them; on RISC-V, tail calls can hide frames.
@@ -1205,9 +1219,9 @@ book has not run this on silicon yet; if you do, compare the two outcomes.
    `"Lab Monitor"` to `"ch02"` and run the program again. Which region does the literal
    land in now, and why?
    *Hint:* LLVM puts a constant of exactly 4, 8 or 16 bytes in a section called
-   `.rodata.cst4`, `.rodata.cst8` or `.rodata.cst16`, and esp-hal's linker script has a
-   rule for those under `ESP_HAL_CONFIG_PLACE_SWITCH_TABLES_IN_RAM`
-   (`ld/sections/rwdata.x`).
+   `.rodata.cst4`, `.rodata.cst8` or `.rodata.cst16`, and esp-hal's linker fragment has
+   a rule for those under `ESP_HAL_CONFIG_PLACE_SWITCH_TABLES_IN_RAM`
+   (`ld/fragments/esp_hal_rwdata.x`).
 
 3. **Count the windows.** Use the `--trace --trace-from 99999999999` trick on
    `ch02_memory_map` on the S3. Count the exceptions by cause and by vector base, as the
@@ -1232,5 +1246,5 @@ book has not run this on silicon yet; if you do, compare the two outcomes.
    `black_box(1000)` after `esp_hal::init`, and run it with `--max-seconds 1` on both
    chips. What does the console show, and what do the exception count and the
    `last bus fault` line of the end-of-run report tell you?
-   *Hint:* 1000 frames of more than 1 KiB do not fit in 429 KiB; the chapter's
+   *Hint:* 1000 frames of more than 1 KiB do not fit in 425 KiB; the chapter's
    **Emulator** note on the stack guard explains why no message appears.

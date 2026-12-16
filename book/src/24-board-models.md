@@ -757,7 +757,7 @@ the transfer, which no exchange over a socket can do at the chip's speed.
 
 The first plan for this chapter was a serial temperature probe on UART1. T14 tried it
 at the book's earlier pin, `f788546f`, and the program never got past starting the
-UART. On the S3, esp-hal 1.2.3's `Uart::new` writes the UART's `REG_UPDATE` bit (bit 31
+UART. On the S3, esp-hal's `Uart::new` writes the UART's `REG_UPDATE` bit (bit 31
 of `UART_ID_REG`, offset 0x80) to move the new settings into the UART's clock domain,
 and waits for the hardware to clear it. esp32sim's S3 UART model treated that register
 as plain storage, so the bit stayed set and the driver waited forever. On the S31
