@@ -671,8 +671,8 @@ cheap.
 
 ## Running every check
 
-The book has no continuous integration service, by decision (plan, decision 13). Its
-checks run on the author's machine before every commit, from one command:
+All of the book's checks run on the author's machine before every commit (plan,
+decision 13), from one command:
 
 ```sh
 . ~/export-esp-1.98.sh    # the Xtensa GCC for the S3 (or ~/export-esp.sh, Appendix A)
