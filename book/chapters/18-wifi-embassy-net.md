@@ -2037,6 +2037,18 @@ and only an acknowledgment from the application, such as MQTT's at quality of se
   address>:7878`, start `lab-collector` on `0.0.0.0:7878`, and check that your
   computer's firewall lets the connection in.
 
+> [!NOTE]
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), built with a
+> home router's network in `LAB_SSID` and `LAB_PASSPHRASE`, `ch18_scan_join` heard six
+> networks and joined after 1,210 ms, against 1,296 in esp32sim, and the router's DHCP
+> gave it an address 270 ms later. `ch18_tcp_telemetry` joined as well, but kept the
+> book's collector, 127.0.0.1:7878: on a board that is the board itself, so every
+> reading was unreachable, and the program left the network and rejoined it every six
+> seconds, as this chapter's design intends. Build it with your computer's address in
+> `LAB_COLLECTOR`. `ch18_setup_ap` put its access point on the air after 854 ms (498 in
+> esp32sim); no phone joined it. Signal strength over a day, antennas and routers that
+> restart have not been tried yet.
+
 ## Common pitfalls
 
 - **No heap, or too small a heap.** esp-radio's closed libraries allocate as the

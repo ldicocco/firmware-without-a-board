@@ -851,6 +851,12 @@ Chapter 25's capstone keeps one UI crate for both boards instead of two.
   15's transform does that on both boards; a board whose panel is turned needs its
   transform set, or LVGL's widgets will respond to touches in the wrong place.
 
+> [!NOTE]
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), with no panel,
+> `ch16_lvgl_hello` and `ch16_widgets` stopped at the board's bring-up with a panic,
+> "the board starts: Display(I2c(AcknowledgeCheckFailed(Address)))", before LVGL
+> started. Render time, tearing and touch wait for Waveshare's board or the Mosaico.
+
 ## Common pitfalls
 
 - **Calling LVGL from a second task.** A sensor task that sets a label's text works for

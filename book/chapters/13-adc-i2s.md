@@ -1359,6 +1359,16 @@ book that measures its environment with a microphone.
 - **Listen.** The emulator gives you samples; only a speaker tells you whether the
   envelope removed the click.
 
+> [!NOTE]
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), with none of
+> `atech14`'s parts, the three programs ran to their end. `ch13_adc_logger` read the
+> supply on a pin with nothing but the breakout board's status LED on it: around 0.9 V
+> after its divider's scaling, from 0.4 to 1.4 V between conversions, so it raised
+> "supply low" at once. That is what an unwired ADC pin gives, not a fault.
+> `ch13_alarm_tone` raised and cleared its alarm at the same readings and queued 122,250
+> audio frames, against 122,000 in esp32sim. `ch13_sound_level` heard silence, with no
+> microphone. Noise, accuracy and sound wait for the parts.
+
 ## Common pitfalls
 
 - **Counts as volts.** A raw count is not millivolts. Use a calibration scheme, or

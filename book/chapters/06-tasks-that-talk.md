@@ -1380,6 +1380,14 @@ acknowledge error in the task's output, and the AHT20's status byte, which on si
 can report that the sensor needs calibration after power-up. Chapter 9's driver checks
 it; this preview does not.
 
+> [!NOTE]
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I),
+> `ch06_sensor_pipeline` printed the same lines as in esp32sim, in the same order and
+> with the same timestamps. `ch06_backpressure` printed the same lines in the same
+> order, each a millisecond or two later. `ch06_shared_bus` had no sensors on its bus,
+> so both tasks reported `I2c(AcknowledgeCheckFailed(Address))`, the error this
+> section describes for a sensor that does not answer.
+
 ## Common pitfalls
 
 - **A subscriber that never reads.** A `PubSubChannel` keeps every message until every

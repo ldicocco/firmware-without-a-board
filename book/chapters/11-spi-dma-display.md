@@ -1434,6 +1434,13 @@ ring, and the panel reads garbage on some edges and not others. A logic analyzer
 SCK, CS and D/C shows the transactions this chapter counted, and the gaps between them
 that the emulator leaves out.
 
+> [!NOTE]
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), with no panel
+> connected, `ch11_first_screen` and `ch11_draw_cost` printed exactly what esp32sim
+> prints. That is less than it seems: both programs count the transactions and bytes
+> they send, and SPI sends them whether or not a panel listens. The picture, the wire
+> time and the gaps between transactions wait for an ILI9341.
+
 ## Common pitfalls
 
 - **No copy buffers.** `SpiDma` without `with_buffers` fails with

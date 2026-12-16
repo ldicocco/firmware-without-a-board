@@ -60,6 +60,7 @@ code/firmware/                      firmware workspace, both chips (tools/fw.py)
 code/host/                          host workspace: harness, board models, tests
 tools/fw.py                         build, image and run a firmware in esp32sim
 tools/run_examples.py               every program on its chips in esp32sim, goldens, screens
+tools/board_run.py                  every program on a board and in esp32sim, consoles compared
 tools/build_book.py                 check the sources; chapters, README contents, the PDF
 ```
 
@@ -125,6 +126,12 @@ chapter may run longer when its material needs it.
 `> [!NOTE]` boxes, each starting with one of these bold labels:
 
 - **On a board:** what differs on real hardware, and what to check there.
+- **Run on a board:** what the chapter's programs did on a real board, at the end of
+  its "On a board" section: the board by name, what matched the emulator, what did
+  not and why, and what the board could not check. Appendix I keeps the full record,
+  board by board; a new board's results go there first.
+  A board is never a prerequisite: every explanation, program and exercise must work
+  in esp32sim alone, and board material only adds to it.
 - **S31:** the second chip's status or a difference on it.
 - **Emulator:** what esp32sim models here and what it does not.
 - **Changed in esp-hal 1.x:** API older tutorials show differently.

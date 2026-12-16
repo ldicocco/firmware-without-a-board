@@ -682,6 +682,16 @@ Chapter 25 tells the story, with the runs that showed it.
   far more, which you find by painting the stack and reading how much was touched, as
   Chapter 19 did for the main stack.
 
+> [!NOTE]
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), the cores
+> really overlapped. `ch22_shared`'s load-and-store lost 4 additions of 200,000, where
+> esp32sim's turns of 64 instructions lost 31,240, and the three ways took 37, 45 and
+> 101 ms against 5, 8 and 22. A handshake computed for about 1,206 ms against 313, so in
+> `ch22_late_frames` the thread-mode loop missed 39 frames for 19 and woke up to 1.18 s
+> late. The interrupt executor kept every frame on time in both, its worst 95 µs against
+> 8, and so did the second core in `ch22_split_cores`, its worst 241 µs against 11. The
+> pins on a logic analyzer and core 1's stack have not been looked at yet.
+
 ## Common pitfalls
 
 - **A long computation on the executor of urgent tasks.** No `await` inside a library

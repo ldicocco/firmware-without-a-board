@@ -87,9 +87,12 @@ Wherever the book writes `. ~/export-esp-1.98.sh`, read the name of your own fil
 > **Why 1.98.1.0 and not a newer fork?** With esp-hal 1.2.3, the forks 1.99.0.0 and
 > 1.100.0.0 build and link the book's firmware, but the ESP32-S3 images they produce
 > fault at start-up in esp32sim, before `main` runs. Images built by 1.98.1.0 run.
-> This was found on 7 December 2026 and is not yet confirmed on silicon; Chapter 26
-> uses it as an example of an emulator and a board that may disagree. When a newer
-> fork is confirmed to work, the book's `tools/fw.py` changes one line.
+> This was found on 7 December 2026, and a real S3 board confirmed it on 16 December:
+> the same images print nothing there and the RTC watchdog resets the chip, so the
+> fault is in the start-up code they build, not in the emulator (Chapter 26). With
+> esp-hal 1.3.0, `esp-1.100` works in both. The book moves to a newer fork together
+> with esp-hal 1.3, when esp32sim's S31 can start esp-hal 1.3's firmware: then the
+> workspace's versions change, and `tools/fw.py` names the new toolchain.
 
 ## espflash
 
@@ -317,4 +320,6 @@ fresh flash is not the image that boots; erase the selection on the way with
 (Chapter 26). On Linux, your user needs
 access to serial ports (usually the `dialout` group). Chapter 26 covers flashing, the
 differences to expect on silicon, and what to do when the emulator and the board
-disagree.
+disagree. Appendix I lists the command for every program of the book, with what each
+one needs on a board, and `tools/board_run.py` runs them all on a board and compares
+each console with the emulator's.

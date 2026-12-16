@@ -306,8 +306,8 @@ two machines, or on one machine a month apart.
 | a nightly toolchain and `-Zbuild-std` for RISC-V chips | `+stable`, target `riscv32imafc-unknown-none-elf`, no `build-std` | the S31's target ships a prebuilt `core` and `alloc` (Trial T1) |
 
 Newer forks than 1.98.1.0 are not automatically better here: with esp-hal 1.2.3, the
-S3 images built by `esp-1.99` and `esp-1.100` fault at start-up in esp32sim (plan,
-Appendix B; Appendix A of the book).
+S3 images built by `esp-1.99` and `esp-1.100` fault at start-up, in esp32sim and on a
+real S3 board alike (Chapter 26; Appendix A of the book).
 
 ## LVGL bindings: oxivgl versions and the `lvgl` crate
 

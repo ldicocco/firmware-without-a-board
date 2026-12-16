@@ -612,6 +612,13 @@ does not model the cycles a core needs to wake up and enter a handler. If you ha
 logic analyzer, put one probe on the button and toggle a spare pin in the handler to
 see that latency.
 
+> [!NOTE]
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), with no
+> button on GPIO 7, `ch04_edge_counter` gave its six reports on time with 0 edges and
+> one wake-up per report: the timer's. In esp32sim, the script's presses added an edge
+> and a wake-up each. Bounce and interrupt latency need a real button and a logic
+> analyzer, and wait for them.
+
 ## Common pitfalls
 
 - **Not clearing the interrupt.** Comment out `button.clear_interrupt()` and run the

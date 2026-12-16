@@ -628,9 +628,10 @@ same for both:
 
 MISO gets the pin's pull-up first. Without a converter, nothing drives the line, and
 the driver can only tell that from a frame if the line then reads all ones. esp32sim
-reads all ones from an undriven line either way. A real S3 does not: without the
-pull-up, the line floated low on the author's board, and the driver read eight frames
-of 0 °C at the tip and 0 °C at the junction, a frame that a converter could send. The
+reads all ones from an undriven line either way. A real S3 need not: without the
+pull-up, the line read low on the Freenove board of Appendix I, whose breakout board
+puts a status LED on every pin, and the driver read eight frames of 0 °C at the tip and
+0 °C at the junction, a frame that a converter could send. The
 pull-up has to survive `with_miso`, which sets the pin up again without one, so the
 bus gets the input's signal from `peripheral_input()`. That signal is frozen: the SPI
 driver connects it and leaves the pin's configuration alone.
@@ -1081,6 +1082,18 @@ for the S3, and the heater rig, which stays an example of a board in another pro
 - **A frame of zeros.** A MISO line held low reads as 0.00 °C at both ends, and the
   reserved bits cannot tell it from a real frame. A probe and a cold junction both at
   exactly zero are a wiring problem until shown otherwise.
+
+> [!NOTE]
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), with no
+> sensor board, `ch24_lab_sensors` reported all five sensors missing, as it does on the
+> plain carrier in esp32sim, and found none of the carrier's own parts on the bus
+> either; `ch24_heater`, with no rig on its UART, printed "probe
+> silent: heater off" at every step. `ch24_thermocouple` first read eight frames of
+> 0.00 °C from a MISO line nothing drove: the pin read low, held there by the status
+> LED the board's breakout puts on every pin. That run led to the pull-up described
+> above, and with it the board reports "no converter answers" eight times, exactly as
+> esp32sim does. The converter itself, the rig and the sensor board wait for the
+> hardware.
 
 ## Common pitfalls
 

@@ -1139,6 +1139,14 @@ Finally, Exercise 5 overflows the stack on purpose. On a board, esp-hal's watchp
 should stop it with a panic about the stack guard, which the emulator cannot show. The
 book has not run this on silicon yet; if you do, compare the two outcomes.
 
+> [!NOTE]
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I),
+> `ch02_memory_map` and `ch02_panic` printed exactly what esp32sim prints: every address
+> of the memory map, the panic message, and the backtrace, address for address. The ROM
+> read the strapping pins as `boot:0x8` where the emulator reports `0xf`, both
+> `SPI_FAST_FLASH_BOOT`, and the bootloader named revision v0.2, the emulator's. The
+> stack overflow of Exercise 5 has not been run on the board yet.
+
 ## Common pitfalls
 
 - **No panic handler.** Removing `use esp_backtrace as _;` stops the build with

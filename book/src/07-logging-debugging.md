@@ -991,6 +991,15 @@ three things:
   emulator, the end-of-run report and the register dump still tell you where the core
   stopped. On a board, you need a debug probe, which this book does not cover.
 
+> [!NOTE]
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), `ch07_log`,
+> `ch07_find_the_bug` and `ch07_bugs_fixed` printed the same lines as in esp32sim,
+> about 125 ms later, the time the real boot takes. `ch07_find_the_bug`'s backtrace had
+> the same addresses, and its first heartbeat came 26 ms late against 25. Given
+> `--log-format defmt`, espflash's monitor decoded `ch07_defmt`'s frames with their file
+> and line (`0.123 [INFO ] defmt on the esp32s3 (ch07_defmt src/bin/ch07_defmt.rs:46)`);
+> without it, the frames arrived as raw bytes between the plain-text lines.
+
 ## Common pitfalls
 
 - **An `async fn` that never awaits.** It compiles, it runs, and it blocks the

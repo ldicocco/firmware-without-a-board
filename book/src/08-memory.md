@@ -809,13 +809,15 @@ internal RAM and one in PSRAM:
 {{#include ../../code/firmware/ch08-memory/golden/ch08_psram-s3.txt:17:18}}
 ```
 
-The two numbers are equal, and on a board they would not be. A cache miss on PSRAM
-reads a whole line over a serial bus, at a fraction of the CPU's speed. Sequential
-access, as here, misses once per line and then hits for the rest of it; random access
-misses far more often; and writes must be written back to PSRAM when their lines leave
-the cache. How much slower PSRAM is depends on the access pattern, the bus width and
-clock, and the cache's size, so the book does not quote a figure it has not measured.
-Measure on your board, with this program.
+The two numbers are equal, because esp32sim does not time the cache. On a board, a
+cache miss on PSRAM reads a whole line over a serial bus, at a fraction of the CPU's
+speed. Sequential access, as here, misses once per line and then hits for the rest of
+it; random access misses far more often; and writes must be written back to PSRAM when
+their lines leave the cache. How much slower PSRAM is depends on the access pattern,
+the bus width and clock, and the cache's size. For this sequential fill, the first
+board the book's programs ran on gave nearly equal times again, both slower than the
+emulated ones (the note at the end of "On a board" has them); a scattered order is
+where PSRAM should fall behind. Measure on your board, with this program.
 
 > [!NOTE]
 > **Emulator:** esp32sim models the caches functionally: the MMU maps pages and PSRAM
@@ -913,6 +915,16 @@ can live in PSRAM without hurting.
 Finally, a board has the stack guard that esp32sim lacks. If you shrink the stack in
 Exercise 1 far enough to overflow it, a board panics with a message about the stack
 guard where the emulator corrupts memory silently.
+
+> [!NOTE]
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), an
+> ESP32-S3-WROOM-1 with 8 MB of PSRAM, `ch08_static_vs_heap` and `ch08_fragmentation`
+> printed exactly what esp32sim prints. `ch08_psram` found all 8 MiB of PSRAM, mapped it
+> at the same address, and placed every buffer where the emulator did. Its two timing
+> lines read 730 µs in internal RAM and 717 µs in PSRAM, against 513 and 513: slower
+> than the emulated figure, and still about equal, because a sequential fill misses the
+> cache once per line. The scattered order and the stack guard have not been tried on
+> the board yet.
 
 ## Common pitfalls
 

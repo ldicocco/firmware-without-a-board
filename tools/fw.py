@@ -1,21 +1,24 @@
 #!/usr/bin/env python3
 """Builds the book's firmware for one chip, writes its flash image and runs it in esp32sim.
 
-    tools/fw.py s3|s31 build -p CRATE --bin BIN [--debug]
-    tools/fw.py s3|s31 image -p CRATE --bin BIN [--debug]
-    tools/fw.py s3|s31 run   -p CRATE --bin BIN [--debug] [-- ESP32SIM ARGS...]
-    tools/fw.py s3|s31 parts -p CRATE --bin BIN [--debug]
-    tools/fw.py s3|s31 flash -p CRATE --bin BIN [--debug] [-- ESPFLASH ARGS...]
+    tools/fw.py s3|s31 build -p CRATE --bin BIN [--debug] [--features F]
+    tools/fw.py s3|s31 image -p CRATE --bin BIN [--debug] [--features F]
+    tools/fw.py s3|s31 run   -p CRATE --bin BIN [--debug] [--features F] [-- ESP32SIM ARGS...]
+    tools/fw.py s3|s31 parts -p CRATE --bin BIN [--debug] [--features F]
+    tools/fw.py s3|s31 flash -p CRATE --bin BIN [--debug] [--features F] [-- ESPFLASH ARGS...]
 
 The chip decides the toolchain, the target and the crate feature (Trial T1, 7 December 2026):
 
     s3   cargo +esp-1.98 --target xtensa-esp32s3-none-elf -Zbuild-std=core,alloc --features s3
     s31  cargo +stable   --target riscv32imafc-unknown-none-elf               --features s31
 
+`--features F` adds Cargo features to the chip's, for the programs that need one: the Lab
+Monitor's Bluetooth LE build is `-p lab-monitor --bin lab_monitor_ble --features ble`.
+
 The S3's toolchain is Espressif's fork, installed by `espup install --toolchain-version 1.98.1.0`
 (its GCC must be on PATH: `. ~/export-esp-1.98.sh`, the file Appendix A has espup write, or
 `. ~/export-esp.sh`, espup's default). esp-1.99 and esp-1.100 link esp-hal 1.2.3 firmware that
-faults at start-up in esp32sim.
+faults at start-up, in esp32sim and on an S3 board alike (Chapter 26).
 
 `image` writes a merged flash image (bootloader, partition table, app) with espflash, which
 must be 4.5.0 or newer for the S31; `run` boots it in esp32sim from the chip's mask ROM.
@@ -133,12 +136,14 @@ def c_env(chip: str) -> dict[str, str]:
 # ANCHOR_END: c_env
 
 
-def build(chip: str, crate: str, binary: str, release: bool) -> Path:
+def build(chip: str, crate: str, binary: str, release: bool,
+          features: list[str] | None = None) -> Path:
     c = CHIPS[chip]
     if chip == "s3" and not shutil.which(XTENSA_GCC):
         print(f"fw.py: note: {XTENSA_GCC} is not on PATH; {EXPORT_HINT}", file=sys.stderr)
     cmd = ["cargo", f"+{c['toolchain']}", "build", "-p", crate, "--bin", binary,
-           "--target", c["target"], "--features", chip, *c["extra"]]
+           "--target", c["target"], "--features", ",".join([chip, *(features or [])]),
+           *c["extra"]]
     if release:
         cmd.append("--release")
     env = dict(os.environ, CARGO_TARGET_DIR=str(target_dir(chip)), **c_env(chip))
@@ -290,12 +295,15 @@ def main() -> None:
     parser.add_argument("-p", "--package", required=True)
     parser.add_argument("--bin", required=True)
     parser.add_argument("--debug", action="store_true", help="dev profile instead of release")
+    parser.add_argument("--features", default="",
+                        help="Cargo features beside the chip's, comma-separated (e.g. ble)")
     argv = sys.argv[1:]
     split = argv.index("--") if "--" in argv else len(argv)
     args = parser.parse_args(argv[:split])
     extra = argv[split + 1 :]
 
-    elf = build(args.chip, args.package, args.bin, release=not args.debug)
+    features = [f for f in args.features.split(",") if f]
+    elf = build(args.chip, args.package, args.bin, release=not args.debug, features=features)
     if args.action == "build":
         return
     if args.action == "flash":
