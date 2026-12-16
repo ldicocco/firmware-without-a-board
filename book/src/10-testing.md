@@ -712,6 +712,14 @@ Run the first three on every push. The emulated tests are fast enough for every 
 too. Long scripted runs, such as the 30-second motion script of Chapter 9 or the
 display goldens of Part III, can move to a nightly job if they grow slow.
 
+The book's own repository is a smaller case. Its GitHub Actions workflow
+(`.github/workflows/ci.yml`) runs `tools/check.py` on every push and pull request:
+format and lint for the host, the logic crates' tests, and the host workspace's
+tests without the emulated ones, none of which needs an ESP toolchain. The firmware
+and the emulated tests run locally with `run_examples.py --tests`, where both
+toolchains and their build caches already are. `tools/check.py --chips` adds the
+lint for each chip's target.
+
 ## What each layer can and cannot catch
 
 Here are real mistakes from the book's chapters so far, and the first layer that would

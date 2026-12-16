@@ -61,6 +61,8 @@ code/host/                          host workspace: harness, board models, tests
 tools/fw.py                         build, image and run a firmware in esp32sim
 tools/run_examples.py               every program on its chips in esp32sim, goldens, screens
 tools/board_run.py                  every program on a board and in esp32sim, consoles compared
+tools/check.py                      sources, fmt, Clippy, host tests; what CI runs (--chips: firmware)
+.github/workflows/ci.yml            CI: tools/check.py on every push to main and every pull request
 tools/build_book.py                 check the sources; chapters, README contents, the PDF
 ```
 
@@ -79,7 +81,9 @@ tools/build_book.py                 check the sources; chapters, README contents
   the script leaves it) comes from the emulated test that makes the run, which writes it
   to the same folder with `SIM_BLESS=1` (`firmware-tests/tests/ch17_lvgl.rs`). Those are
   the only sources of display images in the book.
-- `python3 tools/build_book.py check` before every commit; `all` regenerates
+- `python3 tools/check.py` before every commit (CI runs it too; `--chips` adds Clippy
+  on the firmware for each chip), and `tools/run_examples.py --tests` when code
+  changed. `python3 tools/build_book.py check` alone checks the sources; `all` regenerates
   `book/chapters/`, the README's contents and `book/Firmware-Without-a-Board.pdf`.
 
 - Firmware crates are `code/firmware/chNN-<slug>/` with programs in

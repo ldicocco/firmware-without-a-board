@@ -291,18 +291,26 @@ def check(p: Program, chip: str, screens: bool, bless: bool) -> tuple[bool, str]
     return emulate(p, chip, flash, elf, screens, bless)
 
 
-def host_tests(only: str | None) -> list[tuple[str, bool, str]]:
-    """`cargo test` for the firmware's chip-independent crates (those without an `s3`
-    feature, such as the `*-logic` crates and drivers), on the host. Crates on LVGL
+def host_crates() -> list[str]:
+    """The firmware's chip-independent crates (those without an `s3` feature, such as the
+    `*-logic` crates and drivers), which build and test on the host. Crates on LVGL
     (`oxivgl`) are left out: its C build needs a chip's GCC, or nightly on the host
     (code/desktop builds them there)."""
-    results = []
+    packages = []
     for crate in members():
         manifest = tomllib.loads((crate / "Cargo.toml").read_text())
-        package = manifest["package"]["name"]
         on_lvgl = "oxivgl" in manifest.get("dependencies", {})
-        if "s3" in manifest.get("features", {}) or on_lvgl or (
-                only and not package.startswith(only)):
+        if "s3" not in manifest.get("features", {}) and not on_lvgl:
+            packages.append(manifest["package"]["name"])
+    return packages
+
+
+def host_tests(only: str | None) -> list[tuple[str, bool, str]]:
+    """`cargo test` for the firmware's chip-independent crates on the host, then for the
+    host workspace."""
+    results = []
+    for package in host_crates():
+        if only and not package.startswith(only):
             continue
         res = subprocess.run(["cargo", "+stable", "test", "-q", "-p", package],
                              cwd=BOOK.firmware, capture_output=True, text=True)
