@@ -646,9 +646,9 @@ raised at 28.11 °C (sampled at 3400 ms)`.
 
 ### What it costs
 
-The primitives are statics, so their size is in the ELF's symbol table. `llvm-nm`,
-from rustup's `llvm-tools` component, lists them with `-S --size-sort -C`; on both chips
-they are the same size:
+The primitives are statics, so their size is in the ELF's symbol table.
+`xtensa-esp32s3-elf-nm -C -S --size-sort` lists them, as it listed Chapter 5's task
+pools; on both chips they are the same size:
 
 | Static | Type | Bytes |
 | --- | --- | --- |

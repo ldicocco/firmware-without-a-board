@@ -162,8 +162,10 @@ embassy-executor 0.8 there is no other storage: the old `task-arena-size-*` feat
 which reserved one arena for all tasks, are gone, and every pool is a static sized at
 compile time.
 
-So a task's memory cost is in the ELF before the program runs. `rust-nm -C -S
---size-sort` lists this chapter's pools, the same size on both chips:
+So a task's memory cost is in the ELF before the program runs. `xtensa-esp32s3-elf-nm
+-C -S --size-sort`, from the GNU binutils that espup installed (Chapter 2), lists this
+chapter's pools; it reads the S31's ELF too, and the pools are the same size on both
+chips:
 
 | Task | Pool size, S3 and S31 |
 | --- | --- |
@@ -431,7 +433,8 @@ ch05_tasks: on the esp32s31, the clock reads 0 ms
 
 Where does each clock start, and what happens before? esp32sim's `--break PC` halts a
 run at an address and reports the emulated time. Stopping at the application's entry
-point (from `rust-readobj --file-headers`) and at `main` (from `rust-nm`), and
+point (from `xtensa-esp32s3-elf-readelf -h`) and at `main` (from
+`xtensa-esp32s3-elf-nm`), and
 following the SYSTIMER through esp-hal's source, gives this:
 
 | Moment | S3 | S31 |
@@ -698,7 +701,7 @@ it also debounces and blinks. Each activity is a function that owns its driver; 
 one is a function and a `spawn` (Exercise 4).
 
 **Memory.** Embassy is not free. The image sizes from `espflash save-image`, and the
-RAM sections from `rust-size -A`:
+RAM sections from `xtensa-esp32s3-elf-size -A`:
 
 | | Chapter 4, S3 | Chapter 5, S3 | Chapter 4, S31 | Chapter 5, S31 |
 | --- | --- | --- | --- | --- |

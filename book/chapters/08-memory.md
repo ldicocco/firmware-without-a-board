@@ -183,7 +183,7 @@ inside a type the compiler generated.
 ### Finding the cost in the ELF
 
 The linker knows the size of every static, task pools included, and `nm` prints them.
-The `xtensa-esp32s3-elf-nm` that espup installed reads the S31's ELF too, since symbol
+The `xtensa-esp32s3-elf-nm` of Chapters 5 to 7 reads the S31's ELF too, since symbol
 tables do not depend on the instruction set. `-S` adds sizes, `--size-sort` sorts by
 them, and `-C` demangles Rust's names:
 
