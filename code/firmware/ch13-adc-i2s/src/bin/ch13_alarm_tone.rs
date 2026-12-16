@@ -13,7 +13,6 @@
 
 use ch06_sensor_pipeline_logic::{
     HEATER_PROFILE, MovingAverage, Reading, SimulatedSensor, Temperature, Threshold,
-    Transition,
 };
 use ch13_adc_i2s_logic::{Chime, Sound, write_stereo16};
 use embassy_executor::Spawner;
@@ -64,11 +63,10 @@ async fn sampler(
         at_ms += PERIOD_MS;
         let value = average.push(sensor.read(at_ms));
         if let Some(transition) = threshold.update(value) {
-            let what = match transition {
-                Transition::Raised => "raised",
-                Transition::Cleared => "cleared",
-            };
-            println!("sampler: alarm {what} at {}", Reading { at_ms, value });
+            println!(
+                "sampler: alarm {transition} at {}",
+                Reading { at_ms, value }
+            );
             chimes.send(Chime::from(transition)).await;
         }
     }

@@ -60,11 +60,11 @@ impl Changes {
     pub const BADGE: Self = Self(1 << 9);
 
     pub const fn value(quantity: Quantity) -> Self {
-        Self(1 << quantity as u16)
+        Self(1 << quantity.index())
     }
 
     pub const fn alert(quantity: Quantity) -> Self {
-        Self(1 << (4 + quantity as u16))
+        Self(1 << (4 + quantity.index()))
     }
 
     pub const fn contains(self, other: Self) -> bool {

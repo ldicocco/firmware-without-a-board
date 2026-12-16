@@ -104,11 +104,13 @@ impl<'a> Reader<'a> {
         self.array().map(u32::from_be_bytes)
     }
 
+    /// A variable byte integer: seven bits a byte, least significant first, at
+    /// most four bytes.
     pub fn varint(&mut self) -> Result<u32, Malformed> {
         let mut value = 0;
-        for index in 0..4 {
+        for shift in [0, 7, 14, 21] {
             let byte = self.byte()?;
-            value |= u32::from(byte & 0x7f) << (7 * index);
+            value |= u32::from(byte & 0x7f) << shift;
             if byte & 0x80 == 0 {
                 return Ok(value);
             }

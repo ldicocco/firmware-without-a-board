@@ -603,7 +603,9 @@ one.
 > uses them. embedded-tls computes in software with RustCrypto's crates, so the
 > accelerators stay idle. On the S3, the run's `[emu] crypto:` line shows it: 11,053
 > SHA blocks with HTTPS and the same 11,053 with no network at all, all of them the
-> Wi-Fi join's key derivation in Espressif's libraries. The S31's model prints no crypto
+> bootloader's check of the application image's SHA-256 at boot (686,784 bytes, 64 to a
+> block, and the ROM's check of the bootloader); the Wi-Fi join's key derivation runs in
+> software as well. The S31's model prints no crypto
 > line. Software crypto takes the emulated time of the instructions it executes, so the
 > handshake's duration depends on how esp32sim times each instruction; on a board,
 > measure it again (On a board, below).
@@ -885,8 +887,8 @@ A few ideas carry the rest of the protocol:
 - **QoS** (quality of service), per message. At QoS 0 a message is sent once and may
   be lost. At QoS 1 the receiver acknowledges it with a PUBACK, and a sender that
   reconnects without the acknowledgment sends the message again, marked as a duplicate
-  (DUP), so it arrives at least once, perhaps twice. QoS 2
-  adds a second exchange for exactly once, which few devices need.
+  (DUP), so it arrives at least once, perhaps twice. QoS 2 adds a second exchange for
+  exactly once, which few devices need.
 - **Retained messages.** The broker keeps the last retained message of a topic and
   gives it to every new subscriber at once. It is how a topic holds a state, such as
   "online", rather than an event.
@@ -1205,8 +1207,8 @@ bench-3 published lab/bench-3/readings (QoS 1): {"time":1796083203,"temperature"
 
 Every part of the section above shows up. The connection ended without a DISCONNECT,
 so the broker published the will at once, and anyone watching the status saw
-`offline`. The device noticed when its next read failed, waited a second,
-and connected again without a clean start; the broker still had the session, and the
+`offline`. The device noticed when its next read failed, waited a second, and
+connected again without a clean start; the broker still had the session, and the
 CONNACK said so. The device then sent the reading at 00:00:02 again, with packet
 identifier 1 and the DUP flag (`again` in the log), and the run went on. The test
 checks it all: twenty reports a second apart in order, exactly one marked as a copy,
@@ -1243,8 +1245,8 @@ region among them):
 | Program | S3 flash | S3 RAM | S31 flash | S31 RAM |
 | --- | --- | --- | --- | --- |
 | `ch19_serialize` | 147,301 | 20,676 | 158,848 | 19,520 |
-| `ch19_fetch` | 685,177 | 92,088 | 770,188 | 100,692 |
-| `ch19_mqtt_telemetry` | 624,977 | 65,360 | 725,086 | 74,020 |
+| `ch19_fetch` | 685,149 | 92,088 | 770,140 | 100,692 |
+| `ch19_mqtt_telemetry` | 625,093 | 65,360 | 725,252 | 74,020 |
 | `ch19_config_page` | 589,909 | 81,432 | 688,542 | 89,436 |
 | `ch18_tcp_telemetry` | 499,409 | 61,624 | 605,744 | 70,524 |
 

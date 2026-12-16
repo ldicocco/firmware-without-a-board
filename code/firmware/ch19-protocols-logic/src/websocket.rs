@@ -91,6 +91,7 @@ pub struct Header {
 /// Why bytes are not a frame header.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FrameError {
+    /// An opcode RFC 6455 keeps for later use.
     ReservedOpcode(u8),
     /// RSV1 to RSV3 are set, which only a negotiated extension may do.
     ReservedBits,
@@ -333,7 +334,7 @@ mod tests {
                 let value = (0..6).fold(0, |acc, i| {
                     acc << 1 | usize::from(six.get(i) == Some(&true))
                 });
-                ALPHABET.as_bytes()[value] as char
+                char::from(ALPHABET.as_bytes()[value])
             })
             .collect();
         while !out.len().is_multiple_of(4) {

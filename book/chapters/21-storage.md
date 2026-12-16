@@ -402,8 +402,9 @@ a queue on it, do one thing, and let it go:
 fn map<'r, 'a>(
     region: &'r mut FlashRegion<'a, 'static>,
 ) -> Result<MapStorage<u8, Nor<'r, 'a>, NoCache<u8>>, StorageError> {
-    let config = MapConfig::try_new(0..size(region)?)
-        .map_err(|_| StorageError::Layout("settings"))?;
+    let config = size(region)
+        .and_then(|size| MapConfig::try_new(0..size).ok())
+        .ok_or(StorageError::Layout("settings"))?;
     let flash = BlockingAsync::new(region.as_nor_flash()?);
     Ok(MapStorage::new(flash, config, Cache::new_uncached()))
 }
@@ -412,8 +413,9 @@ fn map<'r, 'a>(
 fn queue<'r, 'a>(
     region: &'r mut FlashRegion<'a, 'static>,
 ) -> Result<QueueStorage<Nor<'r, 'a>, NoCache<()>>, StorageError> {
-    let config = QueueConfig::try_new(0..size(region)?)
-        .map_err(|_| StorageError::Layout("log"))?;
+    let config = size(region)
+        .and_then(|size| QueueConfig::try_new(0..size).ok())
+        .ok_or(StorageError::Layout("log"))?;
     let flash = BlockingAsync::new(region.as_nor_flash()?);
     Ok(QueueStorage::new(flash, config, Cache::new_uncached()))
 }
@@ -433,7 +435,7 @@ pub enum StorageError {
     Partitions(partitions::Error),
     /// The partition table has no partition with this label.
     Missing(&'static str),
-    /// The partition is too small, or not on sector boundaries.
+    /// The partition is too small, too large, or not on sector boundaries.
     Layout(&'static str),
     /// sequential-storage, or the encoding of a value.
     Store(StoreError<partitions::Error>),
@@ -859,9 +861,9 @@ static SAVED: Signal<CriticalSectionRawMutex, Instant> = Signal::new();
 /// second, or five seconds after the first unsaved change at the latest.
 #[embassy_executor::task]
 async fn keeper(mut storage: Storage) -> ! {
-    let Some(mut changes) = SETTINGS.receiver() else {
-        panic!("the Watch has room for the keeper's receiver");
-    };
+    let mut changes = SETTINGS
+        .receiver()
+        .expect("the Watch has room for the keeper's receiver");
     let mut latest = changes.get().await;
     let mut delay = SaveDelay::new(1000, 5000);
     let mut unsaved = 0;
@@ -2010,8 +2012,7 @@ fn readings_on_the_sd_card_can_be_read_on_a_computer() -> Result<(), SimError> {
     assert_eq!(lines.next(), csv::HEADER.lines().next());
     let rows: Vec<Vec<&str>> = lines.map(|line| line.split(',').collect()).collect();
     assert_eq!(rows.len(), 10, "ten readings: {text}");
-    for (n, row) in rows.iter().enumerate() {
-        let n = u16::try_from(n).unwrap();
+    for (n, row) in (0_u16..).zip(&rows) {
         let celsius = f64::from(2150 + 5 * n) / 100.0;
         let humidity = f64::from(4520 - 20 * n) / 100.0;
         assert_eq!(row[1], format!("{celsius:.2}"));
@@ -2099,7 +2100,7 @@ only.
   and against the others, and say what you repaired.
 - **Saving every change.** A slider sends dozens of values. Wait for a quiet moment, with
   a limit.
-- **Writing from the second core's point of view.** With two cores running, a plain
+- **Writing while the other core runs.** With two cores running, a plain
   `FlashStorage` refuses to write (`OtherCoreRunning`). Use `multicore_auto_park()`.
 - **A card without a partition table.** `embedded-sdmmc` 0.10 reads an MBR in block 0
   and accepts FAT16 and FAT32 partitions only.

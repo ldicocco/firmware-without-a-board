@@ -10,5 +10,5 @@ image fails.
 The emulator is especially useful here: its virtual access points, its network
 capture and its deterministic time let you test what is hard to reproduce on a desk,
 such as a lost network, a slow handshake, or a power cut in the middle of a write or
-an update. Sleep is the exception: it saves power only on silicon, and the emulator
-cannot show it.
+an update. Sleep is the exception: the emulated S3 wakes from a timed deep sleep, but
+the power it saves is real only on silicon, and the emulator cannot measure it.

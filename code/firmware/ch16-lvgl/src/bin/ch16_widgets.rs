@@ -88,6 +88,7 @@ async fn main(spawner: Spawner) {
         limit: LIMIT,
         armed: ARMED,
     });
+    // Held while the UI runs: dropping it would remove LVGL's input device.
     let _pointer = lvgl.pointer;
     lvgl.ui.run(bench, RenderConfig::default()).await
 }

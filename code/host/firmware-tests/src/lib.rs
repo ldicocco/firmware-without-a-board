@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use sim_harness::devices::PointerThermometer;
-use sim_harness::{Chip, SharedDevice};
+use sim_harness::{Chip, SharedDevice, Sim};
 
 /// Generous room for a line that is due: a test that waits too long only fails late,
 /// and the emulated time costs little when nothing happens.
@@ -35,3 +35,35 @@ pub fn tmp102() -> SharedDevice<PointerThermometer> {
 /// The I²C bus and address of the book's TMP102: I2C0, ADD0 to ground.
 pub const TMP102_BUS: u8 = 0;
 pub const TMP102_ADDRESS: u8 = 0x48;
+
+/// The frequency of a clean tone in `samples`, taken at `rate_hz`: whole periods
+/// between its first and last rising zero crossing, over the time between them
+/// (Chapter 13). 0 without a rising crossing.
+pub fn frequency(samples: &[i16], rate_hz: u32) -> u32 {
+    let rising: Vec<usize> = samples
+        .windows(2)
+        .enumerate()
+        .filter(|(_, pair)| pair[0] < 0 && pair[1] >= 0)
+        .map(|(i, _)| i)
+        .collect();
+    let (Some(first), Some(last)) = (rising.first(), rising.last()) else {
+        return 0;
+    };
+    let periods = u64::try_from(rising.len() - 1).expect("a short tone");
+    let span = u64::try_from(last - first).expect("a short tone").max(1);
+    u32::try_from((periods * u64::from(rate_hz) + span / 2) / span).expect("audible")
+}
+
+/// Asserts that the program's console has lines starting with each of `lines`, in
+/// this order (other lines may come between them).
+pub fn assert_in_order(sim: &Sim, lines: &[&str]) {
+    let console = sim.program_lines();
+    let mut rest = console.iter();
+    for line in lines {
+        assert!(
+            rest.any(|printed| printed.starts_with(line)),
+            "{}: {line:?} missing, or out of order, in\n{console:#?}",
+            sim.chip()
+        );
+    }
+}

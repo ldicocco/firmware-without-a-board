@@ -92,10 +92,8 @@ impl Sensors {
     ) -> Vec<(Device, Box<dyn I2cDevice>)> {
         let wire = |device: Device, model: Box<dyn I2cDevice>| {
             let counter = traffic.counter(device);
-            (
-                device,
-                Box::new(Counted { model, counter }) as Box<dyn I2cDevice>,
-            )
+            let counted: Box<dyn I2cDevice> = Box::new(Counted { model, counter });
+            (device, counted)
         };
         vec![
             wire(AHT20, Box::new(self.aht20.clone())),

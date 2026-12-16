@@ -150,6 +150,10 @@ impl<'a> Framebuffer<'a> {
         })
     }
 
+    // Both are `const fn`s, for buffer sizes in constants, where `usize::try_from`
+    // cannot be called: `as` it is, and it loses nothing, since `usize` has at least
+    // 32 bits on both chips and on the host.
+
     /// The bytes a frame of `size` takes with rows `stride` bytes apart.
     pub const fn bytes_for(size: Size, stride: usize) -> usize {
         stride * size.height as usize
@@ -302,17 +306,17 @@ pub struct Axis {
 
 impl Axis {
     /// Everything in one line, or one frame: what the panel scans, visible or not.
-    pub const fn total(&self) -> u32 {
-        self.sync as u32
-            + self.back_porch as u32
-            + self.active as u32
-            + self.front_porch as u32
+    pub fn total(&self) -> u32 {
+        u32::from(self.sync)
+            + u32::from(self.back_porch)
+            + u32::from(self.active)
+            + u32::from(self.front_porch)
     }
 
     /// The blank part before the first active pixel or line: the sync pulse and the
     /// back porch. esp-hal's `FrameTiming` calls this the "front porch".
-    pub const fn before_active(&self) -> u32 {
-        self.sync as u32 + self.back_porch as u32
+    pub fn before_active(&self) -> u32 {
+        u32::from(self.sync) + u32::from(self.back_porch)
     }
 }
 ```
@@ -346,30 +350,32 @@ impl RgbTiming {
     };
 
     /// Pixel clocks in one frame, blanking included.
-    pub const fn clocks_per_frame(&self) -> u64 {
-        self.horizontal.total() as u64 * self.vertical.total() as u64
+    pub fn clocks_per_frame(&self) -> u64 {
+        u64::from(self.horizontal.total()) * u64::from(self.vertical.total())
     }
 
     /// How long one line takes, in nanoseconds.
-    pub const fn line_ns(&self) -> u64 {
-        self.horizontal.total() as u64 * 1_000_000_000 / self.pixel_clock_hz as u64
+    pub fn line_ns(&self) -> u64 {
+        u64::from(self.horizontal.total()) * 1_000_000_000
+            / u64::from(self.pixel_clock_hz)
     }
 
     /// How long one frame takes, in microseconds.
-    pub const fn frame_us(&self) -> u64 {
-        self.clocks_per_frame() * 1_000_000 / self.pixel_clock_hz as u64
+    pub fn frame_us(&self) -> u64 {
+        self.clocks_per_frame() * 1_000_000 / u64::from(self.pixel_clock_hz)
     }
 
     /// Frames a second.
-    pub const fn refresh(&self) -> Millihertz {
-        let millihertz = self.pixel_clock_hz as u64 * 1000 / self.clocks_per_frame();
-        Millihertz(millihertz as u32)
+    pub fn refresh(&self) -> Millihertz {
+        let millihertz =
+            u64::from(self.pixel_clock_hz) * 1000 / self.clocks_per_frame();
+        Millihertz(u32::try_from(millihertz).unwrap_or(u32::MAX))
     }
 
     /// How fast the pixels leave memory while a line's active part is on the wire,
     /// in bytes a second, at two bytes a pixel.
-    pub const fn active_bytes_per_second(&self) -> u64 {
-        self.pixel_clock_hz as u64 * 2
+    pub fn active_bytes_per_second(&self) -> u64 {
+        u64::from(self.pixel_clock_hz) * 2
     }
 }
 ```
@@ -442,7 +448,7 @@ red on 11 to 15. The board routes red to GPIOs 10 to 14 and blue to 40, 41, 42, 
 development board. Copy a pin list from a different board and red and blue swap
 places, a mistake the test pattern below makes obvious at a glance.
 
-Moving twenty-three fields out of `Peripherals` by hand in every program is noise, and
+Moving twenty-five fields out of `Peripherals` by hand in every program is noise, and
 a function cannot do it without taking the whole struct. A macro can:
 
 ```rust
@@ -1007,7 +1013,9 @@ impl Bounce {
     /// The most blocks a plan keeps track of.
     pub const MAX_BLOCKS: u8 = 4;
 
-    /// The bytes one block takes, for rows of `line_bytes` bytes.
+    /// The bytes one block takes, for rows of `line_bytes` bytes. A `const fn`, to
+    /// size the static blocks, where `usize::from` cannot be called: `as` widens the
+    /// `u16` instead, and loses nothing.
     pub const fn block_bytes(&self, line_bytes: usize) -> usize {
         self.lines as usize * line_bytes
     }
@@ -1024,8 +1032,9 @@ impl Bounce {
 
     /// How long a refill may take: from the moment the DMA finishes a block until it
     /// comes back to it, it reads every other block, one line per line time.
-    pub const fn deadline_ns(&self, timing: &RgbTiming) -> u64 {
-        self.lines as u64 * (self.blocks as u64).saturating_sub(1) * timing.line_ns()
+    pub fn deadline_ns(&self, timing: &RgbTiming) -> u64 {
+        let others = u64::from(self.blocks).saturating_sub(1);
+        u64::from(self.lines) * others * timing.line_ns()
     }
 }
 ```
@@ -1305,6 +1314,8 @@ impl Scanout {
     /// framebuffer it replaced, which nothing reads any more.
     pub async fn present(&self, frame: &'static mut [u8]) -> &'static mut [u8] {
         SWAPPED.reset();
+        // `SHARED` is never `None` here: `start` fills it before a `Scanout` exists,
+        // and nothing empties it.
         critical_section::with(|cs| {
             if let Some(shared) = SHARED.borrow_ref_mut(cs).as_mut() {
                 shared.pending = Some(frame);
@@ -1734,16 +1745,15 @@ pub const ST7701S_INIT: &[Command] = &[
 ];
 ```
 
-The book shows its first lines here; the crate holds all 35 commands. Most of them are
-the panel maker's tuning, voltages and gamma curves in register banks selected by
-0xFF, and only a handful are commands a datasheet explains: sleep out (0x11, then 120
-ms), memory access control (0x36), pixel format (0x3A), inversion on (0x21) and display
-on (0x29). Like the timing, the table was recovered from a firmware's run in esp32sim:
-`--debug i2c` logs every write to the expander, and following the clock and data bits
-through those writes spells out the commands. (`--buslog` does the same for panels
-bit-banged on GPIOs.) A host test drives the whole table through a fake I²C bus that
-decodes the bits that way, and checks that 35 commands and 195 words arrive in 3,547
-writes.
+That is all 35 commands. Most of them are the panel maker's tuning, voltages and gamma
+curves in register banks selected by 0xFF, and only a handful are commands a datasheet
+explains: sleep out (0x11, then 120 ms), memory access control (0x36), pixel format
+(0x3A), inversion on (0x21) and display on (0x29). Like the timing, the table was
+recovered from a firmware's run in esp32sim: `--debug i2c` logs every write to the
+expander, and following the clock and data bits through those writes spells out the
+commands. (`--buslog` does the same for panels bit-banged on GPIOs.) A host test drives
+the whole table through a fake I²C bus that decodes the bits that way, and checks that
+35 commands and 195 words arrive in 3,547 writes.
 
 The firmware side is a loop:
 
@@ -1947,7 +1957,7 @@ pub async fn new(
 
 `new` sends the panel the five commands both boards need. The last, WRDISBV (0x51)
 with 0xFF, is easy to forget: an AMOLED has no backlight to switch on, and the CO5300's
-data sheet gives its brightness a power-on value of 0 (§7.5.38), so a panel that is
+datasheet gives its brightness a power-on value of 0 (§7.5.38), so a panel that is
 awake, on and full of pixels can still be dark. Powering the panel and taking it out of
 reset is the board's business, and it differs: the Mosaico switches the supply with
 GPIO 60 and resets the panel with GPIO 44, while Waveshare's board does both through a
@@ -1965,7 +1975,7 @@ TCA9554 and an AXP2101 power manager.
 > [emu] mosaico: CO5300 54 RAMWR, 10121472 pixels, display on, awake, brightness 0; power on, reset released; 0 transactions dropped; gpio events 10; speaker amp off
 > ```
 >
-> a perfect picture in the emulator and, by the data sheet, a black one on a board.
+> a perfect picture in the emulator and, by the datasheet, a black one on a board.
 > With it, the line says `brightness 255`. Waveshare's AMOLED 1.8 keeps the same state
 > but does not print it.
 
@@ -2253,11 +2263,12 @@ where
 }
 ```
 
-This needs no memory beyond the strip, which is why Chapter 11 drew tiles this way. Its
-cost is in the comment: the whole scene is drawn once per strip, and `embedded-graphics`
-clips most of it away. For a background fill that is nothing. For a gauge with arcs, a
-needle and text in fourteen strips it is fourteen gauges, and the first version of this
-chapter's program managed 4.8 frames a second that way.
+This needs no memory beyond the strip, the same economy as Chapter 11's tiles, each
+drawn into a buffer of its own size. Its cost is in the comment: the whole scene is
+drawn once per strip, and `embedded-graphics` clips most of it away. For a background
+fill that is nothing. For a gauge with arcs, a needle and text in fourteen strips it is
+fourteen gauges, and the first version of this chapter's program managed 4.8 frames a
+second that way.
 
 `show` sends a framebuffer that is already drawn. It copies each strip's rows into the
 DMA buffer:
@@ -2524,11 +2535,11 @@ ch14_amoled: done
 ```
 
 Free, a frame takes 16.8 to 17.6 ms on the S3, 58 frames a second, and 21.2 to 21.8 ms
-on the S31, 46.5 frames a second, whose gauge is 432 pixels across against 320. With TE, both run at exactly 30.0
-Hz, 33,333 µs apart. That is the cost predicted above: each frame takes a little more
-than the panel's 16.7 ms period, so it misses the next TE pulse and waits for the one
-after. Faster drawing would not raise the TE rate gradually; it would jump to 60 Hz the
-moment a frame fits in a period.
+on the S31, 46.5 frames a second: the S31's gauge is 432 pixels across, the S3's 320.
+With TE, both run at exactly 30.0 Hz, 33,333 µs apart. That is the cost predicted above:
+each frame takes a little more than the panel's 16.7 ms period, so it misses the next TE
+pulse and waits for the one after. Faster drawing would not raise the TE rate gradually;
+it would jump to 60 Hz the moment a frame fits in a period.
 
 ![The 368 × 448 AMOLED of Waveshare's 1.8-inch board, from ch14_amoled on the ESP32-S3: a round gauge on black, its track filled in amber to 72 %, white ticks every tenth, a white needle pointing up and to the right, and 72 % in figures below the hub.](../images/screens/ch14-amoled-s3.png)
 
@@ -2553,9 +2564,9 @@ println!(
 /// How long `bytes` of pixels take on `lines` data lines at `clock_hz`, in
 /// microseconds, rounded up: the time a real bus needs, which esp32sim's SPI model
 /// does not take.
-pub const fn wire_time_us(bytes: usize, clock_hz: u32, lines: u8) -> u64 {
-    let bits = bytes as u64 * 8;
-    let bits_per_second = clock_hz as u64 * lines as u64;
+pub fn wire_time_us(bytes: usize, clock_hz: u32, lines: u8) -> u64 {
+    let bits = u64::try_from(bytes).unwrap_or(u64::MAX).saturating_mul(8);
+    let bits_per_second = u64::from(clock_hz) * u64::from(lines);
     (bits * 1_000_000).div_ceil(bits_per_second)
 }
 ```
@@ -2564,9 +2575,9 @@ pub const fn wire_time_us(bytes: usize, clock_hz: u32, lines: u8) -> u64 {
 add that to each free frame: about 22 ms on the S3, 31 ms on the S31, and with TE both
 would still be 30 Hz. The board modules set the bus to 40 MHz, which the emulator
 ignores; the estimate assumes 80 MHz. At 40 MHz the wire times double, and the S31's
-frame, about 40 ms, would miss two TE pulses and run at 20 Hz. The emulator also does not model caches' timing, as Chapter 8
-showed, so drawing into PSRAM costs the same here as drawing into internal RAM, which a
-board will not confirm.
+frame, about 40 ms, would miss two TE pulses and run at 20 Hz. The emulator also does
+not model the caches' timing, as Chapter 8 showed, so drawing into PSRAM costs the same
+here as drawing into internal RAM, which a board will not confirm.
 
 So use emulated frame rates to compare designs, not to promise a number. Drawing once
 into a framebuffer instead of once per strip took the S3 from 4.8 to 58 frames a
@@ -2714,9 +2725,10 @@ fails one of them on one board.
 The Lab Monitor's display layer now has its two large panels. On the S3 it is the RGB
 panel with bounce buffers, which Chapters 16 and 17 connect to LVGL: `Scanout::present`
 takes the finished frames of double buffering, and the strips LVGL renders can also be
-copied into the frame on the panel. On the S31 it is the CO5300 driver with TE, the
-flush callback Chapter 16 builds on for the Mosaico. The board modules are the first draft of Chapter 25's `bsp-lcd4b` and
-`bsp-mosaico` crates: pins and power in one place, drivers that take them as values.
+copied into the frame on the panel. On the S31 it is the CO5300 driver, whose
+`write_area` Chapter 16's flush callback builds on for the Mosaico. The board modules
+are the first draft of Chapter 25's `bsp-lcd4b` and `bsp-mosaico` crates: pins and power
+in one place, drivers that take them as values.
 
 ## On a board
 

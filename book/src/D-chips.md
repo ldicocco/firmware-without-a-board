@@ -11,9 +11,10 @@ the emulator models for each. It ends with the rest of the ESP32 family.
 Everything here was checked on 7 December 2026 against esp-hal 1.2.3 (its linker
 scripts, its `README.md` and the generated chip metadata of `esp-metadata-generated`
 0.5.3) and esp32sim's `main` at `50efed94` (its `README.md` and `docs/`), brought up
-to date on 8 December with what the chapters found as they were written, and moved to
-esp32sim's `f788546f` and then `dbd421ae` on 9 December, and to `09d66784` on 14
-December. Both move quickly, the S31 most of all, so treat the support columns as a snapshot.
+to date on 8 December with what the chapters found as they were written, moved to
+esp32sim's `f788546f` and then `dbd421ae` on 9 December and to `09d66784` on 14
+December, and updated after the board runs of 15 and 16 December. Both projects move
+quickly, the S31 most of all, so treat the support columns as a snapshot.
 
 ## At a glance
 
@@ -27,7 +28,7 @@ December. Both move quickly, the S31 most of all, so treat the support columns a
 | Toolchain | Espressif's fork `esp-1.98`, with `-Zbuild-std=core,alloc` | stable Rust |
 | esp-hal 1.2.3 | the full driver set | "In early stages of development." |
 | esp32sim | "mature" | "draft" |
-| Modeled boards | five, plus `custom` and boards in another process | one: `mosaico` |
+| Modeled boards | six, plus `custom` and boards in another process | one: `mosaico` |
 
 The S31's extension list is the one esp32sim implements for it (`docs/esp32s31.md`):
 the subset that ESP-IDF v6.1 firmware uses. PIE instructions outside that subset decode
@@ -139,7 +140,7 @@ that chip, so the module is not compiled for it.
 | UART | yes | partial: 128-byte RX FIFO; `Uart::new` returns since #478 (T14) | yes | UART0 only; board side not wired; `Uart::new` never returns on UART1 (T14) |
 | USB-Serial-JTAG | partial | full | partial | yes |
 | I²C master | yes | full | yes | yes (the Mosaico's sensors) |
-| SPI master | yes | yes, MISO by DMA too (since `1dd0575d`) | yes | GP-SPI2 in quad mode, GP-SPI3, MISO by DMA |
+| SPI master | yes | yes, MISO by DMA too (since #462) | yes | GP-SPI2 in quad mode, GP-SPI3, MISO by DMA |
 | DMA | partial | GDMA, partial | partial | AHB-GDMA |
 | Timer groups, SYSTIMER | partial | partial; watchdogs never fire | partial | yes (timer groups since #392); watchdogs do not count (T8) |
 | RTC watchdog, RTC memory | yes | stages fire at half time; no interrupt; memory kept through resets (T8) | yes | registers only: nothing counts; a reset clears LP memory (T8) |
@@ -189,7 +190,7 @@ the S3, and `docs/esp32s31.md` and `docs/boards.md` for the S31.
 | Linker | Espressif's Xtensa GCC (from espup) | Rust's own |
 | espflash | any 4.x | 4.5.0 or newer |
 | `ch01_hello` app image | 87,504 bytes | 45,280 bytes |
-| the capstone's app image (Chapter 26) | 1,453,456 bytes | 1,526,272 bytes |
+| the capstone's app image (Chapter 26) | 1,453,776 bytes | 1,526,896 bytes |
 | a clean release build of the capstone (Chapter 26) | 78.7 s | 77.2 s |
 
 Upstream LLVM does not support Xtensa yet, which is why the S3 needs a fork of the
@@ -200,9 +201,11 @@ fork is in Appendix A: with esp-hal 1.2.3, images built by the 1.99 and 1.100 fo
 fault at start-up, in esp32sim and on a real S3 board alike (Chapter 26).
 
 > [!NOTE]
-> **Emulator:** esp-println's automatic console prints on both UART0 and
-> USB-Serial-JTAG on the S3, and on USB-Serial-JTAG on the S31, where the ROM and the
-> bootloader print too. `tools/fw.py` passes `--console usb`, which suits both chips.
+> **Emulator:** esp-println's automatic console prints on USB-Serial-JTAG once a USB
+> host has polled the port, and on UART0 otherwise. In esp32sim the S3's lines appear
+> on both consoles, and the S31's on USB-Serial-JTAG only, where the ROM and the
+> bootloader print too (Chapter 1). `tools/fw.py` passes `--console usb`, which suits
+> both chips.
 
 ## What runs where, chapter by chapter
 
@@ -239,16 +242,17 @@ esp-radio hung in the emulator (Chapter 25).
 
 ## On a board
 
-No output from a board appears in the book (Chapter 26). What the chapters established
-about each chip's path to silicon:
+Every S3 program the book emulates has run on a real board, a Freenove ESP32-S3
+(Appendix I); no S31 board has run them yet. What the chapters and those runs
+established about each chip's path to silicon:
 
 | | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |
-| Flashing | espflash 4.7.0, `fw.py s3 flash` | espflash 4.7.0 recognizes the chip and bundles a bootloader built with ESP-IDF v6.1's preview support; `fw.py s31 flash`; not tried on an ESP-Mosaico |
+| Flashing | espflash 4.7.0, `fw.py s3 flash`; used for every board run of Appendix I | espflash 4.7.0 recognizes the chip and bundles a bootloader built with ESP-IDF v6.1's preview support; `fw.py s31 flash`; not tried on an ESP-Mosaico |
 | Bootloader at | 0x0 | 0x2000 |
 | Debugger | the built-in USB-JTAG adapter (GPIO 19 and 20) with Espressif's OpenOCD (`board/esp32s3-builtin.cfg`) and GDB; probe-rs 0.29.1 lists the chip | none yet: the OpenOCD build checked (v0.12.0-esp32-20250707) has no S31 configuration, and probe-rs 0.29.1 does not list it |
 | Strapping pins | GPIO 0, 46 (boot mode), 45 (flash voltage) and 3 (JTAG source) | GPIO 27, 28, 36 to 40, 60 and 61 (esp-hal's metadata); their meaning is in the preliminary datasheet |
-| esp32sim against silicon | compared instruction by instruction over JTAG | not compared: written from ESP-IDF v6.1's headers |
+| esp32sim against silicon | compared instruction by instruction over JTAG; the book's programs compared console by console (Appendix I) | not compared: written from ESP-IDF v6.1's headers |
 | Security features | secure boot, flash encryption and anti-rollback through ESP-IDF's tools (Appendix H) | esp-hal 1.2.3 has the eFuse fields, but ESP-IDF supports the S31 as a preview target: burn no security eFuses on an ESP-Mosaico |
 
 ## The boards
@@ -270,9 +274,10 @@ pins, wired as on the real board. The book uses these.
 | `none` with `lab-board`'s `ThermocoupleBoard` | a bare module with a thermocouple | a MAX31855 on SPI2 (SCLK 12, MISO 13, CS 10) | 24 |
 
 esp32sim also models `waveshare-cam` (ESP32-S3-CAM with an OV5640) and `stopwatch`
-(M5Stack StopWatch, a CO5300 468×466). The book does not use them. `waveshare-lcd4b`,
-`waveshare-amoled18-v2` and `waveshare-amoled175` need `--flash-mb 16 --psram-mb 8`; the S3's defaults are 8 MiB
-of flash and 2 MiB of PSRAM.
+(M5Stack StopWatch, a CO5300 468×466). The book does not use them. `waveshare-cam`,
+`waveshare-lcd4b`, `waveshare-amoled18-v2` and `waveshare-amoled175` need `--flash-mb 16
+--psram-mb 8`, and `stopwatch` sets them itself; the S3's defaults are 8 MiB of flash
+and 2 MiB of PSRAM.
 
 ### ESP32-S31
 

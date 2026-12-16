@@ -1,4 +1,4 @@
-//! The heater block: an aluminium block with a heater, a probe in a hole, and
+//! The heater block: an aluminum block with a heater, a probe in a hole, and
 //! a thermal cutout on its side, as a model that runs in emulated time.
 
 use std::time::Duration;
@@ -6,7 +6,7 @@ use std::time::Duration;
 // ANCHOR: constants
 /// The room, in °C.
 pub const AMBIENT: f64 = 22.0;
-/// The block's heat capacity, in joules per kelvin: about 11 g of aluminium.
+/// The block's heat capacity, in joules per kelvin: about 11 g of aluminum.
 pub const HEAT_CAPACITY: f64 = 10.0;
 /// The heater's power while it is on, in watts.
 pub const HEATER_WATTS: f64 = 30.0;

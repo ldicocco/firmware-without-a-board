@@ -4,9 +4,9 @@ esp32sim is the book's hardware. This appendix is the part of its documentation 
 book relies on, in one place: the revision the book pins and why, how to install it,
 the command-line flags and script commands the chapters use, the boards and devices it
 models for the two chips, how esp32sim is checked against silicon, the browser page,
-the library crates the book's host code uses, and how the book's `tools/fw.py` and
-`tools/run_examples.py` drive it. The full references are in esp32sim's repository:
-`docs/cli.md` lists every flag, `docs/boards.md` every board, and
+the library crates the book's host code uses, and how the book's `tools/fw.py`,
+`tools/run_examples.py` and `tools/board_run.py` drive it. The full references are in
+esp32sim's repository: `docs/cli.md` lists every flag, `docs/boards.md` every board, and
 `docs/peripherals.md` and `docs/esp32s31.md` what each chip models.
 
 Everything here was checked against esp32sim's `main` at `09d66784` (13 December 2026):
@@ -30,6 +30,7 @@ features its programs need, all of them on `main`:
 | #396 | esp-hal's GPIO interrupts on the S31 | async GPIO on the S31 (Chapters 4 and 5) |
 | #452 | SPI1 reads through the ROM | esp-storage reading flash (Chapter 21) |
 | #373 | the S3's CPENABLE reset value | the S3's CPU state at reset, as silicon has it |
+| #475 | the S3's eFuse holds a wafer revision | the bootloader reports chip revision v0.2, as a real S3 of that revision does (Chapter 1) |
 | #470 | `--flash-file`: a flash that outlives the run | settings across runs of the command line (Chapters 21 and 25) |
 | #471 | the S31's flash as the firmware wrote it, read while the chip runs | the harness's `power_off` on the S31 (Chapter 21) |
 | #462 | GP-SPI's received bytes through the S3's GDMA | SPI reads by DMA (Chapter 24) |
@@ -39,7 +40,7 @@ features its programs need, all of them on `main`:
 | #478 | the S3's UART `REG_UPDATE` clears when written, so esp-hal's `Uart::new` returns | the heater rig's serial line (Chapter 24) |
 | #480 | the S3's timer groups count the crystal clock when a timer selects it | timer-group timers and esp-rtos's alarms at their set times on the S3 (Chapters 4, 5 and 7) |
 | #484 | the S31 lists `--wifi-nearby`'s networks in a scan | the S31's scan (Chapter 18) |
-| #473, #494 | the CO5300 keeps sleep, display on/off and brightness, and is black while off or asleep | the panel's state in the Mosaico's report (Chapter 14) |
+| #473, #494 | the CO5300 keeps sleep, display on/off and brightness, and is black while off or asleep | the panel's state in the Mosaico's report, which showed the brightness the drivers left out (Chapters 11 and 14) |
 
 When a release contains all of them, the book moves to it (open decision 7 of the
 plan), and this appendix will name that release.
@@ -157,6 +158,7 @@ flags.
 | `--adc-raw PIN=COUNT` | a 12-bit count on an ADC pad before the first instruction | 13 |
 | `--i2s-tone PORT:HZ:AMPLITUDE` | a continuous sine into I²S receive (`0:1000:0.5`) | 13 |
 | `--mic-wav [PORT:]FILE` | a 16-bit PCM WAV into I²S receive, resampled to the firmware's rate and played once | 13 |
+| `--rtc-epoch S` | start the board's real-time clock set to S (Unix seconds), as a board whose battery kept it; only `waveshare-amoled175`'s PCF85063A takes it | (not used) |
 | `--sd IMAGE`, `--sd-rw IMAGE` | an SD card on the S3's SDMMC: copy-on-write, or written through to the file | 21 |
 | `--sd-prg-us N` | the card's busy time after a write or an erase, in emulated microseconds (default 0: at once) | 21 |
 | `--serial TEXT` | bytes into the USB-Serial-JTAG console before the run | (not used) |
@@ -282,7 +284,7 @@ high. A PIN is a GPIO number or a name the board gives it:
 | Chip | `--board` | Notes |
 | --- | --- | --- |
 | ESP32-S3 | `atech14` (default), `waveshare-lcd4b`, `waveshare-amoled18-v2`, `waveshare-amoled175`, `waveshare-cam`, `stopwatch`, `custom`, `none` | `waveshare-lcd4b`, `waveshare-amoled18-v2`, `waveshare-amoled175` and `waveshare-cam` need `--flash-mb 16 --psram-mb 8`; `stopwatch` defaults to them. `waveshare-amoled175` (alias `amoled175`) is the one whose touch controller, a CST9217, reports two fingers (Chapter 15) |
-| ESP32-S3 | `socket:PATH`, `tcp:HOST:PORT` | a board in another process that keeps emulated time, with GPIO and UART (`docs/socket-board.md`; also the classic ESP32 and the C6). Chapter 24's `lab-heater` is one, on GPIO and UART1. esp-hal's `Uart::new` hung on the S3 before `09d66784` (Trial T14, #478) |
+| ESP32-S3 | `socket:PATH`, `tcp:HOST:PORT` | a board in another process that keeps emulated time, with GPIO and UART (`docs/socket-board.md`; also the classic ESP32 and the C6). Chapter 24's `lab-heater` is one, on GPIO and UART1. esp-hal's `Uart::new` hung on the S3 before `dbd421ae` (Trial T14, #478) |
 | ESP32-S31 | `mosaico` (alias `esp-mosaico`), `none` | `mosaico` sets 16 MiB of flash and 16 MiB of PSRAM. The CLI refuses `socket:`; through the library a `SocketBoard` reaches the S31's GPIO inputs, but the chip's outputs and its UART never reach the peer (T14) |
 | both, through the library | `lab-board` (the book's) | the Lab Monitor's carrier, `waveshare-lcd4b` or `mosaico`, with its sensor board; the CLI cannot load it (Chapters 24 and 25) |
 
@@ -387,7 +389,8 @@ ROM's reset path (8,000 steps) and 3,000 steps of the ESP-IDF 5.5 bootloader wit
 divergence. The C3 and C6 are checked by comparing a board's console with the
 emulator's; the S31 is not checked against silicon at all (Appendix D). Chapter 26
 uses the scripts as the last step of settling a disagreement between the emulator and
-a board.
+a board. The book's own comparison, every emulated S3 program's console on a real board
+beside esp32sim's, is in Appendix I.
 
 ## The browser page
 
@@ -500,7 +503,8 @@ esp32sim --chip s3|s31 --boot rom --rom .tools/roms/<chip's ROM> \
   espflash `--flash-size` with the next power of two (Chapter 25's table: 8 MiB), and
   the run needs a `--flash-mb` at least as large.
 - `--elf` gives esp32sim the program's symbols for traces and backtraces.
-- `--console usb` prints USB-Serial-JTAG, the console esp-println uses on both chips.
+- `--console usb` prints USB-Serial-JTAG, where esp-println's lines appear on both
+  emulated chips (on the S3 they appear on UART0 as well).
 - `--board none` is left out when FLAGS has a `--board` of its own.
 - With `--flash-file F` in FLAGS, the file wins over the image once it holds one, so
   `fw.py` adds `--flash-at` for the bootloader, the partition table and the
@@ -525,6 +529,7 @@ espflash (Chapter 26).
 one of its first lines (Chapter 10). It adds `--no-dump`, `--max-seconds` (10 unless
 the line says otherwise) and the line's `exit-on`, `args` and `args-s3` or `args-s31`.
 `sd-card` adds `--sd` with a blank card image, `flash-file` runs the program twice
-on one new flash file, `peer=PACKAGE` starts that host program
-and adds `--board socket:` with its socket, and `--screens` adds `--tft-png` for the
-line's `screen`.
+on one new flash file, `peer=PACKAGE` starts that host program and adds `--board
+socket:` with its socket, and `--screens` adds `--tft-png` for the line's `screen`.
+`tools/board_run.py` boots every program the same way, writes the same image to a
+board, and compares the two consoles (Appendix I).

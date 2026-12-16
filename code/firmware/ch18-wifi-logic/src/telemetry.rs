@@ -166,12 +166,12 @@ mod tests {
 
     proptest::proptest! {
         #[test]
-        fn nothing_is_lost_without_being_counted(pushes in 0..50_u64, sends in 0..50_usize) {
+        fn nothing_is_lost_without_being_counted(pushes in 0..50_u64, sends in 0..50_u64) {
             let mut backlog = Backlog::<8>::new();
             let mut sent = 0;
             for s in 0..pushes {
                 backlog.push(reading(s));
-                if usize::try_from(s).unwrap() < sends && !backlog.is_empty() {
+                if s < sends && !backlog.is_empty() {
                     backlog.sent();
                     sent += 1;
                 }

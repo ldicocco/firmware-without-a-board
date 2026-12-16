@@ -2,6 +2,7 @@
 //! knob and colored by the heater, and the haptic alarm on the S31's Mosaico. The
 //! tests read the LEDs the boards decode and compare them with the logic crate's.
 
+use std::iter;
 use std::time::Duration;
 
 use ch12_leds_pwm_encoders_logic::{Lightness, Page, RING_LEDS, Rgb, Status, ring};
@@ -11,11 +12,11 @@ use sim_harness::{Board, Chip, Firmware, Sim, SimError, golden};
 /// The ring as the board reports it, counter-clockwise from 12 o'clock, for colors
 /// given clockwise, as the logic crate gives them.
 fn as_board_reports(clockwise: &[Rgb; RING_LEDS]) -> Vec<[u8; 3]> {
-    (0..RING_LEDS)
-        .map(|position| {
-            let led = clockwise[(RING_LEDS - position) % RING_LEDS];
-            [led.r, led.g, led.b]
-        })
+    // 12 o'clock first, then the others the other way round.
+    let [top, rest @ ..] = clockwise;
+    iter::once(top)
+        .chain(rest.iter().rev())
+        .map(|led| [led.r, led.g, led.b])
         .collect()
 }
 

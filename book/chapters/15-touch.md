@@ -545,15 +545,16 @@ the records whose event is a finger.
 
 > [!NOTE]
 > **Emulator:** each model answers what its driver reads, with one finger except the
-> CST9217's two and the FT5x06's five. The GT911, CST820 and CST92xx models latch input
-> until the firmware reads it: a tap shorter than a read period is reported once as
-> down, then as up, and the last position before a release is reported before the
-> release. On the Mosaico and the 1.75-inch board, the interrupt line falls again every
+> CST9217's two and the FT5x06's five. The GT911, CST820 and CST92xx models report the
+> finger as it is when the firmware reads, with one exception: a tap that lifts before
+> its press was read is kept, and reported once as down, at its last position, then as
+> up. On the Mosaico and the 1.75-inch board, the interrupt line falls again every
 > millisecond until the release has been read, so a driver that reads once per falling
-> edge gets both reports. (Before revision `f788546f`, the CST9220's model reported the
-> finger as it was at the moment of the read.) The FT5x06 model holds five slots, and
-> since revision `dbd421ae` the `custom` board passes it the script's touches, contacts
-> 0 to 4, and the page's. Its identity reads 0x55 (FT5x06) from FocalTech (0x11).
+> edge gets both reports. (Before revision `f788546f`, the CST9220's model kept no such
+> tap: one that lifted between two reads was never seen.) The FT5x06 model holds five
+> slots, and since revision `dbd421ae` the `custom` board passes it the script's
+> touches, contacts 0 to 4, and the page's. Its identity reads 0x55 (FT5x06) from
+> FocalTech (0x11).
 
 ### Testing the drivers on a mock bus
 
@@ -671,7 +672,7 @@ them onto the display.
 Notice what the trait leaves out. It says nothing about waiting for a touch, because
 waiting depends on the board: whether the controller's interrupt line is wired, to
 which pin, and what the line does. It says nothing about the display either. Keeping
-the trait to "what is down now" lets the four drivers stay small, under 170 lines each
+the trait to "what is down now" lets the four drivers stay small, under 180 lines each
 with their comments, and keeps the board's wiring out of them.
 
 ## Interrupt or poll
@@ -900,12 +901,16 @@ gesture: swipe left from (348, 240) to (120, 240)     # S3, GT911, polled
 gesture: swipe left from (360, 240) to (132, 240)     # S31, CST9220, interrupt
 ```
 
-The polled GT911 missed where the finger landed: the next poll came up to 15 ms later,
-and by then the finger had moved one step. The interrupt caught the landing at once.
-At the other end it is the other way round. The CST9220 model reports the finger as it
-is at the moment of the read, and the finger lifted between two 15 ms samples, so the
-last 10 ms of the swipe were never seen. The GT911 model latches the last position
-until the host has read it, so the GT911 saw it.
+The polled GT911 missed where the finger landed: its polls fall every 15 ms whatever
+the finger does, the first one after the landing came up to 15 ms later, and by then
+the finger had moved one step. The interrupt caught the landing at once. At the other
+end it is the other way round. Once a finger is down, the interrupt-driven sampler
+sleeps 15 ms after each read, so each of its periods is 15 ms plus the read and
+whatever else ran in between, and its samples drift against the script's 10 ms steps.
+The finger lifted before the sample that would have seen its last position, so the
+last 10 ms of the swipe were never seen. The GT911's fixed grid happened to put a poll
+in that last step; on the other swipes the grid falls elsewhere, and the golden file
+below has swipes where the GT911 saw both ends.
 
 Neither loss matters for a swipe, and that is the point: a gesture recognizer must work
 with samples that start a little late and end a little early. A recognizer that needed
@@ -1942,11 +1947,13 @@ ch15_touch_trace: done
 ```
 
 The circle has 41 points in the script, ten milliseconds apart; the program sampled it
-every 15 ms and saw 25 to 28 of them. The arrow's shaft ends at (174, 234) on the S3,
-exactly where the script ends it, and at (225, 255) on the S31, one script step short of
-(230, 250): the same difference as in the swipes above, the GT911's and CST820's models
-latching the last position, the CST9220's not. The tap is four points on both: the
-finger was down for 60 ms.
+every 15 ms and a little more and saw 28 of them on the S3 and 25 on the S31. The
+arrow's shaft ends at (174, 234) on the S3, exactly where the script ends it, and at
+(225, 255) on the S31, one script step short of (230, 250). Both boards wake on their
+interrupt line and then sample 15 ms after each read and each piece of drawing, and
+on the S31 those rounds took longer: it saw 12 points of the shaft to the S3's 14, and
+its last sample came before the shaft's last step, as in the swipes above. The tap is
+four points on both: the finger was down for 60 ms.
 
 ![The ESP-Mosaico's round 480 × 480 AMOLED after ch15_touch_trace on the ESP32-S31: on black, a gold circle round a small orange-red dot in the upper right of the middle, and an arrow pointing at the circle from the lower left, its shaft in sky blue and its head in green.](../images/screens/ch15-touch-trace-s31.png)
 
@@ -2325,6 +2332,7 @@ report. The board needs `--flash-mb 16 --psram-mb 8`, the module's real memory. 
 harness's `Board::WaveshareAmoled175` passes them itself; on the command line, give
 them as above.
 
+> [!NOTE]
 > **Emulator:** the second finger is the script's fifth field: `touch <x> <y> 1 1` puts
 > contact 1 down or moves it, and `touch <x> <y> 0 1` lifts it. Without the field the
 > line drives contact 0, so the one-finger scripts are unchanged. With `--web` on this
@@ -2434,9 +2442,9 @@ fn three_fingers_on_the_ft5x06_keep_their_numbers() -> Result<(), SimError> {
 esp32sim's scripts (Appendix E) have one touch action: `<seconds> touch <x> <y> 1`
 puts a finger at (x, y), or moves it there if it is already down, and `touch <x> <y> 0`
 lifts it. An optional fifth field numbers the contact, for a controller that reports
-more than one; without it the line drives contact 0. A swipe is a run of `touch ... 1` lines at new positions a few milliseconds
-apart, then a release. Writing those by hand is tedious and error-prone, so the harness
-has a small generator:
+more than one; without it the line drives contact 0. A swipe is a run of `touch ... 1`
+lines at new positions a few milliseconds apart, then a release. Writing those by hand
+is tedious and error-prone, so the harness has a small generator:
 
 ```rust
 /// A script of touches, in esp32sim's `--script` format: `<seconds> touch <x> <y>
@@ -2540,10 +2548,10 @@ impl TouchScript {
         let mut lines = self.lines.clone();
         // A stable sort: lines at the same time keep their order.
         lines.sort_by_key(|&(at, _)| at);
-        lines.iter().fold(String::new(), |mut text, (at, action)| {
-            let _ = writeln!(text, "{:.3} {action}", at.as_secs_f64());
-            text
-        })
+        lines
+            .iter()
+            .map(|(at, action)| format!("{:.3} {action}\n", at.as_secs_f64()))
+            .collect()
     }
 
     fn line(&mut self, at: Duration, action: String) {

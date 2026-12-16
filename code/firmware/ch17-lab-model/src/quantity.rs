@@ -25,6 +25,17 @@ impl Quantity {
         Self::Current,
     ];
 
+    /// The quantity's place in [`Quantity::ALL`], and in every array of four
+    /// values kept in that order.
+    pub const fn index(self) -> usize {
+        match self {
+            Self::Temperature => 0,
+            Self::Humidity => 1,
+            Self::Pressure => 2,
+            Self::Current => 3,
+        }
+    }
+
     pub const fn name(self) -> &'static str {
         match self {
             Self::Temperature => "Temperature",
@@ -76,13 +87,13 @@ impl Index<Quantity> for Readings {
     type Output = i32;
 
     fn index(&self, quantity: Quantity) -> &i32 {
-        &self.values[quantity as usize]
+        &self.values[quantity.index()]
     }
 }
 
 impl IndexMut<Quantity> for Readings {
     fn index_mut(&mut self, quantity: Quantity) -> &mut i32 {
-        &mut self.values[quantity as usize]
+        &mut self.values[quantity.index()]
     }
 }
 
@@ -184,5 +195,6 @@ mod tests {
         readings[Quantity::Current] = 40;
         assert_eq!(readings[Quantity::Pressure], 3);
         assert_eq!(readings[Quantity::Current], 40);
+        assert!((0..).zip(Quantity::ALL).all(|(i, q)| q.index() == i));
     }
 }

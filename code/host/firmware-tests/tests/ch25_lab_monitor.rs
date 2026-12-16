@@ -10,7 +10,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use ch19_protocols_logic::websocket::{Header, Opcode, accept_key};
-use firmware_tests::golden_file;
+use firmware_tests::{frequency, golden_file};
 use lab_board::{Conditions, Environment, LabBoard};
 use lab_core::{Extras, Ring};
 use sim_harness::{
@@ -141,23 +141,6 @@ fn day() -> Environment {
 }
 // ANCHOR_END: day
 
-/// The frequency of a clean tone: whole periods between its first and last
-/// rising zero crossing, over the time between them (Chapter 13's test).
-fn frequency(samples: &[i16], rate_hz: u32) -> u32 {
-    let rising: Vec<usize> = samples
-        .windows(2)
-        .enumerate()
-        .filter(|(_, pair)| pair[0] < 0 && pair[1] >= 0)
-        .map(|(i, _)| i)
-        .collect();
-    let (Some(first), Some(last)) = (rising.first(), rising.last()) else {
-        return 0;
-    };
-    let periods = u64::try_from(rising.len() - 1).expect("a short tone");
-    let span = u64::try_from(last - first).expect("a short tone").max(1);
-    u32::try_from((periods * u64::from(rate_hz) + span / 2) / span).expect("audible")
-}
-
 /// The time of sample `index` of `audio`, from the capture's start.
 fn at(audio: &Audio, index: usize) -> Duration {
     let index = u64::try_from(index).expect("a short run");
@@ -238,9 +221,9 @@ fn a_day_in_the_lab_raises_and_clears_the_alarms() -> Result<(), Box<dyn Error>>
             Some(b"online".to_vec()),
             "{chip}"
         );
-        // Five reports: the one sent while the radio still thought it was
-        // joined is lost (QoS 0); the next waits for the session to end, and
-        // goes out after the rejoin.
+        // Four reports of five: the one sent while the radio still thought it
+        // was joined is lost (QoS 0); the next waits for the session to end,
+        // and goes out after the rejoin.
         let reports = broker
             .messages()
             .iter()

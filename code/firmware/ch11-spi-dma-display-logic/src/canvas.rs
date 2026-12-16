@@ -94,11 +94,14 @@ impl DrawTarget for Canvas<'_> {
     ) -> Result<(), Self::Error> {
         let pair = color.into_storage().to_be_bytes();
         let area = area.intersection(&self.bounding_box());
-        for row in area.rows() {
-            for x in area.columns() {
-                if let Some(index) = self.index(Point::new(x, row)) {
-                    self.pixels[index] = pair;
-                }
+        // Each row of the area is a run of `run` pixels in memory.
+        let run = usize::try_from(area.size.width).unwrap_or_default();
+        for y in area.rows() {
+            let start = self.index(Point::new(area.top_left.x, y));
+            if let Some(row) =
+                start.and_then(|start| self.pixels.get_mut(start..start + run))
+            {
+                row.fill(pair);
             }
         }
         Ok(())

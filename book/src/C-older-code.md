@@ -109,7 +109,7 @@ let delay = Delay::new();
 > [!NOTE]
 > **Changed in esp-hal 1.x:** what is stable is what esp-hal promises not to break
 > within 1.x. In 1.2.3 the stable modules are `clock`, `gpio`, `i2c`, `spi`, `uart`,
-> `time`, `rng`, `system`, `interrupt` and `efuse`, and even in those some items are
+> `time`, `rng`, `system`, `interrupt`, `efuse` and `peripherals`, and even in those some items are
 > marked unstable. `delay`, `timer`, `dma`, `psram`, `rmt`, `ledc` and the other drivers
 > exist only with the `unstable` feature. Older code used everything without a feature
 > flag, so when you port it you need `features = ["unstable"]` for much of it, even for
@@ -152,9 +152,9 @@ an invalid SSID or password. The book pins `=1.0.0-beta.1` because beta.2 is yan
 | crate `esp-wifi` | crate `esp-radio` | 0.16.0 |
 | `esp_wifi::init(timer, rng, radio_clk)` returning an `EspWifiController` | no init call: start esp-rtos and add an esp-alloc heap first | RNG dropped in 0.16.0, `RADIO_CLK` in 0.15.0, `esp_radio::init()` made private in 0.18.0 |
 | `esp_radio::wifi::new(&controller, wifi, config)` returning `(controller, interfaces)` | `WifiController::new(peripherals.WIFI, ControllerConfig)` and `Interface::station()` | 1.0.0-beta series |
-| `WifiDevice`, `WifiDeviceMode` | `Interface`, `InterfaceType` | 0.18.0 |
+| `WifiDevice`, `WifiDeviceMode` | `Interface`, chosen with `Interface::station()` or `Interface::access_point()` | 0.18.0 (as `Interface` and `InterfaceType`; the type is private in 1.0.0-beta.1) |
 | `Configuration`, `ClientConfiguration` | `ModeConfig`, `ClientConfig` (0.16.0), then `wifi::Config` and `sta::StationConfig` | `Client` and `Sta` became `Station` in 0.18.0 |
-| SSID as a `String`, password as a field | `Ssid` (built with `TryFrom`), `Password`, `AuthenticationMethodConfig` | 1.0.0-beta.1; oversized values are rejected, not truncated |
+| SSID as a `String`, password as a field | `Ssid` (built with `TryFrom`), `Password`, `AuthenticationMethodConfig` | `Ssid` in 0.18.0; `TryFrom`, `Password` and `AuthenticationMethodConfig` in 1.0.0-beta.1, which rejects oversized values instead of truncating them |
 | blocking `start`, `connect`, `scan`; `start_async` | `set_config` starts the controller; `connect_async`, `scan_async`, `wait_for_disconnect_async` | 0.18.0 |
 | the `smoltcp` feature | embassy-net (Chapter 18) | removed in 0.18.0 |
 | `BleConnector::new(&init, bluetooth)` | `BleConnector::new(peripherals.BT, Default::default())` | 0.18.0 |
@@ -307,7 +307,8 @@ two machines, or on one machine a month apart.
 
 Newer forks than 1.98.1.0 are not automatically better here: with esp-hal 1.2.3, the
 S3 images built by `esp-1.99` and `esp-1.100` fault at start-up, in esp32sim and on a
-real S3 board alike (Chapter 26; Appendix A of the book).
+real S3 board alike. It is a known bug of xtensa-lx-rt 0.23.0, fixed in esp-hal 1.3.0
+by esp-hal's pull request #6497 (Chapter 26 and Appendix A).
 
 ## LVGL bindings: oxivgl versions and the `lvgl` crate
 
@@ -334,7 +335,7 @@ for 0.7 and code for 0.9 are different APIs, not a version bump away.
 | oxivgl `=0.7.0` | oxivgl `=0.9.2` with `oxivgl-sys` `=0.2.6` (LVGL 9.5.0) | pinned after Trial T4 |
 | oxivgl's chip feature `esp32s3`, which turns on its `esp-hal` | feature `esp-hal` without a chip, plus `rtos-sem` | the chip comes from the firmware's own esp-hal feature, so the same features work on the S31 (Chapter 16) |
 | no flush wait registered: `WaitiFlushSync`, which parks the core | `set_flush_sync(SemaphoreFlushSync::leak_isr())` | `WaitiFlushSync` is deprecated since 0.9.1 |
-| style setters on a widget, such as `bg_color` and `bg_opa` | a `Style` from `StyleBuilder`, added with `add_style` | the setters on widgets are deprecated in 0.9.2 |
+| style setters on a widget, such as `bg_color` and `bg_opa` | a `Style` from `StyleBuilder`, added with `add_style` | the inline setters on widgets are deprecated since 0.4.0 |
 
 These are the differences the book's code met. Read the release notes in oxivgl's
 `CHANGELOG.md` before you move code between other versions.

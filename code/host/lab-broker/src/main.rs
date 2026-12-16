@@ -57,10 +57,11 @@ fn main() -> io::Result<()> {
         // Each connection's bytes in, the broker's answers out; a connection
         // that ended, on either side, leaves the list.
         clients.retain_mut(|(stream, connection)| exchange(stream, connection));
-        for line in &broker.log()[printed..] {
+        let log = broker.log();
+        for line in &log[printed..] {
             println!("broker: {line}");
         }
-        printed = broker.log().len();
+        printed = log.len();
         thread::sleep(Duration::from_millis(5));
     }
 }

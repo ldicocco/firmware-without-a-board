@@ -90,7 +90,7 @@ impl fmt::Display for Event {
                 Centi::from(high)
             ),
             Self::LimitsRefused(refused) => {
-                write!(f, "alarm limits refused: {refused:?}")
+                write!(f, "alarm limits refused: {refused}")
             }
             Self::Disconnected { reason } => {
                 write!(f, "disconnected, reason {reason:#04x}")
@@ -128,6 +128,8 @@ impl<E: fmt::Debug> fmt::Display for ServeError<E> {
         }
     }
 }
+
+impl<E: fmt::Debug> core::error::Error for ServeError<E> {}
 
 // ANCHOR: serve
 /// Runs the peripheral on `controller` until the stack fails; `report` hears

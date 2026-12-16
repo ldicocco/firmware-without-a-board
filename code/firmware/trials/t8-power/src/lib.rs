@@ -37,7 +37,7 @@ pub fn count_boot() -> (u32, u32) {
 
 /// Where the RTC counter lives, for the log.
 pub fn rtc_address() -> usize {
-    RTC.as_ptr() as usize
+    RTC.as_ptr().addr()
 }
 
 /// esp-backtrace calls this before it prints the panic.

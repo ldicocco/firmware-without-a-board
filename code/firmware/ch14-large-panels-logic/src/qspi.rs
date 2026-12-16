@@ -60,9 +60,9 @@ pub fn strips(area: Rectangle, lines: u32) -> impl Iterator<Item = Rectangle> {
 /// How long `bytes` of pixels take on `lines` data lines at `clock_hz`, in
 /// microseconds, rounded up: the time a real bus needs, which esp32sim's SPI model
 /// does not take.
-pub const fn wire_time_us(bytes: usize, clock_hz: u32, lines: u8) -> u64 {
-    let bits = bytes as u64 * 8;
-    let bits_per_second = clock_hz as u64 * lines as u64;
+pub fn wire_time_us(bytes: usize, clock_hz: u32, lines: u8) -> u64 {
+    let bits = u64::try_from(bytes).unwrap_or(u64::MAX).saturating_mul(8);
+    let bits_per_second = u64::from(clock_hz) * u64::from(lines);
     (bits * 1_000_000).div_ceil(bits_per_second)
 }
 // ANCHOR_END: wire_time

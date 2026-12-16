@@ -162,18 +162,24 @@ pub fn start(
 
 // ANCHOR: board_task
 /// The board: the panel, then the bus with the touch and the sensors on it;
-/// then LVGL's strips, the touch and the sensors, all at once, for ever.
+/// then LVGL's strips, the touch and the sensors, all at once, forever.
 #[embassy_executor::task]
 async fn board(parts: Parts, links: BoardLinks) {
     let screen = match amoled(parts.display).await {
         Ok(amoled) => AmoledScreen::new(amoled),
-        Err(error) => return println!("board: panel: {error}"),
+        Err(error) => {
+            println!("board: panel: {error}");
+            return;
+        }
     };
     let size = screen.size();
     let config = Config::default().with_frequency(Rate::from_khz(400));
     let i2c = match I2c::new(parts.i2c, config) {
         Ok(i2c) => i2c.with_sda(parts.sda).with_scl(parts.scl).into_async(),
-        Err(error) => return println!("board: I2C0: {error:?}"),
+        Err(error) => {
+            println!("board: I2C0: {error:?}");
+            return;
+        }
     };
     let bus: &'static Bus = BUS.init(Mutex::new(i2c));
 

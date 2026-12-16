@@ -65,6 +65,7 @@ pub const WIDTH: u16 = 480;
 pub const HEIGHT: u16 = 480;
 
 /// One draw buffer: 40 rows of the panel, two bytes a pixel, 37.5 KiB.
+/// (`as` widens here: `usize::from` cannot be called in a `const`.)
 const BUFFER_BYTES: usize = WIDTH as usize * COLOR_BUF_LINES * 2;
 
 /// LVGL's two draw buffers, in internal RAM: LVGL renders into one while the other
@@ -153,7 +154,7 @@ static POINTER: PointerState = PointerState::new();
 
 /// Starts the board on the interrupt executor, where its drivers then run:
 /// esp-hal's async drivers stay on the executor that made them. Then sends LVGL's
-/// strips to the panel and feeds its pointer, both at once, for ever.
+/// strips to the panel and feeds its pointer, both at once, forever.
 #[embassy_executor::task]
 async fn devices(parts: board::Parts) {
     let board = board::start(parts).await.expect("the board starts");

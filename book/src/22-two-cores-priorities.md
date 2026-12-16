@@ -219,7 +219,7 @@ tasks are polled from a handler, and use the stack a handler uses.
 
 ### Starting one
 
-The fix for `ch22_late_frames` is five lines, plus the same two calls as before:
+The fix for `ch22_late_frames` is four lines, plus the same two calls as before:
 
 ```rust
 {{#include ../../code/firmware/ch22-cores/src/bin/ch22_late_frames.rs:interrupt_mode}}
@@ -235,15 +235,15 @@ The fix for `ch22_late_frames` is five lines, plus the same two calls as before:
 - The display loop is spawned on the new executor. `main`, still on the thread-mode
   executor, runs the same two handshakes.
 
-The result, on the S3 and on the S31 alike:
+The result on the S3, and the same on the S31 with 6 µs:
 
 ```text
 {{#include ../../code/firmware/ch22-cores/golden/ch22_late_frames-s3.txt:22:22}}
 ```
 
-Six microseconds is the time from the timer's alarm to the task's first line: the
-timer's interrupt, esp-rtos's time driver waking the task, the software interrupt, and
-the poll. Both handshakes ran while the loop ran, and neither delayed it.
+Those few microseconds are the time from the timer's alarm to the task's first line:
+the timer's interrupt, esp-rtos's time driver waking the task, the software interrupt,
+and the poll. Both handshakes ran while the loop ran, and neither delayed it.
 
 ### Priority, preemption, and what still waits
 

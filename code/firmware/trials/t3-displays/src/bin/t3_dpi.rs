@@ -73,13 +73,10 @@ impl Circular {
             descriptor.set_suc_eof(eof);
             count += 1;
         }
-        let first: *mut DmaDescriptor = &raw mut descriptors[0];
-        for index in 0..count {
-            descriptors[index].next = if index + 1 == count {
-                first
-            } else {
-                &raw mut descriptors[index + 1]
-            };
+        let first: *mut DmaDescriptor = descriptors.as_mut_ptr();
+        for (index, descriptor) in descriptors[..count].iter_mut().enumerate() {
+            // SAFETY: `(index + 1) % count` is an index into `descriptors`.
+            descriptor.next = unsafe { first.add((index + 1) % count) };
         }
         Self { descriptors, psram }
     }
@@ -88,7 +85,7 @@ impl Circular {
         self.descriptors
             .iter()
             .filter(|d| d.flags.suc_eof())
-            .map(|d| d as *const DmaDescriptor as u32)
+            .filter_map(|d| u32::try_from(core::ptr::from_ref(d).addr()).ok())
     }
 }
 

@@ -235,9 +235,9 @@ if button.is_low() {
 
 Pin numbers in these fragments are illustrative; each board's pins are in Appendix E.
 
-**Waiting for a pin** (async, **unstable**; Chapter 5). `Input` and `Flex` have
-`wait_for_high`, `wait_for_low`, `wait_for_rising_edge`, `wait_for_falling_edge`,
-`wait_for_any_edge` and `wait_for(Event)`:
+**Waiting for a pin** (async; Chapter 5). `Input` has `wait_for_high`, `wait_for_low`,
+`wait_for_rising_edge`, `wait_for_falling_edge` and `wait_for_any_edge`, and
+`wait_for(Event)` (**unstable**); `Flex` has all six (**unstable**):
 
 ```rust,ignore
 button.wait_for_falling_edge().await;
@@ -581,10 +581,11 @@ On a board, `espflash monitor --elf ELF` (or `flash --monitor`) decodes them too
 `-L defmt` if it does not pick defmt from the ELF by itself (Chapter 26).
 
 > [!NOTE]
-> **S31:** esp-println's default `auto` mode prints on USB-Serial-JTAG on the S31, where
-> the ROM and bootloader print too. On the S3 it prints on UART0 and USB-Serial-JTAG,
-> so esp32sim's `--console all` shows each line twice. `fw.py` passes `--console usb`,
-> which suits both chips.
+> **S31:** esp-println's default `auto` mode picks a console for each write:
+> USB-Serial-JTAG once a USB host has polled the port, UART0 otherwise. In esp32sim the
+> S31's lines appear on USB-Serial-JTAG only, where the ROM and bootloader print too,
+> and the S3's on both consoles, so `--console all` shows them twice (Chapter 1).
+> `fw.py` passes `--console usb`, which suits both chips.
 
 ## I²C (`esp_hal::i2c::master`)
 
@@ -846,7 +847,7 @@ A view (`oxivgl::view::View`) builds its widgets once and never waits:
 
 | Method | Called | Note |
 | --- | --- | --- |
-| `create(&mut self, screen: &Obj<'static>)` | once | keep every widget you change later in a field |
+| `create(&mut self, screen: &Obj<'static>) -> Result<(), WidgetError>` | once | keep every widget you change later in a field |
 | `on_event(&mut self, event: &Event) -> NavAction` | per event that reaches the screen | `event.matches(&button, EventCode::CLICKED)` |
 | `update(&mut self) -> Result<NavAction, WidgetError>` | every refresh period | `try_take` and `try_send` only |
 
@@ -1004,7 +1005,7 @@ let station = StationConfig::default()
 controller.set_config(&Config::Station(station))?;
 let info = controller.connect_async().await?;                        // ConnectionError::Failed(info)
 let heard = controller.scan_async(&ScanConfig::default()).await?;    // a Vec: needs the heap
-controller.wait_for_disconnect_async().await;                        // .reason: DisconnectReason
+let lost = controller.wait_for_disconnect_async().await?;            // lost.reason: DisconnectReason
 
 static RESOURCES: StaticCell<StackResources<4>> = StaticCell::new(); // one per socket, DNS's too
 let rng = esp_hal::rng::Rng::new();
@@ -1316,9 +1317,9 @@ The book's peer is `lab-heater`; a harness line's `peer=lab-heater` makes
 - **S31:** its bus calls `advance_to` (in nanoseconds), `i2c_devices`, `gpio_changes`,
   `spi_transfer` and the input hooks, but not `gpio_output_at`, `uart_tx`, `uart_rx`,
   `released_inputs`, `touch_at` or `lcd_frame`; the CLI refuses `socket:` on it.
-- esp-hal's `Uart::new` returns on the S3 since esp32sim `dbd421ae` (#478), and the
-  heater rig answers a bench computer on UART1; on the S31's UART1 it still never
-  returns (Trial T14).
+- esp-hal's `Uart::new` returns on the S3 since esp32sim's #478 (in the book's pin
+  since `dbd421ae`), and the heater rig answers a bench computer on UART1; on the S31's
+  UART1 it still never returns (Trial T14).
 - The CLI cannot load a board of your own: `--board` takes esp32sim's boards and
   `socket:`. A model called at every tick wants `opt-level = 3` in the host's dev
   profile (Chapter 25).
@@ -1355,7 +1356,8 @@ let board = LabBoard::new(chip)?.with_extras(Extras::LCD4B)?;
   25).
 - Host tests of a board model called every tick: `[profile.dev.package.NAME]
   opt-level = 3` in the host workspace.
-- A partition table past 4 MiB: espflash's `--flash-size` (`fw.py` passes it). The
+- A partition table past 4 MiB: espflash's `--flash-size` (`fw.py` passes it to
+  `save-image`; `fw.py flash` leaves the size to espflash, which reads the board's). The
   capstone's has two 3 MiB slots, `settings`, `log` and a one-sector `marker`.
 - The update marker (`lab_core::update`): the updater writes `Marker::new(slot)` to its
   own sector before `activate_next_partition`, and the boot decides with
@@ -1500,7 +1502,7 @@ runs one.
 | `CpuClock::max()` | 240 MHz | 320 MHz |
 | interrupt priorities | `Priority1`–`Priority3` | `Priority1`–`Priority8` |
 | SPI DMA channel | `DMA_CH0` (AHB GDMA) | `DMA_AXI_CH0` (AXI GDMA) |
-| esp-println `auto` output | UART0 and USB-Serial-JTAG | USB-Serial-JTAG |
+| esp-println `auto` output in esp32sim | UART0 and USB-Serial-JTAG | USB-Serial-JTAG |
 | missing in esp-hal 1.2.3 | — | I²S, LEDC, MCPWM, PCNT, LCD_CAM, temperature sensor |
 | radio (esp-radio 1.0.0-beta.1) | Wi-Fi and BLE | Wi-Fi, no BLE |
 | sleep (esp-hal 1.2.3) | `LowPower`: light and deep sleep | no sleep driver |
@@ -1508,7 +1510,7 @@ runs one.
 | MAC address in esp32sim (Chapter 19) | in the eFuse | none on a bare chip: set one before the radio starts; `--board mosaico` has one |
 | a board of your own (Chapter 24) | the hooks Chapter 24 uses; `socket:` boards | fewer hooks (no UART, no `gpio_output_at`); no `socket:` |
 | the Lab Monitor (Chapter 25) | chime on the ES8311, WS2812 ring on the RMT, tilt sensor, BLE build | on-screen ring and alarm only |
-| flashing (espflash 4.7.0, Chapter 26) | supported | supported, with a preview bootloader; not tried on a board |
+| flashing (espflash 4.7.0, Chapter 26) | supported; every emulated program run on a board (Appendix I) | supported, with a preview bootloader; not tried on a board |
 | debugger (Chapter 26) | OpenOCD on the built-in USB-JTAG; probe-rs 0.29.1 | none yet in either |
 
 Appendix D compares the chips themselves; Appendix E lists what esp32sim models on each.

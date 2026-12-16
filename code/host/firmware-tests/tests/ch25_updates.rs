@@ -8,6 +8,7 @@ use std::fs;
 use std::time::Duration;
 
 use ch23_robust_logic::ImageCheck;
+use firmware_tests::assert_in_order;
 use lab_board::{Conditions, Environment, LabBoard};
 use lab_core::Extras;
 use sim_harness::{
@@ -30,7 +31,8 @@ fn app_image(firmware: &Firmware) -> Vec<u8> {
     let merged = fs::read(&firmware.image).expect("fw.py wrote the image");
     let app = &merged[0x10000..];
     let checked = ImageCheck::check_prefix(app).expect("a whole image in ota_0");
-    app[..checked.len as usize].to_vec()
+    let len = usize::try_from(checked.len).expect("a 32-bit length");
+    app[..len].to_vec()
 }
 
 /// The lab's network with an update server that serves `image`, and a broker.
@@ -74,19 +76,6 @@ fn boot(
         None => builder,
     }
     .boot()?)
-}
-
-/// Asserts that `lines` appear in the program's console in this order.
-fn assert_in_order(sim: &Sim, lines: &[&str]) {
-    let console = sim.program_lines();
-    let mut rest = console.iter();
-    for line in lines {
-        assert!(
-            rest.any(|printed| printed.starts_with(line)),
-            "{}: {line:?} missing, or out of order, in\n{console:#?}",
-            sim.chip()
-        );
-    }
 }
 
 // ANCHOR: update

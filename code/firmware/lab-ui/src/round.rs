@@ -3,6 +3,7 @@
 //! readings small, and the newest alarm, which a tap anywhere acknowledges.
 
 use core::fmt::Write;
+use core::iter;
 
 use ch17_lab_model::{Alarm, Command, LabState, Quantity, Readings};
 use ch17_lab_ui::Links;
@@ -126,12 +127,10 @@ impl View for RoundFace {
 
     // ANCHOR: update
     fn update(&mut self) -> Result<NavAction, WidgetError> {
-        let mut fresh = false;
-        while let Ok(readings) = self.links.readings.try_receive() {
-            self.latest = Some(readings);
-            fresh = true;
-        }
-        if fresh {
+        // Only the newest of the readings that wait is shown.
+        let newest = iter::from_fn(|| self.links.readings.try_receive().ok()).last();
+        if newest.is_some() {
+            self.latest = newest;
             self.show_readings();
         }
         if let Some(state) = self.links.state.try_take() {

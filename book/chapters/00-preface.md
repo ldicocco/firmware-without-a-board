@@ -119,9 +119,9 @@ compared with the emulator's, in December 2026. Where a program's logic decides 
 output, the board printed what the emulator prints; where they differ, the differences
 are the limits the chapters name, such as time, the speed of flash and memory, and two
 cores that really run at once. The board also found two problems in the book's own
-code, both fixed, and settled a question the emulator had raised: images built with
-Espressif's newer Rust toolchains fail at start-up on silicon too, as they do in the
-emulator (Chapter 26). Each chapter's "On a board" section ends with a **Run on a
+code, both fixed, and settled a question the emulator had raised: images that
+Espressif's newer Rust toolchains build from esp-hal 1.2.3 fail at start-up on silicon
+too, as they do in the emulator (Chapter 26). Each chapter's "On a board" section ends with a **Run on a
 board:** note that says what its programs did on the board, and Appendix I records the
 board, the procedure and every result. An ESP32-S31 board is expected, and other
 boards may follow; their results will join the first board's there. Until then, what
@@ -288,13 +288,14 @@ these versions:
 | espflash | 4.7.0 |
 | esp32sim | `main` at revision `09d66784` (13 December 2026) |
 | Rust for the S3 | Espressif's fork `esp-1.98` (1.98.1.0), installed by espup |
-| Rust for the S31 and the host | stable 1.100.0; nightly only for `code/desktop` |
+| Rust for the S31 and the host | stable 1.100.1; nightly only for `code/desktop` |
 
 The firmware workspace's `Cargo.toml` lists the rest, and Appendix A has the tools.
 esp32sim is pinned by revision because its latest release, `v0.4.0`, lacks fixes the
-programs need (Appendix E). The S3's toolchain is pinned to 1.98.1.0 because images
-built by the newer forks fault at start-up in the emulator, a finding Chapter 26 comes
-back to. When you read code for other versions, Appendix C maps the old names to these.
+programs need (Appendix E). The S3's toolchain is pinned to 1.98.1.0 because the newer
+forks build esp-hal 1.2.3's start-up code into images that fault before `main`, in the
+emulator and on a board alike: a known bug, fixed in esp-hal 1.3.0, which Chapter 26
+traces. When you read code for other versions, Appendix C maps the old names to these.
 
 ## Conventions
 

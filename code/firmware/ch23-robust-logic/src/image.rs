@@ -183,6 +183,7 @@ impl ImageCheck {
         match (self.stage, self.info) {
             (Stage::Done, Some(info)) => Ok(Checked {
                 info,
+                // DIGEST_LEN is 32: the cast cannot truncate.
                 len: self.len + DIGEST_LEN as u32,
                 digest: self.computed,
             }),
@@ -393,7 +394,7 @@ mod tests {
                 check.feed(chunk).unwrap();
             }
             let checked = check.finish().unwrap();
-            assert_eq!(checked.len as usize, bytes.len());
+            assert_eq!(usize::try_from(checked.len), Ok(bytes.len()));
             assert_eq!(checked.info.version, "2.0.0");
             assert_eq!(checked.info.project, "ch23-robust");
             assert_eq!(checked.info.chip_id, 9);
@@ -414,7 +415,7 @@ mod tests {
         let len = bytes.len();
         bytes.resize(len + 5000, 0xff);
         let checked = ImageCheck::check_prefix(&bytes).unwrap();
-        assert_eq!(checked.len as usize, len);
+        assert_eq!(usize::try_from(checked.len), Ok(len));
     }
 
     #[test]

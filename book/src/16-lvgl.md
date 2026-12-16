@@ -128,9 +128,9 @@ pins both crates exactly:
 {{#include ../../code/firmware/Cargo.toml:lvgl}}
 ```
 
-The `=` matters. Without it, `cargo update` would take 0.9.3 or 0.10.0, which may rename
-what this chapter calls. Appendix C keeps a list of what changed between the versions
-the book has met.
+The `=` matters. Without it, `cargo update` would take any later 0.9 release, and a
+crate that is not API-stable may rename in one what this chapter calls. Appendix C
+keeps a list of what changed between the versions the book has met.
 
 oxivgl does not wrap everything. When it lacks a call, `oxivgl-sys` has it, unsafe and
 raw. This chapter needs one: `lv_mem_monitor`, which reports how much of LVGL's pool is
@@ -288,8 +288,8 @@ The linker's numbers for the S31's `ch16_lvgl_hello` against Chapter 15's
 
 | Section | `ch15_gestures` | `ch16_lvgl_hello` | `ch16_widgets` |
 | --- | --- | --- | --- |
-| `.text` and `.rodata` (flash) | 110,244 bytes | 493,656 bytes | 580,776 bytes |
-| `.bss` (internal RAM, zeroed) | 17,560 bytes | 193,972 bytes | 194,364 bytes |
+| `.text` and `.rodata` (flash) | 110,534 bytes | 493,696 bytes | 580,786 bytes |
+| `.bss` (internal RAM, zeroed) | 17,576 bytes | 193,996 bytes | 194,388 bytes |
 
 LVGL adds about 380 KB of code and data to the flash image, and the two larger fonts of
 `ch16_widgets` another 87 KB. In internal RAM it adds 176 KB of statics: the pool, the
@@ -381,7 +381,7 @@ touch side by side:
 {{#include ../../code/firmware/ch16-lvgl/src/lib.rs:devices}}
 ```
 
-`join` runs both futures in one task. Neither returns: the flush loops for ever, and so
+`join` runs both futures in one task. Neither returns: the flush loops forever, and so
 does the pointer.
 
 `start` puts it together. It starts the interrupt executor on the second software
@@ -678,12 +678,12 @@ and the arm at 4,100 ms, on both chips. The GT911 is polled every 15 ms and the 
 interrupts, so each tap reached LVGL at a slightly different time, and the sensor's
 100 ms ticks round the difference up or down: here both chips land on the same samples,
 but at revision `dbd421ae` the S3 disarmed a sample earlier, at 3,000 ms. The emulator
-moves these times too. Before `f788546f`, the CST9220's model reported a finger as it
-was at the moment of the read, and the S31 disarmed at 3,000 ms and armed at 4,000 ms;
-since then it holds a tap until the firmware has read it, as the GT911's model always
-did, and each tap ends a sample later. How long LVGL takes to draw a frame moves them as well. A golden file
-that records times of touch-driven events records all of that, which is why the
-emulated test below compares the settings in order, without their times.
+moves these times too. Before `f788546f`, the CST9220 had a model of its own, and the
+S31 disarmed at 3,000 ms and armed at 4,000 ms; since then it holds a tap until the
+firmware has read it, as the GT911's model always did, and each tap ends a sample
+later. How long LVGL takes to draw a frame moves them as well. A golden file that
+records times of touch-driven events records all of that, which is why the emulated
+test below compares the settings in order, without their times.
 
 ![The bench panel on Waveshare's 4-inch board after ch16_widgets on the ESP32-S3: the title Bench temperature in gray, 29.87 °C in large white digits with a red alarm LED to its right, a blue bar two thirds full, the line Alarm above 25 °C, a slider with its knob a third of the way along, and a blue switch that is on, labeled Armed.](../images/screens/ch16-widgets-s3.png)
 
@@ -927,11 +927,11 @@ Chapter 25's capstone keeps one UI crate for both boards instead of two.
    that changes the value label with one that redraws the whole screen.
 
 3. **Draw buffers in PSRAM.** Move the S3's draw buffers to PSRAM and compare the render
-   times of exercise 2.
+   times of Exercise 2.
    *Hint:* `Buffers::partial` takes a `&mut LvglBuffers`, which LVGL keeps using for
    the program's life; allocate one in PSRAM with `allocator-api2` and leak it
-   (Chapter 8). Expect the difference to
-   be larger on a board than in the emulator, and say why.
+   (Chapter 8). Expect the difference to be larger on a board than in the emulator,
+   and say why.
 
 4. **How much pool.** Shrink `LV_MEM_SIZE` until `ch16_widgets` fails, and find out what
    failing looks like.

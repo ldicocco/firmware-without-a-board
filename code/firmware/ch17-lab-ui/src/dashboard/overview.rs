@@ -80,7 +80,7 @@ impl OverviewTab {
     /// Changes the widgets that `changes` names, to show `overview`.
     pub fn apply(&self, overview: &Overview, changes: Changes, theme: &Theme) {
         for (tile, quantity) in self.tiles.iter().zip(Quantity::ALL) {
-            let q = quantity as usize;
+            let q = quantity.index();
             if changes.contains(Changes::value(quantity)) {
                 let mut text = heapless::String::<16>::new();
                 let _ = write!(text, "{}", overview.values[q]);

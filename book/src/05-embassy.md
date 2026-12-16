@@ -221,7 +221,8 @@ spawner.spawn(recorder(buffer).expect("recorder is spawned once"));
 ```
 
 A second `init` panics, so the `&'static mut` stays unique. Chapter 6 uses
-`StaticCell` for shared channels, and Chapter 8 shows where such statics live.
+`StaticCell` for an I²C bus that two tasks share, and Chapter 8 shows where such
+statics live.
 
 Tasks do *not* need to be `Send`: a thread-mode executor runs its tasks on one core,
 one at a time. tokio's `spawn` requires `Send` because a task may move between worker
@@ -258,8 +259,8 @@ esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
 
 The timer may be any timer that esp-hal offers for it (esp-rtos's `TimerSource`): a
 timer of a timer group, as here, or a SYSTIMER alarm. The first argument decides which
-hardware raises the alarms that wake your tasks, which matters on the emulated S3, as
-the next section shows.
+hardware raises the alarms that wake your tasks, which mattered on the emulated S3
+until recently, as the next section shows.
 
 ### What `#[esp_rtos::main]` writes for you
 
@@ -292,10 +293,10 @@ fn main() -> ! {
 }
 ```
 
-So your `main` is a task like the others, the 72-byte `__main::__embassy_main::POOL`
-above. (The macro puts all of the expansion in a hidden module, `__main`, left out
-above.)
-It takes exactly one argument, the `Spawner`, and it cannot return a `Result`: task
+So your `main` is a task like the others: the 72-byte `__main::__embassy_main::POOL`
+in the table above. (The macro puts the whole expansion in a hidden module, `__main`,
+which the sketch leaves out.) It takes exactly one argument, the `Spawner`, and it
+cannot return a `Result`: task
 futures must resolve to `()` or `!`, so errors in `main` are handled inside it. The
 executor lives on the stack of the real `main`, which never returns, so it lives as
 long as a static, which `__make_static` asserts. Your body, and its call of
@@ -332,7 +333,7 @@ handler wakes a waker, the waker sets the flag, esp-rtos switches back to the ma
 thread with a software interrupt, and the executor polls the woken task.
 
 You can see this in the emulator. With `--profile`, esp32sim samples the program
-counter; for this chapter's program over its 3.25 seconds, 99.74% of the S3's samples
+counter; for this chapter's program over its 3.25 seconds, 99.79% of the S3's samples
 are at `idle_hook+0x6`, the `waiti`, and 99.87% of the S31's at `idle_hook+0x22`, the
 instruction after its `wfi`, where a core waiting in `wfi` sits.
 
@@ -396,18 +397,20 @@ arrives, esp-rtos compares the deadline with the SYSTIMER's time, wakes the task
 are due, and programs the next deadline.
 
 So the clock and the alarm are different counters. That does not matter on a board,
-where both count real time. It matters in the emulator.
+where both count real time. In an emulator, it matters whether both models count at
+the right rate, and for a while one did not.
 
 > [!NOTE]
-> **Emulator:** until revision `09d66784`, esp32sim's S3 timer-group model counted
+> **Emulator:** before esp32sim's pull request #480, its S3 timer-group model counted
 > the 80 MHz APB clock whatever clock the timer selected, while esp-hal 1.2.3 selects
 > the 40 MHz crystal clock for the S3's timer groups. An alarm set for 250 ms fired
 > after 125 ms. Programs still printed the right times: esp-rtos checks every alarm
 > against the SYSTIMER, so it found each one early and programmed the timer again for
-> what remained, which again fired at half of it. Only the interrupt count gave it away, 329
-> in three seconds of this program on the S3 against 95 on the S31. Chapter 7 shows how
-> such a count points to a limit, and Chapter 26 how the report went upstream. The fix,
-> esp32sim's #480, is in the revision the book pins, and both chips now take 95.
+> what remained, which again fired at half of it. Only the interrupt count gave it
+> away, 329 in three seconds of this program on the S3 against 95 on the S31. Chapter 7
+> shows how such a count points to a limit, and Chapter 26 how the report went
+> upstream. The fix is in the revision the book pins, `09d66784`, and both chips now
+> take 95.
 
 > [!NOTE]
 > **S31:** esp32sim counts the S31's timer-group timers since its pull request #392.
@@ -416,8 +419,9 @@ where both count real time. It matters in the emulator.
 
 ### Where the clock starts
 
-Chapter 1 noticed that the S3 starts counting about 6 ms after power-on, and promised
-an explanation. Here it is, measured on this chapter's program. The program's first
+Chapter 1 noticed that about 6 ms of the S3's run had passed before its program
+started counting, and promised an explanation. Here it is, measured on this chapter's
+program. The program's first
 line prints `Instant::now()` right after starting esp-rtos:
 
 ```text
@@ -432,8 +436,8 @@ following the SYSTIMER through esp-hal's source, gives this:
 
 | Moment | S3 | S31 |
 | --- | --- | --- |
-| Application entry, after the ROM and the bootloader | 3.90 ms | 3.25 ms |
-| `main` starts | 3.92 ms | 3.27 ms |
+| Application entry, after the ROM and the bootloader | 3.88 ms | 3.24 ms |
+| `main` starts | 3.90 ms | 3.25 ms |
 | Where `Instant` counts from | power-on | the start of `esp_hal::init` |
 | `Instant::now()` after `esp_hal::init` | about 6.3 ms | under 1 ms |
 
@@ -444,14 +448,14 @@ the ROM leaves it running, and esp-hal 1.2.3 does not restart it, so `Instant` c
 from power-on. (esp32sim models it that way since pull request #281.) On the S31, the
 ROM leaves the SYSTIMER's clocks gated. The first thing `esp_hal::init` does on the S31
 is the chip's `pre_init`, which enables the SYSTIMER's clock, pulses its reset and
-starts it, so `Instant` counts from that moment, about 3.27 ms after power-on. Every
+starts it, so `Instant` counts from that moment, about 3.25 ms after power-on. Every
 timestamp the S31 prints is therefore about 3.3 ms behind emulated time: the press that
 the script makes at 0.300 s prints as 296 ms on the S31 and 300 ms on the S3.
 
 **How long the boot took.** The mask ROM and the second-stage bootloader ran for
-3.90 ms on the S3 and 3.25 ms on the S31 before the application's first instruction.
-That includes checking the image's hash, so a larger image boots a little later: a
-smaller test program reached `main` at 3.53 ms on the S3.
+3.88 ms on the S3 and 3.24 ms on the S31 before the application's first instruction.
+That includes checking the image's hash, so a larger image boots a little later:
+Chapter 1's smaller `ch01_hello` reaches `main` at 3.54 ms on the S3.
 
 **How long `esp_hal::init` took.** On the S3 it took about 2.4 ms, and nearly all of
 it is waiting. With `--trace-fn 'ets_delay_us$'`, esp32sim logs every call of the
@@ -464,14 +468,15 @@ a millisecond in a test program.
 That also explains Trial T1's program (`code/firmware/trials/t1-embassy`), whose
 `Ticker` tasks printed ticks at 100, 200, 300 ms on the S31 and at 106, 206, 306 ms on
 the S3. Both started their tickers right after `init`; the S3's numbers include the
-boot and its slower `init`, the S31's do not. The printed 6 ms are not 6 ms of real
-time.
+boot and its slower `init`, the S31's do not. The printed 6 ms are emulated time, not
+what a real chip spends there.
 
 On a board, the mechanism is the same: the S3's SYSTIMER counts from power-on on
 silicon too, and the S31's `pre_init` restarts it. The durations are not. esp32sim runs
 the ROM and the bootloader at a fixed instruction rate, while a real chip waits for its
-flash, crystal and clock calibration, so a board will show a different offset, which
-this book has not measured.
+flash, crystal and clock calibration, so a board shows a different offset: the
+Freenove ESP32-S3 printed its first line at 124 ms where esp32sim prints 6 ms
+(Appendix I).
 
 > [!NOTE]
 > **S31:** Because the S31's SYSTIMER is gated until `esp_hal::init`, reading the clock
@@ -697,9 +702,9 @@ RAM sections from `rust-size -A`:
 
 | | Chapter 4, S3 | Chapter 5, S3 | Chapter 4, S31 | Chapter 5, S31 |
 | --- | --- | --- | --- | --- |
-| Application image | 93,936 B | 99,696 B | 48,528 B | 62,304 B |
+| Application image | 93,936 B | 99,840 B | 48,528 B | 62,464 B |
 | Code in RAM (`.rwtext`, `.trap`) | 6,272 B | 9,220 B | 4,384 B | 7,856 B |
-| Data (`.data`, `.bss`) | 2,364 B | 4,044 B | 1,632 B | 2,960 B |
+| Data (`.data`, `.bss`) | 2,364 B | 4,060 B | 1,632 B | 2,976 B |
 
 Most of the data is esp-rtos's scheduler, a single static of 1,368 bytes on the S3 and
 1,024 on the S31, and the task pools, 320 bytes on both. The code in RAM grows by about
@@ -722,8 +727,9 @@ Chapter 1's `Delay` loop executed in every cycle. The S31's profile agrees: 99.8
 the run, boot included, at the idle hook. Chapter 5's program executes more than
 Chapter 4's because it does more (it blinks, and waits for releases too) and the
 executor has its own cost. Before esp32sim's fix for the S3's timer groups (the note
-above), the S3's alarms fired early and its numbers were 345,167 instructions and 329
-interrupts. What a sleeping core draws can only be measured on a board.
+under "Which hardware keeps the time"), the S3's alarms fired early and its numbers
+were 345,167 instructions and 329 interrupts. What a sleeping core draws can only be
+measured on a board.
 
 > [!NOTE]
 > **Emulator:** on the S31, the report's instruction count includes the cycles the core
@@ -787,9 +793,10 @@ emulator:
 - **Comparing timestamps across chips.** The S3's `Instant` counts from power-on, the
   S31's from `esp_hal::init`. For times that mean the same on both, measure from your
   own start, as Chapter 6's programs do.
-- **Trusting a timer-group alarm count on the emulated S3.** The times are right, the
-  interrupt count is not. Use a SYSTIMER alarm when you count interrupts in the
-  emulator.
+- **Trusting an interrupt count from an older esp32sim.** Before its pull request #480,
+  the emulated S3's timer-group alarms fired early: the times were right, the interrupt
+  count was not. With an esp32sim older than the book's pin, count interrupts with a
+  SYSTIMER alarm.
 
 ## Summary
 

@@ -8,6 +8,8 @@ use core::ops::RangeInclusive;
 use ch17_lab_model::{Command, LabState, LimitError, parse_limit};
 use serde::{Deserialize, Serialize};
 
+use crate::report::hundredths;
+
 /// The limits the network may set, in hundredths of a degree: the same range
 /// as the panel's keypad.
 pub const LIMIT_RANGE: RangeInclusive<i32> = 1500..=4500;
@@ -40,10 +42,9 @@ pub struct Settings {
 }
 
 impl From<&LabState> for Settings {
-    #[allow(clippy::cast_precision_loss)]
     fn from(state: &LabState) -> Self {
         Self {
-            limit: state.limit as f32 / 100.0,
+            limit: hundredths(state.limit),
             armed: state.armed,
         }
     }

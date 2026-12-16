@@ -164,8 +164,10 @@ impl Sound {
         Self::new(chime.notes(), rate_hz, volume)
     }
 
-    const fn samples(&self, ms: u32) -> u32 {
-        self.rate_hz / 1000 * ms
+    /// The samples `ms` milliseconds take at the sound's rate.
+    fn samples(&self, ms: u32) -> u32 {
+        let samples = u64::from(self.rate_hz) * u64::from(ms) / 1000;
+        u32::try_from(samples).unwrap_or(u32::MAX)
     }
 }
 

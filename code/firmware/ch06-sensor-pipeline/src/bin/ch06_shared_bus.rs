@@ -6,7 +6,8 @@
 //!
 //! From the repository's root:
 //! `tools/fw.py s3 run -p ch06-sensor-pipeline --bin ch06_shared_bus -- --board custom
-//! --device 0:0x48:tmp102 --device 0:0x38:aht20 --max-seconds 5`
+//! --device 0:0x48:tmp102 --device 0:0x38:aht20 --exit-on "ch06_shared_bus: done"
+//! --max-seconds 5`
 
 #![no_std]
 #![no_main]

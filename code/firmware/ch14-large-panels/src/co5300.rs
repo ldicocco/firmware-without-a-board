@@ -252,6 +252,8 @@ impl Co5300 {
 
     /// Sends the strip buffer, as far as its length, after `command`, on four lines.
     async fn send_strip(&mut self, command: u8) -> Result<(), Error> {
+        // Only a transfer takes the two out, and it takes both: either both are here,
+        // or a dropped transfer took both and there is nothing to put back.
         let (Some(spi), Some(strip)) = (self.spi.take(), self.strip.take()) else {
             return Err(Error::Lost);
         };

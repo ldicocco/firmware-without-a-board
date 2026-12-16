@@ -132,8 +132,8 @@ when you press the button, and the ring's colors are scaled the same way:
 
 An LEDC fade is linear in duty, not in lightness, so a long fade from 100 % to 6 % still
 seems to happen mostly at its end. For a 400 ms fade nobody notices. For a slow one,
-run several short fades through points on the curve, or step the duty from a task
-using `duty_percent`.
+run several short fades through points on the curve, or step the duty from a task with
+`set_duty` and the curve's `duty_percent`.
 
 > [!NOTE]
 > **Emulator:** `--pwm PIN` reports the frequency and duty on a pin when the run stops,
@@ -291,8 +291,8 @@ comes back unchanged.
 
 What does the SPI version cost? Twelve LEDs take 264 bytes: four times their 36 bytes
 of color, as four SPI bits stand for one LED bit, and the 120 bytes of the reset. The
-RMT's pulse codes for the same frame took
-1,156 bytes, since a code is four bytes per LED bit. The SPI stream is the smaller of
+RMT's pulse codes for the same frame took 1,156 bytes, since a code is four bytes per
+LED bit. The SPI stream is the smaller of
 the two in memory, and its DMA transfer runs without the CPU. What it costs is an SPI
 controller and its DMA channel, and timing that holds only at 3.2 MHz.
 
@@ -600,7 +600,7 @@ The `atech14` kit has everything this chapter's S3 program uses, so flashing
 
 - **WS2812 power.** Each LED draws up to 60 mA at full white. Twelve is 720 mA, more
   than a USB port's 500 mA. Power a ring from its own 5 V supply, join the grounds, and
-  keep full white for tests.
+  keep full white to short tests.
 - **Logic levels.** A WS2812 at 5 V reads a high above 0.7 × 5 V = 3.5 V, and the ESP32's
   3.3 V is below that. It often works, and fails on a warm day. A level shifter such as a
   74AHCT125, or a first LED powered through a diode at about 4.3 V, makes it reliable.
@@ -691,7 +691,7 @@ The `atech14` kit has everything this chapter's S3 program uses, so flashing
    pauses.
 
 5. **SPI timing margins.** At 3.2 MHz a WS2812 zero is 312 ns high. What happens at
-   2.4 MHz with five SPI bits per LED bit, and at 4 MHz with five? Compute the high
+   2.4 MHz with three SPI bits per LED bit, and at 4 MHz with five? Compute the high
    times and compare them with the datasheet's 400 ± 150 and 800 ± 150 ns. Change
    `encode` to a bit pattern and clock of your choice and keep its tests passing.
    *Hint:* at 4 MHz, a bit is 250 ns: `10000` and `11100` give 250 and 750 ns.

@@ -18,7 +18,9 @@ impl Bounce {
     /// The most blocks a plan keeps track of.
     pub const MAX_BLOCKS: u8 = 4;
 
-    /// The bytes one block takes, for rows of `line_bytes` bytes.
+    /// The bytes one block takes, for rows of `line_bytes` bytes. A `const fn`, to
+    /// size the static blocks, where `usize::from` cannot be called: `as` widens the
+    /// `u16` instead, and loses nothing.
     pub const fn block_bytes(&self, line_bytes: usize) -> usize {
         self.lines as usize * line_bytes
     }
@@ -35,8 +37,9 @@ impl Bounce {
 
     /// How long a refill may take: from the moment the DMA finishes a block until it
     /// comes back to it, it reads every other block, one line per line time.
-    pub const fn deadline_ns(&self, timing: &RgbTiming) -> u64 {
-        self.lines as u64 * (self.blocks as u64).saturating_sub(1) * timing.line_ns()
+    pub fn deadline_ns(&self, timing: &RgbTiming) -> u64 {
+        let others = u64::from(self.blocks).saturating_sub(1);
+        u64::from(self.lines) * others * timing.line_ns()
     }
 }
 // ANCHOR_END: bounce

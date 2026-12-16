@@ -26,7 +26,7 @@ S31 the chapter reads the ESP-Mosaico's own sensors: a fuel gauge through a crat
 an accelerometer and a magnetometer through two small drivers of the chapter's own.
 
 None of this needs hardware. esp32sim's `custom` board lets you wire any of nearly
-forty modeled I²C parts onto an S3 from the command line, and the Mosaico's sensors are
+fifty modeled I²C parts onto an S3 from the command line, and the Mosaico's sensors are
 part of its board model.
 
 **In this chapter you will learn:**
@@ -226,7 +226,7 @@ says why the cast is safe.
 
 ### The configuration as a struct
 
-The configuration register packs eight fields into sixteen bits:
+The configuration register packs nine fields into sixteen bits:
 
 | Bits | Field | Meaning |
 | --- | --- | --- |
@@ -240,8 +240,9 @@ The configuration register packs eight fields into sixteen bits:
 | 5 | AL | alert, read-only |
 | 4 | EM | extended mode |
 
-In Rust it becomes a struct with an enum for every field that is not a plain flag, and
-a conversion each way between the struct and the register's `u16`:
+In Rust it becomes a struct with a field for each of them but the fixed resolution, an
+enum for every field that is not a plain flag, and a conversion each way between the
+struct and the register's `u16`:
 
 ```rust
 {{#include ../../code/firmware/ch09-tmp102/src/lib.rs:configuration}}
@@ -499,8 +500,9 @@ None of this is wrong, but it means that the code around the drivers translates.
 error types without `Display` are printed with `{:?}` in this chapter; Exercise 4 gives
 the program an error type of its own. A project that uses many sensors usually ends up
 with a small trait of its own, such as "a thermometer gives a `Temperature`", and an
-adapter per crate. The Lab Monitor (Chapter 25) has a fixed set of five sensors, so it
-gathers their drivers into one struct instead, with a field per sensor.
+adapter per crate. The Lab Monitor has a fixed set of five sensors, so it gathers their
+drivers into one struct instead, with a field per sensor: Chapter 24's sensor board,
+which Chapter 25 builds on.
 
 ## One bus, several drivers
 

@@ -43,7 +43,10 @@ pub fn settings(settings: &Settings) {
 pub fn start(spawner: Spawner, bt: BT<'static>) {
     let connector = match BleConnector::new(bt, Default::default()) {
         Ok(connector) => connector,
-        Err(error) => return println!("ble: no controller: {error:?}"),
+        Err(error) => {
+            println!("ble: no controller: {error:?}");
+            return;
+        }
     };
     spawner.spawn(server(connector).expect("one BLE server"));
     spawner.spawn(limits().expect("one limits task"));
@@ -54,7 +57,8 @@ async fn server(connector: BleConnector<'static>) {
     let controller: ExternalController<_, 20> = ExternalController::new(connector);
     let mac = efuse::interface_mac_address(InterfaceMacAddress::Bluetooth);
     let Ok(mac) = <[u8; 6]>::try_from(mac.as_bytes()) else {
-        return println!("ble: the MAC address is not six bytes");
+        println!("ble: the MAC address is not six bytes");
+        return;
     };
     let address = advert::static_address(mac);
     println!("ble: {}", advert::name(address));
@@ -75,7 +79,8 @@ async fn server(connector: BleConnector<'static>) {
 #[embassy_executor::task]
 async fn limits() {
     let Some(mut changes) = SETTINGS.receiver() else {
-        return println!("ble: no room for the limits' receiver");
+        println!("ble: no room for the limits' receiver");
+        return;
     };
     let mut last = changes.get().await.alarm_high;
     loop {

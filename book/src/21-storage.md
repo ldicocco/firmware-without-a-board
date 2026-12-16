@@ -925,7 +925,7 @@ only.
   and against the others, and say what you repaired.
 - **Saving every change.** A slider sends dozens of values. Wait for a quiet moment, with
   a limit.
-- **Writing from the second core's point of view.** With two cores running, a plain
+- **Writing while the other core runs.** With two cores running, a plain
   `FlashStorage` refuses to write (`OtherCoreRunning`). Use `multicore_auto_park()`.
 - **A card without a partition table.** `embedded-sdmmc` 0.10 reads an MBR in block 0
   and accepts FAT16 and FAT32 partitions only.

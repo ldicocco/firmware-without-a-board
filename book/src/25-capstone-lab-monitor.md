@@ -44,7 +44,8 @@ firmware.
 Every run in this chapter is emulated, in esp32sim at revision `09d66784`, on the
 lab board of Chapter 24: `waveshare-lcd4b` for the ESP32-S3, `mosaico` for the
 ESP32-S31, each with the sensor board on its I²C bus. The one exception is the run on
-the plain carriers near the end, which shows the product without its sensor board.
+the plain carriers near the end, which shows the product without its sensor board. The
+"Run on a board" note at the end adds what a real S3 board showed.
 
 | Program | ESP32-S3 | ESP32-S31 | What it is |
 | --- | --- | --- | --- |
@@ -198,9 +199,10 @@ core-1 stack went.
 
 One core is enough. The Lab Monitor samples once a second and redraws a few labels
 at a time; its heaviest work, a full redraw of the 480 × 480 panel, takes about 25 ms
-of the S3's emulated time. The emulator's verdict on the second core is one of the
-gaps the chapter leaves for upstream (Section 14 of the book's plan); on a board, the
-S3's second core would be the first thing to try for more headroom.
+of the S3's emulated time. The S31's hang is one of the gaps the chapter leaves for
+upstream (Section 14 of the book's plan), and an ESP-Mosaico would tell whether
+esp32sim or esp-rtos is at fault (Chapter 26). On the S3, the second core waits for
+RAM, not for a fix (Exercise 5).
 
 ### The supervisor's start
 
@@ -221,8 +223,9 @@ The display was not stuck. Heartbeats printed from the view and the lab task sho
 both falling silent at the same moment, 651 ms after boot, and esp32sim's `--profile`
 found the core inside `SHA1Transform`: WPA2's key derivation, 4,096 rounds of
 HMAC-SHA1 over the passphrase, which esp-radio's supplicant runs in a thread of higher
-priority than the executor. On the emulated S3 that holds the only core for 515 ms
-(21,722 SHA blocks, by the emulator's count); what it takes on a real S3 is one of
+priority than the executor. On the emulated S3 that holds the only core for 515 ms,
+all of it in software (the SHA blocks in the emulator's `[emu] crypto:` line are the
+bootloader's check of the image, not this); what it takes on a real S3 is one of
 Chapter 26's checks for a board. So the supervisor starts once the start-up is over:
 
 ```rust
@@ -288,8 +291,8 @@ S31 nothing changed: its main RAM is larger, and leaves 157.5 KiB of stack.
 The Bluetooth LE build needs about 33 KiB more of the same RAM, for esp-radio's
 controller, its coexistence with Wi-Fi and Chapter 20's host, and at first it did not
 link ("cannot move location counter backwards"). Its `ble` feature turns on
-`bsp-lcd4b`'s, which halves LVGL's two draw buffers to 20 rows each, 38 KiB in all, and
-left that build 39.4 KiB of stack, more than the product's 34.5 KiB. The configuration
+`bsp-lcd4b`'s, which halves LVGL's two draw buffers to 20 rows each, 37.5 KiB in all;
+that left the build 39.4 KiB of stack, more than the product's 34.5 KiB. The configuration
 page, later in the chapter, takes about 10 KiB from each, which leaves 29.5 KiB and
 24.6 KiB. Whether the Bluetooth LE build's heap is enough with both radios running is
 for a board to show, since the emulator cannot start the controller.
@@ -544,8 +547,8 @@ page: a viewer connected
 ```
 
 The form's new limit and its unticked box reach the lab task as two commands, as they
-would over MQTT. The assertions check what a browser and a
-dashboard would see: the page, the form's 303 back to it, the settings read back as
+would over MQTT. The assertions check what a browser and a dashboard would see: the
+page, the form's 303 back to it, the settings read back as
 `{"limit":26.5,"armed":false}`, the same settings retained on the broker, the
 upgrade's accept key, and the live view's reports. Then the test cuts the power, boots
 from the flash the run left, and finds "settings: alarm 10.00 to 26.50 C" in the
@@ -637,7 +640,7 @@ start: stable for a minute; the crash count starts again
 
 On the S31 the lines are the same but for the board's own (its first line, the heap,
 the touch controller), the speaker's and the tilt's, which the Mosaico product does not
-have, and the timing: the link is up after 971 ms rather than 1,203, so the S31 samples
+have, and the timing: the link is up after 971 ms rather than 1,200, so the S31 samples
 the warming air a little earlier (30.8 °C at the alarm rather than 31.0), and its run
 ends a few milliseconds before the minute's "stable" line. Three things in the run are
 worth a closer look.
@@ -723,11 +726,11 @@ On the S3, the first phase:
 ```text
 ota: lab-monitor 1.0.0 in Ota0: a confirmed image
 ...
-ota: downloading 1453456 bytes into Ota1
+ota: downloading 1453776 bytes into Ota1
 mqtt: connected to localhost at 2206 ms
 ota: lab-monitor 1.1.0 is newer: taking it
 mqtt: subscribed to lab/bench-3/set/+
-ota: 1.1.0 written to Ota1, 1453456 bytes in 2800 ms, read back
+ota: 1.1.0 written to Ota1, 1453776 bytes in 2801 ms, read back
 ota: Ota1 selected; restarting
 lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 12 status LEDs on GPIO 15, tilt (mpu6500 at 0x69), Bluetooth LE
 start: 2 after a Software reset: the firmware restarted itself
@@ -748,7 +751,7 @@ again, since a power-on clears the crash record):
 ```text
 ota: lab-monitor 1.1.1 is newer: taking it
 mqtt: subscribed to lab/bench-3/set/+
-ota: 1.1.1 written to Ota0, 1453616 bytes in 2800 ms, read back
+ota: 1.1.1 written to Ota0, 1453936 bytes in 2800 ms, read back
 ota: Ota0 selected; restarting
 lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 12 status LEDs on GPIO 15, tilt (mpu6500 at 0x69), Bluetooth LE
 start: 2 after a Software reset: the firmware restarted itself
@@ -769,7 +772,7 @@ ota: 1.1.1 failed its trial; it will not be taken again
 ota: no update: 1.1.1 was installed before and rolled back
 ```
 
-The 1.1.0 image is 1,453,456 bytes on the S3 and 1,526,288 on the S31, in 3 MiB slots;
+The 1.1.0 image is 1,453,776 bytes on the S3 and 1,526,896 on the S31, in 3 MiB slots;
 the download and its check take 2.8 s and 2.5 s of emulated time. The broken image
 panics 39 ms into its first boot, before it could claim itself, so the next boot finds
 a trial that did not end, rolls back, and remembers the version it refused.
@@ -791,10 +794,10 @@ them from the flash a cut leaves behind:
 One run finds when the line about the read-back reaches the console and when the device
 restarts. The line is printed before the marker is written, but the program goes on
 while the console's bytes make their way out, so the two can reach the harness in either
-order: in the run below the line arrives 17 µs before the marker lands on the S3, and in
-an earlier build of the same program it arrived 38 µs after. That earlier build is why
-the first version of the test, which started its search at the line, found the marker
-already there, so the search now starts 10 ms earlier, and the test checks that a cut
+order: in the run below the line arrives 123 µs after the marker lands on the S3, and in
+an earlier build of the same program it arrived 17 µs before. A line that comes after
+the marker is why the first version of the test, which started its search at the line,
+found the marker already there, so the search now starts 10 ms earlier, and the test checks that a cut
 there finds nothing written. Between the two, a bisection finds the first microsecond at
 which each write has landed, each probe a run from power-on that the harness cuts with
 `power_off`. Then the test cuts at each of those moments, one microsecond before each,
@@ -808,25 +811,25 @@ left, and checks the first line about the slots:
 On the S3 it prints what it found and where it cut:
 
 ```text
-s3: read back 4.014080229s, writes land at [4.014097388s, 4.014563021s, 4.014944537s], restart 4.015172495s
-s3: cut at 4.004080229s: Before
-s3: cut at 4.014080229s: Before
-s3: cut at 4.014096388s: Before
-s3: cut at 4.014097388s: Marked
-s3: cut at 4.014562021s: Marked
-s3: cut at 4.014563021s: Window
-s3: cut at 4.0146584s: Window
-s3: cut at 4.014753779s: Window
-s3: cut at 4.014849158s: Window
-s3: cut at 4.014943537s: Marked
-s3: cut at 4.014944537s: Activated
-s3: cut at 4.015172495s: Activated
+s3: read back 4.002338254s, writes land at [4.00221527s, 4.00263479s, 4.002974372s], restart 4.00343052s
+s3: cut at 3.992338254s: Before
+s3: cut at 4.00221427s: Before
+s3: cut at 4.00221527s: Marked
+s3: cut at 4.002338254s: Marked
+s3: cut at 4.00263379s: Marked
+s3: cut at 4.00263479s: Window
+s3: cut at 4.002719685s: Window
+s3: cut at 4.00280458s: Window
+s3: cut at 4.002889475s: Window
+s3: cut at 4.002973372s: Marked
+s3: cut at 4.002974372s: Activated
+s3: cut at 4.00343052s: Activated
 ```
 
-The marker lands 17 µs after the read-back line reaches the console, the new
-sequence number 466 µs after the marker, and the state `New` 382 µs after that; the
-restart follows 228 µs later. On the S31 the same three writes land at 3.458552 s,
-3.458891 s and 3.459136 s, a window of 245 µs. Every one of the twelve cuts on each
+The marker lands 123 µs before the read-back line reaches the console, the new
+sequence number 420 µs after the marker, and the state `New` 340 µs after that; the
+restart follows 456 µs later. On the S31 the same three writes land at 3.459385 s,
+3.459725 s and 3.459970 s, a window of 245 µs. Every one of the twelve cuts on each
 chip booted as `next_boot` says: the old version, confirmed, after a cut before the
 selection, and 1.1.0 on trial, then confirmed, after a cut inside the window or after
 it. Without the marker, the cuts inside the window would have started 1.1.0 as a
@@ -891,7 +894,7 @@ supervisor: watching 1 task
 
 Chapter 23's `Task` calls the lab task `Sensors`, so the lines name it the sensors
 task. The hang is the supervisor's case: the lab task falls silent, the supervisor
-notices after 1,141 ms against a limit of 1 s and stops feeding the watchdog. The spin
+notices after 1,139 ms against a limit of 1 s and stops feeding the watchdog. The spin
 leaves no supervisor line, because the display spins on the thread-mode executor,
 where the supervisor runs too; nothing feeds the watchdog, it resets the chip, and the
 breadcrumb names the last task to start a step. The panic is written down by the panic
@@ -929,7 +932,7 @@ and the marker as a list of flash states, cut after every write of every activat
 from fresh flash and after earlier updates and rollbacks, and check each next boot with
 and without the marker: with it, every cut starts the old version or the new one on
 trial; without it, the test finds the window. `lab-drivers` has six, against the
-ES8311's and the MPU-6500's registers. In the host workspace, `lab-board` has nine,
+ES8311's and the MPU-6500's registers. In the host workspace, `lab-board` has ten,
 among them the ring taken from the RMT's frames on its pin and the product's extras on
 the Waveshare board only.
 
@@ -1012,7 +1015,7 @@ form, since this partition table ends at 6.1 MiB.
 | Cores | one, for RAM | one, because two hung in esp32sim | 22, this chapter |
 | Heap | 72 KiB in the bootloader's RAM | 64 + 16 KiB | 8, this chapter |
 | Main stack | 24.6 KiB, what main RAM leaves with the page (5.1 KiB never touched) | 148 KiB | 8, this chapter |
-| Sleep | board only (the emulated S3 never wakes, T8) | no driver in esp-hal 1.2.3 | 23 |
+| Sleep | not used; deep sleep emulated, light sleep board only (T8) | no driver in esp-hal 1.2.3 | 23 |
 
 What the S3 build adds, beyond the S31's: the chime through the ES8311 with its I²C
 bring-up, captured by `Sim::audio`; the LED ring on the RMT, read by `Sim::leds`; the
@@ -1027,8 +1030,9 @@ remains impossible on the S3, at the book's versions:
   host (Chapter 20) and built here, for a board.
 - **The codec's effect.** The ES8311 model answers its identity and nothing more, so
   a wrong register value would pass; only a board's speaker tells.
-- **Sleep.** The emulated S3 never wakes from light or deep sleep (T8), and the Lab
-  Monitor, which runs from mains, does not sleep.
+- **Light sleep.** The emulated S3 wakes from deep sleep on its RTC timer (Chapter 23),
+  but never from light sleep (T8). The Lab Monitor, which runs from mains, uses
+  neither.
 - **The second core.** On the S3 the reason is RAM: a second core's stack did not fit
   beside LVGL's pool and esp-radio's statics (the hang inside esp-rtos was the S31's).
   Exercise 5 tries again now that the heap has left main RAM.
@@ -1041,9 +1045,9 @@ leaves for a board ("On a board" below), and the Mosaico already has an IMU, the
 BMI270, at the 0x69 the S3 product gives its MPU-6500, so a tilt line there would read
 the BMI270, on a round face with no room for it.
 
-## Putting it together
+## Putting it together: a Lab Monitor from power-on
 
-A Lab Monitor from power-on, on either chip:
+What happens after power-on, on either chip:
 
 1. `app::run` brings up esp-hal at the highest CPU clock, gives the heap the RAM the
    board names, and starts esp-rtos.
@@ -1190,7 +1194,7 @@ page, and the S31 build does what its HAL allows, page included.
    network. Make the form need a password, and leave reading open.
    *Hint:* add a `password` field to the form's type, compare it with one set at build
    time, as `lab-monitor`'s `settings` module sets the broker (`option_env!`), and
-   answer 403 when it is wrong; the page needs a password box. The
-   page's test can post the form once without it and check that the limit did not
-   change. A password sent over plain HTTP is readable on the network, so say in the
-   page what it protects against: a mistake, not an attacker.
+   answer 403 when it is wrong; the page needs a password box. The page's test can post
+   the form once without it and check that the limit did not change. A password sent
+   over plain HTTP is readable on the network, so say in the page what it protects
+   against: a mistake, not an attacker.

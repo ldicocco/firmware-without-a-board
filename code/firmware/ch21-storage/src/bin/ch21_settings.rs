@@ -36,9 +36,9 @@ static SAVED: Signal<CriticalSectionRawMutex, Instant> = Signal::new();
 /// second, or five seconds after the first unsaved change at the latest.
 #[embassy_executor::task]
 async fn keeper(mut storage: Storage) -> ! {
-    let Some(mut changes) = SETTINGS.receiver() else {
-        panic!("the Watch has room for the keeper's receiver");
-    };
+    let mut changes = SETTINGS
+        .receiver()
+        .expect("the Watch has room for the keeper's receiver");
     let mut latest = changes.get().await;
     let mut delay = SaveDelay::new(1000, 5000);
     let mut unsaved = 0;

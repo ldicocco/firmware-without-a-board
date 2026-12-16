@@ -166,7 +166,8 @@ impl Bench {
                 keep(Keep::Settings(settings));
             }
             Applied::Refused => {
-                return println!("lab: {command}: out of range, refused");
+                println!("lab: {command}: out of range, refused");
+                return;
             }
         }
         self.publish_state();

@@ -100,6 +100,8 @@ pub const CHIP: &str = "ESP32-S3";
 #[cfg(feature = "s31")]
 pub const CHIP: &str = "ESP32-S31";
 
+/// One draw buffer: 40 rows of the panel, two bytes a pixel. (`as` widens here:
+/// `usize::from` cannot be called in a `const`.)
 const BUFFER_BYTES: usize = SIZE.0 as usize * COLOR_BUF_LINES * 2;
 static BUFFERS: ConstStaticCell<LvglBuffers<BUFFER_BYTES>> =
     ConstStaticCell::new(LvglBuffers::new());

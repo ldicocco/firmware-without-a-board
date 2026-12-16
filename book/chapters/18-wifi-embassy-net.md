@@ -135,7 +135,7 @@ async fn main(spawner: Spawner) {
 ```
 
 The radio takes about 47 KB of the heap when it starts (46,844 bytes on the S3, 49,788
-on the S31), and peaks near 56 KB while joining. The rest of each program, embassy-net
+on the S31), and peaks at 54 to 56 KB while joining. The rest of each program, embassy-net
 included, allocates nothing: its sockets' buffers are arrays the caller owns, as you
 will see.
 
@@ -356,7 +356,7 @@ fn join_error(reason: DisconnectReason) -> JoinError {
 ```
 
 When joining fails, the driver says why with a `DisconnectReason`, an enum of about
-seventy values taken from 802.11 and from Espressif's own codes. Most of them matter to
+sixty values taken from 802.11 and from Espressif's own codes. Most of them matter to
 a radio engineer and none to the person setting up a Lab Monitor, who needs to know
 one thing: is the network not there, or did it turn the passphrase down? `join_error`
 answers that, mapping the reasons that come from a failed handshake to
@@ -887,8 +887,8 @@ The Lab Monitor sends one line of text per reading to a collector on your comput
 ```
 
 Text lines over TCP are about the simplest telemetry there is. They are readable with
-any tool, and a short server on the computer can collect them. Chapter 19 moves
-the same readings to MQTT; this chapter is about what every protocol over TCP must get
+any tool, and a short server on the computer can collect them. Chapter 19 moves the
+same readings to MQTT; this chapter is about what every protocol over TCP must get
 right first: not losing readings when the network does not cooperate.
 
 The line is `Line`, a `Display` over a reading and the wall clock, in the logic crate.
@@ -1669,10 +1669,10 @@ an error: without the check, this is where the reading was lost. The router had 
 back since 9.5 s, but the station never noticed it had gone, and the access point
 that came back did not know the station, so it dropped its frames. The next `connect`
 got no answer; the program's deadline ended it at 17.0 s; the sender reported the
-network unreachable; the connection task left and joined again, and a millisecond later
-the readings waiting since 00:00:06 went out on a new connection. At 19.07 s the collector
-restarted, the firmware saw the FIN, paused a second and reconnected. The S31's run is
-the same within a few milliseconds.
+network unreachable; the connection task left and joined again, and a millisecond
+later the readings waiting since 00:00:06 went out on a new connection. At 19.07 s the
+collector restarted, the firmware saw the FIN, paused a second and reconnected. The
+S31's run is the same within a few milliseconds.
 
 Four of this chapter's bugs were found by this test, each one a reading lost or a
 connection that never came back: a `flush` that returned `Ok` on a dead socket, a
@@ -2008,18 +2008,17 @@ build on:
 
 The settings can move to flash with Chapter 21's (its Exercise 2), where a setup page
 writes them. Chapter 19 replaces the text lines with MQTT. And the rule of the backlog
-becomes stricter there: TCP's acknowledgment proves that the collector's computer has the bytes, not that the
-collector stored them. A collector that crashes after the acknowledgment loses them,
-and only an acknowledgment from the application, such as MQTT's at quality of service
-1, closes that gap.
+becomes stricter there: TCP's acknowledgment proves that the collector's computer has
+the bytes, not that the collector stored them. A collector that crashes after the
+acknowledgment loses them, and only an acknowledgment from the application, such as
+MQTT's at quality of service 1, closes that gap.
 
 ## On a board
 
 - **Signal and range.** A scan reports each access point's strength. As a rule of
   thumb, below about -75 dBm expect retries and slower joins, and below -85 dBm lost
-  connections. Log the
-  strength with each reconnect for a day, and the log tells you more about a
-  placement than any datasheet.
+  connections. Log the strength with each reconnect for a day, and the log tells you
+  more about a placement than any datasheet.
 - **Antennas.** A module's PCB antenna works as designed in free air. Inside a metal
   case, next to a panel's ground plane, or with a hand around it, it loses 10 dB or
   more. Test the device in its enclosure.
@@ -2039,9 +2038,10 @@ and only an acknowledgment from the application, such as MQTT's at quality of se
 
 > [!NOTE]
 > **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), built with a
-> home router's network in `LAB_SSID` and `LAB_PASSPHRASE`, `ch18_scan_join` heard six
-> networks and joined after 1,210 ms, against 1,296 in esp32sim, and the router's DHCP
-> gave it an address 270 ms later. `ch18_tcp_telemetry` joined as well, but kept the
+> home router's network in `LAB_SSID` and `LAB_PASSPHRASE`, `ch18_scan_join` joined
+> after about 1.2 s in every run (1,198 ms in the last), against 1,296 in esp32sim, and
+> the router's DHCP gave it an address 250 to 270 ms later. The networks it heard
+> changed from run to run, four to six of the neighbors'. `ch18_tcp_telemetry` joined as well, but kept the
 > book's collector, 127.0.0.1:7878: on a board that is the board itself, so every
 > reading was unreachable, and the program left the network and rejoined it every six
 > seconds, as this chapter's design intends. Build it with your computer's address in

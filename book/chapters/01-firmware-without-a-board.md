@@ -144,7 +144,8 @@ PSRAM. Up close they differ where it matters to a compiler.
 | esp32sim support | mature | draft, and growing fast |
 
 The **ESP32-S3** has been on the market since 2021 and is the best-supported chip in
-both esp-hal and esp32sim: displays, audio, cameras and every board esp32sim models.
+both esp-hal and esp32sim: displays, audio, cameras, and more of esp32sim's boards than
+any other chip.
 Its cores are Xtensa LX7, an architecture Espressif licenses from Cadence. The
 **ESP32-S31** is new. Its cores implement RISC-V, the open instruction set, with the
 multiply (`M`), atomic (`A`), single-precision floating-point (`F`) and compressed
@@ -175,9 +176,10 @@ on every update. The book names a version instead: `esp-1.98`, Espressif's Rust
 1.98.1.0. It matters more than it should. In the trial that set up the book's
 workspace, toolchains `esp-1.98`, `esp-1.99` and `esp-1.100` all compiled and linked
 this chapter's program, but only the image from `esp-1.98` ran. The images from the two
-newer toolchains stopped some 850,000 instructions after the bootloader jumped to
-them, inside esp-hal's exception handler, with a stack pointer that was already
-garbage. A real S3 board later failed the same way, so the fault lies in what the
+newer toolchains stopped in their own start-up code, moments after the bootloader
+jumped to them (some 850,000 instructions after power-on, most of them the ROM's and
+the bootloader's), inside the runtime's exception handler, with a stack pointer that
+was already garbage. A real S3 board later failed the same way, so the fault lies in what the
 newer toolchains build from esp-hal 1.2.3's start-up code, not in the emulator: a
 known bug, fixed in esp-hal 1.3.0. The book builds the S3 with `esp-1.98`, and Chapter
 26 tells the whole case.
@@ -279,8 +281,8 @@ An emulator is only as good as its models, and esp32sim is honest about its mode
 Each chip has a status page in esp32sim's documentation and a table of which
 peripherals are modeled. At the end of every run, esp32sim reports the registers your
 firmware touched that its model does not implement. You will see such a report on the
-S31 later in this chapter. When a book chapter depends on something the emulator does
-not model, the chapter says so.
+S31 later in this chapter. When a chapter of this book depends on something the
+emulator does not model, the chapter says so.
 
 > [!NOTE]
 > **Emulator:** esp32sim checks what your firmware *does*: its structure, the register
@@ -827,7 +829,7 @@ arrives, and the second ends the run:
 
 ```text
 [emu] --exit-on "ch01_hello: done" matched on usb at t=1.506s
-[emu] stop: Halted — core0 361430984 + core1 0 insns in 1.7s wall = 213.1 Minsn/s; emulated 1.506s (361431040 cycles); 105 exceptions, 0 interrupts
+[emu] stop: Halted — core0 361430985 + core1 0 insns in 1.7s wall = 210.6 Minsn/s; emulated 1.506s (361431040 cycles); 103 exceptions, 0 interrupts
 ```
 
 The run stopped because the text appeared, 1.506 seconds after power-on: about 6 ms
@@ -969,9 +971,11 @@ and `--chip esp32s31`, or with `tools/fw.py s31 flash`.
 > [!NOTE]
 > **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), `ch01_hello`
 > printed the same five lines as in esp32sim, timestamps included. The boot log showed
-> what the paragraph above predicts: the same sequence, chip revision v0.2 as in the
-> emulator, 8 MB of flash, and a reset cause of `USB_UART_CHIP_RESET` from espflash's
-> reset through the chip's USB port. The images built with `esp-1.99` and `esp-1.100`
+> what the paragraph above predicts: the same sequence and the same segments, chip
+> revision v0.2 as in the emulator, and a reset cause of `USB_UART_CHIP_RESET` from
+> espflash's reset through the chip's USB port. espflash found 8 MB of flash; the
+> bootloader still reported 4MB, the size in the header of the merged image the board
+> was given (Appendix I). The images built with `esp-1.99` and `esp-1.100`
 > printed nothing at all: the RTC watchdog reset the chip every nine seconds, the
 > board's side of the fault esp32sim showed (Chapter 26).
 

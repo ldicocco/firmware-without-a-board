@@ -158,11 +158,9 @@ impl Collector {
     /// Closes the collector's end of every open connection, as a server that
     /// restarts: the firmware gets a FIN, and data it sends after that a reset.
     pub fn close_all(&self) {
-        let mut state = self.state.borrow_mut();
-        state
-            .flows
-            .values_mut()
-            .for_each(|(_, closed)| *closed = true);
+        for (_, closed) in self.state.borrow_mut().flows.values_mut() {
+            *closed = true;
+        }
     }
 
     /// How many connections the collector accepted.

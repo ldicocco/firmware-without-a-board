@@ -473,9 +473,10 @@ fn parse_response(received: &[u8], at_end: bool) -> Option<HttpResponse> {
         Some(length) => body.len() >= length,
         None => at_end,
     };
+    // Complete, so the body holds at least `length` bytes.
     complete.then(|| HttpResponse {
         status,
-        body: body[..length.unwrap_or(body.len()).min(body.len())].to_vec(),
+        body: body[..length.unwrap_or(body.len())].to_vec(),
         headers,
     })
 }

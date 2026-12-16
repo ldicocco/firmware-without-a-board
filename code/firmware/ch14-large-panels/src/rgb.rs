@@ -40,6 +40,7 @@ use crate::board::Lcd4bParts;
 /// The panel's size and its framebuffer's.
 pub const WIDTH: u16 = 480;
 pub const HEIGHT: u16 = 480;
+// `usize::from` is not `const`; `as` widens the `u16`s and loses nothing.
 pub const LINE_BYTES: usize = WIDTH as usize * 2;
 pub const FRAME_BYTES: usize = LINE_BYTES * HEIGHT as usize;
 const TIMING: RgbTiming = RgbTiming::WAVESHARE_LCD4B;
@@ -464,6 +465,8 @@ impl Scanout {
     /// framebuffer it replaced, which nothing reads any more.
     pub async fn present(&self, frame: &'static mut [u8]) -> &'static mut [u8] {
         SWAPPED.reset();
+        // `SHARED` is never `None` here: `start` fills it before a `Scanout` exists,
+        // and nothing empties it.
         critical_section::with(|cs| {
             if let Some(shared) = SHARED.borrow_ref_mut(cs).as_mut() {
                 shared.pending = Some(frame);

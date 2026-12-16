@@ -261,7 +261,7 @@ same lines in the same order; where only numbers differ, the table says which.
 | 13 | `ch13_adc_logger` | an unwired pin: about 0.9 V, "supply low" |
 | 13 | `ch13_sound_level` | no microphone: silence |
 | 14–17 | panels, touch and LVGL | no panel or touch controller: each stops at its bring-up with a panic naming the device; `ch14_amoled` prints its first line and waits |
-| 18 | `ch18_scan_join` | joined the router after 1.2 s; six networks heard |
+| 18 | `ch18_scan_join` | joined the router after 1.2 s; four to six networks heard, by run |
 | 18 | `ch18_tcp_telemetry` | 127.0.0.1 is the board itself: unreachable, leaves and rejoins |
 | 18 | `ch18_setup_ap` | its access point on the air; no phone joined |
 | 19 | `ch19_serialize` | same lines; about 1.4 times esp32sim's times |

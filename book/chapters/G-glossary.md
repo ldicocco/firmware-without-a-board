@@ -85,6 +85,11 @@ memory through the MMU. The book uses the one espflash writes. (Chapter 2)
 from a framebuffer in PSRAM to an RGB panel, because the panel cannot wait for PSRAM.
 (Chapter 14)
 
+**Breakout board.** A small board that carries one part, such as a sensor, with its
+pull-ups and supply parts, and brings its pins out to headers for wiring. The book's
+board runs also used a breakout for the chip's module, which puts a status LED on every
+GPIO. (Chapter 9, Appendix I)
+
 **Brown-out.** A dip in the supply voltage that the chip detects and answers with a
 reset, before its logic misbehaves. The reset reason says so (`SysBrownOut`); a weak
 USB supply under Wi-Fi's bursts is the usual cause. (Chapter 23)
@@ -314,7 +319,8 @@ that runs every program in the book from the chip's mask ROM: as a command-line 
 in a browser and as a library. (Chapter 1, Appendix E)
 
 **espflash.** The tool that writes images and flashes boards; the book uses its
-`save-image --merge` to build the flash image esp32sim boots. (Chapter 1)
+`save-image --merge` to build the flash image esp32sim boots, and `flash --monitor` to
+write a board and show its console. (Chapters 1 and 26)
 
 **espup.** The installer for Espressif's Rust fork and GCC, which the S3 needs.
 (Appendix A)
@@ -344,6 +350,10 @@ which esp32sim boots. (Chapter 1)
 **Flash XIP (execute in place).** Running code, and reading constants, straight from
 external flash through the cache and the MMU, instead of copying them into RAM first.
 (Chapter 2)
+
+**Floating input.** An input that nothing drives and no pull sets, so it reads
+whatever leakage and noise leave on it. On a board it reads anything; in the emulator,
+a fixed value that differs between the chips. (Chapter 3)
 
 **Flush (LVGL).** Sending a strip that LVGL rendered to the panel. LVGL calls a flush
 callback for each strip and waits until the panel has it before reusing the buffer.
@@ -857,6 +867,11 @@ treat that slot as new even if the power failed before its state was written.
 **USB-Serial-JTAG.** The S3's and S31's built-in USB device that appears on the host
 as a serial port and a JTAG adapter. esp-println prints the book's console there.
 (Chapter 1)
+
+**USB-to-UART bridge.** A chip on many development boards, such as a CP2102 or a
+CH340, that gives the computer a serial port on the chip's UART0. Its DTR and RTS lines
+drive the chip's EN (reset) and GPIO 0, which is how espflash resets a board into
+download mode through it. (Chapter 26)
 
 **Virtual access point.** esp32sim's emulated Wi-Fi network (`--wifi`), with DHCP,
 DNS, SNTP and NAT to the host's network. (Chapter 18)

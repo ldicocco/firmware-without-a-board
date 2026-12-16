@@ -64,12 +64,14 @@ pub fn list(image: &[u8]) -> io::Result<Vec<Entry>> {
     let fs = FileSystem::new(Cursor::new(&mut volume[..]), FsOptions::new())?;
     fs.root_dir()
         .iter()
-        .filter(|entry| entry.as_ref().is_ok_and(|entry| entry.is_file()))
-        .map(|entry| {
-            entry.map(|entry| Entry {
+        .filter_map(|entry| match entry {
+            Ok(entry) if entry.is_file() => Some(Ok(Entry {
                 name: entry.file_name(),
                 len: entry.len(),
-            })
+            })),
+            // A directory, or the volume's label.
+            Ok(_) => None,
+            Err(error) => Some(Err(error)),
         })
         .collect()
 }

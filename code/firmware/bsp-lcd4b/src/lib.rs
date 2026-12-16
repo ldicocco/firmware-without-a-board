@@ -207,17 +207,23 @@ pub fn start(
 // ANCHOR: board_task
 /// The board: the panel and the bus first, then the touch on the bus; then
 /// LVGL's strips, the touch, the sensors, the speaker and the ring, all at
-/// once, for ever. esp-hal's async drivers stay on the executor that made
+/// once, forever. esp-hal's async drivers stay on the executor that made
 /// them, so they are all made here.
 #[embassy_executor::task]
 async fn board(parts: Parts, links: BoardLinks) {
     let display = match rgb::lcd4b(parts.display) {
         Ok(display) => display,
-        Err(error) => return println!("board: panel: {error}"),
+        Err(error) => {
+            println!("board: panel: {error}");
+            return;
+        }
     };
     let i2c = match rgb::panel_on(display.i2c).await {
         Ok((i2c, _)) => i2c,
-        Err(error) => return println!("board: panel: {error}"),
+        Err(error) => {
+            println!("board: panel: {error}");
+            return;
+        }
     };
     let psram = Psram::new(parts.psram, PsramConfig::default());
     esp_alloc::psram_allocator!(&psram);
@@ -228,7 +234,10 @@ async fn board(parts: Parts, links: BoardLinks) {
         framebuffer(),
     ) {
         Ok(scanout) => scanout,
-        Err(error) => return println!("board: panel: {error}"),
+        Err(error) => {
+            println!("board: panel: {error}");
+            return;
+        }
     };
     let bus: &'static Bus = BUS.init(Mutex::new(i2c));
 
@@ -367,11 +376,14 @@ impl Bench {
     /// Reads the tilt, sends it to the panel, and prints it when the bench
     /// goes from level to tilted or back.
     async fn check(&mut self, links: &BoardLinks) {
-        let tilt = match self.mpu6500.acceleration().await {
-            Ok(acceleration) => Tilt::of(acceleration),
-            Err(error) => return println!("tilt: {error:?}"),
+        let acceleration = match self.mpu6500.acceleration().await {
+            Ok(acceleration) => acceleration,
+            Err(error) => {
+                println!("tilt: {error:?}");
+                return;
+            }
         };
-        let Some(tilt) = tilt else {
+        let Some(tilt) = Tilt::of(acceleration) else {
             return;
         };
         links.tilt.signal(tilt);
@@ -385,7 +397,7 @@ impl Bench {
 // ANCHOR: speak
 /// The speaker: Chapter 13's stream on I²S0, with the master clock the codec
 /// runs from; then the codec, once that clock runs; then a chime for each cue,
-/// and silence between them, for ever.
+/// and silence between them, forever.
 async fn speak(parts: SpeakerParts, bus: &'static Bus, cues: &'static CueChannel) {
     let config = TdmConfig::new_tdm_philips()
         .with_sample_rate(Rate::from_hz(RATE_HZ))
@@ -393,7 +405,10 @@ async fn speak(parts: SpeakerParts, bus: &'static Bus, cues: &'static CueChannel
         .with_channels(Channels::STEREO);
     let i2s = match I2s::new(parts.i2s, parts.dma, config) {
         Ok(i2s) => i2s.with_mclk(parts.mclk).into_async(),
-        Err(error) => return println!("speaker: I2S0: {error:?}"),
+        Err(error) => {
+            println!("speaker: I2S0: {error:?}");
+            return;
+        }
     };
     let speaker = i2s
         .i2s_tx
@@ -406,7 +421,10 @@ async fn speak(parts: SpeakerParts, bus: &'static Bus, cues: &'static CueChannel
     buffer.push_with(|out| fill(out, &mut sound));
     let mut stream = match speaker.write(buffer) {
         Ok(stream) => stream,
-        Err((error, ..)) => return println!("speaker: {error:?}"),
+        Err((error, ..)) => {
+            println!("speaker: {error:?}");
+            return;
+        }
     };
     let mut codec = Es8311::new(I2cDevice::new(bus), CODEC.address);
     let started = match codec.start(&mut Delay).await {
@@ -419,7 +437,8 @@ async fn speak(parts: SpeakerParts, bus: &'static Bus, cues: &'static CueChannel
     }
     loop {
         if let Err(error) = stream.wait_for_available_async().await {
-            return println!("speaker: {error:?}");
+            println!("speaker: {error:?}");
+            return;
         }
         if sound.is_none()
             && let Ok(cue) = cues.try_receive()
@@ -456,10 +475,14 @@ async fn glow(rmt: RMT<'static>, pin: GPIO15<'static>, colors: &'static RingSign
         .with_idle_output_level(Level::Low);
     let mut leds = match channel.and_then(|rmt| rmt.channel0.configure_tx(&config)) {
         Ok(channel) => channel.with_pin(pin),
-        Err(error) => return println!("ring: RMT: {error:?}"),
+        Err(error) => {
+            println!("ring: RMT: {error:?}");
+            return;
+        }
     };
     let Some(timing) = Timing::at_mhz(RMT_MHZ) else {
-        return println!("ring: the RMT's clock does not fit a WS2812's timing");
+        println!("ring: the RMT's clock does not fit a WS2812's timing");
+        return;
     };
     loop {
         let ring = colors.wait().await;

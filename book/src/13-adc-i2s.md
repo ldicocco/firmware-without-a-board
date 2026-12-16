@@ -182,10 +182,10 @@ neighbors, and passes a real step, one sample late:
 {{#include ../../code/firmware/ch13-adc-i2s-logic/src/filter.rs:median}}
 ```
 
-`rotate_left` shifts the window by one, and the median of three numbers is the largest
-of the pairwise minimums, which the last line computes without sorting. A property test
-checks, for random sample streams, that the output is always one of the last three
-samples and never outside their range.
+`rotate_left` shifts the window by one. The median of `a`, `b` and `c` is
+`max(min(a, b), min(c, max(a, b)))`, which the last line computes without sorting. A
+property test checks, for random sample streams, that the output is always one of the
+last three samples and never outside their range.
 
 ### An exponential moving average
 
@@ -214,9 +214,11 @@ reporting period, from a `Window`:
 {{#include ../../code/firmware/ch13-adc-i2s-logic/src/filter.rs:window}}
 ```
 
-`take` uses `core::mem::replace` to hand back the old window and start a new one in one
-step, and `checked_div` returns `None` for an empty window instead of dividing by zero,
-which the `?` passes on.
+`take` uses `core::mem::take`, which leaves the `Default` value behind, to hand back
+the old window and start a new one in one step. That is why `Default` is written out
+rather than derived: a derived one would start both extremes at zero. And
+`checked_div` returns `None` for an empty window instead of dividing by zero, which the
+`?` passes on.
 
 ### The logger
 
@@ -414,9 +416,8 @@ tools/fw.py s3 run -p ch13-adc-i2s --bin ch13_alarm_tone -- --board atech14 \
 The run lasts 7.5 s of emulated time; 122,000 frames were queued, of which the
 emulator's report counts 120,001 as sent (`[emu] i2s frames out: 120001 (i2s0 @
 16000 Hz)`). The other 1,999, still queued when the program stopped, are the buffer's
-125 ms.
-In `alarm.wav`, a 16-bit WAV at 16 kHz, the first chime starts at 3.516 s, 116 ms after
-the heater raised the alarm: the queue's latency, seen in the samples.
+125 ms. In `alarm.wav`, a 16-bit WAV at 16 kHz, the first chime starts at 3.516 s,
+116 ms after the heater raised the alarm: the queue's latency, seen in the samples.
 
 > [!NOTE]
 > **Emulator:** the S3's I²S model derives the frame rate from the clock registers
@@ -593,10 +594,10 @@ book that measures its environment with a microphone.
 
 > [!NOTE]
 > **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), with none of
-> `atech14`'s parts, the three programs ran to their end. `ch13_adc_logger` read the
-> supply on a pin with nothing but the breakout board's status LED on it: around 0.9 V
-> after its divider's scaling, from 0.4 to 1.4 V between conversions, so it raised
-> "supply low" at once. That is what an unwired ADC pin gives, not a fault.
+> `atech14`'s parts, the three programs ran to their end. `ch13_adc_logger` read its
+> pad with nothing on it but the breakout board's status LED, and reported a supply
+> of about 0.9 V (six times the pad's voltage), its raw samples from 0.4 to 1.4 V, so
+> it raised "supply low" at once. That is what an unwired ADC pin gives, not a fault.
 > `ch13_alarm_tone` raised and cleared its alarm at the same readings and queued 122,250
 > audio frames, against 122,000 in esp32sim. `ch13_sound_level` heard silence, with no
 > microphone. Noise, accuracy and sound wait for the parts.

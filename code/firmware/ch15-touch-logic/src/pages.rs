@@ -196,8 +196,8 @@ impl Drawable for PagesView {
         Text::with_alignment(page.contents(), center, label, Alignment::Center)
             .draw(target)?;
 
-        for index in 0..Page::ALL.len() {
-            let style = if index == pages.index {
+        for (index, other) in Page::ALL.into_iter().enumerate() {
+            let style = if other == page {
                 PrimitiveStyle::with_fill(palette::TEXT)
             } else {
                 PrimitiveStyle::with_stroke(palette::LABEL, 2)

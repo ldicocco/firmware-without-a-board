@@ -2,8 +2,8 @@
 //! The Lab Monitor with a fault planted in each of its first three boots, for
 //! the chapter's watchdog test on the S3 (the emulated S31's RTC watchdog does
 //! not run, and its resets clear its RTC memory: Trial T8). Boot 1: the lab
-//! task, which Chapter 23's supervisor knows as the sensors task, waits for
-//! ever. Boot 2: the display spins. Boot 3: the lab task panics. Boot 4
+//! task, which Chapter 23's supervisor knows as the sensors task, waits
+//! forever. Boot 2: the display spins. Boot 3: the lab task panics. Boot 4
 //! follows three crashes in a row: safe mode.
 
 #![no_std]

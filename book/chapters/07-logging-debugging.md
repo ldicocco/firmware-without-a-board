@@ -454,7 +454,8 @@ in decimal: `printf '%x\n' 1107368248` gives `0x42011938`, which `addr2line` pla
 at `ch07_log.rs:67`, the inlined `read_volatile`. The backtrace runs the other way
 round from a panic's: it starts in the panic machinery and the exception handler
 (`__user_exception`, `__default_exception` and `.HandleException`), and ends at
-`0x42011935`, the faulting instruction itself.
+`0x42011935`, the `PC` less the 3 bytes that esp-backtrace takes off every address on
+Xtensa (it expects return addresses, and steps back into the call).
 
 The S31 says the same in RISC-V's terms, with hex addresses:
 
@@ -523,18 +524,18 @@ The run stops before the panic. At the end, esp32sim prints the twenty functions
 executed the most instructions (here the first three):
 
 ```text
-[profile-blocks] top 20 functions of 138220297 instructions (4704 blocks seen)
-   98.73%     136471293  <embassy_executor[266115f04bbd8758]::raw::TaskStorage<ch07_find_the_bug[700768efc01fa812]::__sampler_task::__sampler_task_inner_function::{closure#0}>>::poll
+[profile-blocks] top 20 functions of 138136351 instructions (4664 blocks seen)
+   98.81%     136496578  <embassy_executor[266115f04bbd8758]::raw::TaskStorage<ch07_find_the_bug[700768efc01fa812]::__sampler_task::__sampler_task_inner_function::{closure#0}>>::poll
     0.42%        583797  ets_delay_us
     0.32%        444844  403cd000
 ```
 
 esp32sim prints symbol names as the ELF stores them, mangled. Piping through
 `c++filt`, which espup installed with the Xtensa binutils, turns them back into Rust
-paths (with the crates' hashes in brackets). The answer is plain: 98.7% of all
+paths (with the crates' hashes in brackets). The answer is plain: 98.8% of all
 instructions ran inside the sampler task's `poll`. A task that waits on a timer runs
 for a few thousand instructions per wake-up. This one ran for 136 million. The fixed
-program, profiled the same way, executes 1.8 million instructions in the same 0.85
+program, profiled the same way, executes 1.6 million instructions in the same 0.85
 seconds, a third of them in the ROM's `ets_delay_us`, which `esp_hal::init` calls
 while it calibrates the clocks (Chapter 5).
 
@@ -567,16 +568,16 @@ tools/fw.py s3 run -p ch07-debugging --bin ch07_find_the_bug -- \
 The `sed` at the end shortens each demangled line to the task's name:
 
 ```text
-[fn] i=930993 t=0.0039s c0 embassy_main task polled
-[fn] i=1503551 t=0.0063s c0 sampler task polled
-[fn] i=1504231 t=0.0063s c0 heartbeat task polled
-[fn] i=1518655 t=0.1063s c0 sampler task polled
-[fn] i=19545565 t=0.2063s c0 sampler task polled
-[fn] i=37559684 t=0.2813s c0 heartbeat task polled
-[fn] i=37577474 t=0.3063s c0 sampler task polled
-[fn] i=55603812 t=0.4063s c0 sampler task polled
-[fn] i=73631830 t=0.5063s c0 heartbeat task polled
-[fn] i=73636233 t=0.5063s c0 sampler task polled
+[fn] i=928475 t=0.0039s c0 embassy_main task polled
+[fn] i=1501033 t=0.0063s c0 sampler task polled
+[fn] i=1501713 t=0.0063s c0 heartbeat task polled
+[fn] i=1504814 t=0.1063s c0 sampler task polled
+[fn] i=19521797 t=0.2063s c0 sampler task polled
+[fn] i=37535982 t=0.2813s c0 heartbeat task polled
+[fn] i=37544191 t=0.3063s c0 sampler task polled
+[fn] i=55561184 t=0.4063s c0 sampler task polled
+[fn] i=73578003 t=0.5063s c0 heartbeat task polled
+[fn] i=73582406 t=0.5063s c0 sampler task polled
 ```
 
 `i` is the number of instructions executed so far, `t` the emulated time. The sampler
@@ -633,7 +634,7 @@ tools/fw.py s3 run -p ch07-debugging --bin ch07_find_the_bug -- \
 ```
 
 ```text
-[emu] stop: Watch(1070117824, 0, 30000) — core0 1503333 + core1 0 insns in 0.0s wall = 40.8 Minsn/s; emulated 0.006s (1503360 cycles); 110 exceptions, 1 interrupts
+[emu] stop: Watch(1070117824, 0, 30000) — core0 1500815 + core1 0 insns in 0.0s wall = 41.4 Minsn/s; emulated 0.006s (1500864 cycles); 108 exceptions, 1 interrupts
 ```
 
 The stop line gives the address in decimal, the old value and the new one: 0 became
@@ -695,7 +696,7 @@ tools/fw.py s3 run -p ch07-debugging --bin ch07_find_the_bug -- \
 ```
 
 ```text
-[emu] stop: Breakpoint(1107374876) — core0 163749074 + core1 0 insns in 3.0s wall = 54.1 Minsn/s; emulated 0.981s (235505158 cycles); 665 exceptions, 162 interrupts
+[emu] stop: Breakpoint(1107374876) — core0 163655992 + core1 0 insns in 3.8s wall = 43.2 Minsn/s; emulated 0.981s (235503487 cycles); 662 exceptions, 30 interrupts
 ```
 
 The dump includes the windowed registers:
@@ -708,7 +709,7 @@ On the S3 a function's arguments arrive in its caller's `a10`, `a11` and so on, 
 breakpoint on the first instruction sees them before the window moves: the index 8 and
 the length 8. `a8` holds the return address, `0x82011163`, whose top two bits encode
 the size of the call (Chapter 2). With `0x4` in their place, it is `0x42011163`, in
-`push`. The breakpoint slows the run: it took three seconds of wall time instead of
+`push`. The breakpoint slows the run: it took a few seconds of wall time instead of
 under one. On the S31, the dump shows only the program counter and a few control
 registers, not the general registers.
 
@@ -782,7 +783,7 @@ that force the radio's memories to stay powered (`esp-hal` 1.2.3,
 same for other blocks. esp32sim keeps the values and models nothing behind them. A
 program that does not use the radio depends on none of them: the lead is harmless.
 
-`--debug mmio` logs *every* peripheral access, modeled or not: 63,736 lines for this
+`--debug mmio` logs *every* peripheral access, modeled or not: 50,475 lines for this
 run, so search them:
 
 ```sh
@@ -846,7 +847,7 @@ helped: `Wdt::disable` is inlined and has no symbol of its own.)
 > to the end-of-run report, not to `--log-periph`. The same report has a second line,
 > "15 unmodelled peripheral registers used as storage", for registers that esp32sim
 > lets the program write and read back without modeling them. `--regstat`, which counts
-> accesses per register on other chips, is refused on the S31 at `09d66784`.
+> accesses per register, works only on the S3 at `09d66784`; the S31 refuses it.
 
 ## Emulated time and wall time
 
@@ -1136,7 +1137,8 @@ On a board, `espflash flash --monitor` is your console. It knows the ELF it flas
 so it names the function and line next to each backtrace address (`espflash monitor
 --elf FILE` does the same for a running board). It also decodes defmt: it reads the
 log format that esp-println records in the ELF's `.espressif.metadata` section
-(`defmt-espflash` or `serial`), and `--log-format defmt` sets it explicitly.
+(`defmt-espflash` or `serial`), and when that is not enough, `--log-format defmt`
+sets it explicitly, as the note below found.
 
 What changes on a board is everything in "What the emulator does not show". Watch for
 three things:
@@ -1180,7 +1182,8 @@ three things:
   ROM or the bootloader using it before your program starts.
 - **Taking a quiet run for a correct one.** A program can work in the emulator because
   the emulator is lenient: a watchdog that never fires, an alarm that the scheduler
-  quietly corrects. Read the end-of-run report, not only the console.
+  quietly corrects (as the S3's early timer-group alarms were before #480). Read the
+  end-of-run report, not only the console.
 
 ## Summary
 
@@ -1242,8 +1245,10 @@ three things:
 
 5. **Count the ticks.** Trace esp-rtos's `timer_tick_handler` on both chips with the
    commands from "Signs that you have reached a limit", and count the lines with
-   `grep -c` instead of `head`. Then work out from the S3's first five times how far
-   from the deadline each alarm fired, and how far the one before it had been.
+   `grep -c` instead of `head`. Do the two chips agree at the book's pin? Then take the
+   S3's twelve times printed in that section, from `dbd421ae`, and work out from the
+   first five how far from the deadline each alarm fired, and how far the one before it
+   had been.
    *Hint:* on the S31, take the ELF from
    `code/firmware/target/stable/riscv32imafc-unknown-none-elf/release/`, and the S31's
    `nm` output works with the Xtensa `nm`. Subtract each time from the deadline,

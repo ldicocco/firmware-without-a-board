@@ -3,6 +3,8 @@
 //! Temperature characteristic. A write is checked as Chapter 21 checks settings
 //! loaded from flash, and refused with an ATT error instead of repaired.
 
+use core::fmt;
+
 use ch21_storage_logic::{Field, Settings};
 use trouble_host::prelude::AttErrorCode;
 
@@ -58,6 +60,17 @@ pub fn apply(settings: &Settings, written: &[u8]) -> Result<Settings, Refused> {
     }
 }
 // ANCHOR_END: limits
+
+impl fmt::Display for Refused {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Length => "not four bytes",
+            Self::NotAllowed => "a limit out of range or out of order",
+        })
+    }
+}
+
+impl core::error::Error for Refused {}
 
 #[cfg(test)]
 mod tests {

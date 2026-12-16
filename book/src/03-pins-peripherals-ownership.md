@@ -437,20 +437,20 @@ run's bus log:
 ```text
 # buslog: t=seconds since reset, g<pin>^=high g<pin>v=low
 # 30 gpio edges
-0.006026  g21^
-0.006026  g21v
-0.006046  g21^
+0.006015  g21^
+0.006016  g21v
+0.006035  g21^
 ... 0.250s idle ...
-0.256060  g21v
+0.256048  g21v
 0.300000  g17v
 ... 0.100s idle ...
 0.400000  g17^
 ... 0.106s idle ...
-0.506073  g21^
+0.506060  g21^
 ```
 
-The first two edges are `reads_back` driving GPIO 21 high and low, a microsecond
-apart. The third is the blinky's first toggle, 6 ms after power-on, and from there
+The first two edges are `reads_back` driving GPIO 21 high and low, within a
+microsecond of each other. The third is the blinky's first toggle, 6 ms after power-on, and from there
 the toggles are 250 ms apart. The `g17` lines are the button, pressed by the
 emulator's script, which the chapter comes to shortly. Notice that the button went
 down at 0.300 s and up at 0.400 s, between two of the blinky's looks at it.
@@ -461,10 +461,10 @@ At the end of every run, esp32sim prints what the cores did. Here is the S3's li
 this chapter's program:
 
 ```text
-[emu] stop: Halted — core0 889061274 + core1 0 insns in 4.2s wall = 211.6 Minsn/s; emulated 3.704s (889061376 cycles); 197 exceptions, 0 interrupts
+[emu] stop: Halted — core0 889061275 + core1 0 insns in 4.1s wall = 217.6 Minsn/s; emulated 3.704s (889061376 cycles); 195 exceptions, 0 interrupts
 ```
 
-In 3.704 seconds of emulated time, core 0 ran 889,061,274 instructions in 889,061,376
+In 3.704 seconds of emulated time, core 0 ran 889,061,275 instructions in 889,061,376
 cycles. In this run esp32sim counted one cycle per instruction, so those two numbers
 say that the core executed an instruction on all but about a hundred of the
 3.7 seconds' cycles. It was never idle: while the program waited for 250 ms to pass, it
@@ -476,11 +476,11 @@ Compare a program that waits differently. Trial T1's Embassy program, in
 lets the core sleep in between. Its S3 run ended with this line:
 
 ```text
-[emu] stop: Halted — core0 1674502 + core1 0 insns in 0.0s wall = 87.3 Minsn/s; emulated 0.606s (145555752 cycles); 186 exceptions, 115 interrupts
+[emu] stop: Halted — core0 1591763 + core1 0 insns in 0.0s wall = 67.3 Minsn/s; emulated 0.606s (145555638 cycles); 184 exceptions, 23 interrupts
 ```
 
-1.7 million instructions in 145.6 million cycles: the core was busy for about one
-cycle in 87, and asleep, waiting for an interrupt, the rest of the time. That
+1.6 million instructions in 145.6 million cycles: the core was busy for about one
+cycle in 91, and asleep, waiting for an interrupt, the rest of the time. That
 difference is what Chapter 5 is about.
 
 Why does a busy core matter, if the program is correct? For three reasons.
@@ -717,8 +717,9 @@ program should run its motor in the same rhythm as the emulator's report counts.
 > [!NOTE]
 > **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), with no LED
 > or button wired, `ch03_blinky_button` toggled GPIO 21 every 250 ms, as in esp32sim,
-> at most a millisecond later, and read the level back. No button was pressed, so it
-> saw 0 presses where the emulator's script pressed three times. The breakout board
+> at most a millisecond later, and read the level back. No button was pressed, so the
+> blinky saw 0 presses and the polling loop waited for three presses that never came,
+> where the emulator's script gave them. The breakout board
 > the module sat on has a status LED on every GPIO, which showed the indicator; it also
 > loads every pin, so a pin with nothing else on it is not floating there.
 
@@ -762,7 +763,7 @@ program should run its motor in the same rhythm as the emulator's report counts.
   level, built from a pinout read with four questions: what is on the pin, which level
   is on, what pulls it, and whether the chip uses it for something else.
 - `Delay` spins on `Instant::now()`. A polling loop spins too. In the emulator both
-  show as one instruction per cycle, where Trial T1's sleeping program ran one in 87.
+  show as one instruction per cycle, where Trial T1's sleeping program ran one in 91.
 - Mechanical contacts bounce; a debouncer believes a change only after it has lasted,
   and it is pure logic you can test anywhere.
 - esp32sim's scripts press buttons at emulated times (`press`, `release`, `gpio`), and

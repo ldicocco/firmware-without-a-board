@@ -114,6 +114,10 @@ impl<'a> Framebuffer<'a> {
         })
     }
 
+    // Both are `const fn`s, for buffer sizes in constants, where `usize::try_from`
+    // cannot be called: `as` it is, and it loses nothing, since `usize` has at least
+    // 32 bits on both chips and on the host.
+
     /// The bytes a frame of `size` takes with rows `stride` bytes apart.
     pub const fn bytes_for(size: Size, stride: usize) -> usize {
         stride * size.height as usize

@@ -32,7 +32,7 @@ pub enum StorageError {
     Partitions(partitions::Error),
     /// The partition table has no partition with this label.
     Missing(&'static str),
-    /// The partition is too small, or not on sector boundaries.
+    /// The partition is too small, too large, or not on sector boundaries.
     Layout(&'static str),
     /// sequential-storage, or the encoding of a value.
     Store(StoreError<partitions::Error>),
@@ -136,8 +136,9 @@ impl Storage {
 fn map<'r, 'a>(
     region: &'r mut FlashRegion<'a, 'static>,
 ) -> Result<MapStorage<u8, Nor<'r, 'a>, NoCache<u8>>, StorageError> {
-    let config = MapConfig::try_new(0..size(region)?)
-        .map_err(|_| StorageError::Layout("settings"))?;
+    let config = size(region)
+        .and_then(|size| MapConfig::try_new(0..size).ok())
+        .ok_or(StorageError::Layout("settings"))?;
     let flash = BlockingAsync::new(region.as_nor_flash()?);
     Ok(MapStorage::new(flash, config, Cache::new_uncached()))
 }
@@ -146,14 +147,16 @@ fn map<'r, 'a>(
 fn queue<'r, 'a>(
     region: &'r mut FlashRegion<'a, 'static>,
 ) -> Result<QueueStorage<Nor<'r, 'a>, NoCache<()>>, StorageError> {
-    let config = QueueConfig::try_new(0..size(region)?)
-        .map_err(|_| StorageError::Layout("log"))?;
+    let config = size(region)
+        .and_then(|size| QueueConfig::try_new(0..size).ok())
+        .ok_or(StorageError::Layout("log"))?;
     let flash = BlockingAsync::new(region.as_nor_flash()?);
     Ok(QueueStorage::new(flash, config, Cache::new_uncached()))
 }
 // ANCHOR_END: methods
 
-fn size(region: &FlashRegion<'_, 'static>) -> Result<u32, StorageError> {
-    u32::try_from(region.partition_size())
-        .map_err(|_| StorageError::Layout("too large"))
+/// The partition's size in bytes, if it fits the 32-bit addresses
+/// sequential-storage uses.
+fn size(region: &FlashRegion<'_, 'static>) -> Option<u32> {
+    u32::try_from(region.partition_size()).ok()
 }

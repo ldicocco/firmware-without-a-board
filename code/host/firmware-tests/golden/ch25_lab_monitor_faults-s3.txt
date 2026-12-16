@@ -73,10 +73,10 @@ Backtrace:
 0x420ca79f
 0x420dc974
 0x420dc5b6
-0x420db76f
+0x420db769
 0x420a015e
 0x4209ffb5
-0x420ab34d
+0x420ab33d
 0x40378926
 panic: written down; restarting
 lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 12 status LEDs on GPIO 15, tilt (mpu6500 at 0x69), Bluetooth LE

@@ -115,12 +115,13 @@ impl<I2C: I2c> Tcs34725<I2C> {
         self.i2c
             .write_read(ADDRESS, &[COMMAND | AUTO_INCREMENT | CDATAL], &mut bytes)
             .await?;
-        let channel = |i: usize| u16::from_le_bytes([bytes[i], bytes[i + 1]]);
+        // Four channels of two bytes, low first.
+        let [c0, c1, r0, r1, g0, g1, b0, b1] = bytes;
         Ok(Rgbc {
-            clear: channel(0),
-            red: channel(2),
-            green: channel(4),
-            blue: channel(6),
+            clear: u16::from_le_bytes([c0, c1]),
+            red: u16::from_le_bytes([r0, r1]),
+            green: u16::from_le_bytes([g0, g1]),
+            blue: u16::from_le_bytes([b0, b1]),
         })
     }
 

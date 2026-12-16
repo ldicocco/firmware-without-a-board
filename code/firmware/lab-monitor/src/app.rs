@@ -106,8 +106,8 @@ static DISPLAY_UP: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 pub fn fault_point(task: Task) -> Option<Fault> {
     let planted = [Fault::Hang, Fault::Spin, Fault::Panic]
         .into_iter()
-        .find(|&fault| PLANTED[1].load(Ordering::Relaxed) == fault as u8)
-        .filter(|_| PLANTED[0].load(Ordering::Relaxed) == task as u8)
+        .find(|&fault| PLANTED[1].load(Ordering::Relaxed) == u8::from(fault))
+        .filter(|_| PLANTED[0].load(Ordering::Relaxed) == u8::from(task))
         .filter(|_| kept::uptime_ms() >= FAULT_AT_MS)?;
     PLANTED[0].store(0, Ordering::Relaxed);
     println!("faults: the {task} task goes wrong: {planted:?}");
@@ -124,6 +124,13 @@ pub fn fault_point(task: Task) -> Option<Fault> {
     None
 }
 // ANCHOR_END: fault_point
+
+/// A fault's number in `PLANTED`: its discriminant, from 1.
+impl From<Fault> for u8 {
+    fn from(fault: Fault) -> Self {
+        fault as u8
+    }
+}
 
 /// The display's heartbeat, from the view's every update.
 fn display_beat() {
@@ -195,18 +202,24 @@ pub async fn run(spawner: Spawner, build: Build) {
             boot.memory.crashes_in_a_row
         );
     } else if let Some((task, fault)) = (build.faults)(boot.memory.boots) {
-        PLANTED[0].store(task as u8, Ordering::Relaxed);
-        PLANTED[1].store(fault as u8, Ordering::Relaxed);
+        PLANTED[0].store(u8::from(task), Ordering::Relaxed);
+        PLANTED[1].store(u8::from(fault), Ordering::Relaxed);
     }
 
     // The flash: the slots first, which may end this boot.
     let mut flash = match Flash::new(peripherals.FLASH) {
         Ok(flash) => flash,
-        Err(error) => return println!("flash: {error}"),
+        Err(error) => {
+            println!("flash: {error}");
+            return;
+        }
     };
     let slots = match Slots::read(&mut flash) {
         Ok(slots) => slots,
-        Err(error) => return println!("ota: {error}"),
+        Err(error) => {
+            println!("ota: {error}");
+            return;
+        }
     };
     println!(
         "ota: {} {} in {:?}: {}",
@@ -285,7 +298,10 @@ pub async fn run(spawner: Spawner, build: Build) {
     let parts = bsp::board_parts!(peripherals);
     let lvgl = match bsp::start(parts, peripherals.FROM_CPU_INTR1, board) {
         Ok(lvgl) => lvgl,
-        Err(error) => return println!("lvgl: {error:?}"),
+        Err(error) => {
+            println!("lvgl: {error:?}");
+            return;
+        }
     };
     let face = Links {
         readings: READINGS.receiver(),
@@ -302,6 +318,8 @@ pub async fn run(spawner: Spawner, build: Build) {
         beat: display_beat,
     };
     let view = LabView::new(&bsp::BOARD, bsp::SIZE, face, feeds);
+    // Held while the view runs: LVGL forgets a pointer device once it is
+    // dropped, and the panel would no longer take touches.
     let _pointer = lvgl.pointer;
     lvgl.ui.run(view, RenderConfig::default()).await
     // ANCHOR_END: panel

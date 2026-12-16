@@ -156,6 +156,7 @@ async fn main(_spawner: Spawner) {
     let parts = ch16_lvgl::board_parts!(peripherals);
     let lvgl =
         ch16_lvgl::start(parts, peripherals.FROM_CPU_INTR1).expect("LVGL starts");
+    // Held while the UI runs: dropping it would remove LVGL's input device.
     let _pointer = lvgl.pointer;
     lvgl.ui.run(Hello::default(), RenderConfig::default()).await
 }

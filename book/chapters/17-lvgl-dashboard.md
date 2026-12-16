@@ -89,6 +89,17 @@ impl Quantity {
         Self::Current,
     ];
 
+    /// The quantity's place in [`Quantity::ALL`], and in every array of four
+    /// values kept in that order.
+    pub const fn index(self) -> usize {
+        match self {
+            Self::Temperature => 0,
+            Self::Humidity => 1,
+            Self::Pressure => 2,
+            Self::Current => 3,
+        }
+    }
+
     pub const fn name(self) -> &'static str {
         match self {
             Self::Temperature => "Temperature",
@@ -277,11 +288,11 @@ impl<const N: usize> Alarms<N> {
     }
 
     pub fn set_limit(&mut self, quantity: Quantity, limit: Option<Limit>) {
-        self.limits[quantity as usize] = limit;
+        self.limits[quantity.index()] = limit;
     }
 
     pub fn limit(&self, quantity: Quantity) -> Option<Limit> {
-        self.limits[quantity as usize]
+        self.limits[quantity.index()]
     }
 
     pub fn set_armed(&mut self, armed: bool) {
@@ -829,8 +840,8 @@ pub static LAB_DIGITS_72: Font = unsafe { Font::from_raw(&raw const lab_digits_7
 
 A character the font does not have does not stop LVGL: it draws a placeholder box, a
 rectangle where the glyph should be (`LV_USE_FONT_PLACEHOLDER`). Chapter 16 warned of it
-for a µ or an umlaut in the built-in fonts, and this font would show one for a `%`. The overview uses the
-big font for the temperature only.
+for a µ or an umlaut in the built-in fonts, and this font would show one for a `%`.
+The overview uses the big font for the temperature only.
 
 ## The overview and its view model
 
@@ -971,11 +982,11 @@ impl Changes {
     pub const BADGE: Self = Self(1 << 9);
 
     pub const fn value(quantity: Quantity) -> Self {
-        Self(1 << quantity as u16)
+        Self(1 << quantity.index())
     }
 
     pub const fn alert(quantity: Quantity) -> Self {
-        Self(1 << (4 + quantity as u16))
+        Self(1 << (4 + quantity.index()))
     }
 
     pub const fn contains(self, other: Self) -> bool {
@@ -1027,7 +1038,7 @@ fn show_overview(&mut self) {
 /// Changes the widgets that `changes` names, to show `overview`.
 pub fn apply(&self, overview: &Overview, changes: Changes, theme: &Theme) {
     for (tile, quantity) in self.tiles.iter().zip(Quantity::ALL) {
-        let q = quantity as usize;
+        let q = quantity.index();
         if changes.contains(Changes::value(quantity)) {
             let mut text = heapless::String::<16>::new();
             let _ = write!(text, "{}", overview.values[q]);
@@ -1056,8 +1067,9 @@ pub fn apply(&self, overview: &Overview, changes: Changes, theme: &Theme) {
 A minute in which the temperature moves by less than a tenth changes the clock and
 nothing else. The model's tests say so on the host:
 `a_change_too_small_to_see_changes_nothing_but_the_clock`,
-`a_new_value_changes_its_tile_only`, and one that raises and clears an alarm and checks that the tile's color and the badge change apart. Those
-tests check the dashboard's behavior with no LVGL, no chip and no emulator.
+`a_new_value_changes_its_tile_only`, and one that raises and clears an alarm and checks
+that the tile's color and the badge change apart. Those tests check the dashboard's
+behavior with no LVGL, no chip and no emulator.
 
 The overview also reports LVGL's pool after each update, through `PoolSignal`, for the
 lab task to print at the end. Only the UI task may call into LVGL, even to read a
@@ -1748,6 +1760,7 @@ async fn main(spawner: Spawner) {
         history,
         initial,
     });
+    // Held while the UI runs: dropping it would remove LVGL's input device.
     let _pointer = lvgl.pointer;
     lvgl.ui.run(dashboard, RenderConfig::default()).await
 }
@@ -1780,15 +1793,15 @@ ch17_dashboard: done
 ```
 
 The current's alarm is raised at 09:03, about three seconds in. The user acknowledges it
-at five seconds, before it clears, so the acknowledgement comes first in the log. The
+at five seconds, before it clears, so the acknowledgment comes first in the log. The
 temperature's alarm is raised at 09:07 and stays: at 29 °C the air is still above the
 new limit of 26 °C when the user disarms, and disarming does not clear an alarm, it only
 stops new ones.
 
 The pool's peak, 33,948 bytes, is the dashboard with all five tabs built and visited,
-against Chapter 16's 9,048 for a counter and a button. It is about half of the 64 KiB that
-`lv_conf.h` gives LVGL, with room for the exercises. The thermal image's pixels are
-not in it: they are the book's own static.
+against 9,048 for Chapter 16's counter and button on the same board. It is about half
+of the 64 KiB that `lv_conf.h` gives LVGL, with room for the exercises. The thermal
+image's pixels are not in it: they are the book's own static.
 
 The test saves each tab just before the user leaves it, the settings tab just before
 the switch is tapped:
@@ -1810,10 +1823,9 @@ And back on the overview at the end of the run, with the temperature in alarm:
 ### The emulated test
 
 The emulated tests are in `firmware-tests/tests/ch17_lvgl.rs`. The dashboard's layout
-is repeated there,
-because `ch17-lab-ui` needs LVGL's C, which the host workspace does not build. The
-tabs' buttons are computed from their index; the rest are coordinates read from the
-screens:
+is repeated there, because `ch17-lab-ui` needs LVGL's C, which the host workspace does
+not build. The tabs' buttons are computed from their index; the rest are coordinates
+read from the screens:
 
 ```rust
 /// The dashboard's layout, from `ch17-lab-ui`: the five tabs along the bottom,

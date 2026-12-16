@@ -263,7 +263,9 @@ impl State {
             }
             Packet::Disconnect(code) => {
                 let client = self.who(id);
-                let link = self.links.get_mut(&id).expect("an open connection");
+                let Some(link) = self.links.get_mut(&id) else {
+                    return;
+                };
                 // Only a DISCONNECT that asks for it keeps the will.
                 if code != reason::DISCONNECT_WITH_WILL {
                     link.will = None;

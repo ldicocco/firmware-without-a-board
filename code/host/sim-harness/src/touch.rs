@@ -3,7 +3,6 @@
 //! needs here instead of writing coordinates by hand, and the same text, saved to a
 //! file, drives the program from the command line with `--script`.
 
-use std::fmt::Write;
 use std::time::Duration;
 
 // ANCHOR: script
@@ -108,10 +107,10 @@ impl TouchScript {
         let mut lines = self.lines.clone();
         // A stable sort: lines at the same time keep their order.
         lines.sort_by_key(|&(at, _)| at);
-        lines.iter().fold(String::new(), |mut text, (at, action)| {
-            let _ = writeln!(text, "{:.3} {action}", at.as_secs_f64());
-            text
-        })
+        lines
+            .iter()
+            .map(|(at, action)| format!("{:.3} {action}\n", at.as_secs_f64()))
+            .collect()
     }
 
     fn line(&mut self, at: Duration, action: String) {

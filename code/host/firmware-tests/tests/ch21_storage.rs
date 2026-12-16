@@ -146,8 +146,7 @@ fn readings_on_the_sd_card_can_be_read_on_a_computer() -> Result<(), SimError> {
     assert_eq!(lines.next(), csv::HEADER.lines().next());
     let rows: Vec<Vec<&str>> = lines.map(|line| line.split(',').collect()).collect();
     assert_eq!(rows.len(), 10, "ten readings: {text}");
-    for (n, row) in rows.iter().enumerate() {
-        let n = u16::try_from(n).unwrap();
+    for (n, row) in (0_u16..).zip(&rows) {
         let celsius = f64::from(2150 + 5 * n) / 100.0;
         let humidity = f64::from(4520 - 20 * n) / 100.0;
         assert_eq!(row[1], format!("{celsius:.2}"));

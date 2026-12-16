@@ -7,20 +7,21 @@ chips' mask ROMs. A board is optional; the last section says what to add if you 
 one.
 
 Everything here was checked on 7 and 8 December 2026 on macOS (Apple silicon) with the
-versions named, as each chapter that needs a piece was written. The steps are the same
-on Linux. On Windows, use WSL 2.
+versions named, as each chapter that needs a piece was written, and the esp32sim steps
+again whenever the book moved to a newer esp32sim, last on 14 December. The steps are
+the same on Linux. On Windows, use WSL 2.
 
 ## The pieces and why each is needed
 
 | Piece | Version | Needed for |
 | --- | --- | --- |
-| Rust (stable) with `riscv32imafc-unknown-none-elf` | 1.100.0 | the ESP32-S31's firmware, the host tools and tests |
+| Rust (stable) with `riscv32imafc-unknown-none-elf` | 1.100.1 | the ESP32-S31's firmware, the host tools and tests |
 | Espressif's Rust fork `esp-1.98`, installed by espup | 1.98.1.0 | the ESP32-S3's firmware (Xtensa) |
 | Espressif's Xtensa GCC | from espup | linking the ESP32-S3's firmware |
 | espflash | 4.7.0 (4.5.0 or newer) | flash images for both chips |
 | esp32sim | `main` at `09d66784` | running the firmware |
 | mask ROMs | esp-rom-elfs 20260528 | booting the emulated chips as silicon boots |
-| Python 3 | 3.11 or newer | `tools/fw.py`, `tools/run_examples.py` |
+| Python 3 | 3.11 or newer | `tools/fw.py`, `tools/run_examples.py`, `tools/board_run.py` |
 | Espressif's RISC-V GCC | esp-14.2.0 or newer | compiling LVGL's C for the ESP32-S31 (Chapters 16 and 17) |
 | Python packages `pypng` and `lz4` | any recent | oxivgl's build script (Chapters 16 and 17) |
 | Nightly Rust, SDL2 and a libclang | nightly 1.101.0, SDL2 2.32 | LVGL on the desktop (`code/desktop`, Chapter 16) |
@@ -46,7 +47,8 @@ rustc --version          # 1.100.0 or newer
 ```
 
 The firmware workspace declares `rust-version = "1.95"`, the oldest compiler that the
-pinned crates accept. The book was produced with 1.100.0.
+pinned crates accept. The book was produced with 1.100.0 and, since 9 December 2026,
+1.100.1.
 
 ## The Xtensa toolchain for the ESP32-S3
 
@@ -240,9 +242,11 @@ ch01_hello: done
    everything you write after `--`. Pass your own `--board` to replace `none`.
 
 `build` and `image` stop after the first and second step. `--debug` uses the dev
-profile, which the workspace also optimizes for size. Two more actions use the same
-build: `parts` cuts the merged image into the three files esp32sim's browser page
-takes (below), and `flash` writes the program to a board (the last section).
+profile, which the workspace also optimizes for size, and `--features F` adds Cargo
+features beside the chip's (the Lab Monitor's Bluetooth LE build takes `ble`). Two more
+actions use the same build: `parts` cuts the merged image into the three files
+esp32sim's browser page takes (below), and `flash` writes the program to a board (the
+last section).
 
 ## Every check at once
 
@@ -283,8 +287,8 @@ the plain carrier board. Appendix E lists its other limits.
 | `can't find crate for 'core'` on the S31 | the target is missing: `rustup target add riscv32imafc-unknown-none-elf` |
 | espflash rejects `--chip esp32s31` | espflash older than 4.5.0; check which one runs with `espflash --version` |
 | `fw.py: no mask ROMs` | fetch them into `.tools/roms` or set `ESP32SIM_ROM_DIR` |
-| the S3 app prints nothing; the run stops some 850,000 instructions after the bootloader's jump with `stop: Simcall`, `last bus fault` and `exccause=29`, a nested exception in esp-hal's exception handler | the firmware was built by a newer fork than 1.98.1.0 (see the note above; Chapter 26 shows the run) |
-| every line printed twice on the S3 | `--console all` shows both UART0 and USB-Serial-JTAG, and the program prints on both; `fw.py` uses `--console usb` |
+| the S3 app prints nothing; the run stops moments after the bootloader's jump, some 850,000 instructions after power-on, with `stop: Simcall`, `last bus fault` and `exccause=29`, a store fault in the runtime's exception handler | the firmware was built by a newer fork than 1.98.1.0 (see the note above; Chapter 26 shows the run) |
+| every line printed twice on the S3 | `--console all` shows both UART0 and USB-Serial-JTAG, and the emulated S3's lines appear on both; `fw.py` uses `--console usb` |
 | a run never ends | give esp32sim `--max-seconds N` or `--exit-on TEXT`; without them it runs until you stop it |
 | `failed to find tool "riscv32-unknown-elf-gcc"` | Espressif's RISC-V GCC is missing, or the build did not go through `tools/fw.py`, which names it in `CC_riscv32imafc_unknown_none_elf` |
 | `undefined reference to 'lv_init'` | LVGL's archive was written by the system's `ar`; build through `tools/fw.py`, which sets `AR_<target>` |
@@ -297,9 +301,10 @@ the plain carrier board. Appendix E lists its other limits.
 ## With a board
 
 You do not need a board for any chapter. If you have one, an ESP32-S3 development
-board with USB is the most useful, and any of the boards esp32sim models lets you
-compare the emulated run with the real one. To build a program, flash it with the
-same partition table the emulator booted, and watch the console:
+board with USB is the most useful (the book's own board runs used a Freenove ESP32-S3,
+Appendix I), and any of the boards esp32sim models lets you compare the emulated run
+with the real one. To build a program, flash it with the same partition table the
+emulator booted, and watch the console:
 
 ```sh
 tools/fw.py s3 flash -p ch01-hello --bin ch01_hello
@@ -318,8 +323,8 @@ release RESET, release BOOT, and add `--before no-reset`. espflash never writes 
 `otadata` partition, so on a board that has installed an update (Chapters 23 and 25), a
 fresh flash is not the image that boots; erase the selection on the way with
 `tools/fw.py s3 flash -p lab-monitor --bin lab_monitor -- --erase-parts otadata,marker`
-(Chapter 26). On Linux, your user needs
-access to serial ports (usually the `dialout` group). Chapter 26 covers flashing, the
+(Chapter 26). On Linux, your user needs access to serial ports (usually the `dialout`
+group). Chapter 26 covers flashing, the
 differences to expect on silicon, and what to do when the emulator and the board
 disagree. Appendix I lists the command for every program of the book, with what each
 one needs on a board, and `tools/board_run.py` runs them all on a board and compares

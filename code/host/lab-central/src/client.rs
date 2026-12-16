@@ -9,15 +9,22 @@ use std::fmt;
 
 use crate::Central;
 
-/// ATT opcodes the client sends and receives.
+/// ATT opcodes the client sends and receives: each request's response is
+/// the next opcode.
 mod att {
     pub const ERROR_RSP: u8 = 0x01;
     pub const EXCHANGE_MTU_REQ: u8 = 0x02;
+    pub const EXCHANGE_MTU_RSP: u8 = 0x03;
     pub const FIND_INFORMATION_REQ: u8 = 0x04;
+    pub const FIND_INFORMATION_RSP: u8 = 0x05;
     pub const READ_BY_TYPE_REQ: u8 = 0x08;
+    pub const READ_BY_TYPE_RSP: u8 = 0x09;
     pub const READ_REQ: u8 = 0x0a;
+    pub const READ_RSP: u8 = 0x0b;
     pub const READ_BY_GROUP_TYPE_REQ: u8 = 0x10;
+    pub const READ_BY_GROUP_TYPE_RSP: u8 = 0x11;
     pub const WRITE_REQ: u8 = 0x12;
+    pub const WRITE_RSP: u8 = 0x13;
     pub const HANDLE_VALUE_NTF: u8 = 0x1b;
     pub const HANDLE_VALUE_IND: u8 = 0x1d;
     pub const HANDLE_VALUE_CFM: u8 = 0x1e;
@@ -241,7 +248,7 @@ impl<'c> Client<'c> {
             .await?
             .as_slice()
         {
-            [0x03, lo, hi] => Ok(u16::from_le_bytes([*lo, *hi])),
+            [att::EXCHANGE_MTU_RSP, lo, hi] => Ok(u16::from_le_bytes([*lo, *hi])),
             other => Err(unexpected(other)),
         }
     }
@@ -261,19 +268,21 @@ impl<'c> Client<'c> {
                 Err(error) if error.code() == Some(ATTRIBUTE_NOT_FOUND) => break,
                 answer => answer?,
             };
-            // 0x11, the length of each entry, then start, end and UUID each.
-            let [0x11, len, entries @ ..] = answer.as_slice() else {
+            // The response, the length of each entry, then start, end and UUID
+            // in each.
+            let [att::READ_BY_GROUP_TYPE_RSP, len, entries @ ..] = answer.as_slice()
+            else {
                 return Err(unexpected(&answer));
             };
             for entry in list_entries(entries, *len) {
                 let [s0, s1, e0, e1, uuid @ ..] = entry else {
-                    return Err(AttError::Unexpected { opcode: 0x11 });
+                    return Err(unexpected(&answer));
                 };
                 services.push(Service {
                     start: u16::from_le_bytes([*s0, *s1]),
                     end: u16::from_le_bytes([*e0, *e1]),
                     uuid: Uuid::from_le_bytes(uuid)
-                        .ok_or(AttError::Unexpected { opcode: 0x11 })?,
+                        .ok_or_else(|| unexpected(&answer))?,
                 });
             }
             // On past the last service found; a server that goes back ends the
@@ -304,14 +313,14 @@ impl<'c> Client<'c> {
                 Err(error) if error.code() == Some(ATTRIBUTE_NOT_FOUND) => break,
                 answer => answer?,
             };
-            // 0x09, the length of each entry, then the declaration's handle,
-            // and its value: properties, value handle, UUID.
-            let [0x09, len, entries @ ..] = answer.as_slice() else {
+            // The response, the length of each entry, then the declaration's
+            // handle, and its value: properties, value handle, UUID.
+            let [att::READ_BY_TYPE_RSP, len, entries @ ..] = answer.as_slice() else {
                 return Err(unexpected(&answer));
             };
             for entry in list_entries(entries, *len) {
                 let [h0, h1, properties, v0, v1, uuid @ ..] = entry else {
-                    return Err(AttError::Unexpected { opcode: 0x09 });
+                    return Err(unexpected(&answer));
                 };
                 found.push(Characteristic {
                     handle: u16::from_le_bytes([*h0, *h1]),
@@ -319,7 +328,7 @@ impl<'c> Client<'c> {
                     value_handle: u16::from_le_bytes([*v0, *v1]),
                     end: service.end,
                     uuid: Uuid::from_le_bytes(uuid)
-                        .ok_or(AttError::Unexpected { opcode: 0x09 })?,
+                        .ok_or_else(|| unexpected(&answer))?,
                 });
             }
             match found.last().and_then(|last| last.handle.checked_add(1)) {
@@ -357,18 +366,19 @@ impl<'c> Client<'c> {
                 Err(error) if error.code() == Some(ATTRIBUTE_NOT_FOUND) => break,
                 answer => answer?,
             };
-            // 0x05, the format (1: 16-bit UUIDs, 2: 128-bit), then pairs.
+            // The response, the format (1: 16-bit UUIDs, 2: 128-bit), then
+            // pairs of a handle and a UUID.
             let (size, entries) = match answer.as_slice() {
-                [0x05, 1, entries @ ..] => (4, entries),
-                [0x05, 2, entries @ ..] => (18, entries),
+                [att::FIND_INFORMATION_RSP, 1, entries @ ..] => (4, entries),
+                [att::FIND_INFORMATION_RSP, 2, entries @ ..] => (18, entries),
                 other => return Err(unexpected(other)),
             };
             for entry in list_entries(entries, size) {
                 let [h0, h1, uuid @ ..] = entry else {
-                    return Err(AttError::Unexpected { opcode: 0x05 });
+                    return Err(unexpected(&answer));
                 };
-                let uuid = Uuid::from_le_bytes(uuid)
-                    .ok_or(AttError::Unexpected { opcode: 0x05 })?;
+                let uuid =
+                    Uuid::from_le_bytes(uuid).ok_or_else(|| unexpected(&answer))?;
                 found.push((u16::from_le_bytes([*h0, *h1]), uuid));
             }
             match found.last().and_then(|(handle, _)| handle.checked_add(1)) {
@@ -404,7 +414,7 @@ impl<'c> Client<'c> {
         let [lo, hi] = le(handle);
         let answer = self.request(&[att::READ_REQ, lo, hi]).await?;
         match answer.split_first() {
-            Some((0x0b, value)) => Ok(value.to_vec()),
+            Some((&att::READ_RSP, value)) => Ok(value.to_vec()),
             _ => Err(unexpected(&answer)),
         }
     }
@@ -415,7 +425,7 @@ impl<'c> Client<'c> {
         request.extend(le(handle));
         request.extend_from_slice(value);
         match self.request(&request).await?.as_slice() {
-            [0x13] => Ok(()),
+            [att::WRITE_RSP] => Ok(()),
             other => Err(unexpected(other)),
         }
     }

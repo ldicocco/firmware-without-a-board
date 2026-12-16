@@ -6,4 +6,5 @@ chips, with its tests: the product booted on its board model, its updates cut of
 power failures at every step, its recovery from a crash. The last chapter takes the
 firmware from the emulator to real silicon: flashing and monitoring a board, a
 checklist of what to verify there for every chapter, binary size, build time and
-versions, and what to do when the emulator and the board disagree.
+versions, and what to do when the emulator and the board disagree. It shows what a
+first real board printed and measured, and none of it needs a board to follow.

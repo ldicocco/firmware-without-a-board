@@ -48,9 +48,9 @@ mod tests {
     #[test]
     fn follows_a_step_after_n_samples() {
         let mut filter = MovingAverage::<4>::new();
-        (0..4).for_each(|_| {
+        for _ in 0..4 {
             filter.push(t(2000));
-        });
+        }
         let after_step: Vec<_> = (0..4).map(|_| filter.push(t(3000))).collect();
         assert_eq!(after_step, [t(2250), t(2500), t(2750), t(3000)]);
     }

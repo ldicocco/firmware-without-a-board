@@ -69,7 +69,7 @@ HARNESS_RE = re.compile(r"^\s*//\s*harness:\s*(\S+)(.*)$")
 # Console lines that are not the program's: the mask ROM, the bootloader, the emulator.
 NOT_PROGRAM_RE = re.compile(
     r"^(\[emu\]|\[irq\]|\[script\]|I \(\d+\)|W \(\d+\)|E \(\d+\)|ESP-ROM|Build:|rst:|boot:|"
-    r"SPIWP|mode:|SPI mode:|load:|entry |configsip|configspi:|esp32s3?1?: )"
+    r"SPIWP|mode:|SPI mode:|load:|entry |configsip|configspi:|esp32s31?: )"
 )
 
 

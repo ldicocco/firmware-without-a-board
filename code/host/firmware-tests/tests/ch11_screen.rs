@@ -5,6 +5,7 @@
 use std::time::Duration;
 
 use ch11_spi_dma_display_logic::{Layout, Tile, palette};
+use embedded_graphics::pixelcolor::raw::RawU16;
 use embedded_graphics::pixelcolor::{IntoStorage, Rgb565};
 use embedded_graphics::prelude::*;
 use embedded_graphics::primitives::Rectangle;
@@ -33,10 +34,7 @@ fn layout(frame: &Frame) -> Layout {
 fn pixel(frame: &Frame, point: Point) -> Option<Rgb565> {
     let x = usize::try_from(point.x).ok()?;
     let y = usize::try_from(point.y).ok()?;
-    let raw = frame.pixel(x, y)?;
-    Some(Rgb565::from(
-        embedded_graphics::pixelcolor::raw::RawU16::new(raw),
-    ))
+    Some(Rgb565::from(RawU16::new(frame.pixel(x, y)?)))
 }
 
 /// A tile's color in the middle of its bottom edge, below its text.

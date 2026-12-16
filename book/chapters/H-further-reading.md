@@ -11,7 +11,8 @@ with code written for older releases.
 - **The book's repository**, <https://github.com/ldicocco/firmware-without-a-board>.
   Every program in the book, the host workspace with `sim-harness`, the board models and
   the emulated tests, the golden files, and the tools that build and run them
-  (`tools/fw.py`, `tools/run_examples.py`). Appendix A sets it up.
+  (`tools/fw.py`, `tools/run_examples.py`, and `tools/board_run.py` for a board).
+  Appendix A sets it up, and Appendix I runs it on a board.
 
 ## Embedded Rust
 
@@ -64,7 +65,10 @@ with code written for older releases.
 - **esp-hal's repository**, <https://github.com/esp-rs/esp-hal>, and its examples,
   <https://github.com/esp-rs/esp-hal/tree/main/examples>. The examples on `main` may
   use API newer than 1.2.3. The repository's README holds the peripheral support
-  tables per chip that Appendix D summarizes.
+  tables per chip that Appendix D summarizes, and its issues and pull requests,
+  <https://github.com/esp-rs/esp-hal/issues>, are the first place to search when
+  esp-hal misbehaves: Chapter 26's start-up fault was already there, with its fix
+  (#6497).
 - **espflash**, <https://github.com/esp-rs/espflash>, and **esp-generate**,
   <https://github.com/esp-rs/esp-generate>, the project generator many esp-hal
   projects start from.
@@ -250,7 +254,7 @@ previews while ESP-IDF supports it as one.
   with demos and a form for your own firmware.
 - **Issues**, <https://github.com/mikroverk/esp32sim/issues>. Where to report a
   difference between the emulator and silicon, with a firmware image and the command
-  line (Chapter 7).
+  line (Chapters 7 and 26).
 - **esp-rom-elfs**, <https://github.com/espressif/esp-rom-elfs>. Espressif's mask ROM
   images, which esp32sim boots.
 - **GTKWave**, <https://github.com/gtkwave/gtkwave>, and **PulseView**,

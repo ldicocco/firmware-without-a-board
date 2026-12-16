@@ -277,9 +277,11 @@ pub struct Frame {
 impl Frame {
     /// The RGB565 pixel at (`x`, `y`), if it is on the display.
     pub fn pixel(&self, x: usize, y: usize) -> Option<u16> {
-        (x < self.width && y < self.height)
-            .then(|| self.pixels.get(y * self.width + x).copied())
-            .flatten()
+        if x < self.width && y < self.height {
+            self.pixels.get(y * self.width + x).copied()
+        } else {
+            None
+        }
     }
 
     /// The rows of pixels, from the top.

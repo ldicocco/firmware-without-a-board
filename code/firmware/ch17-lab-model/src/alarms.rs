@@ -101,11 +101,11 @@ impl<const N: usize> Alarms<N> {
     }
 
     pub fn set_limit(&mut self, quantity: Quantity, limit: Option<Limit>) {
-        self.limits[quantity as usize] = limit;
+        self.limits[quantity.index()] = limit;
     }
 
     pub fn limit(&self, quantity: Quantity) -> Option<Limit> {
-        self.limits[quantity as usize]
+        self.limits[quantity.index()]
     }
 
     pub fn set_armed(&mut self, armed: bool) {

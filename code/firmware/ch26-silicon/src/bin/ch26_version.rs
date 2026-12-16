@@ -44,7 +44,6 @@ impl fmt::Display for Short<'_> {
     }
 }
 
-// ANCHOR: security
 /// What the chip's eFuses say about its security features. Reading them is
 /// harmless; writing them is not (Chapter 26's section on secure boot).
 struct Security {
@@ -80,7 +79,6 @@ impl fmt::Display for Security {
         )
     }
 }
-// ANCHOR_END: security
 
 // ANCHOR: main
 #[esp_hal::main]

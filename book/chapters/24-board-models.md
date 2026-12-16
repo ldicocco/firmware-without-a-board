@@ -1,14 +1,13 @@
 # Chapter 24 · The Emulator as a Library: Boards of Your Own
 
-For twenty-three chapters the emulator has been a tool: a program you run with flags,
-on boards that someone else wrote. Since Chapter 10 the book's tests have used it as a
+For twenty-three chapters the emulator has been a tool: a program you run with flags, on
+boards that someone else wrote. Since Chapter 10 the book's tests have used it as a
 library too, through the harness, but on those same boards, with at most a part or two
-added to a bus. This chapter opens
-the emulator up. esp32sim is a Rust workspace, and a board in it is not a configuration
-file but a trait. The chip produces events (a pin changed, a byte went out on SPI, a
-frame is ready for the panel), and the board decides what they mean: a lit LED, a
-picture, a temperature to answer with. Anything that implements the trait can sit
-around the chip, including a board you write yourself.
+added to a bus. This chapter opens the emulator up. esp32sim is a Rust workspace, and a
+board in it is not a configuration file but a trait. The chip produces events (a pin
+changed, a byte went out on SPI, a frame is ready for the panel), and the board decides
+what they mean: a lit LED, a picture, a temperature to answer with. Anything that
+implements the trait can sit around the chip, including a board you write yourself.
 
 The Lab Monitor needs one. Its sensors sit on a small board of their own that plugs
 into one of two carriers: Waveshare's ESP32-S3-Touch-LCD-4B, or Espressif's
@@ -26,8 +25,9 @@ The chapter ends with a board that lives in another process. esp32sim's `--board
 socket:` hands the chip's pins to a program at the other end of a socket, and that
 program keeps emulated time with the chip. The book's example is a small heater block
 with a temperature probe and a thermal cutout, simulated in Rust, which the firmware
-holds at 45 °C while a bench computer asks it, over a serial line, how it is doing. And because a board that helps you will help the next person, the
-last section is about giving a model back to esp32sim.
+holds at 45 °C while a bench computer asks it, over a serial line, how it is doing.
+And because a board that helps you will help the next person, the last section is
+about giving a model back to esp32sim.
 
 **In this chapter you will learn:**
 
@@ -101,7 +101,7 @@ asks the board for what hangs off them.
 
 ## The `BoardModel` trait
 
-`BoardModel` is in `esp-soc/src/board.rs`. At the pinned revision it has 55 methods,
+`BoardModel` is in `esp-soc/src/board.rs`. At the pinned revision it has 56 methods,
 and every one but `name` has a default, so a board writes only what it uses. They fall
 into a few groups:
 
@@ -653,10 +653,8 @@ pub(crate) fn on_bus(
 ) -> Vec<(Device, Box<dyn I2cDevice>)> {
     let wire = |device: Device, model: Box<dyn I2cDevice>| {
         let counter = traffic.counter(device);
-        (
-            device,
-            Box::new(Counted { model, counter }) as Box<dyn I2cDevice>,
-        )
+        let counted: Box<dyn I2cDevice> = Box::new(Counted { model, counter });
+        (device, counted)
     };
     vec![
         wire(AHT20, Box::new(self.aht20.clone())),
@@ -686,9 +684,12 @@ impl BoardModel for LabBoard {
             .into_iter()
             .map(|(device, model)| (bus, device.address, model));
         let tilt = self.extras.tilt.as_ref().map(|(device, motion)| {
-            let model =
-                Mpu6500::new(MpuVariant::Mpu6500, Arc::clone(motion), self.clock_hz);
-            (bus, device.address, Box::new(model) as Box<dyn I2cDevice>)
+            let model: Box<dyn I2cDevice> = Box::new(Mpu6500::new(
+                MpuVariant::Mpu6500,
+                Arc::clone(motion),
+                self.clock_hz,
+            ));
+            (bus, device.address, model)
         });
         self.inner
             .i2c_devices()
@@ -737,18 +738,19 @@ impl BoardModel for LabBoard {
 }
 ```
 
-That is the whole trait implementation that matters. The other 48 methods go to the
-carrier's model, as `guest_reset` does, most of them in one line. The `tilt` in
-`i2c_devices`, and the checks that four of the forwarding methods (`rmt_frame`, `leds`,
-`set_imu_motion`, `imu_motion`) make before they pass a call on, are for the parts
-Chapter 25's product adds to the carrier; a board made with `new` has none of them.
-`uses_gpio_edges` returns
-`true` because the S3 calls `advance_to` only for boards that say so, and the lab
-board needs the calls for its clock; `waveshare-lcd4b` already says so, and the
-Mosaico's model, which says `false`, gets its `advance_to` on the S31 regardless. Both
-chips call `i2c_devices` again after every reset, with fresh controllers: the board
-hands over fresh clones of the same models, so the sensors keep their state through a
-reset of the chip, as a sensor board with its own supply does.
+That is the whole trait implementation that matters. The other 49 methods go to the
+carrier's model, as `guest_reset` does, most of them in one line: the board implements
+all 56, and none is left to the trait's default. The `tilt` in `i2c_devices`, and the
+checks that four of the forwarding methods (`rmt_frame`, `leds`, `set_imu_motion`,
+`imu_motion`) make before they pass a call on, are for the parts Chapter 25's product
+adds to the carrier; a board
+made with `new` has none of them. `uses_gpio_edges` returns `true` because the S3 calls
+`advance_to` only for boards that say so, and the lab board needs the calls for its
+clock; `waveshare-lcd4b` already says so, and the Mosaico's model, which says `false`,
+gets its `advance_to` on the S31 regardless. Both chips call `i2c_devices` again after
+every reset, with fresh controllers: the board hands over fresh clones of the same
+models, so the sensors keep their state through a reset of the chip, as a sensor board
+with its own supply does.
 
 ### What the sensors measure
 
@@ -1303,11 +1305,11 @@ alarms and the threshold follow. "Light 4000" is the 400 counts per cycle of the
 script times ten cycles: the TCS34725's driver integrates for 24 ms.
 
 The S31's run differs in the scan, which lists the Mosaico's parts, and in four light
-readings: 4100, 4850, 5600 and 6350 instead of 4090, 4840, 5590 and 6340. The S31 boots
-about 13 ms later, so its samples fall a little further along the light's ramp. The
+readings: 4100, 4850, 5600 and 6350 instead of 4090, 4840, 5590 and 6340. The S31 takes
+its samples about 6 ms later, so they fall a little further along the light's ramp. The
 temperatures and currents agree because they are shown with fewer digits. Both runs
-repeat exactly, and the board's report, which `Sim::report` includes, is the same on
-both chips:
+repeat exactly, and the board's report, which `Sim::report` includes, gives the same
+counts on both chips (on the S31 each line names `mosaico`):
 
 ```text
 [lab] waveshare-lcd4b: aht20 at 0x38 addressed 51 times
@@ -1352,8 +1354,7 @@ fn the_carriers_panel_and_touch_still_work_on_the_lab_board()
 It passes on both chips, line for line. T14 timed the pair: the gestures program's
 runs on both chips, about 17 s of emulated time each, took 25.4 s of wall time on
 `lab-board` and 24.3 s on the plain carriers, about 4 % for a board that forwards
-every call and updates five
-models a hundred times per emulated second.
+every call and updates five models a hundred times per emulated second.
 
 > [!NOTE]
 > **S31:** everything in this section runs on both chips through the library. The
@@ -1664,9 +1665,9 @@ MISO gets the pin's pull-up first. Without a converter, nothing drives the line,
 the driver can only tell that from a frame if the line then reads all ones. esp32sim
 reads all ones from an undriven line either way. A real S3 need not: without the
 pull-up, the line read low on the Freenove board of Appendix I, whose breakout board
-puts a status LED on every pin, and the driver read eight frames of 0 °C at the tip and
-0 °C at the junction, a frame that a converter could send. The
-pull-up has to survive `with_miso`, which sets the pin up again without one, so the
+puts a status LED on every pin, and the driver read eight frames of 0 °C at the tip
+and 0 °C at the junction, a frame that a converter could send. The pull-up has to
+survive `with_miso`, which sets the pin up again without one, so the
 bus gets the input's signal from `peripheral_input()`. That signal is frozen: the SPI
 driver connects it and leaves the pin's configuration alone.
 
@@ -1915,10 +1916,10 @@ transaction without it.
 > [!NOTE]
 > **Emulator:** both chips call `spi_transfer` for GP-SPI2 and GP-SPI3 at `09d66784`,
 > and both deliver what it returns by DMA: the S31 already did at the book's earlier
-> pin, the S3 since commit `1dd0575d` (6 December 2026, merged with #462). Transfers take no time on the
-> wire, as Chapter 11 measured. On the S31's Mosaico, SPI2 is the panel's and SPI3 the
-> storage NAND's, so a board of your own that wraps the Mosaico must pass those
-> transactions on, as `LabBoard` does with every call.
+> pin, the S3 since commit `1dd0575d` (6 December 2026, merged with #462). Transfers
+> take no time on the wire, as Chapter 11 measured. On the S31's Mosaico, SPI2 is the
+> panel's and SPI3 the storage NAND's, so a board of your own that wraps the Mosaico
+> must pass those transactions on, as `LabBoard` does with every call.
 
 ## A board in another process
 
@@ -1966,8 +1967,8 @@ hand-written guests that never write `REG_UPDATE`.
 
 The book sent the S3's half upstream as a pull request,
 [#478](https://github.com/mikroverk/esp32sim/pull/478): the bit now clears when it is
-written, on the S3 and on the C3. It was merged on
-9 December 2026, and `dbd421ae` contains it.
+written, on the S3 and on the C3. It was merged on 9 December 2026, and `dbd421ae`
+contains it.
 
 > [!NOTE]
 > **Emulator:** since `dbd421ae`, esp-hal's `Uart::new` returns on the emulated S3, for
@@ -1975,19 +1976,19 @@ written, on the S3 and on the C3. It was merged on
 > that chip's UART0 only. The book's other programs print through USB-Serial-JTAG and
 > never met either.
 
-By then the GPIO side had worked on the first try, in both directions, and the probe
-had changed to one that needs nothing but a pin: a TMP05 from Analog Devices. A TMP05 has no bus. It
-drives its output high for a time TH and low for a time TL, over and over, and the
-temperature is in their ratio: T = 421 − 751 × TH / TL, in degrees Celsius. At 25 °C
-the datasheet gives TH = 40 ms and TL = 76 ms. Such a probe asks more of a socket
-board than a UART would: every edge must arrive at its exact emulated time, or the
-temperature comes out wrong. The probe stayed, and the serial line came back in
-another role once the S3's UART started: a bench computer's line to the rig, which
-asks how the block is doing.
+By then the GPIO side had worked on the first try, in both directions, and the probe had
+changed to one that needs nothing but a pin: a TMP05 from Analog Devices. A TMP05 has no
+bus. It drives its output high for a time TH and low for a time TL, over and over, and
+the temperature is in their ratio: T = 421 − 751 × TH / TL, in degrees Celsius. At 25 °C
+the datasheet gives TH = 40 ms and TL = 76 ms. Such a probe asks more of a socket board
+than a UART would: every edge must arrive at its exact emulated time, or the temperature
+comes out wrong. The probe stayed, and the serial line came back in another role once
+the S3's UART started: a bench computer's line to the rig, which asks how the block is
+doing.
 
 ### The heater rig
 
-The rig is a heater block of about 11 g of aluminium, a 30 W heater switched by a
+The rig is a heater block of about 11 g of aluminum, a 30 W heater switched by a
 MOSFET on GPIO 5, the TMP05 on GPIO 18, and a thermal cutout on GPIO 6: a switch on the
 block that holds the line low while closed and opens when the block reaches 60 °C,
 after which the chip's pull-up takes the line high. A bench computer's serial line
@@ -2365,7 +2366,7 @@ room flows out, and the probe follows the block with a lag of half a second.
 ```rust
 /// The room, in °C.
 pub const AMBIENT: f64 = 22.0;
-/// The block's heat capacity, in joules per kelvin: about 11 g of aluminium.
+/// The block's heat capacity, in joules per kelvin: about 11 g of aluminum.
 pub const HEAT_CAPACITY: f64 = 10.0;
 /// The heater's power while it is on, in watts.
 pub const HEATER_WATTS: f64 = 30.0;
@@ -2964,7 +2965,7 @@ for the S3, and the heater rig, which stays an example of a board in another pro
 - esp32sim is a workspace of crates: cores, shared peripherals, a chip-neutral
   `Machine`, and a crate per chip with its boards. The chip never knows its board; a
   `BoardModel` interprets what happens at its pins and provides what hangs off them.
-- `BoardModel` has 55 methods with defaults. Time comes through `advance_to` in the
+- `BoardModel` has 56 methods with defaults. Time comes through `advance_to` in the
   chip's unit, CPU cycles on the S3 and nanoseconds on the S31, and not every chip calls
   every hook: the S31's bus has no UART or `gpio_output_at` calls yet.
 - A board of your own can wrap an existing one and forward to it. `LabBoard` keeps the
@@ -3021,8 +3022,9 @@ for the S3, and the heater rig, which stays an example of a board in another pro
    its own chip select, and check that a test can tell them apart.
    *Hint:* `embedded-hal-bus`'s `ExclusiveDevice` owns the bus; two devices on one bus
    need a shared one, such as `embassy-embedded-hal`'s `SpiDevice` over a mutex
-   (Chapter 11), the SPI twin of Chapter 9's shared I²C. In the model, a `Thermocouple` per chip select, and two
-   selects low at once is a bug worth an assertion.
+   (Chapter 11), the SPI twin of Chapter 9's shared I²C. In the model, keep a
+   `Thermocouple` per chip select; two selects low at once is a bug worth an
+   assertion.
 
 6. **A model upstream.** Write esp32sim's issue for the S31's UART1: what esp-hal 1.2.3
    writes when it starts the UART, what it waits for, what the model does, and the

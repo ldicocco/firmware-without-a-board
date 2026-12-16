@@ -2,6 +2,8 @@
 //! quad mode. It has no D/C pin: every transaction starts with a command byte and a
 //! 24-bit address that say what follows, and pixels then travel on four data lines.
 
+use core::iter;
+
 use ch11_spi_dma_display_logic::{Canvas, Traffic};
 use embassy_time::{Duration, Timer};
 use embedded_graphics::pixelcolor::{IntoStorage, Rgb565};
@@ -21,7 +23,10 @@ use crate::{Error, PIXEL_BUFFER};
 
 /// The panel's size in pixels: a square, of which the round glass shows a circle.
 const SIDE: u16 = 480;
+// `u32::from` is not a `const fn`; widening a `u16` loses nothing.
 const SIZE: Size = Size::new(SIDE as u32, SIDE as u32);
+/// The lines `clear` sends in one transfer.
+const BAND_LINES: u16 = 32;
 
 // ANCHOR: framing
 /// The first byte of every transaction: a register access on one line, or pixels
@@ -130,10 +135,10 @@ impl Panel {
         self.traffic
     }
 
-    /// Fills the whole panel with `color`, 32 lines a transfer.
+    /// Fills the whole panel with `color`, `BAND_LINES` lines a transfer.
     pub async fn clear(&mut self, color: Rgb565) -> Result<(), Error> {
         let mut pixels = self.pixels.take().ok_or(Error::Lost)?;
-        let band = Size::new(SIZE.width, 32);
+        let band = Size::new(SIZE.width, u32::from(BAND_LINES));
         let len = Canvas::len_of(band).unwrap_or(PIXEL_BUFFER);
         let pair = color.into_storage().to_be_bytes();
         pixels.as_mut_slice()[..len]
@@ -144,12 +149,10 @@ impl Panel {
         self.pixels = Some(pixels);
 
         self.window(&Rectangle::new(Point::zero(), SIZE)).await?;
-        for index in 0..SIZE.height / band.height {
-            let command = if index == 0 {
-                MEMORY_WRITE
-            } else {
-                MEMORY_WRITE_CONTINUE
-            };
+        // The first band starts the memory write; every other band continues it.
+        let commands =
+            iter::once(MEMORY_WRITE).chain(iter::repeat(MEMORY_WRITE_CONTINUE));
+        for command in commands.take(usize::from(SIDE / BAND_LINES)) {
             self.send_pixels(command).await?;
         }
         Ok(())
@@ -213,8 +216,14 @@ impl Panel {
     /// The driver and the buffer move into the transfer; this task sleeps until the
     /// DMA interrupt says it ended, and then takes both back.
     async fn send_pixels(&mut self, command: u8) -> Result<(), Error> {
-        let (Some(spi), Some(pixels)) = (self.spi.take(), self.pixels.take()) else {
-            return Err(Error::Lost);
+        let (spi, pixels) = match (self.spi.take(), self.pixels.take()) {
+            (Some(spi), Some(pixels)) => (spi, pixels),
+            // One of them is missing: put back the other, and fail.
+            (spi, pixels) => {
+                self.spi = spi;
+                self.pixels = pixels;
+                return Err(Error::Lost);
+            }
         };
         let len = pixels.len();
         let mut transfer = match spi.half_duplex_write_buffer(

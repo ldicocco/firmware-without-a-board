@@ -276,9 +276,12 @@ impl BoardModel for LabBoard {
             .into_iter()
             .map(|(device, model)| (bus, device.address, model));
         let tilt = self.extras.tilt.as_ref().map(|(device, motion)| {
-            let model =
-                Mpu6500::new(MpuVariant::Mpu6500, Arc::clone(motion), self.clock_hz);
-            (bus, device.address, Box::new(model) as Box<dyn I2cDevice>)
+            let model: Box<dyn I2cDevice> = Box::new(Mpu6500::new(
+                MpuVariant::Mpu6500,
+                Arc::clone(motion),
+                self.clock_hz,
+            ));
+            (bus, device.address, model)
         });
         self.inner
             .i2c_devices()
@@ -466,6 +469,10 @@ impl BoardModel for LabBoard {
         }
     }
 
+    fn set_rtc_epoch(&mut self, seconds: u64) -> bool {
+        self.inner.set_rtc_epoch(seconds)
+    }
+
     fn gram(&self) -> Option<(Vec<u16>, usize, usize)> {
         self.inner.gram()
     }
@@ -480,6 +487,17 @@ impl BoardModel for LabBoard {
 
     fn touch_at(&mut self, cycle: VirtualCycle, x: u16, y: u16, down: bool) {
         self.inner.touch_at(cycle, x, y, down);
+    }
+
+    fn touch_contact(
+        &mut self,
+        cycle: VirtualCycle,
+        id: u8,
+        x: u16,
+        y: u16,
+        down: bool,
+    ) {
+        self.inner.touch_contact(cycle, id, x, y, down);
     }
 
     fn touch_irq(&self) -> Option<(u8, bool)> {

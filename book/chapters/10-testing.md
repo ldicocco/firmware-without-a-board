@@ -379,7 +379,7 @@ test, but lets proptest go on to shrink it.
 The first property says that a mean never leaves the range of what it averages. The
 second says that a value held for a whole window comes out unchanged, *any* value. That
 second one is less innocent than it looks. Chapter 6's filter sums its window in `i64`
-and divides afterwards. Suppose someone "simplifies" it to sum in `i32`, the type the
+and divides afterward. Suppose someone "simplifies" it to sum in `i32`, the type the
 temperatures already have. Every example test still passes, because examples use
 temperatures, and four temperatures never overflow an `i32`. The property does not
 pass:
@@ -394,13 +394,13 @@ minimal failing input: before = [], steady = -536870913
 	global rejects: 0
 ```
 
-(Trimmed: the panic message repeats once for every case proptest tried while
-shrinking.) The input proptest settled on is no accident. -536870913 is -(2²⁹ + 1),
-and four of it are one step past `i32::MIN`. Proptest found the exact edge where the
-sum overflows, and it put an empty `before` next to it, so the input says plainly that
-the history does not matter. Would a reading of minus five million degrees ever reach
-the filter? Not from a TMP102. But the filter is generic over where its values come
-from, and the next sensor may report in millivolts or in raw counts.
+(Trimmed: the panic message repeats once for every case proptest tried while shrinking.)
+The input proptest settled on is no accident. -536870913 is -(2²⁹ + 1): four times -2²⁹
+is exactly `i32::MIN`, and four of this value go past it. Proptest found the exact edge
+where the sum overflows, and it put an empty `before` next to it, so the input says
+plainly that the history does not matter. Would a reading of minus five million degrees
+ever reach the filter? Not from a TMP102. But the filter is generic over where its
+values come from, and the next sensor may report in millivolts or in raw counts.
 
 When a property finds a bug, copy the shrunk input into an ordinary unit test before
 you fix the code. Then the case stays covered even if a later change of strategy no
@@ -456,7 +456,7 @@ proptest! {
 }
 ```
 
-`limits()` builds a strategy from another one: a raising limit and a gap of up to
+`limits()` builds a strategy from another one: a raising limit and a gap of less than
 5 °C, mapped to two ordered limits. Generating valid inputs this way is better than
 generating any two limits and throwing away the invalid ones with `prop_assume!`,
 which proptest counts as rejects and gives up on if there are too many. The property
@@ -631,8 +631,9 @@ the driver's `From` implementation, and `Display` prints it in the words of
 `embedded-hal`'s `ErrorKind`, the same text the emulated run of Chapter 9 printed for
 a TMP102 that was not there.
 
-When a mock test fails, the message names the transaction. If the driver wrote the
-high limit first, the limits test would fail like this:
+When a mock test fails, the message names the transaction. Here the limits test's
+expectations were swapped, high limit first, while the driver wrote the low limit
+first, as it should:
 
 ```text
 thread 'writes_limits_low_then_high' panicked at .../embedded-hal-mock-0.11.1/src/eh1/i2c.rs:206:9:
@@ -642,8 +643,8 @@ assertion `left == right` failed: i2c::write data does not match expectation
 ```
 
 Here `left` is what the test expected and `right` what the driver sent, in decimal:
-the pointer 2 and 0x1A00, where 3 and 0x1E00 were due. (This run swapped the test's
-expectations rather than the driver's writes; the message is the same either way.)
+the pointer 2 and 0x1A00, where 3 and 0x1E00 were due. A driver that wrote the high
+limit first would fail on the same line, with the two sides exchanged.
 
 ### What a mock cannot check
 
@@ -1309,15 +1310,15 @@ checks run on the author's machine before every commit, from one command:
 python3 tools/run_examples.py --tests
 ```
 
-`run_examples.py` builds every program for every chip its harness line names, runs it
-in esp32sim's command line, and compares it with its golden file. `--tests` then runs
-`cargo test` on every chip-independent crate of the firmware workspace, the logic
-crates and the TMP102 driver, and finally on the whole host workspace, the harness and
-every chapter's emulated tests. Format and Clippy (`cargo fmt --check`,
-`cargo clippy -- -D warnings`) run per workspace and per chip. With this chapter's
-tests the host workspace has ten emulated tests, most of them on both chips, and on the
-author's laptop they take about 50 seconds once the firmware is built. Each later
-chapter adds its own.
+`run_examples.py` builds every program for every chip its harness line names, runs it in
+esp32sim's command line, and compares it with its golden file. `--tests` then runs
+`cargo test` on every chip-independent crate of the firmware workspace, the logic crates
+and the TMP102 driver, and finally on the whole host workspace, the harness and every
+chapter's emulated tests. Format and Clippy (`cargo fmt --check`,
+`cargo clippy -- -D warnings`) run beside it, per workspace and per chip. With this
+chapter's tests the host workspace has ten emulated tests, most of them on both chips,
+and on the author's laptop they take about 50 seconds once the firmware is built. Each
+later chapter adds its own.
 
 The two tools overlap on purpose. `run_examples.py` checks every program as a reader
 runs it, through the command line, with the flags in the program's harness line. The
@@ -1369,9 +1370,11 @@ that nobody wrote down are left to a board.
 
 One more limit belongs here, and Chapter 4 already showed it. The emulator's timing is
 its own. A modeled bus has no capacitance, and an instruction takes the model's
-cycles, not the silicon's. Chapter 4 found an emulator gap where the S3's timer
-groups count at the wrong rate. A test that asserts on time, as the heating test does,
-checks the firmware's arithmetic about time, not a margin on real hardware.
+cycles, not the silicon's. Chapter 4 told of a gap of that kind: until the revision
+the book pins, esp32sim counted the S3's timer groups at twice the rate esp-hal
+selects, and every timer-group period came out halved. A test that asserts on time, as
+the heating test does, checks the firmware's arithmetic about time against the
+emulator's clock, not a margin on real hardware.
 
 ## Putting it together: the alarm, tested three ways
 
@@ -1432,7 +1435,8 @@ that checklist into a procedure.
   happened and answers what changed.
 - **A chip feature on a logic crate.** One `esp-hal` dependency, even optional, ties
   the crate to a chip, and `cargo test` on the host fails to build. Logic crates
-  depend on `heapless`, `embedded-hal` traits and each other, nothing more.
+  depend only on crates that build anywhere, such as `heapless`, the `embedded-hal`
+  traits, `embedded-graphics` and `libm`, and on each other.
 - **Forgetting `done()` on a mock.** Only `done()` checks that every expected
   transaction came. embedded-hal-mock 0.11 makes a forgotten call hard to miss: a mock
   dropped without it writes a red warning to standard error and panics, so the test

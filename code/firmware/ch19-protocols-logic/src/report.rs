@@ -37,7 +37,7 @@ impl Report {
 /// A value in hundredths as `f32` in its unit. Every value the lab measures is
 /// far below 2^24 hundredths, so the conversion is exact before the division.
 #[allow(clippy::cast_precision_loss)]
-fn hundredths(value: i32) -> f32 {
+pub(crate) fn hundredths(value: i32) -> f32 {
     value as f32 / 100.0
 }
 

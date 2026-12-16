@@ -5,25 +5,8 @@
 use std::time::Duration;
 
 use ch13_adc_i2s_logic::{Level, Oscillator};
-use firmware_tests::SOON;
+use firmware_tests::{SOON, frequency};
 use sim_harness::{Board, Chip, Firmware, Sim, SimError};
-
-/// The frequency of a clean tone: whole periods between its first and last rising
-/// zero crossing, over the time between them.
-fn frequency(samples: &[i16], rate_hz: u32) -> u32 {
-    let rising: Vec<usize> = samples
-        .windows(2)
-        .enumerate()
-        .filter(|(_, pair)| pair[0] < 0 && pair[1] >= 0)
-        .map(|(i, _)| i)
-        .collect();
-    let (Some(first), Some(last)) = (rising.first(), rising.last()) else {
-        return 0;
-    };
-    let periods = u64::try_from(rising.len() - 1).expect("a short tone");
-    let span = u64::try_from(last - first).expect("a short tone").max(1);
-    u32::try_from((periods * u64::from(rate_hz) + span / 2) / span).expect("audible")
-}
 
 // ANCHOR: supply
 #[test]

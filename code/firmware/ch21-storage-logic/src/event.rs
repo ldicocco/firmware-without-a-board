@@ -79,8 +79,9 @@ impl fmt::Display for Event {
 
 impl fmt::Display for Stamped {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let ms = i32::try_from(self.uptime_ms / 10).map_or(Centi(i32::MAX), Centi);
-        write!(f, "boot {} at {} s: {}", self.boot, ms, self.event)
+        // Hundredths of a second, shown as seconds with two decimals.
+        let seconds = i32::try_from(self.uptime_ms / 10).map_or(Centi(i32::MAX), Centi);
+        write!(f, "boot {} at {seconds} s: {}", self.boot, self.event)
     }
 }
 

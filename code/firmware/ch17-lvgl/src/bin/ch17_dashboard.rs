@@ -137,6 +137,7 @@ async fn main(spawner: Spawner) {
         history,
         initial,
     });
+    // Held while the UI runs: dropping it would remove LVGL's input device.
     let _pointer = lvgl.pointer;
     lvgl.ui.run(dashboard, RenderConfig::default()).await
 }

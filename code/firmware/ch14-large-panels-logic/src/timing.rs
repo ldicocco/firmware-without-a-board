@@ -17,17 +17,17 @@ pub struct Axis {
 
 impl Axis {
     /// Everything in one line, or one frame: what the panel scans, visible or not.
-    pub const fn total(&self) -> u32 {
-        self.sync as u32
-            + self.back_porch as u32
-            + self.active as u32
-            + self.front_porch as u32
+    pub fn total(&self) -> u32 {
+        u32::from(self.sync)
+            + u32::from(self.back_porch)
+            + u32::from(self.active)
+            + u32::from(self.front_porch)
     }
 
     /// The blank part before the first active pixel or line: the sync pulse and the
     /// back porch. esp-hal's `FrameTiming` calls this the "front porch".
-    pub const fn before_active(&self) -> u32 {
-        self.sync as u32 + self.back_porch as u32
+    pub fn before_active(&self) -> u32 {
+        u32::from(self.sync) + u32::from(self.back_porch)
     }
 }
 // ANCHOR_END: axis
@@ -61,30 +61,32 @@ impl RgbTiming {
     };
 
     /// Pixel clocks in one frame, blanking included.
-    pub const fn clocks_per_frame(&self) -> u64 {
-        self.horizontal.total() as u64 * self.vertical.total() as u64
+    pub fn clocks_per_frame(&self) -> u64 {
+        u64::from(self.horizontal.total()) * u64::from(self.vertical.total())
     }
 
     /// How long one line takes, in nanoseconds.
-    pub const fn line_ns(&self) -> u64 {
-        self.horizontal.total() as u64 * 1_000_000_000 / self.pixel_clock_hz as u64
+    pub fn line_ns(&self) -> u64 {
+        u64::from(self.horizontal.total()) * 1_000_000_000
+            / u64::from(self.pixel_clock_hz)
     }
 
     /// How long one frame takes, in microseconds.
-    pub const fn frame_us(&self) -> u64 {
-        self.clocks_per_frame() * 1_000_000 / self.pixel_clock_hz as u64
+    pub fn frame_us(&self) -> u64 {
+        self.clocks_per_frame() * 1_000_000 / u64::from(self.pixel_clock_hz)
     }
 
     /// Frames a second.
-    pub const fn refresh(&self) -> Millihertz {
-        let millihertz = self.pixel_clock_hz as u64 * 1000 / self.clocks_per_frame();
-        Millihertz(millihertz as u32)
+    pub fn refresh(&self) -> Millihertz {
+        let millihertz =
+            u64::from(self.pixel_clock_hz) * 1000 / self.clocks_per_frame();
+        Millihertz(u32::try_from(millihertz).unwrap_or(u32::MAX))
     }
 
     /// How fast the pixels leave memory while a line's active part is on the wire,
     /// in bytes a second, at two bytes a pixel.
-    pub const fn active_bytes_per_second(&self) -> u64 {
-        self.pixel_clock_hz as u64 * 2
+    pub fn active_bytes_per_second(&self) -> u64 {
+        u64::from(self.pixel_clock_hz) * 2
     }
 }
 // ANCHOR_END: timing

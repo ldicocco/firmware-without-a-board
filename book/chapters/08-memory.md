@@ -736,11 +736,11 @@ Read the last row twice. The `Vec` is the only one of the three whose failure de
 on how long the device has been running. A Lab Monitor that keeps every reading at
 10 Hz needs another 8 KiB every 100 seconds, and the 64 KiB heap here runs out after
 4,096 readings, under seven minutes: growing past them needs a 64 KiB buffer, the size
-of the whole heap, while the old 32 KiB one still exists. On a desktop that would be a slow leak; on the chip it is a
-panic at an unpredictable moment. The peak line adds a second lesson: the heap needed
-12,800 bytes at one point to hold 8,704, because the old 4 KiB buffer and the new 8 KiB
-one existed together during the last growth. A heap must be sized for its peaks, not its
-averages.
+of the whole heap, while the old 32 KiB one still exists. On a desktop that would be a
+slow leak; on the chip it is a panic at an unpredictable moment. The peak line adds a
+second lesson: the heap needed 12,800 bytes at one point to hold 8,704, because the old
+4 KiB buffer and the new 8 KiB one existed together during the last growth. A heap must
+be sized for its peaks, not its averages.
 
 The last lines show the heap shrinking when the `Vec` is dropped, and the static
 staying, as statics do:

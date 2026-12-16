@@ -123,8 +123,9 @@ receiver gets its own copy.
 - `receiver()` returns `Option<Receiver>`: `None` once all `N` slots are taken. Dropping
   a receiver frees its slot.
 - On a receiver, `changed().await` waits for a value newer than the last one this
-  receiver saw; `get().await` returns the current value at once if there is one;
-  `try_changed()` and `try_get()` do the same without waiting.
+  receiver saw; `get().await` returns the current value at once if there is one, and
+  waits for the first otherwise; `try_changed()` and `try_get()` do the same without
+  waiting.
 - `anon_receiver()` gives a receiver that takes no slot but cannot wait, and the watch
   itself has `try_get()` for a quick look.
 
@@ -777,6 +778,9 @@ emulator involved:
 test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 ```
 
+(Chapter 10 adds property tests to the crate, in `tests/properties.rs`, so the command
+prints a second result line for those.)
+
 The crate's first line, `#![cfg_attr(not(test), no_std)]`, is what makes that work: the
 crate is `no_std` except when it is compiled as a test, where the test harness brings
 `std` (and `Vec`, which the tests use freely).
@@ -1367,9 +1371,11 @@ crate and building the firmware from tasks and messages.
 
 Nothing in `ch06_sensor_pipeline` or `ch06_backpressure` depends on the board: flash
 either one to any ESP32-S3 or ESP32-S31 board as in Chapter 1, and you should see the
-same lines. The order of lines due at the same millisecond, such as the reporter's
-first line, comes from the executor, not from the emulator, so it should match too; if
-it does not, that is worth a report.
+same lines. Times that a program measures on the clock, as `ch06_backpressure` does,
+may come a millisecond or two later, because a real core takes longer over each step
+than esp32sim's one cycle per instruction (Chapter 7). The order of lines due at the same millisecond, such
+as the reporter's first line, comes from the executor, not from the emulator, so it
+should match too; if it does not, that is worth a report.
 
 For `ch06_shared_bus` you need a TMP102 and an AHT20 breakout on one I²C bus: SDA to
 GPIO 8, SCL to GPIO 9, power from 3.3 V, and pull-up resistors on SDA and SCL, which

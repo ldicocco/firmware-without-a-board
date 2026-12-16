@@ -638,7 +638,8 @@ ATT's. Its packet buffers come from `DefaultPacketPool`, a static pool. `build` 
 `Stack`, and the stack gives two handles. The *runner* moves HCI packets between the
 controller and the host: it must run all the time, or nothing arrives. The
 *peripheral* is how the application advertises and accepts. `select` runs both in one
-future; the application never returns, so `serve` ends only when the runner fails.
+future; the application returns only with an error, so `serve` ends only when the
+runner or the application fails.
 
 As with embassy-net in Chapter 18, the runner is the part that is easy to forget.
 Every command waits for its Command Complete, and only the runner reads it, so without
@@ -881,12 +882,12 @@ emulator. On a board, `esp_alloc::HEAP.stats()` after the first connection tells
 how much of it is used.
 
 `ExternalController<_, 20>` has slots for 20 commands waiting for their answers; the
-host rarely has more than one in flight. The MAC address
-comes from `efuse::interface_mac_address`, and `try_from` makes it an array without
-assuming its length.
+host rarely has more than one in flight. The MAC address comes from
+`efuse::interface_mac_address`, and `try_from` makes it an array without assuming its
+length.
 
 The program builds for the S3 with `tools/run_examples.py`, which runs it nowhere:
-its harness line is `build-only chips=s3`. The application is 340,928 bytes. Trial
+its harness line is `build-only chips=s3`. The application is 340,944 bytes. Trial
 T6's program, which only started the controller, was 225,312, so trouble-host, the
 server and the loop add about 115 KB.
 
@@ -1116,19 +1117,21 @@ pub async fn services(&self) -> Result<Vec<Service>, AttError> {
             Err(error) if error.code() == Some(ATTRIBUTE_NOT_FOUND) => break,
             answer => answer?,
         };
-        // 0x11, the length of each entry, then start, end and UUID each.
-        let [0x11, len, entries @ ..] = answer.as_slice() else {
+        // The response, the length of each entry, then start, end and UUID
+        // in each.
+        let [att::READ_BY_GROUP_TYPE_RSP, len, entries @ ..] = answer.as_slice()
+        else {
             return Err(unexpected(&answer));
         };
         for entry in list_entries(entries, *len) {
             let [s0, s1, e0, e1, uuid @ ..] = entry else {
-                return Err(AttError::Unexpected { opcode: 0x11 });
+                return Err(unexpected(&answer));
             };
             services.push(Service {
                 start: u16::from_le_bytes([*s0, *s1]),
                 end: u16::from_le_bytes([*e0, *e1]),
                 uuid: Uuid::from_le_bytes(uuid)
-                    .ok_or(AttError::Unexpected { opcode: 0x11 })?,
+                    .ok_or_else(|| unexpected(&answer))?,
             });
         }
         // On past the last service found; a server that goes back ends the
@@ -1458,12 +1461,12 @@ and notifiable (`0x10`), with its value at `0x0009`. When the client asks for mo
 Lab Monitor answers with an Error Response (`01`) whose code is `0x0A`, Attribute Not
 Found, which is how a discovery ends, not a failure.
 
-The rest is short. The read returns `66 08`, 21.50 °C. Find Information (`04`) for
-the handles after the value finds the CCCD at `0x000A`, and the write of `01 00`
-subscribes. Then, without being asked, the Lab Monitor sends `1b 09 00 6b 08`: a
-notification for handle `0x0009`, 21.55 °C. The limits' declaration has properties
-`0x0A`, read and write; the write of `dc 05 f0 0a`, 1500 and 2800, is answered with
-`13`; the reversed one with an Error Response for request `0x12` at handle `0x0010`,
+The rest is short. The read returns `66 08`, 21.50 °C. Find Information (`04`) for the
+handles after the value finds the CCCD at `0x000A`, and the write of `01 00` subscribes.
+Then, without being asked, the Lab Monitor sends `1b 09 00 6b 08`: a notification for
+handle `0x0009`, 21.55 °C. The limits' declaration has properties `0x0A`, read and
+write; the write of `dc 05 f0 0a`, 1500 and 2800, is answered with a Write Response
+(`13`); the reversed one with an Error Response for request `0x12` at handle `0x0010`,
 code `0x13`.
 
 Eleven round trips found one characteristic, subscribed to it, and set two limits.
@@ -1626,9 +1629,9 @@ the BLE task out, and this chapter's tests remain what checks it.
 
 > [!NOTE]
 > **Run on a board:** Not yet. The Freenove ESP32-S3 camera board (Appendix I) ran
-> every program the book emulates; `ch20_ess_peripheral` is built only, in esp32sim and
-> on the board's run alike, and needs a phone to talk to. Every item above is still to
-> be tried.
+> every program the book emulates. `ch20_ess_peripheral` was built but not run, on the
+> board as in esp32sim, because it needs a phone to talk to. Every item above is still
+> to be tried.
 
 ## Common pitfalls
 
@@ -1699,7 +1702,7 @@ the BLE task out, and this chapter's tests remain what checks it.
    add it after `connect` in `ble_trace.rs`, run with `SIM_BLESS=1`, and compare the
    new trace with the old one in git. Then explain why the discovery's responses did
    not get longer.
-3. Make the display's brightness (Chapter 21's `brightness`, 0 to 100) a writable
+3. Make the display's brightness (Chapter 21's `brightness`, 5 to 100) a writable
    characteristic of the Lab Monitor's service, refused with Value Not Allowed outside
    its range. *Hint:* follow `limits.rs`: one byte, `Settings::checked`, and
    `Field::Brightness` among its repairs; give it UUID `1ab50002-…`.

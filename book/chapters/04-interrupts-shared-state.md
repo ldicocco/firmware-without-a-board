@@ -655,7 +655,7 @@ ticks and seven edges, and nothing else. Between them the core executed nothing.
 emulator confirms it in its end-of-run report:
 
 ```text
-[emu] stop: Halted — core0 1506057 + core1 0 insns in 0.0s wall = 52.0 Minsn/s; emulated 3.006s (721485882 cycles); 163 exceptions, 13 interrupts
+[emu] stop: Halted — core0 1503539 + core1 0 insns in 0.0s wall = 41.4 Minsn/s; emulated 3.006s (721485952 cycles); 161 exceptions, 13 interrupts
 [irq] per core, cpu-int: count (peripheral sources mapped to it)
   core0 int1          6  sources [57]
   core0 int19         7  sources [16]

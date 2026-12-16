@@ -16,7 +16,7 @@ chain through its log. This chapter opens it up.
 
 You will follow the chain on both chips in the emulator, read their memory maps side by
 side, see where the linker put your code, your statics and your stack, and find out
-what the 105 exceptions in `ch01_hello`'s S3 run were. Along the way you will make a
+what the 103 exceptions in `ch01_hello`'s S3 run were. Along the way you will make a
 program panic on purpose and turn its backtrace into function names.
 
 **In this chapter you will learn:**
@@ -264,7 +264,7 @@ the division on line 33. The rest is a list of addresses, and on its own it says
 little. You need the program's ELF file to read it.
 
 Note the run's limit. `--exit-on` stops esp32sim as soon as its text appears, and on the
-S3, waiting for the panic message cut this backtrace off after four of its seven
+S3, waiting for the panic message cut this backtrace off after six of its seven
 addresses. So `ch02_panic` runs for one emulated second instead.
 
 ### How the backtrace is made
@@ -457,7 +457,7 @@ The first 24 bytes are the image header. ESP-IDF defines it as `esp_image_header
 
 The entry address `0x40378694` is `Reset`, the first instruction of the S3's start-up
 code: the linker script's `ENTRY(Reset)`, copied from the ELF header by espflash. The
-S31's header holds `0x400029ca` in the same place, its `_start`.
+S31's header holds `0x40002c36` in the same place, its `_start`.
 
 After the header come the segments, each an 8-byte header (load address, length) and
 its bytes. At `0x10018` is the first segment's header: load address `0x3c000020`,
@@ -833,8 +833,8 @@ Line by line:
 - **`ESP_APP_DESC`** is `0x20` bytes into each chip's flash data window, as the image
   format requires. **`CALIBRATION` and the string literal** sit next to it in flash: a
   constant table costs no RAM.
-- **`SAMPLE_PERIOD_MS`** is in `.data` and **`SAMPLES_TAKEN`** is the first thing in
-  `.bss`; on the S3 both have data-bus addresses.
+- **`SAMPLE_PERIOD_MS`** is in `.data` and **`SAMPLES_TAKEN`** in `.bss` (on the S3,
+  as its very first word); on the S3 both have data-bus addresses.
 - **`fn average`** runs from flash, and **`fn scale`** from internal RAM: an
   instruction-bus address on the S3, the same SRAM as the statics on the S31.
 - **The two locals** are near the top of RAM, the deeper one lower: the stack grows
@@ -923,7 +923,7 @@ tools/fw.py s3 run -p ch02-no-std --bin ch02_memory_map -- --max-seconds 5 \
 runs, and `--peek` dumps memory at the end of the run, which is now:
 
 ```text
-[emu] stop: Breakpoint(1077380756) — core0 853349 + core1 0 insns in 0.0s wall = 48.0 Minsn/s; emulated 0.004s (853376 cycles); 82 exceptions, 0 interrupts
+[emu] stop: Breakpoint(1077380756) — core0 850620 + core1 0 insns in 0.0s wall = 47.1 Minsn/s; emulated 0.004s (850624 cycles); 80 exceptions, 0 interrupts
 [peek after run]
 3fc89ea4: 000000fa
 ```
@@ -983,16 +983,16 @@ tools/fw.py s3 run -p ch02-no-std --bin ch02_memory_map -- \
 
 ```text
 [fn] i=9883 t=0.0000s c0 main(a2=0x400577a8 a3=0x400577a8 a4=0x40057e98) ret=0x40034c48
-[fn] i=853349 t=0.0036s c0 Reset(a2=0x0 a3=0x2 a4=0x42020000) ret=0x403ccd3a
-[fn] i=853356 t=0.0036s c0 __pre_init(a2=0x42020000 a3=0x3fceb330 a4=0x803cd237) ret=0x403786a9
-[fn] i=858205 t=0.0036s c0 _xtensa_lx_rt_zero_fill(a2=0x3fc8a310 a3=0x3fc8a371 a4=0x40378669) ret=0x403786bb
-[fn] i=858286 t=0.0036s c0 __init_data(a2=0x3fc8a374 a3=0x3fc8a371 a4=0x40378669) ret=0x403786c1
-[fn] i=858299 t=0.0036s c0 __post_init(a2=0x0 a3=0x3fc8a371 a4=0x40378669) ret=0x403786eb
-[fn] i=858304 t=0.0036s c0 _xtensa_lx_rt_zero_fill(a2=0x600fe000 a3=0x600fe000 a4=0xffffffe0) ret=0x4201078f
-[fn] i=858310 t=0.0036s c0 _xtensa_lx_rt_zero_fill(a2=0x50000000 a3=0x50000000 a4=0xffffffe0) ret=0x42010798
-[fn] i=858352 t=0.0036s c0 _xtensa_lx_rt_zero_fill(a2=0x600fe000 a3=0x600fe000 a4=0xffffffe0) ret=0x420107aa
-[fn] i=858358 t=0.0036s c0 _xtensa_lx_rt_zero_fill(a2=0x50000000 a3=0x50000000 a4=0xffffffe0) ret=0x420107b3
-[fn] i=858364 t=0.0036s c0 main(a2=0x4037866c a3=0x42013858 a4=0x420107b3) ret=0x403786f1
+[fn] i=850620 t=0.0035s c0 Reset(a2=0x0 a3=0x2 a4=0x42020000) ret=0x403ccd3a
+[fn] i=850627 t=0.0035s c0 __pre_init(a2=0x42020000 a3=0x3fceb330 a4=0x803cd237) ret=0x403786a9
+[fn] i=855476 t=0.0036s c0 _xtensa_lx_rt_zero_fill(a2=0x3fc8a310 a3=0x3fc8a371 a4=0x40378669) ret=0x403786bb
+[fn] i=855557 t=0.0036s c0 __init_data(a2=0x3fc8a374 a3=0x3fc8a371 a4=0x40378669) ret=0x403786c1
+[fn] i=855570 t=0.0036s c0 __post_init(a2=0x0 a3=0x3fc8a371 a4=0x40378669) ret=0x403786eb
+[fn] i=855575 t=0.0036s c0 _xtensa_lx_rt_zero_fill(a2=0x600fe000 a3=0x600fe000 a4=0xffffffe0) ret=0x4201078f
+[fn] i=855581 t=0.0036s c0 _xtensa_lx_rt_zero_fill(a2=0x50000000 a3=0x50000000 a4=0xffffffe0) ret=0x42010798
+[fn] i=855623 t=0.0036s c0 _xtensa_lx_rt_zero_fill(a2=0x600fe000 a3=0x600fe000 a4=0xffffffe0) ret=0x420107aa
+[fn] i=855629 t=0.0036s c0 _xtensa_lx_rt_zero_fill(a2=0x50000000 a3=0x50000000 a4=0xffffffe0) ret=0x420107b3
+[fn] i=855635 t=0.0036s c0 main(a2=0x4037866c a3=0x42013858 a4=0x420107b3) ret=0x403786f1
 ```
 
 Each line gives the instruction count (`i`), the emulated time, the core, the function
@@ -1001,7 +1001,7 @@ list of `Reset`'s steps:
 
 - The first `main` is the mask ROM's own, at instruction 9,883: the ROM is a C program
   too, and its symbols came from the ROM's ELF.
-- `Reset` is called 3.6 ms after power-on from `0x403c_cd3a`, the bootloader's loader.
+- `Reset` is called 3.5 ms after power-on from `0x403c_cd3a`, the bootloader's loader.
 - `__pre_init` takes about 4,850 instructions, mostly configuring the caches.
 - The first zero-fill clears `0x3fc8_a310..0x3fc8_a371`, the `.bss` that
   `ch02_memory_map` printed. `__init_data` copies nothing.
@@ -1033,15 +1033,15 @@ to make them unique, `ch02_panic::mean` becoming `_RNvCslmwuA7FE1gf_10ch02_panic
 with a hash in the middle, so a prefix like `ch02_panic` matches nothing. Chapter 7
 shows how to trace them.
 
-### The 105 exceptions
+### The 103 exceptions
 
 Chapter 1's S3 run of `ch01_hello` ended with a curious count:
 
 ```text
-[emu] stop: Halted — core0 361430984 + core1 0 insns in 1.7s wall = 213.1 Minsn/s; emulated 1.506s (361431040 cycles); 105 exceptions, 0 interrupts
+[emu] stop: Halted — core0 361430985 + core1 0 insns in 1.7s wall = 210.6 Minsn/s; emulated 1.506s (361431040 cycles); 103 exceptions, 0 interrupts
 ```
 
-A program that printed five lines and never failed took 105 exceptions. To find out
+A program that printed five lines and never failed took 103 exceptions. To find out
 which, you need a log of each one. esp32sim's `--trace` prints every instruction, which
 for 361 million instructions is far too much, and `--trace-from N` starts that log at
 instruction N. Exceptions, though, are logged from the start, whatever N is. So a
@@ -1068,8 +1068,8 @@ handle it. The causes here are esp32sim's own numbering (in its source,
 | esp32sim cause | Exception | Count |
 | --- | --- | --- |
 | 513 (`0x201`) | WindowOverflow4 | 2 |
-| 514 (`0x202`) | WindowOverflow8 | 54 |
-| 770 (`0x302`) | WindowUnderflow8 | 49 |
+| 514 (`0x202`) | WindowOverflow8 | 53 |
+| 770 (`0x302`) | WindowUnderflow8 | 48 |
 
 None is a fault. They are how the Xtensa core manages its registers. An LX7 core has 64
 general registers, but an instruction can name only 16 of them, `a0` to `a15`: a
@@ -1081,16 +1081,16 @@ Then the core raises a *window overflow*, whose handler, a few instructions in
 in its stack frame. Returning to such a caller raises a *window underflow*, which loads
 them back. The 4 and 8 are the size of the spilled frame's call (`call4` or `call8`).
 
-The arrow shows whose handlers ran. 82 of the 105 went to `0x4000_00xx`, the mask
+The arrow shows whose handlers ran. 80 of the 103 went to `0x4000_00xx`, the mask
 ROM's vectors, used by the ROM and the bootloader before your program started (the
-`--break` at `Reset` above counted 82 too). The other 23 went to `0x4037_80xx`, the
+`--break` at `Reset` above counted 80 too). The other 23 went to `0x4037_80xx`, the
 vectors at `_init_start` that `Reset` installed: a few while `esp_hal::init` set up the
 clocks (`addr2line` names `configure_cpu_clk` and two clock-tree functions at those
 addresses), the rest while `println!` formatted numbers and handed characters to the
 ROM's output routines, call chains deep enough to fill the window.
 
 So the count is a measure of call depth, not of trouble. `ch02_memory_map`, which
-prints more and through deeper formatting code, takes 223 on the S3. A real fault would
+prints more and through deeper formatting code, takes 221 on the S3. A real fault would
 show up differently: a cause such as a load from an invalid address, and esp-hal's
 handler panicking with `Exception occurred`. Chapter 7 shows one.
 
@@ -1108,8 +1108,8 @@ chapter:
 
 | | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |
-| Entry point | `Reset`, `0x4037_8694`, in IRAM | `_start`, `0x4000_29ca`, in flash |
-| Start-up code reached at | 3.6 ms, instruction 853,349 | 2.9 ms (`_start_rust`), instruction 931,474 |
+| Entry point | `Reset`, `0x4037_8694`, in IRAM | `_start`, `0x4000_2c36`, in flash |
+| Start-up code reached at | 3.5 ms, instruction 850,620 | 2.9 ms (`_start_rust`), instruction 931,474 |
 | `.rodata` and the app descriptor | `0x3c00_0020` | `0x4000_0020` |
 | `.text` | `0x4201_0020` | right after `.rodata`, in the same window |
 | RAM code | `0x4037_8000`, instruction bus | `0x2f00_0000` |
@@ -1117,7 +1117,7 @@ chapter:
 | Main stack | 324 KiB, down from `0x3fcd_b700` | 429 KiB, down from `0x2f06_cfb0` |
 | `.data` loaded by | the bootloader | the bootloader |
 | `.bss` zeroed by | `xtensa-lx-rt`'s `Reset` | `riscv-rt`'s `_start` |
-| Exceptions to reach `done` | 223 (register windows) | 0 |
+| Exceptions to reach `done` | 221 (register windows) | 0 |
 
 When a later chapter adds a buffer, a task or a heap, it takes its memory from the
 picture in this table, and Chapter 8 starts its memory budget from it.
@@ -1153,7 +1153,8 @@ book has not run this on silicon yet; if you do, compare the two outcomes.
   "`#[panic_handler]` function required, but not found". A `no_std` binary needs
   exactly one.
 - **A `main` that returns.** Without `-> !`, the entry macro rejects the function: "must
-  have signature `[unsafe] fn([arg0: usize, ...]) -> !`". End `main` with a loop.
+  have signature `[unsafe] fn([arg0: usize, ...]) -> !`" on the S31, `[unsafe] fn() -> !`
+  on the S3. End `main` with a loop.
 - **No application descriptor.** Without `esp_app_desc!()`, the build succeeds but
   `espflash save-image` (and `espflash flash`) refuses the ELF: "ESP-IDF App Descriptor
   ... missing".

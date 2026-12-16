@@ -15,10 +15,11 @@ All 26 chapters, the preface and the nine appendices are written. The programs r
 the emulator on the ESP32-S3 (the Bluetooth LE firmware, which esp32sim cannot run yet,
 is built for a board and tested on the host) and, wherever esp-hal and esp32sim allow,
 on the ESP32-S31. Every output in the book comes from a real run, and golden files
-check the programs' output again whenever the code changes. Every S3 program has also
-run on a real board, a Freenove ESP32-S3 camera board, and its console has been
-compared with the emulator's (Appendix I); an ESP32-S31 board is to follow. The plan, with every decision and the trials behind each
-chapter, is in [`planning/book-plan.md`](planning/book-plan.md); the conventions are in
+check the programs' output again whenever the code changes. Every S3 program that runs
+in the emulator has also run on a real board, a Freenove ESP32-S3 camera board, and its
+console has been compared with the emulator's (Appendix I); an ESP32-S31 board is to
+follow. The plan, with every decision and the trials behind each chapter, is in
+[`planning/book-plan.md`](planning/book-plan.md); the conventions are in
 [`tools/AUTHORING.md`](tools/AUTHORING.md).
 
 - **Read the whole book:** [`book/Firmware-Without-a-Board.pdf`](book/Firmware-Without-a-Board.pdf) (generated)
@@ -101,7 +102,8 @@ chapter, is in [`planning/book-plan.md`](planning/book-plan.md); the conventions
 
 Appendix A ([`book/src/A-setup.md`](book/src/A-setup.md)) lists what to install: stable
 Rust with the ESP32-S31's target, Espressif's toolchain `esp-1.98` for the ESP32-S3,
-espflash 4.5 or newer, esp32sim at the pinned revision, and the mask ROMs. Then:
+espflash 4.7.0 (4.5 or newer), esp32sim at the pinned revision, and the mask ROMs.
+Then:
 
 ```sh
 git clone https://github.com/ldicocco/firmware-without-a-board

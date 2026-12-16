@@ -157,9 +157,9 @@ DmaError(BufferTooSmall)
 ```
 
 That was the first result of Trial T3 on the S3, before `with_buffers` went in. The
-two copy buffers of 4,092 bytes are the most esp-hal puts behind one descriptor. It notes
-that one SPI DMA transfer moves at most 32,736 bytes, eight descriptors' worth, and
-that larger buffers waste memory.
+two copy buffers of 4,092 bytes are the most esp-hal puts behind one descriptor.
+`with_buffers`'s documentation adds that one SPI DMA transfer moves at most 32,736
+bytes, eight descriptors' worth, and that larger buffers waste memory.
 
 > [!NOTE]
 > **Changed in esp-hal 1.x:** older tutorials configure the channel with
@@ -208,14 +208,14 @@ them out before it can move them:
 {{#include ../../code/firmware/ch11-spi-dma-display/src/co5300.rs:send}}
 ```
 
-The `let ... else` takes both out of their `Option`s or reports `Error::Lost`. Then the
-transfer starts, the task sleeps in `wait_for_done` while the DMA sends up to 32,736
+The `match` takes both out of their `Option`s; if one is missing, it puts the other
+back and reports `Error::Lost`. Then the transfer starts, the task sleeps in `wait_for_done` while the DMA sends up to 32,736
 bytes, and both go back into their places.
 
 Why might they ever be missing? Because a future can be dropped while it waits. If a
 `select` or a timeout drops `send_pixels` during `wait_for_done`, the
 `SpiDmaTransfer` is dropped with it. Its `Drop` stops the hardware first, so the DMA
-never writes into freed memory, and then the driver and the buffer go with it. The
+never touches freed memory, and then the driver and the buffer go with it. The
 panel cannot send anything again, and every later call says so with `Error::Lost`
 instead of panicking. Rust's ownership does not make cancellation free, but it does
 make it safe: the worst case is a lost peripheral, never a DMA transfer reading a
@@ -223,15 +223,15 @@ buffer that something else now owns.
 
 > [!NOTE]
 > **Emulator:** esp32sim models GP-SPI2's command, address, dummy and data phases on
-> both chips and completes GDMA TX descriptor chains (SPI2 on GDMA trigger 0 on the
-> S3, the AXI-GDMA on the S31). Bytes read on MISO reach memory by DMA too, on the S31
-> and, since esp32sim's commit `1dd0575d`, on the S3. No panel answers on MISO, so
-> this chapter's transfers are all writes; Chapter 24 reads a part of its own by DMA.
-> Transfers complete without the time
-> their bits would take on a wire: Trial T3 cleared the ILI9341 in 256 µs of emulated
-> time, where 40 MHz needs about 31 ms. The CPU's own work is emulated, so the
-> overhead of each transaction shows, but a transfer's duration does not. This
-> chapter measures in transactions and bytes, which the emulator gets exactly right.
+> both chips and completes GDMA TX descriptor chains (SPI2 on GDMA trigger 0 on the S3,
+> the AXI-GDMA on the S31). Bytes read on MISO reach memory by DMA too, on the S31 and,
+> since esp32sim's commit `1dd0575d`, on the S3. No panel answers on MISO, so this
+> chapter's transfers are all writes; Chapter 24 reads a part of its own by DMA.
+> Transfers complete without the time their bits would take on a wire: Trial T3 cleared
+> the ILI9341 in 256 µs of emulated time, where 40 MHz needs about 31 ms. The CPU's own
+> work is emulated, so the overhead of each transaction shows, but a transfer's duration
+> does not. This chapter measures in transactions and bytes, which the emulator gets
+> exactly right.
 
 ## Devices on a bus
 
@@ -267,14 +267,14 @@ and both chips:
 {{#include ../../code/firmware/ch11-spi-dma-display-logic/src/traffic.rs:traffic}}
 ```
 
-The counter is a `Cell<Traffic>` that the program keeps, while the device itself goes
-into `mipidsi`, which owns it from then on. A `Cell` allows changes through a shared
-reference, and is fine here because one task owns the panel. `Traffic` implements
-`Sub`, so `after - before` is the traffic between two moments, and `Display`, so it
-prints. Its host test feeds it from `embedded-hal-mock`'s SPI mock, as Chapter 10 did
-for I²C. A wrapper like this is possible only because drivers ask for the trait and
-not for esp-hal's type: logging, counting or fault injection slot in between without
-the driver knowing.
+The counter, a `BusCounter` around a `Cell<Traffic>`, stays with the program, while the
+device itself goes into `mipidsi`, which owns it from then on. A `Cell` allows changes
+through a shared reference, and is fine here because one task owns the panel. `Traffic`
+implements `Sub`, so `after - before` is the traffic between two moments, and `Display`,
+so it prints. Its host test feeds it from `embedded-hal-mock`'s SPI mock, as Chapter 10
+did for I²C. A wrapper like this is possible only because drivers ask for the trait and
+not for esp-hal's type: logging, counting or fault injection slot in between without the
+driver knowing.
 
 With two devices on one bus, say a panel and an SD card, each needs a CS of its own,
 and the bus must be shared. `embedded-hal-bus` has blocking wrappers over a
@@ -345,7 +345,7 @@ sample is late but none is lost. The S31's driver below is async already, and Ch
 > **Emulator:** the `custom` board's `ili9341` decodes every transaction that reaches
 > its SCLK, MOSI and CS pins, whether software toggles them or a GP-SPI host drives
 > them through the GPIO matrix, with D/C as a GPIO. At the end of a run esp32sim
-> prints what the panel received, `tft: 86 RAMWR, 1379200 pixels, madctl=0x8` for this
+> prints what the panel received, `tft: 85 RAMWR, 1363800 pixels, madctl=0x8` for this
 > chapter's first screen. `madctl=0x8` is the BGR bit alone: portrait, no mirroring.
 > A wrong orientation shows there at once.
 
@@ -414,9 +414,9 @@ three tiles of 70 pixels with gaps of 10:
 On the ILI9341, 240 × 320, the column starts at (10, 20). On the Mosaico's 480 × 480
 panel it starts at (130, 100), and its corners stay inside the circle that the round
 glass shows, which a host test checks with Pythagoras. A panel too small for the
-column gets no layout at all, `None`, rather than a screen drawn off its edge. `Point
-+ Size` gives a point, which `embedded-graphics` defines, so the arithmetic stays in
-unsigned sizes until the last step.
+column gets no layout at all, `None`, rather than a screen drawn off its edge.
+`Point + Size` gives a point, which `embedded-graphics` defines, so the arithmetic stays
+in unsigned sizes until the last step.
 
 ### What changed
 
@@ -458,7 +458,8 @@ two-byte pixels, so storing a color is one assignment, and `bytes()` views them 
 a flat slice for the wire. Points outside the canvas are skipped, which is what
 `DrawTarget` requires: drawing off the edge clips, it does not fail. Its error type is
 `Infallible`, since writing to RAM cannot fail. The `fill_solid` override fills a
-rectangle without going through `Pixel` values one by one.
+rectangle a row at a time, each row one `fill` of a slice, without going through `Pixel`
+values one by one.
 
 The S3's panel draws through the canvas like this:
 
@@ -507,10 +508,10 @@ On a board there is a third cost you can see: the direct draw paints in stages. 
 few milliseconds the tile is a gray rectangle, then text appears on it, and a value
 that changes ten times a second flickers. The canvas replaces the tile in one pass.
 
-And the transactions cost more than their bytes. Each one has the driver's setup, the
-CS and D/C edges, and the end-of-transfer interrupt. On a board, 2,289 of them take
-longer than the 13 ms their data needs; how much longer depends on the driver, and
-is worth measuring once with a logic analyzer.
+And the transactions cost more than their bytes. Each one has the driver's setup, the CS
+and D/C edges, and the wait for the end of the transfer. On a board, 2,289 of them take
+longer than the 13 ms their data needs; how much longer depends on the driver, and is
+worth measuring once with a logic analyzer.
 
 Why 14 transactions for the canvas and not three? Because `mipidsi` copies pixels
 into its `SpiInterface` buffer, 4,096 bytes, and sends the buffer each time it is full:
@@ -555,7 +556,7 @@ line names the image, `screen=ch11-first-screen`, and
 program runs on.
 
 A PNG in a chapter shows the reader what you saw. A test that reads the pixels checks
-it every time. Here is Chapter 11's emulated test of the first screen, on both chips:
+it every time. Here is this chapter's emulated test of the first screen, on both chips:
 
 ```rust
 {{#include ../../code/host/firmware-tests/tests/ch11_screen.rs:alarm}}
@@ -605,7 +606,7 @@ them. The pixels have a `DmaTxBuf` of their own, 30,800 bytes, which the panel m
 into each transfer, as `send_pixels` showed. Before this, `Panel::new` switches the
 supply on, holds reset low for 10 ms and waits 120 ms after releasing it. After it, the
 driver sends four commands: SLPOUT, COLMOD with 0x55, DISPON, and WRDISBV with 0xFF.
-An AMOLED has no backlight, each pixel makes its own light, and the CO5300's data sheet
+An AMOLED has no backlight, each pixel makes its own light, and the CO5300's datasheet
 gives WRDISBV a power-on value of 0 (§7.5.38): without the last command the panel is
 awake and on, and dark.
 
@@ -691,8 +692,9 @@ and redraws what changed, until its deadline:
 
 `with_deadline` from `embassy-time` wraps the wait: it gives `Ok(values)` while
 there is time and `Err(TimeoutError)` at the deadline, which ends the `while let`.
-`draw` takes the tile as `&TileView`, any `Drawable` with `Rgb565` colors. A failed draw
-is printed and the loop goes on, since one missed tile is redrawn at the next change.
+`draw` takes a reference to any `Drawable` with `Rgb565` colors, here a `TileView`. A
+failed draw is printed and the loop goes on, since one missed tile is redrawn at the
+next change.
 The program counts the redraws per tile, using `Tile::row` as an index, and prints
 them at the end with the traffic:
 
@@ -728,9 +730,8 @@ tools/fw.py s31 run -p ch11-spi-dma-display --bin ch11_first_screen -- --board m
 The same tiles, centered on the larger panel, at 3 transactions each. A tile costs
 almost the same bytes as on the S3, 30,820 against 30,811: the same pixels, plus four
 header bytes per transaction. Both runs end at the reading of 4,400 ms: the sampler's
-4,500 ms tick comes just after the program's deadline. The PNG
-shows the whole square; the round glass shows the circle inside it, and the column
-fits within.
+4,500 ms tick comes just after the program's deadline. The PNG shows the whole square;
+the round glass shows the circle inside it, and the column fits within.
 
 ## The Lab Monitor
 

@@ -96,7 +96,8 @@ impl From<reqwless::Error> for UpdateError {
 }
 // ANCHOR_END: error
 
-/// The marker's number for an OTA slot: 0 for `ota_0`.
+/// The marker's number for an OTA slot: 0 for `ota_0`. The subtype is a
+/// `u8` enum without a `From` for its number, so `as` reads it.
 fn index(slot: AppPartitionSubType) -> u8 {
     (slot as u8).wrapping_sub(AppPartitionSubType::Ota0 as u8)
 }
@@ -296,7 +297,10 @@ pub async fn updater(flash: &'static Shared, stack: Stack<'static>, slots: Slots
     link.get_and(|state| state.is_online()).await;
     let running = match slots.running() {
         Ok(running) => running,
-        Err(error) => return println!("ota: {error}"),
+        Err(error) => {
+            println!("ota: {error}");
+            return;
+        }
     };
     let installed = install(stack, &mut *flash.lock().await, &running).await;
     match installed {

@@ -89,7 +89,7 @@ pub struct Summary {
 }
 
 /// Collects samples until it is asked for a [`Summary`], then starts again.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct Window {
     min: i32,
     max: i32,
@@ -116,7 +116,7 @@ impl Window {
 
     /// The window's summary, `None` if it is empty, and an empty window.
     pub fn take(&mut self) -> Option<Summary> {
-        let window = core::mem::replace(self, Self::new());
+        let window = core::mem::take(self);
         let mean = window.sum.checked_div(i64::from(window.count))?;
         Some(Summary {
             min: window.min,
@@ -124,6 +124,14 @@ impl Window {
             mean: i32::try_from(mean).ok()?,
             count: window.count,
         })
+    }
+}
+
+/// An empty window: its extremes start at the far ends of the range, so the first
+/// sample replaces both.
+impl Default for Window {
+    fn default() -> Self {
+        Self::new()
     }
 }
 // ANCHOR_END: window

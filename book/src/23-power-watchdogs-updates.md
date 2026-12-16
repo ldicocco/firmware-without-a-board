@@ -20,8 +20,9 @@ picks the firmware is the real one, ESP-IDF's, running in the emulator.
 The emulator also has limits that matter more here than anywhere else in the book. It
 does not model current, so it cannot tell you how much power you saved. Its S3 wakes
 from deep sleep on its timer but never from light sleep, its S31's watchdogs do not
-run, and its S3's RTC watchdog fires early. Trial T8 measured all of that before this
-chapter was written, and the chapter is precise about which results come from where.
+run, and its S3's RTC watchdog fires early. Trial T8 measured these limits before this
+chapter was written, when the S3 did not wake from deep sleep either, and the chapter
+is precise about which results come from where.
 
 **In this chapter you will learn:**
 
@@ -130,10 +131,11 @@ feeds it on its own. `set_timeout` takes an `esp_hal::time::Duration`, not Embas
 > its write protection, and each reset action gives the reason in the table. Two things
 > differ from silicon. The stages fire after half their time: a 500 ms stage reset the
 > chip 256 ms after the last feed in Trial T8, a 2 s one about a second after. And the
-> interrupt action sets no interrupt status. The timer-group watchdogs are stubs that
-> never fire. On the S31 the RTC watchdog's and the timer groups' registers are there,
-> but nothing counts: no stage ever fires (T8). Both are in the plan's list of
-> emulator gaps, to report upstream.
+> interrupt action sets only the raw interrupt bit: `Rwdt::is_interrupt_set`, which
+> reads the status register, never becomes true, and no interrupt reaches the CPU. The
+> timer-group watchdogs are stubs that never fire. On the S31 the RTC watchdog's and
+> the timer groups' registers are there, but nothing counts: no stage ever fires (T8).
+> Both are in the plan's list of emulator gaps, to report upstream.
 
 > [!NOTE]
 > **On a board:** esp-hal 1.2.3's `Rwdt::set_timeout` divides the ticks it writes by
@@ -355,9 +357,8 @@ time because 24 bytes do not need a lookup table:
 
 The host tests pin it to the values zlib computes for the same bytes, then use proptest
 to flip single bits, at random, in every word after the magic number, and check that
-each flip is caught. A
-CRC-32 catches every single-bit error and every burst of up to 32 bits, which covers a
-word written halfway.
+each flip is caught. A CRC-32 catches every single-bit error and every burst of up to
+32 bits, which covers a word written halfway.
 
 On the chip, reading and writing the block is a loop over the atomics:
 
@@ -785,7 +786,7 @@ ota: downloading 551728 bytes into Ota1
 ota: ch23-robust 2.0.0 is newer: taking it
 ota: 256 KiB written
 ota: 512 KiB written
-ota: 2.0.0 written to Ota1, 551728 bytes in 1635 ms, read back and selected; restarting
+ota: 2.0.0 written to Ota1, 551728 bytes in 1634 ms, read back and selected; restarting
 ota: ch23-robust 2.0.0 in Ota1: a new image's first boot: on trial
 link: online at 10.0.2.15 after 1137 ms
 ota: self-test passed and online: 2.0.0 confirmed
@@ -810,7 +811,7 @@ The second test serves the broken 2.0.1:
 ```
 
 ```text
-ota: 2.0.1 written to Ota1, 551776 bytes in 1635 ms, read back and selected; restarting
+ota: 2.0.1 written to Ota1, 551776 bytes in 1634 ms, read back and selected; restarting
 ota: ch23-robust 2.0.1 in Ota1: a new image's first boot: on trial
 panicked at ch23-robust/src/bin/ch23_ota_broken.rs:35:24:
 index out of bounds: the len is 3 but the index is 3
@@ -839,7 +840,7 @@ flipped in the middle, 2.0.0 cut 4 KiB short, and 2.0.0 built for the other chip
 ```
 
 The flipped bit is found by the checksum at the end of the segments, before the SHA-256
-is even compared: `ota: no update: refused: checksum 0xde, expected 0xdf` on the S3. The
+is even compared: `ota: no update: refused: checksum 0x0d, expected 0x0c` on the S3. The
 short image ends before its digest, and the foreign one is refused from its header,
 after the first sector. None of them restarts the chip, and the half-written slot is
 never selected.
@@ -1057,9 +1058,9 @@ The capstone in Chapter 25 takes the whole of `ch23-robust`:
 > RTC fast memory grew to wake 17, so esp-hal 1.2.3's defaults keep that memory powered.
 > Each wake lasted about 160 ms against 6, mostly the boot, which made its budget read
 > 256 to 284 µA against 18. While it slept, the chip's USB port was gone; its lines
-> appeared on UART0. `ch23_ota` joined the network and found no update server at
-> `localhost`. Current, the watchdog's timing and an interrupted update have not been
-> measured.
+> appeared on UART0. `ch23_ota` joined the network but found no update server:
+> `localhost`, the book's default, has no address on the router's DNS. Current, the
+> watchdog's timing and an interrupted update have not been measured.
 
 ## Common pitfalls
 
@@ -1128,8 +1129,8 @@ The capstone in Chapter 25 takes the whole of `ch23-robust`:
    and in the interrupt handler write a record that says the watchdog was about to fire,
    with the breadcrumb.
    *Hint:* call `set_stage_action` after `enable`, and `listen` on the `Rwdt`. The
-   emulated S3 sets no interrupt status (T8), so this one needs a board; the host tests
-   of `Boot::begin` need a new `Cause`.
+   emulated S3 never delivers the watchdog's interrupt (T8), so this one needs a board;
+   the host tests of `Boot::begin` need a new `Cause`.
 
 2. **Name the stuck step.** Extend the breadcrumb from a task to a step: the sensors task
    has three (read, convert, publish), and a spin should be blamed on the step.
