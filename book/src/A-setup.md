@@ -136,8 +136,8 @@ same way when you need it: `cargo install cargo-bloat --version 0.12.1 --locked`
 esp32sim is not on crates.io. Its releases carry prebuilt binaries for macOS and
 Linux (<https://github.com/mikroverk/esp32sim/releases>), but the book needs fixes that
 came after the latest release, `v0.4.0`, so build it from the revision the book pins
-(Appendix E; the S31's programs on esp-hal 1.3 also need the CLINT of the book's pull
-request #505):
+(Appendix E; on esp-hal 1.3 the S31's programs also need the CLINT of the book's pull
+request #505, and the S3's status ring the RMT fix of its pull request #506):
 
 ```sh
 git clone https://github.com/mikroverk/esp32sim

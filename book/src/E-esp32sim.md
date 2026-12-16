@@ -48,7 +48,10 @@ When a release contains all of them, the book moves to it (open decision 7 of th
 plan), and this appendix will name that release. One more was still open when this
 was written: the S31's CLINT (issue #504, the book's pull request #505). esp-hal 1.3's
 start-up on the S31 writes it, so the book's move to esp-hal 1.3 needed #505, and the
-S31's programs need a revision that has it (Chapter 26).
+S31's programs need a revision that has it (Chapter 26). The move needed one more, the
+book's pull request #506: esp-hal 1.3 checks the RMT's read address after every
+transmission, which esp32sim did not report, and the S3's status ring sends its frame
+from seven RAM blocks, past the part of the RMT RAM that esp32sim decoded (Chapter 12).
 
 > [!NOTE]
 > **Emulator:** `esp32sim --version` prints `esp32sim 0.4.0` on `main` too: the

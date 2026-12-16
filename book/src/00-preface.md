@@ -296,9 +296,9 @@ these versions:
 The firmware workspace's `Cargo.toml` lists the rest, and Appendix A has the tools.
 esp32sim is pinned by revision because its latest release, `v0.4.0`, lacks fixes the
 programs need (Appendix E); on the S31, esp-hal 1.3 also needs the model of the core's
-CLINT that the book's pull request #505 adds. The S3's toolchain is pinned by name,
-`esp-1.100`, the fork for Rust 1.100, which esp-hal 1.3.0 and its companion crates
-require. The book was first written on esp-hal 1.2.3 with the fork 1.98.1.0, because
+CLINT that the book's pull request #505 adds, and on the S3, the RMT fix of its pull
+request #506. The S3's toolchain is pinned by name, `esp-1.100`, the fork for Rust
+1.100, which esp-hal 1.3.0 and its companion crates require. The book was first written on esp-hal 1.2.3 with the fork 1.98.1.0, because
 the newer forks built esp-hal 1.2.3's start-up code into images that faulted before
 `main`, in the emulator and on a board alike: a bug fixed in esp-hal 1.3.0, which
 Chapter 26 traces. When you read code for other versions, Appendix C maps the old
