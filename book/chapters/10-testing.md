@@ -1418,6 +1418,13 @@ with your real wiring, the sensor's accuracy against a reference, behavior acros
 power cycle, and anything the emulator's report listed as unmodeled. Chapter 26 turns
 that checklist into a procedure.
 
+> [!NOTE]
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), with no
+> TMP102 wired, `ch10_alarm` printed "sensor lost at 750 ms". The sensor was missing
+> from the start, and 750 ms is the time the emulated test measures from unplugging it
+> to the same line (2,000 to 2,750 ms in its golden file). The readings and the alarm
+> wait for a sensor.
+
 ## Common pitfalls
 
 - **Logic in the firmware crate.** A decision inside the program's loop cannot be

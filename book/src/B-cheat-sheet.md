@@ -64,12 +64,15 @@ cd code/host && cargo +stable test -p firmware-tests --test ch10_alarm
 cd code/host && SIM_BLESS=1 cargo +stable test  # rewrite the tests' golden files
 ```
 
-Two more actions of `fw.py` (Chapter 26 and Appendix E):
+Two more actions of `fw.py` (Chapter 26 and Appendices E and I), and the board's
+counterpart of `run_examples.py`:
 
 ```sh
 tools/fw.py s3  flash -p ch01-hello --bin ch01_hello                  # to a board, then its monitor
 tools/fw.py s31 flash -p lab-monitor --bin lab_monitor -- --port /dev/ttyACM0
+tools/fw.py s3  flash -p lab-monitor --bin lab_monitor_ble --features ble
 tools/fw.py s3  parts -p ch01-hello --bin ch01_hello                  # for esp32sim's browser page
+tools/board_run.py s3 --port PORT --only ch21                        # on a board and in esp32sim, compared
 ```
 
 `flash` builds the program as `run` does and runs `espflash flash --monitor` with the

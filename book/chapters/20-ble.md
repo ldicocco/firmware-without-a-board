@@ -1624,6 +1624,12 @@ the BLE task out, and this chapter's tests remain what checks it.
   role. A page with a button can connect to the board and show its values; the
   exercises have one.
 
+> [!NOTE]
+> **Run on a board:** Not yet. The Freenove ESP32-S3 camera board (Appendix I) ran
+> every program the book emulates; `ch20_ess_peripheral` is built only, in esp32sim and
+> on the board's run alike, and needs a phone to talk to. Every item above is still to
+> be tried.
+
 ## Common pitfalls
 
 - **Building the server twice.** A second `LabServer::new_with_config` panics, because

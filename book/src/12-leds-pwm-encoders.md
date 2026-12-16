@@ -614,6 +614,13 @@ The `atech14` kit has everything this chapter's S3 program uses, so flashing
 - **PWM.** A scope shows frequency and duty directly; without one, an LED and your eye
   confirm that a fade runs.
 
+> [!NOTE]
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), with none of
+> `atech14`'s parts, `ch12_status_ring` changed its status at the same readings as in
+> esp32sim, from warning to alarm to normal, but without a knob or buttons it had no
+> events to show and drew 4 ring frames instead of 12. The LEDs, the PWM and the encoder
+> wait for the parts.
+
 ## Common pitfalls
 
 - **Frequency and resolution that do not fit.** LEDC's `configure` fails when

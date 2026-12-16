@@ -2334,6 +2334,20 @@ The capstone in Chapter 25 takes the whole of `ch23-robust`:
   updater's `AtBoot::decide` sees `PendingVerify` on the trial boot: change the trial
   branch to accept it.
 
+> [!NOTE]
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I),
+> `ch23_watchdog_recovery` went through the same four boots as in esp32sim: a hang, a
+> spin, a panic, then safe mode after three crashes in a row, the panic 1,667 ms into
+> boot 3 against 1,506. The first lines after each watchdog reset did not reach the
+> computer, because the reset restarts the USB port; the crash record in RTC memory did
+> not need them. `ch23_deep_sleep` woke on its timer every minute, and its counter in
+> RTC fast memory grew to wake 17, so esp-hal 1.2.3's defaults keep that memory powered.
+> Each wake lasted about 160 ms against 6, mostly the boot, which made its budget read
+> 256 to 284 µA against 18. While it slept, the chip's USB port was gone; its lines
+> appeared on UART0. `ch23_ota` joined the network and found no update server at
+> `localhost`. Current, the watchdog's timing and an interrupted update have not been
+> measured.
+
 ## Common pitfalls
 
 - **Feeding the watchdog from an idle task.** It proves only that the executor runs.

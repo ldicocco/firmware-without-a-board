@@ -12,8 +12,9 @@ open-source emulator of Espressif's ESP32 family written in Rust. It does not im
 chip at the level of function calls. It runs the chip's own mask ROM, the real
 second-stage bootloader and your unmodified firmware image, instruction by instruction,
 with models of displays, touch panels, sensors, LEDs, audio and Wi-Fi around it. The
-image you run in the emulator is the image you would flash. A board is welcome, and
-every chapter says what to try on one, but you can finish the book without one.
+image you run in the emulator is the image you would flash. You can finish the book
+without a board; when you have one, every program in it runs there too, and every
+chapter says what to try on it.
 
 ## Who this book is for
 
@@ -103,16 +104,28 @@ something the emulator models only in part, or not at all, an **Emulator:** note
 so, and where the emulator and a real chip may differ, an **On a board:** section says
 what to check.
 
-One more limit belongs here. The book was written without a board on the desk. Every
-output it shows comes from a real run, either of a program in the emulator or of a tool
-on the author's computer, such as a compiler or espflash; no output from a board
-appears anywhere. Chapter 26, which takes the firmware to silicon, checks every
-command for a board against espflash's source and help and says what a board should
-print, but it shows no board's output, and it says so. Where the book met a question
-only a board can settle, the text says what was found and how far it was checked. One
-such question is still open: images built with Espressif's newer Rust toolchains fault
-at start-up in esp32sim, and whether they fail on silicon too is not yet known
-(Chapter 26).
+One more thing belongs here: what a board adds. Everything in this book, every
+explanation, program and exercise, can be done and understood without a board, and
+the book was written that way, against the emulator. Every output in its chapters'
+main text comes from a real run, either of a program in the emulator or of a tool on
+the author's computer, such as a compiler or espflash.
+
+But the image you run in the emulator is the image you would flash, so the moment you
+have a board, you can use it. Every program in the book flashes with one command, and
+Appendix I lists them all, with what each one needs on a board. The book's own
+programs went that way once it was written: every S3 program the book emulates was run
+on a Freenove ESP32-S3 camera board, from the same flash image, and its console
+compared with the emulator's, in December 2026. Where a program's logic decides the
+output, the board printed what the emulator prints; where they differ, the differences
+are the limits the chapters name, such as time, the speed of flash and memory, and two
+cores that really run at once. The board also found two problems in the book's own
+code, both fixed, and settled a question the emulator had raised: images built with
+Espressif's newer Rust toolchains fail at start-up on silicon too, as they do in the
+emulator (Chapter 26). Each chapter's "On a board" section ends with a **Run on a
+board:** note that says what its programs did on the board, and Appendix I records the
+board, the procedure and every result. An ESP32-S31 board is expected, and other
+boards may follow; their results will join the first board's there. Until then, what
+the book says about the S31 rests on the emulator alone.
 
 ## The Lab Monitor
 
@@ -136,7 +149,7 @@ equipment.
 
 ## How the book is organized
 
-The book has five parts and eight appendices.
+The book has five parts and nine appendices.
 
 **Part I, From Blinky to Embassy** (Chapters 1–7), starts where you are: a blinky, a
 button, a line on a serial port. It shows what `no_std` takes away and what replaces
@@ -165,7 +178,9 @@ firmware from the emulator to silicon.
 
 The **appendices** are for reference: setting up your environment (A), a cheat sheet
 of esp-hal and Embassy (B), reading older esp-rs code (C), the two chips side by side
-(D), esp32sim (E), other UI stacks (F), a glossary (G) and further reading (H).
+(D), esp32sim (E), other UI stacks (F), a glossary (G), further reading (H), and
+running the book's programs on real boards, with the record of the boards they have run
+on (I).
 
 Read Part I in order: everything after it assumes Embassy. After that, the order
 matters less than it seems. Chapter 10's testing is worth reading before any chapter
@@ -178,13 +193,14 @@ Every chapter has the same shape. It opens with the problem it solves and a list
 what you will learn, builds the ideas from small pieces, puts them together in a
 program, and ends with common pitfalls, a summary and exercises with hints.
 
-Four kinds of note recur, each with a label:
+Five kinds of note recur, each with a label:
 
 - **Emulator:** what esp32sim models here and what it does not.
 - **S31:** the second chip's status, or a difference on it.
 - **On a board:** what differs on silicon, and what to check there. Chapters 1 to 25
   also have an "On a board" section for readers who have one, and Chapter 26 turns
   them into a checklist.
+- **Run on a board:** what the chapter's programs did on a real board (Appendix I).
 - **Changed in esp-hal 1.x:** an API that older tutorials and examples show
   differently (Appendix C has more).
 
@@ -232,8 +248,8 @@ tools/fw.py s31 run -p ch01-hello --bin ch01_hello -- --exit-on "ch01_hello: don
 
 Everything after `--` goes to esp32sim. `fw.py` picks the toolchain and target from
 the chip (`cargo +esp-1.98` for the S3, `cargo +stable` for the S31), and with
-`flash` instead of `run` it writes the same program to a board. Two more commands run
-every check the book has:
+`flash` instead of `run` it writes the same program to a board (Appendix I). Two more
+commands run every check the book has:
 
 ```sh
 python3 tools/run_examples.py --tests     # every program on its chips, then the host tests

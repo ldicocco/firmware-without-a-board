@@ -11,11 +11,13 @@ networking and robust firmware, and every program in it runs in
 family written in Rust. The image you run in the emulator is the image you would flash;
 a board is optional.
 
-All 26 chapters, the preface and the eight appendices are written. The programs run in
+All 26 chapters, the preface and the nine appendices are written. The programs run in
 the emulator on the ESP32-S3 (the Bluetooth LE firmware, which esp32sim cannot run yet,
 is built for a board and tested on the host) and, wherever esp-hal and esp32sim allow,
-on the ESP32-S31. Every output in the book comes from a real emulated run, and golden
-files check the programs' output again whenever the code changes. The plan, with every decision and the trials behind each
+on the ESP32-S31. Every output in the book comes from a real run, and golden files
+check the programs' output again whenever the code changes. Every S3 program has also
+run on a real board, a Freenove ESP32-S3 camera board, and its console has been
+compared with the emulator's (Appendix I); an ESP32-S31 board is to follow. The plan, with every decision and the trials behind each
 chapter, is in [`planning/book-plan.md`](planning/book-plan.md); the conventions are in
 [`tools/AUTHORING.md`](tools/AUTHORING.md).
 
@@ -92,6 +94,7 @@ chapter, is in [`planning/book-plan.md`](planning/book-plan.md); the conventions
 | F | [Other UI Stacks](book/chapters/F-ui-stacks.md) |
 | G | [Glossary](book/chapters/G-glossary.md) |
 | H | [Further Reading](book/chapters/H-further-reading.md) |
+| I | [The Book on Real Boards](book/chapters/I-boards.md) |
 <!-- toc:end -->
 
 ## Running the code
@@ -110,7 +113,8 @@ tools/run_examples.py --tests             # every program on its chips, then the
 ```
 
 `tools/fw.py s3 flash -p ch01-hello --bin ch01_hello` writes a program to a board
-instead (Chapter 26).
+instead (Chapter 26), and `tools/board_run.py s3 --port PORT` runs every program on a
+board and in the emulator and compares the two consoles (Appendix I).
 
 ## Rebuilding the book
 

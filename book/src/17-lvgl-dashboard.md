@@ -895,6 +895,12 @@ real sensors on `waveshare-lcd4b`, and runs the round face on `mosaico`.
   traces. A heading needs a calibration, at least a hard-iron offset measured by turning
   the board round, and a tilt compensation once the board is not upright.
 
+> [!NOTE]
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), with no panel
+> or motion sensors, `ch17_dashboard` stopped at the same bring-up as Chapter 16's
+> programs, and `ch17_round_instrument` at its sensors ("the motion sensors: I²C bus:
+> The device did not acknowledge its address"). Every item above waits for the boards.
+
 ## Common pitfalls
 
 - **Inline styles everywhere.** Each widget's own copy of each property costs pool. A

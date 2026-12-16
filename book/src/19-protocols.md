@@ -1300,6 +1300,18 @@ this chapter's HTTP, streamed.
   `http://<the device's address>/`; the address is in the console's `page: serving`
   line. Nothing forwards a port from outside, and nothing should.
 
+> [!NOTE]
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), built for a
+> home router's network, `ch19_serialize` printed the same encodings, byte for byte, and
+> took 856, 16,892 and 24,157 µs for its 1,000 encodings, against 613, 12,046 and
+> 16,834 in esp32sim. The networked programs joined, and set their clocks from a real
+> time server, but kept the book's `localhost` for the server and the broker, which the
+> router's DNS does not know: `ch19_fetch` reported `Dns` for both requests, and
+> `ch19_config_page` served its page at the board's address. `ch19_mqtt_telemetry` first
+> retried in silence; it now prints "mqtt: localhost has no address; readings wait", the
+> fix this board led to. The handshake, a real broker and a browser on the page wait for
+> servers on the network.
+
 ## Common pitfalls
 
 - **Dropping a socket.** embassy-net's `TcpSocket` sends nothing when it is dropped,

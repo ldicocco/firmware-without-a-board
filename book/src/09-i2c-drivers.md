@@ -796,6 +796,14 @@ instead of trusting the script, and watch |a| and |B|: if |B| changes as you tur
 board, a magnet or a ferrous screw nearby is adding a field of its own. That is
 *hard-iron* distortion, which a real compass calibrates out.
 
+> [!NOTE]
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), with no
+> breakouts wired, every sensor failed the way this section describes for one that does
+> not answer. `ch09_tmp102` stopped at its first transaction with a panic, "no TMP102 at
+> 0x48: I²C bus: The device did not acknowledge its address", and `ch09_env_sensors`
+> reported an acknowledge error for each of its four sensors and finished. The readings,
+> the pull-ups and the bus speed wait for the breakouts.
+
 ## Common pitfalls
 
 - **A register as a bare `u8`.** Name it. An enum costs nothing at run time and makes a

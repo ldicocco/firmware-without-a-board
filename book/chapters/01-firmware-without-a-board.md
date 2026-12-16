@@ -177,8 +177,9 @@ workspace, toolchains `esp-1.98`, `esp-1.99` and `esp-1.100` all compiled and li
 this chapter's program, but only the image from `esp-1.98` ran. The images from the two
 newer toolchains stopped some 850,000 instructions after the bootloader jumped to
 them, inside esp-hal's exception handler, with a stack pointer that was already
-garbage. Whether a real S3 fails the same way has not been checked yet. Until it has,
-the book builds the S3 with `esp-1.98`, and Chapter 26 comes back to the question.
+garbage. A real S3 board later failed the same way, so the fault lies in what the
+newer toolchains build from esp-hal 1.2.3's start-up code, not in the emulator. The
+book builds the S3 with `esp-1.98`, and Chapter 26 tells the whole case.
 
 ### One workspace, two toolchains
 
@@ -927,7 +928,16 @@ chip. Chapter 10 builds the same check into Rust tests, with esp32sim as a libra
 
 ## On a board
 
-If you have an ESP32-S3 board, flash the program and watch its console with espflash:
+Nothing in this book needs a board, but every program in it runs on one, and you can
+start with this one. If you have an ESP32-S3 board, one command builds the program,
+flashes it with the layout the emulator booted, and opens espflash's monitor:
+
+```sh
+tools/fw.py s3 flash -p ch01-hello --bin ch01_hello
+```
+
+Appendix I lists the same command for every program of the book, with what each one
+needs on a board. Here is what fw.py does, by hand:
 
 ```sh
 . ~/export-esp-1.98.sh              # or ~/export-esp.sh, espup's default name
@@ -948,13 +958,21 @@ connected to it.
 
 Two things are worth checking against the emulator. First, the boot log: your board's
 flash is probably larger than 4 MiB and its chip revision may not be `v0.2`, but the
-sequence should be the same. Second, the toolchain: if you can, build the program with
-a newer `esp` toolchain too and see whether it starts. The book's pin on `esp-1.98`
-rests on an emulated run only, and a report of what happens on silicon is welcome.
+sequence should be the same. Second, the program's own lines, which should match the
+emulator's.
 
 If you have an ESP32-S31 board, such as Espressif's ESP-Mosaico, the same steps work
 with the stable toolchain, `--target riscv32imafc-unknown-none-elf`, `--features s31`
-and `--chip esp32s31`.
+and `--chip esp32s31`, or with `tools/fw.py s31 flash`.
+
+> [!NOTE]
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), `ch01_hello`
+> printed the same five lines as in esp32sim, timestamps included. The boot log showed
+> what the paragraph above predicts: the same sequence, chip revision v0.2 as in the
+> emulator, 8 MB of flash, and a reset cause of `USB_UART_CHIP_RESET` from espflash's
+> reset through the chip's USB port. The images built with `esp-1.99` and `esp-1.100`
+> printed nothing at all: the RTC watchdog reset the chip every nine seconds, the
+> board's side of the fault esp32sim showed (Chapter 26).
 
 ## Common pitfalls
 
@@ -967,7 +985,8 @@ and `--chip esp32s31`.
   espup wrote its default file).
 - **The wrong toolchain for the S3.** `cargo +esp` uses whatever `espup` installed
   last. An image that faults before `main` in the emulator, inside esp-hal's exception
-  handler, is the symptom of a toolchain newer than `esp-1.98`.
+  handler, is the symptom of a toolchain newer than `esp-1.98`. On a board, the same
+  image prints nothing after the bootloader and resets every nine seconds.
 - **A run that never ends.** Without `--exit-on` or `--max-seconds`, esp32sim runs your
   firmware's final `loop` forever. Always give a limit.
 - **An empty console.** The program printed on the other console. Try `--console all`

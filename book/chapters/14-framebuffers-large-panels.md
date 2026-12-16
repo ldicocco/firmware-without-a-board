@@ -2744,6 +2744,14 @@ flush callback Chapter 16 builds on for the Mosaico. The board modules are the f
   that ignores TEON's parameter. Measure the board's with a logic analyzer before
   relying on its timing.
 
+> [!NOTE]
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), which has none
+> of this chapter's panels, `ch14_rgb_direct` and `ch14_rgb_panel` stopped at their
+> first step with a panic, "the panel wakes: I2c(AcknowledgeCheckFailed(Address))": the
+> I/O expander that carries the panel's commands on Waveshare's board did not answer.
+> `ch14_amoled` printed its first line and nothing more until the time limit. Scanout,
+> bounce buffers and tearing wait for the boards themselves.
+
 ## Common pitfalls
 
 - **Byte order.** Little-endian for LCD_CAM, big-endian for SPI panels. Colors that

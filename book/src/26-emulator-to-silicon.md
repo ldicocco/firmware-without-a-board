@@ -17,23 +17,28 @@ stop the chip from booting at all. Every chapter's "On a board" section has been
 collecting these, and here they become a checklist.
 
 The chapter ends where the book's method is tested hardest: when the emulator and the
-board disagree. One of the book's own findings is waiting for exactly that test. In
+board disagree. One of the book's own findings went through exactly that test. In
 Trial T1, images built with Espressif's Rust toolchains 1.99 and 1.100 faulted at
-start-up in esp32sim, and nobody has run them on silicon yet. You will learn how to
-decide which side is wrong, how to make the case small, and how to report it so the
-right people can fix it.
+start-up in esp32sim, and the question was whether silicon would fail too. You will
+learn how to decide which side is wrong, how to make the case small, and how to report
+it so the right people can fix it, and you will see how a board settled that case.
 
-A word on what this chapter shows. The book's trials had no board, and neither did the
-runs behind this chapter. Every command for a board below was checked against
-espflash 4.7.0's source and help, but no output from a board is shown: where a board
-would print something, the text says what to expect and why. The measurements of size,
-build time and versions are real, made on the author's Mac (an Apple M4 Pro with 14
-cores), and the one new program runs in the emulator on both chips.
+A word on what this chapter shows. The book's trials had no board, and the chapter was
+first written without one: every command for a board below was checked against
+espflash 4.7.0's source and help. Once the book was written, its programs went to a
+board, a Freenove ESP32-S3 camera board on a breakout board (Appendix I). Wherever that
+board has printed or measured something, this chapter shows it, names the board, and
+sets it beside what esp32sim printed. Where no board has run a check yet, the text says
+what to expect and why. The measurements of size, build time and versions are real,
+made on the author's Mac (an Apple M4 Pro with 14 cores), and the one new program runs
+in the emulator on both chips and on the Freenove board.
 
 **In this chapter you will learn:**
 
 - how to flash and monitor a real board with espflash, on both chips, with the same
   partition table the emulator booted
+- how to run every program of the book on a board, and compare its console with the
+  emulator's
 - what changes on hardware: timing, analog, radio, power, boot strapping, flash and
   PSRAM speed
 - what to check on a board for every chapter of the book
@@ -74,8 +79,10 @@ tools/fw.py s3 flash -p lab-monitor --bin lab_monitor
 tools/fw.py s31 flash -p lab-monitor --bin lab_monitor -- --port /dev/ttyACM0
 ```
 
-Everything after `--` goes to espflash. Without fw.py, the command it runs for the
-capstone is:
+Everything after `--` goes to espflash. Every other program of the book flashes the
+same way: Appendix I lists each one's crate and binary, what it needs on a board, and
+the few that need more than this command, such as a network's settings or a second
+boot. Without fw.py, the command it runs for the capstone is:
 
 ```sh
 espflash flash --monitor --chip esp32s3 \
@@ -86,8 +93,10 @@ espflash flash --monitor --chip esp32s3 \
 One flag differs from the image that `fw.py image` writes. For the emulator, fw.py
 passes `--flash-size 8mb`, because the capstone's table ends at 6.1 MiB and espflash
 assumes 4 MiB. On a board, espflash reads the flash chip's ID and uses the size it
-finds; both of the capstone's boards have 16 MiB. If your board has less than the table
-needs, espflash refuses before it writes anything, which is the check you want.
+finds; both of the capstone's boards have 16 MiB, and the Freenove board of Appendix I
+has 8 MiB, which its bootloader reported as `SPI Flash Size : 8MB`. If your board has
+less than the table needs, espflash refuses before it writes anything, which is the
+check you want.
 
 espflash's `flash` has a few habits worth knowing (`espflash flash --help` lists them
 all):
@@ -144,9 +153,10 @@ bridge works.
 > its ROM reports, carries a flasher stub for it (esp-flasher-stub 1.4.1) and a bundled
 > bootloader, built from ESP-IDF v6.1 with `idf.py --preview`, ESP-IDF's mark for a
 > target still in development. esp-hal calls its S31 support "in early stages of
-> development". None of this has been tried on an ESP-Mosaico for this book; the
-> commands are the same with `--chip esp32s31`, and `fw.py s31 flash` passes it. Expect
-> more surprises than on the S3, and check espflash's changelog first.
+> development". None of this has been tried on an S31 board for this book yet (one is
+> expected, Appendix I); the commands are the same with `--chip esp32s31`, and `fw.py
+> s31 flash` passes it. Expect more surprises than on the S3, and check espflash's
+> changelog first.
 
 ### The monitor
 
@@ -162,7 +172,7 @@ chip and Ctrl-C leaves. Three of its options matter:
 - **`-L defmt`.** Decodes defmt frames (Chapter 7) with the ELF's table. espflash also
   reads the format from the ELF's `.espressif.metadata` section, which esp-println
   writes, so it usually picks defmt by itself. Trial T13 decoded defmt on the host with
-  `defmt-print` only; the monitor's decoding is one of the checks for a board.
+  `defmt-print` only; the monitor's decoding was checked on a board later (below).
 - **`--non-interactive`.** For scripts: no questions, no key handling.
 
 What you see is the console the emulator showed you, with a few differences. The ROM's
@@ -171,17 +181,40 @@ reset through a bridge's EN line shows as `POWERON`, one through the S3's USB po
 a cause of its own (the S3's ROM knows `USB_UART_CHIP_RESET` and `USB_JTAG_CHIP_RESET`).
 The bootloader reports your chip's real revision, which may not be the emulator's
 `v0.2`, and the flash size espflash wrote into the image header (16 MB on the
-capstone's boards, where the emulator said 4 MB or 8 MB). Then your program prints, as it did in esp32sim. The first lines can
-be missing: the ROM and the bootloader print within milliseconds of the reset, and on
-the USB port the monitor may open after them. Press Ctrl-R in the monitor to see a boot
-from its start.
+capstone's boards, where the emulator said 4 MB or 8 MB). Then your program prints, as
+it did in esp32sim. The first lines can be missing: the ROM and the bootloader print
+within milliseconds of the reset, and on the USB port the monitor may open after them.
+Press Ctrl-R in the monitor to see a boot from its start.
+
+On the Freenove board, through its USB port, espflash's reset showed as
+`rst:0x15 (USB_UART_CHIP_RESET)`, the bootloader reported revision v0.2, as esp32sim
+does, and every program's lines followed. Given `-L defmt`, the monitor decoded
+`ch07_defmt`'s frames with their file and line, the check Trial T13 left for a board:
+
+```text
+0.123 [INFO ] defmt on the esp32s3 (ch07_defmt src/bin/ch07_defmt.rs:46)
+```
+
+Two habits of that board are worth knowing for any S3 on its own USB port. First,
+`espflash monitor` started on its own stopped at "Connecting..." while the chip ran a
+program, where `flash --monitor` and `write-bin --monitor` always worked. To watch a
+board that is already running, flash it again with `--monitor` (espflash skips the
+regions that have not changed), or open the port in a terminal program and press the
+board's reset button.
+Second, the lines a program printed right after a watchdog reset never reached the
+computer: the reset restarts the USB port with the chip, and the computer needs a
+moment to see it again. What a program records across resets (Chapter 23's crash
+record in RTC memory) is the reliable witness, not the console.
 
 Which port your program prints on is esp-println's choice. In its `auto` mode, its
 default and the book's, it checks whether a USB host has ever talked to the chip's
 USB-Serial-JTAG controller (a host sends a start-of-frame packet every millisecond):
 if one has, it prints there, otherwise on UART0. So a board plugged into your computer
 by its native USB port prints on that port, even while you watch its UART bridge, and
-a board on a USB charger prints on UART0.
+a board on a USB charger prints on UART0. The Freenove board showed the other side of
+the rule: after each wake from deep sleep, `ch23_deep_sleep` printed on UART0, where
+its bridge showed the lines, because the sleep had turned the USB controller off and no
+host had talked to it since.
 
 ### `board-info`: the first command on a new board
 
@@ -192,15 +225,35 @@ espflash board-info --chip esp32s3
 ```
 
 It resets the chip into download mode, reads its registers and eFuses, prints, and
-resets it again; it writes nothing. From espflash's source, it prints the chip and its
-revision, the crystal's frequency, the flash size it detected, a list of features (the
-radios, and whether flash or PSRAM is in the package) and the MAC address, then a
-section headed "Security Information" with the security eFuse flags, the purposes of
+resets it again; it writes nothing. On the Freenove board of Appendix I it printed this
+(after espflash's own log lines, and with the MAC address's last three bytes hidden):
+
+```text
+Chip type:         esp32s3 (revision v0.2)
+Crystal frequency: 40 MHz
+Flash size:        8MB
+Features:          WiFi, BLE, Embedded Flash
+MAC address:       74:4d:bd:xx:xx:xx
+
+Security Information:
+=====================
+Flags: 0x00000000 (0)
+Key Purposes: [0, 0, 0, 0, 0, 0, 12]
+Chip ID: 9
+API Version: 0
+Secure Boot: Disabled
+Flash Encryption: Disabled
+SPI Boot Crypt Count (SPI_BOOT_CRYPT_CNT): 0x0
+```
+
+The chip and its revision come first, then the crystal's frequency, the flash size
+espflash detected, a list of features from the eFuses, and the MAC address. The
+section headed "Security Information" has the security eFuse flags and the purposes of
 the key blocks, and two lines you should check before anything else: `Secure Boot:
 Disabled` and `Flash Encryption: Disabled`. If either says `Enabled` on a board you
 bought, someone has locked it, and the section on secure boot explains what that
-means for you. The feature list does not include the PSRAM's size on the S3; Chapter
-8's `ch08_psram` measures that.
+means for you. The feature list does not include the PSRAM, although this board's
+module has 8 MiB of it; Chapter 8's `ch08_psram` finds and measures it.
 
 ## What changes on hardware
 
@@ -230,6 +283,17 @@ twice as fast as the S3 in the emulator, 41 million instructions for a handshake
 cycles, and the ratio will change. Expect most of these figures to grow on a board, the
 ones that touch flash, PSRAM or a bus most of all.
 
+The Freenove board of Appendix I showed by how much. A program's first line came about
+120 ms after the reset, where esp32sim needs 6 ms: the ROM and the bootloader read the
+image over the flash bus, and every timestamp of a board's console is later by that
+much (`ch05_tasks`: "the clock reads 124 ms"). Straight loops ran about 1.4 times
+slower than in esp32sim (`ch08_psram`, `ch19_serialize`). Chapter 22's TLS handshake
+computed for 1,206 ms against 313 emulated, about four times as long, so its display
+loop in thread mode missed 39 frames where the emulated run missed 19. And
+`ch22_shared`'s three ways of counting took 37, 45 and 101 ms against 5, 8 and 22: an
+atomic instruction or a critical section costs five to seven times the emulated
+figure. None of this changed what a program printed, only when.
+
 The method stays the same: an `Instant` at each end, the result printed. A GPIO
 toggled at the start and end of a piece of work, watched with a logic analyzer, adds
 what a print cannot: the timing of an interrupt, the gap between two SPI transactions,
@@ -255,6 +319,14 @@ None of this changes anything in the emulator. On a board, Chapter 8's PSRAM tim
 and Chapter 14's missed bounce-buffer refills are the
 measurements that show whether a faster setting pays.
 
+The Freenove board ran with the defaults. `ch08_psram` wrote and read 32 KiB in 730 µs
+in internal RAM and 717 µs in PSRAM, where esp32sim gave 513 for both: a sequential
+fill misses the cache once per line, so the two stay close, and the gap a scattered
+order would show is still to be measured. Flash was another matter: `ch21_flash`
+erased a sector in 14,470 µs, against 5 in esp32sim, and `ch21_event_log`, which erases
+as its log fills, took 24 s for 8,000 events instead of 3.8 and kept 2,919 of them
+instead of 3,926.
+
 ### Analog
 
 The emulated ADC converts the moment it starts, without noise, on synthetic calibration
@@ -279,13 +351,18 @@ board").
 
 ### Power
 
-esp32sim counts instructions, not milliamps. The S3's emulated RTC controller never
-ends a sleep, so Chapter 23's sleep programs were built and not run, and its power
-budget came from the datasheet. On a board: a USB power meter shows the awake current,
-an INA226 on a shunt (Chapter 9) the sleep current and the length of each wake; a weak
-USB port that sags when the radio transmits resets the chip with a brown-out
-(`SysBrownOut` in the boot history), which explains many "random resets"; and a
-battery that sags during a flash write is the commonest power cut in the field.
+esp32sim counts instructions, not milliamps. It ends a timed deep sleep and keeps RTC
+memory across it, so Chapter 23's `ch23_deep_sleep` runs in the emulator, but its power
+budget is arithmetic on the datasheet's currents and the time awake, not a measurement.
+On the Freenove board, the same program woke on its timer every minute and its counter
+in RTC memory grew, as in esp32sim. Each wake lasted about 160 ms instead of 6, mostly
+the boot, so its budget read 256 to 284 µA where the emulated run read 18: on a board,
+the cost of waking up is the boot itself. Measure the real current to check either
+figure. On a board: a USB power meter shows the awake current, an INA226 on a shunt
+(Chapter 9) the sleep current and the length of each wake; a weak USB port that sags
+when the radio transmits resets the chip with a brown-out (`SysBrownOut` in the boot
+history), which explains many "random resets"; and a battery that sags during a flash
+write is the commonest power cut in the field.
 
 ### Boot strapping
 
@@ -305,9 +382,16 @@ summary and eFuse tables for the S3, and the S3's datasheet):
 The rule is short: keep buttons, LEDs that pull, and sensor outputs off these pins, or
 make sure whatever is connected is high-impedance or at the default level during reset,
 the wake from deep sleep included. Chapter 3 listed them among the pins to avoid for
-this reason. The S3's GPIO 26 to 32 also carry the flash and PSRAM
-on most modules, and GPIO 33 to 37 on modules with octal PSRAM, such as the N16R8 of
-Chapter 8: those pins are not free at all.
+this reason. The S3's GPIO 26 to 32 also carry the flash and PSRAM on most modules,
+and GPIO 33 to 37 on modules with octal PSRAM, such as the N16R8 of Chapter 8: those
+pins are not free at all.
+
+Your computer can take part in the vote too. On a board with a UART bridge, the
+bridge's DTR and RTS lines drive EN and GPIO 0, so a program on the computer that
+leaves DTR asserted holds GPIO 0 low. That happened with the Freenove board: after
+espflash had used the bridge, every reset stopped in the ROM's `waiting for download`,
+whatever the firmware. Clearing DTR and RTS on the bridge's port, or unplugging that
+cable, brought the normal boot back.
 
 > [!NOTE]
 > **S31:** esp-hal's chip metadata names the S31's strapping pins: GPIO 27, 28, 36 to
@@ -334,8 +418,8 @@ differently, usually better.
 The emulator gave you `--trace-fn`, `--watch` and `--break` (Chapter 7). On a board,
 the equivalent is a debugger over JTAG, and the S3 has a JTAG adapter built in, on the
 same USB port as its serial console. Chapter 22 promised the setup; here it is, as
-pointers to check against your own installation, since no board was attached when this
-chapter was written. Espressif's fork of OpenOCD, which ESP-IDF's installer puts in
+pointers to check against your own installation, since the book's board runs have not
+used a debugger yet. Espressif's fork of OpenOCD, which ESP-IDF's installer puts in
 `~/.espressif/tools/openocd-esp32/`, has a board file for the built-in adapter:
 
 ```sh
@@ -374,14 +458,17 @@ Each chapter ended with what to try on a board, and each "Emulator:" note said w
 the emulator left out. Here they are together, with the checks that the plan's trials
 left for silicon. Use it as a release checklist for your own firmware: every item
 says what to check and why the emulator could not. Where the S31 differs, the item
-says so.
+says so. Each chapter's **Run on a board:** note, and Appendix I in full, say which of
+these checks the Freenove board has already made: those that need only the board
+itself. The rest wait for the parts each chapter connects.
 
 ### Part I: From Blinky to Embassy
 
 - **Chapter 1, Firmware Without a Board.** Flash `ch01_hello` with `fw.py s3 flash` and
   compare the boot log with Chapter 1's: your chip's revision, the flash size, the reset
-  cause. Then build it with `esp-1.99` and `esp-1.100` and see whether it starts; the
-  section on disagreements explains why that one run matters.
+  cause. On the Freenove board, everything after the bootloader matched Chapter 1's
+  console line for line. The run with `esp-1.99` and `esp-1.100` that this item used to
+  ask for has been made: the section on disagreements tells what it showed.
 - **Chapter 2, What `no_std` Really Means.** Flash `ch02_panic`: the monitor names the
   functions of the backtrace, and the addresses match the emulator's, since the image is
   the same. Overflow the stack as in Exercise 5: on a board, esp-hal's stack guard
@@ -412,9 +499,10 @@ says so.
   calibration after power-up. Emulator: the sensors answer at once with ideal values,
   and the `custom` board exists for the S3 only.
 - **Chapter 7, Logging, Panics and Debugging.** The monitor is your console: check that
-  it names backtrace addresses with `--elf`, and that it decodes `ch07_defmt` (not done
-  in Trial T13). On a board, a stall may end in a watchdog reset, and a fault inside an
-  interrupt handler may print nothing: that is when the debugger above pays.
+  it names backtrace addresses with `--elf`, and that it decodes `ch07_defmt` (Trial T13
+  did not; the Freenove board did, with `-L defmt`). On a board, a stall may end in a
+  watchdog reset, and a fault inside an interrupt handler may print nothing: that is
+  when the debugger above pays.
 
 ### Part II: Memory, Buses and Devices
 
@@ -519,14 +607,14 @@ says so.
 - **Chapter 23, Power, Watchdogs and Updates.** Measure the current awake and asleep and
   feed the budget. Time the RTC watchdog's reset with a pin toggled at the last feed,
   for stage 0 and for a stage 1 timeout, which esp-hal 1.2.3 probably halves on silicon.
-  Run `ch23_deep_sleep` and check that its wake counter in RTC fast memory grows
-  (esp-hal's sleep configuration may not keep that memory powered). Interrupt an update
+  Run `ch23_deep_sleep` and check that its wake counter in RTC fast memory grows (on the
+  Freenove board it did, to wake 17, with esp-hal 1.2.3's defaults). Interrupt an update
   by switching the access point off. A bootloader with rollback for the window before
   the claim is ESP-IDF's, given to espflash with `--bootloader`. Emulator: the S3's RTC
-  watchdog fires at half time, its timer-group watchdogs never, and it never wakes from
-  sleep. S31: its watchdogs do not count in the emulator, and a reset clears its RTC
-  memory there; on silicon both should work, which is the first S31 check of the
-  chapter.
+  watchdog fires at half time, its timer-group watchdogs never, and only the RTC timer
+  ends a deep sleep (light sleep never ends). S31: its watchdogs do not count in the
+  emulator, and a reset clears its RTC memory there; on silicon both should work, which
+  is the first S31 check of the chapter.
 
 ### Part V: Putting It Together
 
@@ -572,6 +660,14 @@ addresses, the MPU-6500 with AD0 high (0x69), and on the S3 the WS2812 ring on G
    whether it hangs there too tells whether esp32sim or esp-rtos is at fault.
 9. **BLE.** `lab_monitor_ble`, built and never run: its heap with both radios, and the
    service on a phone while MQTT sends.
+
+The Freenove board of Appendix I has none of the Lab Monitor's parts, so it could make
+only part of step 3. Built with its network's settings, `lab_monitor` found no panel
+(`board: panel: I²C: The acknowledgment check failed`) and went on without it, as
+Chapter 25 designed it to: it joined the network after 1,634 ms, against 1,200 in the
+emulated run, set its clock from a real time server 100 ms later, and its supervisor
+watched the one task the missing panel left it. The rest of the list waits for a
+Waveshare board or an ESP-Mosaico.
 
 ## Binary size
 
@@ -1082,8 +1178,8 @@ each settled a different way:
 | Kind | Examples from the book | What settles it |
 | --- | --- | --- |
 | The model contradicts the documentation | the S3's timer groups counted the 80 MHz APB clock whatever clock was selected (Chapter 4, fixed by #480); the S3's RTC watchdog lacks stage 0's multiplier and fires at half time (Chapter 23); the S3's UART never cleared `REG_UPDATE`, so `Uart::new` spun (Chapter 24, fixed by #478) | the TRM and ESP-IDF's headers; a bug report with the register and the reference |
-| The model leaves something out | no RMT on the S31 (Chapter 12), no sleep on the S3 (Chapter 23), the S31's watchdogs do not count, the S3's data watchpoints never fire (Chapter 25), `--ble` does not know esp-radio's controller (Chapter 20) | the emulator's documentation; a feature request, not a bug report |
-| A library may be wrong, and only silicon can say | esp-hal 1.2.3's `Rwdt::set_timeout` divides every stage where the hardware stretches stage 0 only (Chapter 23); its S3 sleep configuration ignores `rtc_fastmem_pd_en`; LVGL on the S31's second core beside esp-radio hangs, in esp32sim or in esp-rtos (Chapter 25) | a measurement on a board, then a report to the library or to the emulator |
+| The model leaves something out | no RMT on the S31 (Chapter 12), no light sleep on the S3 (Chapter 23), the S31's watchdogs do not count, the S3's data watchpoints never fire (Chapter 25), `--ble` does not know esp-radio's controller (Chapter 20) | the emulator's documentation; a feature request, not a bug report |
+| A library may be wrong, and only silicon can say | esp-hal 1.2.3's `Rwdt::set_timeout` divides every stage where the hardware stretches stage 0 only (Chapter 23); its S3 sleep configuration ignores `rtc_fastmem_pd_en` (on the Freenove board, RTC fast memory was kept anyway); LVGL on the S31's second core beside esp-radio hangs, in esp32sim or in esp-rtos (Chapter 25) | a measurement on a board, then a report to the library or to the emulator |
 | A choice, not a fault | the NAT acknowledges TCP data before the host has it, as QEMU's does; it dials 10.0.2.2 literally, where QEMU's reaches the host (Chapter 18) | a discussion upstream, and a note in your own documentation |
 
 The emulator found real library bugs too, by running the real code: esp-rom-sys's
@@ -1091,12 +1187,25 @@ The emulator found real library bugs too, by running the real code: esp-rom-sys'
 done it on a board. A deterministic emulator is often the best place to find a bug
 that silicon would show only now and then.
 
-### The open case: T1's toolchains
+The Freenove board added a case of the first party, of exactly the kind the list above
+names: a pin's level when nothing drives it. esp32sim's SPI reads all ones from a MISO
+line that nothing drives, and Chapter 24's thermocouple driver took all ones to mean
+"no converter". On the board, the same undriven line read low, held there by the status
+LED its breakout board puts on every pin, and the driver printed 0.00 °C frames as if a
+converter were there. Neither the emulator nor the board was wrong: the firmware relied
+on a level nothing promised it. The fix turns on the pin's pull-up, so a missing
+converter reads all ones everywhere (Chapter 24). A second case was quieter. With no
+broker on the network, `ch19_mqtt_telemetry` retried in silence, because the emulated
+runs always found one at `localhost`; it now says once that the broker's name has no
+address (Chapter 19). Both cases came from running the same bytes on both, step 1 of
+the method.
 
-One case is still open, and it is the cleanest example of the method. In Trial T1,
-`ch01_hello` built with `esp-1.98` ran in esp32sim, while the same source built with
-`esp-1.99` or `esp-1.100` stopped during start-up. Built again with `esp-1.99`
-(rustc 1.99.0.0) for this chapter and booted the same way, the run ends here
+### A case a board settled: T1's toolchains
+
+The cleanest example of the method is a case that stayed open until a board came. In
+Trial T1, `ch01_hello` built with `esp-1.98` ran in esp32sim, while the same source
+built with `esp-1.99` or `esp-1.100` stopped during start-up. Built again with
+`esp-1.99` (rustc 1.99.0.0) for this chapter and booted the same way, the run ends here
 (emulated, esp32sim `09d66784`; the ROM's and bootloader's lines are as in Chapter 1,
 and the application prints nothing):
 
@@ -1117,7 +1226,7 @@ code that 1.99 emits went wrong earlier, and the handler made it worse.
 
 Who is wrong? The emulator ran the same start-up built by 1.98 without trouble, and
 esp32sim's S3 core is checked against silicon in lock-step; but a newer compiler can
-emit an instruction sequence that the lock-step runs never met. The decision needs one
+emit an instruction sequence that the lock-step runs never met. The decision needed one
 run on a board:
 
 - **If the 1.99 image fails on an S3 too**, the toolchain or esp-hal is at fault. The
@@ -1129,15 +1238,46 @@ run on a board:
   `hw/difftest-at.sh` with the application's entry point runs both to it and steps
   from there.
 
-Until one of the two is known, the book keeps `esp-1.98` (decision 12 of the plan, and
-Appendix A says why). If you have an S3 board, this is a check worth an afternoon.
+One more emulated run narrowed the case first. Built with `esp-1.100` against esp-hal
+1.3.0, whose S3 runtime is xtensa-lx-rt 0.24.0 instead of 0.23.0, the same `ch01_hello`
+starts and prints its three steps in esp32sim (`09d66784`, 14 December 2026). So the
+fault needs both the 0.23.0 start-up code and a newer compiler.
 
-One more run narrows the case. Built with `esp-1.100` against esp-hal 1.3.0, whose S3
-runtime is xtensa-lx-rt 0.24.0 instead of 0.23.0, the same `ch01_hello` starts and
-prints its three steps in esp32sim (`09d66784`, 14 December 2026). So the fault needs
-both the 0.23.0 start-up code and a newer compiler. Either side can still be wrong, and
-a board still decides. The book stays on esp-hal 1.2.3 for now, because esp-hal 1.3's
-start-up on the S31 writes the core's CLINT, which esp32sim's S31 does not map yet.
+Then the Freenove board of Appendix I ran the same builds, on 16 December 2026, each
+written with `espflash flash --monitor` while the board's UART bridge showed UART0. The
+`esp-1.98` image started, as always. The `esp-1.99` image never printed a line of its
+own: on UART0, the bootloader loaded it, and nine seconds later the ROM started again
+(the lines between two boots):
+
+```text
+I (115) boot: Loaded app from partition at offset 0x10000
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x10 (RTCWDT_RTC_RST),boot:0x2b (SPI_FAST_FLASH_BOOT)
+```
+
+ESP-IDF's bootloader leaves the RTC watchdog running when it starts the application,
+with 9 s to go by default, and esp-hal's `init` stops it. An application that faults
+before `init` never does, so the watchdog reset the chip, every nine seconds, for as
+long as the board ran; on the USB port, the console disappeared and came back each time.
+The `esp-1.100` image with esp-hal 1.2.3 did the same. The `esp-1.100` image with
+esp-hal 1.3.0 started and printed its three steps, as it does in esp32sim.
+
+The board agreed with the emulator in every case, so the second branch is closed:
+esp32sim runs these images as silicon does, and the fault lies in esp-hal 1.2.3's
+start-up code, xtensa-lx-rt 0.23.0, as the newer compilers build it. esp-hal 1.3.0's
+runtime starts with `esp-1.100`, in esp32sim and on the board. A report to esp-rs would
+be about a superseded version now; it still helps anyone who keeps esp-hal 1.2 and
+updates the compiler, and its evidence is ready: the emulator's trace and the board's
+resets.
+
+Notice how the work was shared. The emulator found the fault, showed the instruction
+and the handler that faulted, narrowed it to two versions, and did so the same way
+every time; the board only had to answer yes or no, four times. The book keeps
+`esp-1.98` with esp-hal 1.2.3 (decision 12 of the plan, and Appendix A says why).
+Moving to a newer toolchain means moving to esp-hal 1.3 as well, which waits for
+esp32sim's S31: esp-hal 1.3's start-up on the S31 writes the core's CLINT, which
+esp32sim's S31 does not map yet.
 
 ### Writing the report
 
@@ -1221,6 +1361,13 @@ Taking the book's firmware to a board comes down to a few habits:
 - **A board that never enters download mode.** A sensor, a button or an LED on GPIO 0
   or GPIO 46, or a firmware that took over GPIO 19 and 20. Disconnect what is on the
   strapping pins and enter download mode by hand with BOOT and RESET.
+- **A computer that holds GPIO 0.** A UART bridge's DTR line drives GPIO 0 on most
+  boards, and a program that leaves it asserted makes every reset end in
+  `waiting for download`. Clear DTR and RTS on that port, or unplug it.
+- **A console that misses lines.** On the S3's own USB port, a reset restarts the port
+  with the chip, and the lines printed in the first moments after a watchdog reset or
+  a wake from deep sleep may never reach the computer. Watch UART0 when those lines
+  matter, and let the firmware record what must survive (Chapter 23).
 - **The wrong ELF in the monitor.** `espflash monitor --elf` with an ELF from another
   build names the wrong functions, confidently. Compare its SHA-256 with the one the
   device prints.
@@ -1256,7 +1403,13 @@ the book leaves them to Espressif's guides and a spare board.
 
 When the emulator and the board disagree, neither is right by default: make the case
 small, find where the two runs part, check that point against a document, and report it
-with the setup, the evidence and the limits of what you checked.
+with the setup, the evidence and the limits of what you checked. The book's own open
+case went that way: the newer toolchains fail on a real S3 as they do in esp32sim, so
+the fault is in the start-up code they build, not in the emulator.
+
+Every program of the book runs on a board with `fw.py flash`, and `board_run.py` runs
+them all and compares each console with the emulator's. Appendix I records what the
+first board, a Freenove ESP32-S3, showed, and keeps room for the boards to come.
 
 That is the end of the book. You started with a chip that did not exist and finished
 with firmware that runs on two architectures, tests itself on every change, and is

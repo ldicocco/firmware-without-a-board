@@ -1081,6 +1081,15 @@ tried and confirmed or rolled back.
 > main stack again with the page open. Chapter 26's checklist covers the rest, from
 > strapping pins to the stack's guard.
 
+> [!NOTE]
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), which has none
+> of the product's parts, `lab_monitor` found no panel and went on without it, joined a
+> home router's network after 1,634 ms (1,200 in esp32sim), set its clock from a real
+> time server, and its supervisor watched the one task left. With no broker at
+> `localhost`, it retried in silence; it now says once that the broker's name has no
+> address, a fix this board led to (Chapter 19). Chapter 26's "The Lab Monitor on a
+> board" lists the checks that wait for the real boards.
+
 ## Common pitfalls
 
 - **A main stack that is what is left over.** On the S3 the main stack is the end of

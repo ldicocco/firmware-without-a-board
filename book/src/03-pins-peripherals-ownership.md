@@ -714,6 +714,14 @@ assumes such a driver on GPIO 8, with a pull-down that keeps the motor off while
 pin is not driven (the Mosaico's schematic is not public). On an ESP-Mosaico the S31
 program should run its motor in the same rhythm as the emulator's report counts.
 
+> [!NOTE]
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), with no LED
+> or button wired, `ch03_blinky_button` toggled GPIO 21 every 250 ms, as in esp32sim,
+> at most a millisecond later, and read the level back. No button was pressed, so it
+> saw 0 presses where the emulator's script pressed three times. The breakout board
+> the module sat on has a status LED on every GPIO, which showed the indicator; it also
+> loads every pin, so a pin with nothing else on it is not floating there.
+
 ## Common pitfalls
 
 - **A pin used twice.** The compiler stops you with "use of moved value". The fix is

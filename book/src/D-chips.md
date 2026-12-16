@@ -196,8 +196,8 @@ Upstream LLVM does not support Xtensa yet, which is why the S3 needs a fork of t
 compiler, and why that fork must build `core` itself. The S31's target is a stock
 RISC-V target on stable Rust. Appendix A installs both, and `tools/fw.py` picks the
 right one from the chip you name. Why the book names `esp-1.98` rather than a newer
-fork is in Appendix A: images built by the 1.99 and 1.100 forks fault at start-up in
-esp32sim.
+fork is in Appendix A: with esp-hal 1.2.3, images built by the 1.99 and 1.100 forks
+fault at start-up, in esp32sim and on a real S3 board alike (Chapter 26).
 
 > [!NOTE]
 > **Emulator:** esp-println's automatic console prints on both UART0 and

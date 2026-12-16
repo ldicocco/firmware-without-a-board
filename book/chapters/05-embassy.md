@@ -894,8 +894,8 @@ emulator:
 
 - **Timestamps.** The heartbeats still come every 500 ms, because both the clock and
   the alarms count real time. The first line will differ: the S3's real boot takes a
-  different time than the emulated one, so its offset will not be 6 ms. This book has
-  not measured it on silicon.
+  different time than the emulated one, so its offset will not be 6 ms (the note
+  below has the board's figure).
 - **Bounces.** A real button bounces in its own way. Watch the bounce lines: a worn
   contact may bounce for longer than 20 ms, and then a bounce counts as a press. Raise
   `DEBOUNCE` until it does not.
@@ -904,6 +904,13 @@ emulator:
   that on the RISC-V chips, esp-hal's `wait_for_interrupt` returns at once while a
   debugger is attached (unless the CPU's wait mode is forced on), so with a probe
   connected to the S31, the core spins instead of sleeping.
+
+> [!NOTE]
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), the first
+> line of `ch05_tasks` read "the clock reads 124 ms", against 6 ms in esp32sim: the real
+> boot takes that long, mostly the ROM and the bootloader reading the image from flash.
+> The heartbeats then came every 500 ms, at 624, 1124 and so on. No button was wired,
+> so they counted 0 presses. The supply current has not been measured.
 
 ## Common pitfalls
 

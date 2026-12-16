@@ -2840,6 +2840,13 @@ touch controller on I2C0 in Chapter 25, the bus moves behind a mutex, with an
   panel's density. Try them with several people's fingers, and on the round panel near
   its edge, where fingers land at an angle.
 
+> [!NOTE]
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), with no panel
+> or touch controller, each of the four programs stopped at its bring-up with a panic
+> that names the device that did not answer, such as "no FT5x06: I²C bus: The device did
+> not acknowledge its address". That is the failure the first item above describes, met
+> without any controller at all; the rest waits for the boards.
+
 ## Common pitfalls
 
 - **The GT911's status never cleared.** One report, forever. The mock-bus test catches

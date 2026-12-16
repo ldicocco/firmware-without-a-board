@@ -895,6 +895,16 @@ only.
   partition, and data partitions should be encrypted too. That is a production topic
   beyond this book; esp-storage's documentation describes it.
 
+> [!NOTE]
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), with its 8 MB
+> of flash, `ch21_flash` printed the same table and results as esp32sim, but erased a
+> sector in 14,470 µs, against 5. `ch21_settings` went through the same three boots and
+> found the same settings each time; a save took 330 µs against 26, since it erased
+> nothing. `ch21_event_log`, which erases as it fills, took 24.1 s for its 8,000 events,
+> against 3.8 s, and kept 2,919 of them where esp32sim kept 3,926. `ch21_sd_log` found
+> no card: the board's slot is not on the chapter's pins. Power cuts and brown-outs have
+> not been tried.
+
 ## Common pitfalls
 
 - **Writing without erasing.** Programming can only clear bits. Writing new bytes over
