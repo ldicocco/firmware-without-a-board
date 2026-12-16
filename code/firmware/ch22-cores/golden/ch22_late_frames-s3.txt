@@ -4,10 +4,10 @@ late_frames: thread mode: frame 14 woke 251 ms late
 late_frames: thread mode: frame 15 woke 218 ms late
 late_frames: thread mode: frame 16 woke 185 ms late
 late_frames: thread mode: frame 17 woke 152 ms late
-late_frames: thread mode: frame 18 woke 120 ms late
-late_frames: thread mode: frame 19 woke 87 ms late
-late_frames: thread mode: frame 20 woke 54 ms late
-late_frames: thread mode: frame 21 woke 21 ms late
+late_frames: thread mode: frame 18 woke 119 ms late
+late_frames: thread mode: frame 19 woke 86 ms late
+late_frames: thread mode: frame 20 woke 53 ms late
+late_frames: thread mode: frame 21 woke 20 ms late
 late_frames: thread mode: frame 34 woke 305 ms late
 late_frames: thread mode: frame 35 woke 272 ms late
 late_frames: thread mode: frame 36 woke 239 ms late
@@ -17,7 +17,7 @@ late_frames: thread mode: frame 39 woke 140 ms late
 late_frames: thread mode: frame 40 woke 107 ms late
 late_frames: thread mode: frame 41 woke 74 ms late
 late_frames: thread mode: frame 42 woke 41 ms late
-late_frames: thread mode: frame 43 woke 9 ms late
-late_frames: thread mode: 60 frames, 19 late, worst 305800 us
-late_frames: interrupt executor: 60 frames, 0 late, worst 8 us
+late_frames: thread mode: frame 43 woke 8 ms late
+late_frames: thread mode: 60 frames, 19 late, worst 305794 us
+late_frames: interrupt executor: 60 frames, 0 late, worst 7 us
 late_frames: done

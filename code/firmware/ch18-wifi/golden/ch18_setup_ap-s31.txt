@@ -1,4 +1,4 @@
 setup: LabMonitor-Setup is on the air after 334 ms
-setup: 02:53:54:41:00:01 joined after 398 ms
-setup: offered 192.168.4.50 after 399 ms
-setup: acknowledged 192.168.4.50 after 399 ms
+setup: 02:53:54:41:00:01 joined after 399 ms
+setup: offered 192.168.4.50 after 400 ms
+setup: acknowledged 192.168.4.50 after 400 ms

@@ -46,7 +46,7 @@ the table names.
 | `ch15_multitouch` | `custom` with an FT5x06, three fingers from a script | no: the `custom` board is the S3's in the CLI |
 
 Touch is the first part of Part III that runs on both chips without a gap: the drivers
-need only an I²C bus and a GPIO input, which esp-hal 1.2.3 has on the S31, and the
+need only an I²C bus and a GPIO input, which esp-hal 1.3.0 has on the S31, and the
 panels are Chapter 14's. The code is in `ch15-touch-logic`, which holds the drivers, the
 trait, the transform, the gesture recognizer and what the programs draw, all tested on
 the host, and in `ch15-touch`, which holds the boards' wiring and the four programs.
@@ -373,7 +373,7 @@ glass is untouched.
 The two ways differ in latency too, and the chapter's golden files show it. The gesture
 program runs the same swipes on the S3's polled GT911 and on the S31's CST9220 with its
 interrupt line. The script moves the finger from (360, 240) to (120, 240) in 200 ms, a
-new position every 10 ms:
+new position every 10 ms. The second swipe, as each chip saw it:
 
 ```text
 gesture: swipe left from (348, 240) to (120, 240)     # S3, GT911, polled

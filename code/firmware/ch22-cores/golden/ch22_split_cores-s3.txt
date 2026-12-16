@@ -1,12 +1,12 @@
 split: main runs on ProCpu
 split: the display loop runs on AppCpu
 split: a handshake took 313 ms
-split: 1 s: core 0 busy 26.49 %, core 1 busy 0.01 %
+split: 1 s: core 0 busy 26.48 %, core 1 busy 0.01 %
 split: 1 s: display 30 frames, 0 late, worst 11 us, showing reading 6 (21.56 C)
 split: a handshake took 313 ms
-split: 2 s: core 0 busy 30.97 %, core 1 busy 0.01 %
+split: 2 s: core 0 busy 30.96 %, core 1 busy 0.01 %
 split: 2 s: display 60 frames, 0 late, worst 11 us, showing reading 17 (21.57 C)
 split: a handshake took 313 ms
-split: 3 s: core 0 busy 30.97 %, core 1 busy 0.01 %
+split: 3 s: core 0 busy 30.96 %, core 1 busy 0.01 %
 split: 3 s: display 90 frames, 0 late, worst 11 us, showing reading 27 (21.57 C)
 split: done

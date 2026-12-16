@@ -67,7 +67,13 @@ async fn sampler(mut adc: Adc1, mut pad: SupplyPad, reports: Reports) {
     let mut count = 0_u32;
     loop {
         ticker.next().await;
-        let pad_mv = adc.read_oneshot(&mut pad).await;
+        let pad_mv = match adc.read_oneshot(&mut pad).await {
+            Ok(mv) => mv,
+            Err(error) => {
+                println!("adc: no sample: {error:?}");
+                continue;
+            }
+        };
         let supply = BENCH_DIVIDER.supply(Millivolts(u32::from(pad_mv)));
         let sample = i32::try_from(supply.0).unwrap_or(i32::MAX);
         raw.push(sample);
@@ -97,16 +103,20 @@ async fn main(spawner: Spawner) {
     let peripherals =
         esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     println!("ch13_adc_logger: on the {}", esp_hal::chip!());
 
     // ANCHOR: adc
     let mut config = AdcConfig::new();
-    let pad = config.enable_pin_with_cal::<_, AdcCalCurve<ADC1<'static>>>(
-        peripherals.GPIO3,
-        Attenuation::_11dB,
-    );
-    let adc = Adc::new(peripherals.ADC1, config).into_async();
+    let pad = config
+        .enable_pin_with_cal::<_, AdcCalCurve<ADC1<'static>>>(
+            peripherals.GPIO3,
+            Attenuation::_11dB,
+        )
+        .expect("GPIO 3 is an ADC1 pad");
+    let adc = Adc::new(peripherals.ADC1, config)
+        .expect("ADC1 calibrates")
+        .into_async();
     // ANCHOR_END: adc
     spawner.spawn(sampler(adc, pad, REPORTS.sender()).expect("one sampler"));
 

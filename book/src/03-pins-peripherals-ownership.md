@@ -54,7 +54,7 @@ What is in one of those values? Nothing at all. esp-hal generates every peripher
 from the same macro, and stripped of attributes and methods, each looks like this:
 
 ```rust,ignore
-// The shape esp-hal 1.2.3 generates for every peripheral (src/peripherals/mod.rs).
+// The shape esp-hal 1.3.0 generates for every peripheral (src/peripherals/mod.rs).
 pub struct GPIO21<'a> {
     _marker: core::marker::PhantomData<&'a mut ()>,
 }
@@ -136,7 +136,7 @@ Drivers inside esp-hal use it where they must; the book's programs never do.
 
 A *driver* in esp-hal is a struct that holds the peripherals it uses and offers the
 operations that make sense for them. The GPIO output driver's constructor has this
-signature in esp-hal 1.2.3:
+signature in esp-hal 1.3.0:
 
 ```rust,ignore
 impl<'d> Output<'d> {
@@ -168,7 +168,7 @@ Each pin has its own type, `GPIO17`, `GPIO21` and so on, which is precise but aw
 when you want to store "the indicator pin" in a struct whose pin differs between two
 boards. `AnyPin` erases the number from the type: `peripherals.GPIO21.into()` (or
 `.degrade()`) gives an `AnyPin<'static>` that remembers the number at run time. In
-esp-hal 1.2.3 an `AnyPin` is one byte, the pin's number, plus the same lifetime marker,
+esp-hal 1.3.0 an `AnyPin` is one byte, the pin's number, plus the same lifetime marker,
 and `Output`, `Input` and `Flex` wrap one each. A pin driver is one byte of RAM.
 
 > [!NOTE]
@@ -219,7 +219,7 @@ same for low. On a board, a pin shorted to ground or to the supply, or one that 
 circuit holds, fails it. That needs a pin that is an output and an input at once,
 which is what `Flex` is for.
 
-One thing dropping a driver does *not* do is reset the pin. esp-hal 1.2.3's GPIO
+One thing dropping a driver does *not* do is reset the pin. esp-hal 1.3.0's GPIO
 drivers have no `Drop` implementation, so after `reads_back` returns, GPIO 21 is still
 an output driving low. The next driver that takes the pin configures it from scratch:
 every GPIO constructor starts by putting the pin in a known state.
@@ -401,7 +401,7 @@ derived `Debug`, `High` or `Low`. `delay.delay(BLINK)` waits 250 ms.
 ### How `Delay` waits
 
 `Delay` lives in `esp_hal::delay`, one of the modules behind the `unstable` feature.
-Its implementation in esp-hal 1.2.3 is three lines:
+Its implementation in esp-hal 1.3.0 is three lines:
 
 ```rust,ignore
 pub fn delay(&self, delay: Duration) {
@@ -539,16 +539,16 @@ cost:
 {{#include ../../code/firmware/ch03-pins/src/bin/ch03_blinky_button.rs:report}}
 ```
 
-On the S3 the loop went round 6,819,309 times in 2,198 ms, about 3,100 times a
-millisecond, to take one sample per millisecond. On the S31, 15,766,067 times in
+On the S3 the loop went round 7,125,845 times in 2,198 ms, about 3,200 times a
+millisecond, to take one sample per millisecond. On the S31, 15,881,402 times in
 2,201 ms. Nearly every pass does nothing but read a timer and a pin and find nothing
 due. That is polling: correct, responsive to a millisecond, and as expensive as
 `Delay`, because it never stops either.
 
 > [!NOTE]
 > **S31:** The S31 makes more passes for two reasons: its core runs at 320 MHz instead
-> of 240 MHz, and one pass of this loop takes fewer instructions on it, about 45
-> against about 77 on the S3. Both numbers come from the emulator, which charges one
+> of 240 MHz, and one pass of this loop takes fewer instructions on it, about 44
+> against about 74 on the S3. Both numbers come from the emulator, which charges one
 > cycle per instruction; on silicon, caches and pipelines change the counts, and the
 > pass count is the one line of the program's output you should not expect a board to
 > repeat.
@@ -655,7 +655,7 @@ pins.
 
 The program's console on the S3, from the golden file the book's examples runner
 checks every run against (emulated, esp32sim at revision `09d66784`, the S3 image
-built with `esp-1.98`):
+built with `esp-1.100`):
 
 ```text
 {{#include ../../code/firmware/ch03-pins/golden/ch03_blinky_button-s3.txt}}
@@ -686,7 +686,7 @@ tells `tools/run_examples.py` how to run it on each chip:
 
 > [!NOTE]
 > **S31:** Everything in this chapter runs on the S31, in esp32sim's `mosaico`
-> board. esp-hal 1.2.3's GPIO driver, `Delay` and `Instant` work on it as on the S3,
+> board. esp-hal 1.3.0's GPIO driver, `Delay` and `Instant` work on it as on the S3,
 > and the program is the same source; only its board module differs.
 
 ## On a board

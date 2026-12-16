@@ -1,5 +1,5 @@
 ch07_log: plain text still works
-INFO (5) - log on the esp32s3
+INFO (6) - log on the esp32s3
 INFO (106) - sample probe 1: 293150 mK
 INFO (206) - sample probe 2: 294650 mK
 INFO (306) - sample probe 3: 301900 mK

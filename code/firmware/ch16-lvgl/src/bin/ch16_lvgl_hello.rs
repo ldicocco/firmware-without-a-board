@@ -150,12 +150,12 @@ async fn main(_spawner: Spawner) {
     // semaphore. LVGL's widgets and its scratch while it renders are in its pool.
     esp_alloc::heap_allocator!(size: 32 * 1024);
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     println!("ch16_lvgl_hello: on the {}", esp_hal::chip!());
 
     let parts = ch16_lvgl::board_parts!(peripherals);
     let lvgl =
-        ch16_lvgl::start(parts, peripherals.FROM_CPU_INTR1).expect("LVGL starts");
+        ch16_lvgl::start(parts, peripherals.FROM_CPU_INTR2).expect("LVGL starts");
     // Held while the UI runs: dropping it would remove LVGL's input device.
     let _pointer = lvgl.pointer;
     lvgl.ui.run(Hello::default(), RenderConfig::default()).await

@@ -82,7 +82,7 @@ tools/fw.py s3 run -p ch08-memory --bin ch08_static_vs_heap -- --max-seconds 5
 ```
 
 The first lines (emulated, esp32sim at revision `09d66784`, the S3 image built with
-`esp-1.98`, as every run in this chapter):
+`esp-1.100`, as every run in this chapter):
 
 ```text
 {{#include ../../code/firmware/ch08-memory/golden/ch08_static_vs_heap-s3.txt:1:4}}
@@ -134,7 +134,7 @@ them, and `-C` demangles Rust's names:
 
 ```sh
 xtensa-esp32s3-elf-nm -C -S --size-sort \
-    code/firmware/target/esp-1.98/xtensa-esp32s3-none-elf/release/ch08_static_vs_heap \
+    code/firmware/target/esp-1.100/xtensa-esp32s3-none-elf/release/ch08_static_vs_heap \
     | grep -i ' [bd] ' | tail -6
 ```
 
@@ -318,7 +318,7 @@ from `ld/esp32s3/memory.x` and `ld/esp32s31/memory.x`:
 | | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |
 | Main RAM (statics, stack) | `0x3fc8_8000`–`0x3fcd_b700`, 333.75 KiB | `0x2f00_0000`–`0x2f06_cfb0`, 435.9 KiB |
-| Reclaimed RAM (`dram2_seg`) | `0x3fcd_b700`–`0x3fce_d710`, 72 KiB | `0x2f06_cfb0`–`0x2f07_cfb0`, 64 KiB |
+| Reclaimed RAM (`dram2_seg`) | `0x3fcd_b700`–`0x3fce_b710`, 64 KiB | `0x2f06_cfb0`–`0x2f07_cfb0`, 64 KiB |
 
 (The S3's main RAM also holds the data-bus mirror of the RAM code, as Chapter 2
 explained.)
@@ -327,8 +327,9 @@ While the bootloader runs, its loader sits in that RAM and copies your image, so
 image cannot carry anything to put there: it would overwrite the code doing the
 copying. Once your program starts, the bootloader is gone and the RAM is free. That is
 why `#[ram(reclaimed)]` accepts only data that needs no initial value, such as a
-`MaybeUninit` buffer, and why it is the ideal place for a heap: 64 or 72 KiB that cost
-the main stack nothing.
+`MaybeUninit` buffer, and why it is the ideal place for a heap: 64 KiB on either chip
+that cost the main stack nothing. (On the S3 it was 72 KiB until esp-bootloader-esp-idf
+0.7.0, which leaves the top 8 KiB to the second core's start-up, which wrote there.)
 
 ## A heap with esp-alloc
 
@@ -394,7 +395,7 @@ crate turns it on:
 
 ### Two algorithms
 
-esp-alloc 0.11 has two allocators inside, chosen when esp-alloc is built through its
+esp-alloc 0.12 has two allocators inside, chosen when esp-alloc is built through its
 configuration option `heap_algorithm`, which you set with the environment variable
 `ESP_ALLOC_CONFIG_HEAP_ALGORITHM`:
 
@@ -685,7 +686,7 @@ for small, hot data scattered over memory, where most accesses would miss.
 
 > [!NOTE]
 > **S31:** Everything in this chapter runs on both chips, PSRAM included: esp-hal
-> 1.2.3's S31 PSRAM driver works in esp32sim on `--board mosaico`, the only S31 board
+> 1.3.0's S31 PSRAM driver works in esp32sim on `--board mosaico`, the only S31 board
 > with PSRAM. This was the PSRAM part of the book's Trial T2.
 
 ### `ch08_psram`
@@ -742,7 +743,7 @@ here. You cannot tell flash from PSRAM by the window on the S3, which is why
 > it emulates on the S3 when `--psram-mb` is 4, 8, 16, 32 or 64. Its default, 2 MiB,
 > has no MR2 code, so esp-hal sees the register's reset value, 8 MiB, and maps 8 MiB
 > of which 2 exist: in the book's check, a 3 MiB allocation ended in a
-> `StoreProhibited` exception. Pass `--psram-mb 8`. With 32, esp-hal 1.2.3 panics in
+> `StoreProhibited` exception. Pass `--psram-mb 8`. With 32, esp-hal 1.3.0 panics in
 > its mapping code (`cache_dbus_mmu_set failed`): the S3's 32 MiB data window cannot
 > hold 32 MiB of PSRAM next to the flash's pages. On the S31, esp32sim refuses the
 > accesses through which esp-hal talks to the PSRAM chip's mode registers (`MEMSPI3`,
@@ -827,7 +828,7 @@ where PSRAM should fall behind. Measure on your board, with this program.
 > or in PSRAM. Use the emulator to check where buffers are and
 > that they hold the right data; use a board for anything about speed.
 
-The S31 ran the same code in 282 µs on both buffers, against 513 µs on the S3. Do not
+The S31 ran the same code in 282 µs on both buffers, against 512 µs on the S3. Do not
 read a chip comparison into that either: emulated time counts instructions at each
 chip's clock, 320 MHz and 240 MHz, and the two compilers produced different loops.
 
@@ -875,7 +876,7 @@ This chapter gives it a budget to fill, with the numbers measured above:
 | Memory | ESP32-S3 | ESP32-S31 (Mosaico) | Holds |
 | --- | --- | --- | --- |
 | Main RAM | 333.75 KiB | 435.9 KiB | statics, task pools, driver state, and the stack: whatever is left |
-| Reclaimed RAM | 72 KiB | 64 KiB | the internal heap: the radio's buffers, oxivgl's callbacks, small buffers |
+| Reclaimed RAM | 64 KiB | 64 KiB | the internal heap: the radio's buffers, oxivgl's callbacks, small buffers |
 | PSRAM | 8 MiB (module dependent) | 16 MiB | framebuffers (450 KiB each at 480 × 480), large histories, images |
 | Flash | 4 MiB in the book's images | 4 MiB in the book's images | code, constant tables, fonts, settings (Chapter 21) |
 
@@ -921,7 +922,7 @@ guard where the emulator corrupts memory silently.
 > ESP32-S3-WROOM-1 with 8 MB of PSRAM, `ch08_static_vs_heap` and `ch08_fragmentation`
 > printed exactly what esp32sim prints. `ch08_psram` found all 8 MiB of PSRAM, mapped it
 > at the same address, and placed every buffer where the emulator did. Its two timing
-> lines read 730 µs in internal RAM and 717 µs in PSRAM, against 513 and 513: slower
+> lines read 730 µs in internal RAM and 717 µs in PSRAM, against 512 and 512: slower
 > than the emulated figure, and still about equal, because a sequential fill misses the
 > cache once per line. The scattered order and the stack guard have not been tried on
 > the board yet.
@@ -962,7 +963,7 @@ guard where the emulator corrupts memory silently.
   `heapless` collections carry their capacity in their type, and their failure to push
   is a value you handle.
 - `#[ram]` places functions in RAM and statics in low-power RAM, persistent or zeroed
-  memory, or the bootloader's reclaimed RAM, 72 KiB on the S3 and 64 KiB on the S31.
+  memory, or the bootloader's reclaimed RAM, 64 KiB on either chip.
 - `esp_alloc::heap_allocator!` adds a region to the global allocator `HEAP`;
   `HEAP.stats()` reports usage, and its peak with `internal-heap-stats`. The algorithm
   is LLFF or TLSF, chosen with `ESP_ALLOC_CONFIG_HEAP_ALGORITHM`.

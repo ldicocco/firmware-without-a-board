@@ -9,9 +9,11 @@ generation of these crates, and the compiler errors you get from mixing them rar
 point at the real cause.
 
 This appendix helps you read that code and carry its ideas over to the stack the book
-uses: esp-hal 1.2.3, esp-rtos 0.4.0, esp-radio 1.0.0-beta.1, embassy-executor 0.10.0,
+uses: esp-hal 1.3.0, esp-rtos 0.5.0, esp-radio 1.0.0-rc.0, embassy-executor 0.10.0,
 embedded-hal 1.0 and espflash 4.7.0 (Chapter 1 and Appendix A have the full list). Each
-section explains what changed and why, then gives a table of old and new names.
+section explains what changed and why, then gives a table of old and new names. Code
+written for esp-hal 1.2, the release the book used before it moved to 1.3, is older
+code too: "esp-hal 1.2 to 1.3" below lists what changed between the two.
 
 The version facts here come from the changelogs and migration guides inside the crates'
 published sources (esp-rtos, esp-radio, esp-alloc, esp-println, esp-backtrace,
@@ -19,8 +21,9 @@ esp-bootloader-esp-idf, embassy-executor, embassy-time, embassy-sync and embedde
 and from the book's plan. esp-hal's own changelog and migration guides are not in the
 published crate; they live in its repository (`esp-hal/CHANGELOG.md` and
 `esp-hal/MIGRATING-*.md`), where the guides from 0.20 to 1.2 were read for this
-appendix. Since 1.0, the repository's `main` keeps only the 1.x guides; the older ones
-are at the release tags, such as `v0.23.1` and `esp-hal-v1.0.0`.
+appendix; the changes of 1.3 were read from the published 1.3.0 sources and the book's
+own move to that release. Since 1.0, the repository's `main` keeps only the 1.x guides;
+the older ones are at the release tags, such as `v0.23.1` and `esp-hal-v1.0.0`.
 
 ## Dating a piece of code
 
@@ -30,7 +33,7 @@ Before you port anything, find out which generation it belongs to. Five places t
   `esp-wifi` or `esp32s3-hal`, mark older code. So does an
   `embedded-hal = "0.2"` dependency in a driver crate.
 - **Imports.** `use esp_hal::prelude::*`, `esp_hal::clock::ClockControl`,
-  `esp_hal::peripheral::Peripheral` and `esp_hal::entry` do not exist in esp-hal 1.2.3.
+  `esp_hal::peripheral::Peripheral` and `esp_hal::entry` do not exist in esp-hal 1.3.0.
 - **The entry point.** `#[entry]` is older; `#[esp_hal::main]` and
   `#[esp_rtos::main]` are current.
 - **The app descriptor.** Code without `esp_bootloader_esp_idf::esp_app_desc!()` predates
@@ -47,7 +50,8 @@ The crates that were renamed or merged:
 | `esp-hal-embassy` | `esp-rtos` with the `embassy` feature | esp-rtos 0.1.0, 13 October 2025 | "merged into `esp-rtos`" (#4172) |
 | `esp-wifi` | `esp-radio` | esp-radio 0.16.0, 13 October 2025 | renamed (#3858) |
 | `esp-ieee802154` | part of `esp-radio` | esp-radio 0.16.0 | folded in (#3861) |
-| `esp-hal-smartled` | still a companion crate, now in `esp-hal-community`; 0.18.0 requires esp-hal ~1.2 | — | the book writes its own encoder; see "WS2812 LEDs" below |
+| `esp-storage` (`FlashStorage`) | esp-hal's `flash` module (`esp_hal::flash::Flash`) | esp-storage 0.11.0, esp-hal 1.3.0 | "deprecated in favor of `esp_hal::flash`" (#6314) |
+| `esp-hal-smartled` | still a companion crate, now in `esp-hal-community`; 0.18.0, the latest, requires esp-hal ~1.2 | — | the book writes its own encoder; see "WS2812 LEDs" below |
 
 ## esp-hal before 1.0
 
@@ -66,7 +70,7 @@ impossible. Most drivers start blocking and become async with `into_async()`. An
 API is split into a stable part and an `unstable` part that may still change between
 minor releases; the book enables `unstable` (Chapter 1).
 
-| Typical older code | esp-hal 1.2.3 | Changed in | Note |
+| Typical older code | esp-hal 1.3.0 | Changed in | Note |
 | --- | --- | --- | --- |
 | `Peripherals::take()`, `SystemControl::new(...)`, `ClockControl::max(...).freeze()` | `esp_hal::init(Config::default().with_cpu_clock(CpuClock::max()))` | 0.21.0 | returns `Peripherals`; no `clocks` value anywhere |
 | `#[entry] fn main() -> !` | `#[esp_hal::main] fn main() -> !` | 0.23.0 | async programs use `#[esp_rtos::main]` |
@@ -74,7 +78,7 @@ minor releases; the book enables `unstable` (Chapter 1).
 | `Io::new(peripherals.GPIO, peripherals.IO_MUX)`, then `io.pins.gpio2` | `peripherals.GPIO2` | 0.22.0 | `Io::new(peripherals.IO_MUX)` remains, for a GPIO interrupt handler (**unstable**) |
 | `Output::new(pin, Level::Low)` | `Output::new(pin, Level::Low, OutputConfig::default())` | 1.0.0-beta.0 | drive mode, strength and pull are in `OutputConfig` |
 | `Input::new(pin, Pull::Up)` | `Input::new(pin, InputConfig::default().with_pull(Pull::Up))` | 1.0.0-beta.0 | |
-| `impl Peripheral<P = T> + 'd`, `into_ref()`, `PeripheralRef` | the peripheral type with a lifetime, `reborrow()` | 1.0.0-beta.1 | no `Peripheral` trait in 1.2.3 |
+| `impl Peripheral<P = T> + 'd`, `into_ref()`, `PeripheralRef` | the peripheral type with a lifetime, `reborrow()` | 1.0.0-beta.1 | no `Peripheral` trait in 1.x |
 | `I2C::new(i2c, sda, scl, 100.kHz(), &clocks)` | `I2c::new(i2c, Config::default())?.with_sda(sda).with_scl(scl)` | 0.21.0 to 0.23.0 | renamed `I2c` in 0.21.0; a `Config` and `with_sda`/`with_scl` in 0.22.0; a `Result` in 0.23.0 |
 | `Spi::new(spi, 100.kHz(), SpiMode::Mode0, &clocks)` and pin arguments | `Spi::new(spi, Config::default().with_frequency(..).with_mode(Mode::_0))?.with_sck(..)` | 0.22.0 to 0.23.0 | pins through `with_*` |
 | `fugit` rates (`100.kHz()`, `HertzU32`) | `esp_hal::time::Rate::from_khz(100)` | 1.0.0-beta.0 | esp-hal has its own `Rate`, `Instant` and `Duration` |
@@ -100,7 +104,7 @@ let delay = Delay::new(&clocks);
 ```
 
 ```rust,ignore
-// esp-hal 1.2.3.
+// esp-hal 1.3.0.
 let peripherals = esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
 let mut led = Output::new(peripherals.GPIO2, Level::Low, OutputConfig::default());
 let delay = Delay::new();
@@ -108,12 +112,39 @@ let delay = Delay::new();
 
 > [!NOTE]
 > **Changed in esp-hal 1.x:** what is stable is what esp-hal promises not to break
-> within 1.x. In 1.2.3 the stable modules are `clock`, `gpio`, `i2c`, `spi`, `uart`,
+> within 1.x. In 1.3.0 the stable modules are `clock`, `gpio`, `i2c`, `spi`, `uart`,
 > `time`, `rng`, `system`, `interrupt`, `efuse` and `peripherals`, and even in those some items are
 > marked unstable. `delay`, `timer`, `dma`, `psram`, `rmt`, `ledc` and the other drivers
 > exist only with the `unstable` feature. Older code used everything without a feature
 > flag, so when you port it you need `features = ["unstable"]` for much of it, even for
 > `Delay`.
+
+## esp-hal 1.2 to 1.3
+
+esp-hal 1.3.0 and the crates released with it (esp-rtos 0.5.0, esp-bootloader-esp-idf
+0.7.0, esp-println 0.19.0, esp-backtrace 0.21.0, esp-alloc 0.12.0, esp-radio
+1.0.0-rc.0 and xtensa-lx-rt 0.24.0) need Rust 1.100: `esp-1.100` for the S3 and stable
+1.100 for the S31. Most of the changes are in unstable drivers. Code written for
+esp-hal 1.2, including this book's earlier code, meets these differences:
+
+| esp-hal 1.2.3 | esp-hal 1.3.0 | Note |
+| --- | --- | --- |
+| `Rmt::new(peripherals.RMT, Rate::from_mhz(80))?` | `Rmt::new(peripherals.RMT, RmtConfig::default())?` | the tick rate moved to each channel |
+| `rmt.channel0.configure_tx(&TxChannelConfig::default())?` | `rmt.tx_channel(peripherals.RMT_CH0, TxConfig::default())?`, or `async_tx_channel` | channels are singletons in `Peripherals` |
+| `with_clk_divider(n)`, `with_idle_output(true)`, `with_idle_output_level(l)` | `TxConfig::with_tick_rate(Rate)`, `with_idle_level(Level)` | |
+| `with_memsize(n)` | a tuple of adjacent channels, such as `(RMT_CH0, RMT_CH1)` | the first channel gets the RAM blocks of the others |
+| `transmit(&codes)` with an end marker at the end | `transmit(&mut self, ..)`, `transmit_async`; the driver adds the end marker | `rmt::Error` split into `TxError` and `RxError`; `PulseCode::try_new` returns a `Result` |
+| `Pcnt::new(peripherals.PCNT).unit0` | `Unit::new(peripherals.PCNT0_UNIT0)` | `Unit` has no index parameter |
+| `Adc::new(..)`, `enable_pin_with_cal(..)` and their reads return values | the same names return `Result`; reads fail with `adc::Error` | add `?` |
+| a burst configuration on the DMA buffer (`BurstConfig`, `ExternalBurstConfig`) | `driver.apply_dma_config(&DmaConfig::default().with_external_burst(DmaExternalBurst::Size64))` | `Preparation::burst_transfer` became `burst_align: Option<BurstSize>` |
+| esp-storage's `FlashStorage::new(FLASH)`, `.multicore_auto_park()` | `esp_hal::flash::Flash::new(peripherals.FLASH, Config::default())?` | parks the other core by default (`MultiCoreStrategy::AutoPark`); `MultiCoreStrategy::Error` returns `OtherCoreRunning`; `Flash::write` and `erase` are `unsafe` |
+| any `opt-level` for esp-hal | `opt-level` 2 or 3 for esp-hal | `[profile.release.package.esp-hal] opt-level = 2`, and the same for `dev` |
+| S3: `FROM_CPU_INTR0` and `FROM_CPU_INTR1` in `Peripherals` | S3: only `FROM_CPU_INTR2` and `FROM_CPU_INTR3` | esp-hal keeps the first two for switching threads and calls between the cores; the S31 leaves all four free |
+
+On the S31, esp-hal 1.3.0 adds the drivers 1.2.3 lacked for I²S, PCNT, LCD_CAM's RGB
+display and camera, PARL_IO, sleep, the temperature sensor, flash and Bluetooth; LEDC
+and MCPWM are still missing (Appendix D). The partition and OTA changes of
+esp-bootloader-esp-idf 0.7.0 are under "Small renames in the support crates" below.
 
 ## esp-hal-embassy to esp-rtos
 
@@ -128,24 +159,26 @@ Wi-Fi and Embassy no longer compete for timers.
 | --- | --- | --- |
 | `esp-hal-embassy` dependency with a chip feature | `esp-rtos` with `embassy` and the chip feature | esp-rtos 0.1.0 |
 | `#[esp_hal_embassy::main]` | `#[esp_rtos::main]` | same shape: `async fn main(spawner: Spawner)` |
-| `esp_hal_embassy::init(timg0.timer0)` | `esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0)` | the timer can also be a SYSTIMER alarm |
-| esp-rtos 0.3: `start(timer, sw_ints.software_interrupt0)`, with a `SoftwareInterruptControl` | esp-rtos 0.4: `start(timer, peripherals.FROM_CPU_INTR0)` | 0.3 took a `SoftwareInterrupt<'static, 0>`; 0.4 takes the `FROM_CPU_INTRn` singleton (#6142) |
-| an interrupt executor built from a `SoftwareInterrupt` | `esp_rtos::embassy::InterruptExecutor::new(peripherals.FROM_CPU_INTR1)` | changed in esp-rtos 0.4 as well |
+| `esp_hal_embassy::init(timg0.timer0)` | `esp_rtos::start(timg0.timer0)` | the timer can also be a SYSTIMER alarm |
+| esp-rtos 0.3: `start(timer, sw_ints.software_interrupt0)`, with a `SoftwareInterruptControl` | esp-rtos 0.5: `start(timer)` | 0.3 took a `SoftwareInterrupt<'static, 0>`, 0.4 the `FROM_CPU_INTRn` singleton (#6142) |
+| esp-rtos 0.4: `start(timer, peripherals.FROM_CPU_INTR0)`, `start_with_idle_hook(timer, int0, hook)`, `start_second_core(cpu_ctrl, peripherals.FROM_CPU_INTR1, stack, f)` | esp-rtos 0.5: `start(timer)`, `start_with_idle_hook(timer, hook)`, `start_second_core(cpu_ctrl, stack, f)` | the start functions take no software interrupt (#6221); `start_on_second_core_only` remains |
+| an interrupt executor built from a `SoftwareInterrupt` | `esp_rtos::embassy::InterruptExecutor::new(peripherals.FROM_CPU_INTR2)` | the singleton since esp-rtos 0.4; on the S3, only `FROM_CPU_INTR2` and `FROM_CPU_INTR3` since esp-hal 1.3 |
 | embassy-executor features `arch-xtensa`, `arch-riscv32`, `integrated-timers`, `task-arena-size-*` | no features | esp-rtos supplies the executor; its docs say not to enable `arch-*` |
 
 > [!NOTE]
 > Documentation can lag behind code. The crate-level docs of esp-radio 1.0.0-beta.1
-> still show `esp_rtos::start(timg0.timer0)` with one argument; esp-rtos 0.4.0 needs
-> two. When an example and the source disagree, the source in
-> `~/.cargo/registry/src/` is right.
+> showed `esp_rtos::start(timg0.timer0)` with one argument while esp-rtos 0.4.0 needed
+> two; with esp-rtos 0.5.0 one is right again. When an example and the source disagree,
+> the source in `~/.cargo/registry/src/` is right.
 
 ## esp-wifi to esp-radio
 
 The radio crate changed more than any other on the way to the book's version, because
 its authors reshaped it into a stable API: no global init, a controller per radio,
 interfaces as singletons, async methods only, and configuration types that cannot hold
-an invalid SSID or password. The book pins `=1.0.0-beta.1` because beta.2 is yanked
-(plan, Section 6).
+an invalid SSID or password. The book pins `=1.0.0-rc.0`, the release that requires
+esp-hal ~1.3.0; before that it pinned `=1.0.0-beta.1`, because beta.2 was yanked (plan,
+Section 6).
 
 | Old | New | Since |
 | --- | --- | --- |
@@ -158,15 +191,19 @@ an invalid SSID or password. The book pins `=1.0.0-beta.1` because beta.2 is yan
 | blocking `start`, `connect`, `scan`; `start_async` | `set_config` starts the controller; `connect_async`, `scan_async`, `wait_for_disconnect_async` | 0.18.0 |
 | the `smoltcp` feature | embassy-net (Chapter 18) | removed in 0.18.0 |
 | `BleConnector::new(&init, bluetooth)` | `BleConnector::new(peripherals.BT, Default::default())` | 0.18.0 |
+| `esp_radio::wifi::ap::AccessPointInfo` | `esp_radio::wifi::scan::AccessPointInfo` | 1.0.0-rc.0 |
+| the default country `"CN"`, channels 1 to 13 | `"01"` (world safe mode) with IEEE 802.11d; set a country with `ControllerConfig::with_country_info` (**unstable**) | 1.0.0-rc.0 |
 
-The migration guides `MIGRATING-0.17.0.md` and `MIGRATING-0.18.0.md` inside the
-esp-radio 1.0.0-beta.1 sources show each change as a diff, and are worth reading before
-you port any Wi-Fi code.
+The migration guides inside the esp-radio 1.0.0-rc.0 sources, `MIGRATING-0.17.0.md`,
+`MIGRATING-0.18.0.md`, `MIGRATING-1.0.0-beta.0.md` and `MIGRATING-1.0.0-beta.2.md` (from
+beta.2 to rc.0), show each change as a diff, and are worth reading before you port any
+Wi-Fi code.
 
 > [!NOTE]
 > **S31:** esp-radio supports Wi-Fi on the S31 from 1.0.0-beta.1 ("ESP32-S31 Wi-Fi and
-> 802.15.4", #6296). There is no BLE on the S31, in esp-radio or in esp32sim. Older
-> esp-wifi code never targeted the S31 at all.
+> 802.15.4", #6296), and BLE from 1.0.0-rc.0 ("BLE support for the ESP32-S31, including
+> BLE and Wi-Fi coexistence", #6332). esp32sim has no BLE on the S31, so the book's S31
+> programs leave it out. Older esp-wifi code never targeted the S31 at all.
 
 ## WS2812 LEDs and esp-hal-smartled
 
@@ -176,15 +213,15 @@ implements the `smart-leds` traits. Such code ties itself to the esp-hal release
 companion crate was built against, so it is the first thing to break when esp-hal moves.
 
 The crate still exists: `esp-hal-smartled` 0.18.0, now published from the
-`esp-hal-community` repository, requires esp-hal `~1.2` with its unstable API and
-wraps an RMT channel behind the `smart-leds` traits. The book does not use it, for the
-reasons Chapter 12 gives. On the S3, Chapter 12 drives the `atech14` board's ring with
-esp-hal 1.2.3's RMT driver (**unstable**) and an encoder of thirty lines in a logic
-crate, which tests on the host. On the S31, esp-hal 1.2.3 does have an RMT driver, but
-esp32sim models no RMT on that chip, so the same colors go out as an SPI bit stream,
-four SPI bits per LED bit at 3.2 MHz. When you meet `esp-hal-smartled` in older code,
-check its `Cargo.toml` for the esp-hal it requires: each release follows one esp-hal
-minor version.
+`esp-hal-community` repository, requires esp-hal `~1.2` with its unstable API and wraps
+an RMT channel behind the `smart-leds` traits; that requirement keeps it from the book's
+esp-hal 1.3.0. The book does not use it, for the reasons Chapter 12 gives. On the S3, Chapter 12
+drives the `atech14` board's ring with esp-hal 1.3.0's RMT driver (**unstable**) and an
+encoder of thirty lines in a logic crate, which tests on the host. On the S31, esp-hal
+does have an RMT driver, but esp32sim models no RMT on that chip, so the same colors go
+out as an SPI bit stream, four SPI bits per LED bit at 3.2 MHz. When you meet
+`esp-hal-smartled` in older code, check its `Cargo.toml` for the esp-hal it requires:
+each release follows one esp-hal minor version.
 
 ## embedded-hal 0.2 to 1.0, and embedded-hal-async
 
@@ -227,12 +264,13 @@ some and three in others. The changes that matter for reading it:
 | `Timer::after(Duration::from_millis(500))` | the same, or `Timer::after_millis(500)` | from embassy-time 0.5.2 `after` takes `impl Into<Duration>` |
 | embassy-sync 0.6 or 0.7 | embassy-sync 0.8.0 | 0.8.0 moved to `embedded-io-async` 0.7 |
 
-The book's `Cargo.lock` holds three versions of embassy-sync (0.6.2, 0.7.2 and 0.8.0),
-each pulled in by a different dependency. A `Channel` or `Mutex` from one version is a
-different type from the same name in another, so when a crate's API takes an
-embassy-sync type, a type mismatch between two names that look identical usually means
-two versions. `cargo tree -i` with the package and its version, such as
-`embassy-sync@0.7.2`, shows which crate brings it in.
+The book's `Cargo.lock` holds two versions of embassy-sync: 0.8.0, which the book's
+crates use, and 0.9.0, which esp-hal 1.3.0 and esp-radio 1.0.0-rc.0 use inside (with
+esp-hal 1.2.3 it held three, 0.6.2, 0.7.2 and 0.8.0). A `Channel` or `Mutex` from one
+version is a different type from the same name in another, so when a crate's API takes
+an embassy-sync type, a type mismatch between two names that look identical usually
+means two versions. `cargo tree -i` with the package and its version, such as
+`embassy-sync@0.9.0`, shows which crate brings it in.
 
 ## `std` on ESP-IDF: esp-idf-hal and esp-idf-svc
 
@@ -300,15 +338,18 @@ two machines, or on one machine a month apart.
 
 | Older instructions | The book | Why |
 | --- | --- | --- |
-| `espup install` and `+esp` | `espup install --name esp-1.98 --toolchain-version 1.98.1.0` and `+esp-1.98` | a named, pinned version (plan, decision 12) |
-| `. ~/export-esp.sh` | `--export-file ~/export-esp-1.98.sh`, then `. ~/export-esp-1.98.sh` | one export file per toolchain |
-| `rust-toolchain.toml` in the project | none; `tools/fw.py` chooses `+esp-1.98` or `+stable` per chip | one workspace builds both chips |
+| `espup install` and `+esp` | `espup install --name esp-1.100 --toolchain-version 1.100.0.0` and `+esp-1.100` | a named, pinned version (plan, decision 12) |
+| `. ~/export-esp.sh` | `--export-file ~/export-esp-1.100.sh`, then `. ~/export-esp-1.100.sh` | one export file per toolchain |
+| `rust-toolchain.toml` in the project | none; `tools/fw.py` chooses `+esp-1.100` or `+stable` per chip | one workspace builds both chips |
+| the book's earlier `+esp-1.98` (1.98.1.0) | `+esp-1.100` | esp-hal 1.3.0 and the crates released with it need Rust 1.100 |
 | a nightly toolchain and `-Zbuild-std` for RISC-V chips | `+stable`, target `riscv32imafc-unknown-none-elf`, no `build-std` | the S31's target ships a prebuilt `core` and `alloc` (Trial T1) |
 
-Newer forks than 1.98.1.0 are not automatically better here: with esp-hal 1.2.3, the
-S3 images built by `esp-1.99` and `esp-1.100` fault at start-up, in esp32sim and on a
-real S3 board alike. It is a known bug of xtensa-lx-rt 0.23.0, fixed in esp-hal 1.3.0
-by esp-hal's pull request #6497 (Chapter 26 and Appendix A).
+A fork and an esp-hal release go together. With esp-hal 1.2.3, the S3 images built by
+`esp-1.99` and `esp-1.100` fault at start-up, in esp32sim and on a real S3 board alike,
+which is why the book stayed on `esp-1.98` until it moved to esp-hal 1.3.0. It is a
+known bug of xtensa-lx-rt 0.23.0, fixed in xtensa-lx-rt 0.24.0 and esp-hal 1.3.0 by
+esp-hal's pull request #6497 (Chapter 26 and Appendix A). Code that stays on esp-hal
+1.2 should stay on `esp-1.98`; code on esp-hal 1.3 needs Rust 1.100, so `esp-1.100`.
 
 ## LVGL bindings: oxivgl versions and the `lvgl` crate
 
@@ -349,7 +390,14 @@ These are the differences the book's code met. Read the release notes in oxivgl'
 | esp-backtrace | feature `exception-handler` | removed; esp-hal's `exception-handler` feature, on by default | 0.18.0 |
 | esp-bootloader-esp-idf | feature `log`; no chip feature | `log-04`; a chip feature is required | 0.2.0 |
 | esp-bootloader-esp-idf | `PartitionEntry::as_embedded_storage` | `as_flash_region` | 0.6.0 |
+| esp-bootloader-esp-idf | the crate enables `esp-hal/unstable` | the partition table, flash and OTA APIs need its `unstable-hal` feature | 0.7.0 |
+| esp-bootloader-esp-idf | flash through esp-storage's `FlashStorage`; `as_flash_region(&mut flash)`, then `region.as_nor_flash()?` | `esp_hal::flash::Flash`; `as_flash_region(&mut flash)?` is itself the `NorFlash` (feature `embedded-storage`) | 0.7.0 |
+| esp-bootloader-esp-idf | a region's `write` reads, merges and erases the sector | a region's `write` only programs: erase first; writes 4-byte aligned, erases 4096-byte aligned | 0.7.0 |
+| esp-bootloader-esp-idf | `OtaUpdater::next_partition` returns a `FlashRegion` | it returns an `AutoFlashRegion` (encrypted when flash encryption is on) | 0.7.0 |
+| esp-bootloader-esp-idf | an exhaustive `match` on `OtaImageState` | add a `_` arm: the enum is `#[non_exhaustive]` | 0.7.0 |
 | esp-alloc | chip feature optional | chip feature required | 0.11.0 |
+| esp-println | the crate | deprecated in favor of `esp-log`; the book still uses esp-println 0.19.0 | 0.19.0 |
+| esp-backtrace | feature `println` | deprecated; the new `log-04` feature prints the panic report through `log` | 0.21.0 |
 | esp-println and the other esp crates | defmt 0.3 | defmt 1.x | esp-println 0.14.0 moved to 1.0; the August–September 2026 releases use 1.1 |
 
 ## Porting a piece of older code

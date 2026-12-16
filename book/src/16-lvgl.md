@@ -384,10 +384,10 @@ touch side by side:
 `join` runs both futures in one task. Neither returns: the flush loops forever, and so
 does the pointer.
 
-`start` puts it together. It starts the interrupt executor on the second software
-interrupt (esp-rtos took the first in `esp_rtos::start`), registers the semaphore for
-interrupt context, spawns the devices task, and starts LVGL with its buffers and
-pointer:
+`start` puts it together. It starts the interrupt executor on the third software
+interrupt, `FROM_CPU_INTR2` (on the S3, esp-hal keeps the first two for itself:
+Chapter 22 has the table), registers the semaphore for interrupt context, spawns the
+devices task, and starts LVGL with its buffers and pointer:
 
 ```rust
 {{#include ../../code/firmware/ch16-lvgl/src/lib.rs:start}}
@@ -673,17 +673,18 @@ On the S31:
 The drag ended at 1.71 seconds, and the sensor task applied the new limit at its sample
 at 1,700 ms of its own clock, which started a little after the chip. With the limit at
 25 °C, the rising heater raised the alarm at 2,300 ms, an alarm that the old limit would
-have raised only at 3,400 ms (Chapter 6). The disarm reached the sensor at 3,100 ms
-and the arm at 4,100 ms, on both chips. The GT911 is polled every 15 ms and the CST9220
-interrupts, so each tap reached LVGL at a slightly different time, and the sensor's
-100 ms ticks round the difference up or down: here both chips land on the same samples,
-but at revision `dbd421ae` the S3 disarmed a sample earlier, at 3,000 ms. The emulator
-moves these times too. Before `f788546f`, the CST9220 had a model of its own, and the
-S31 disarmed at 3,000 ms and armed at 4,000 ms; since then it holds a tap until the
-firmware has read it, as the GT911's model always did, and each tap ends a sample
-later. How long LVGL takes to draw a frame moves them as well. A golden file that
-records times of touch-driven events records all of that, which is why the emulated
-test below compares the settings in order, without their times.
+have raised only at 3,400 ms (Chapter 6). The disarm reached the sensor at 3,100 ms on
+both chips, and the arm at 4,000 ms on the S3 and 4,100 ms on the S31. The GT911 is
+polled every 15 ms and the CST9220 interrupts, so each tap reached LVGL at a slightly
+different time, and the sensor's 100 ms ticks round the difference up or down: with
+esp-hal 1.2.3 both chips armed at 4,100 ms, and at revision `dbd421ae` the S3 disarmed a
+sample earlier, at 3,000 ms. The emulator moves these times too. Before `f788546f`, the
+CST9220 had a model of its own, and the S31 disarmed at 3,000 ms and armed at 4,000 ms;
+since then it holds a tap until the firmware has read it, as the GT911's model always
+did, and each tap ends a sample later. How long LVGL takes to draw a frame moves them as
+well. A golden file that records times of touch-driven events records all of that,
+which is why the emulated test below compares the settings in order, without their
+times.
 
 ![The bench panel on Waveshare's 4-inch board after ch16_widgets on the ESP32-S3: the title Bench temperature in gray, 29.87 °C in large white digits with a red alarm LED to its right, a blue bar two thirds full, the line Alarm above 25 °C, a slider with its knob a third of the way along, and a blue switch that is on, labeled Armed.](../images/screens/ch16-widgets-s3.png)
 

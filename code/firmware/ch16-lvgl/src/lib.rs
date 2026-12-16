@@ -27,7 +27,7 @@ use embassy_futures::join::join;
 use embedded_graphics::prelude::{Point, Size};
 use embedded_graphics::primitives::Rectangle;
 use esp_hal::interrupt::Priority;
-use esp_hal::peripherals::FROM_CPU_INTR1;
+use esp_hal::peripherals::FROM_CPU_INTR2;
 use esp_println::println;
 use esp_rtos::embassy::InterruptExecutor;
 use oxivgl::display::{Buffers, COLOR_BUF_LINES, LvglBuffers};
@@ -186,7 +186,7 @@ async fn feed_pointer(mut touch: board::Touch) {
 
 // ANCHOR: start
 /// The interrupt executor the board's drivers run on.
-static DEVICES: StaticCell<InterruptExecutor<1>> = StaticCell::new();
+static DEVICES: StaticCell<InterruptExecutor<2>> = StaticCell::new();
 
 /// LVGL, ready to run a view, and its pointer device: LVGL forgets the pointer
 /// when it is dropped.
@@ -200,7 +200,7 @@ pub struct Lvgl {
 /// Call it once: its buffers are static.
 pub fn start(
     parts: board::Parts,
-    interrupt: FROM_CPU_INTR1<'static>,
+    interrupt: FROM_CPU_INTR2<'static>,
 ) -> Result<Lvgl, WidgetError> {
     let executor = DEVICES
         .init(InterruptExecutor::new(interrupt))

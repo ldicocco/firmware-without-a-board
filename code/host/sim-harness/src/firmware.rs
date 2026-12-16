@@ -30,7 +30,7 @@ impl Firmware {
     /// Builds `bin` of the crate `package` for `chip` and writes its image, through
     /// `tools/fw.py` (so the toolchain rules live in one place). Cargo builds again
     /// only what changed. The S3's build needs the Xtensa GCC on `PATH`
-    /// (`. ~/export-esp-1.98.sh`, or `. ~/export-esp.sh` if espup wrote its default
+    /// (`. ~/export-esp-1.100.sh`, or `. ~/export-esp.sh` if espup wrote its default
     /// file; Appendix A).
     pub fn build(chip: Chip, package: &str, bin: &str) -> Result<Self, SimError> {
         let fw = paths::repo_root().join("tools").join("fw.py");

@@ -21,7 +21,7 @@ async fn main(_spawner: Spawner) {
     let peripherals =
         esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     println!("t2_drivers: on the {}", esp_hal::chip!());
 
     let mut i2c = I2c::new(peripherals.I2C0, Config::default())

@@ -135,7 +135,7 @@ You will see this at work at the end of the chapter: esp32sim reports, for every
 which lines each core took and which sources were connected to them.
 
 > [!NOTE]
-> **S31:** esp-hal 1.2.3 drives the S31's CLIC with its own code, selected for the chip
+> **S31:** esp-hal 1.3.0 drives the S31's CLIC with its own code, selected for the chip
 > at build time (`interrupt/riscv/clic.rs`), and esp32sim models the S31's matrix and
 > CLIC for the sources it implements. The S31's GPIO interrupts work in esp32sim since
 > pull request #396, which the release v0.4.0 does not include; the book pins a revision
@@ -423,8 +423,8 @@ The program's second interrupt comes from a timer. Both chips have two kinds of
 general-purpose hardware timer, and esp-hal drives both through the same two types.
 
 - **The timer groups**, `TIMG0` and `TIMG1`. Each has 54-bit counters with a prescaler
-  and an alarm, and a watchdog. On the S3 each group has two timers, `timer0` and
-  `timer1`; esp-hal 1.2.3 gives each S31 group one, `timer0`. You create them with
+  and an alarm, and a watchdog. Each group has two timers, `timer0` and `timer1`, on
+  both chips (esp-hal 1.2.3 gave each S31 group only `timer0`). You create them with
   `TimerGroup::new(peripherals.TIMG0)`.
 - **The system timer**, `SYSTIMER`: a 52-bit counter that runs at 16 MHz on both chips,
   with three *alarms*, comparators that fire when the counter reaches the value you
@@ -505,7 +505,7 @@ Closing the window by hand means masking interrupts around the check and then sl
 in a way that unmasks them in the same instant, which each architecture does
 differently. Chapter 5's executor takes care of it: esp-rtos checks its wake-up flag and
 suspends the waiting thread while holding its scheduler's lock, and remembers a wake-up
-that arrives before the thread went to sleep (`ThreadFlag`, in esp-rtos 0.4.0).
+that arrives before the thread went to sleep (`ThreadFlag`, in esp-rtos 0.5.0).
 
 At the end, the program stops the timer, which means borrowing it back from its
 `static`:
@@ -542,7 +542,7 @@ tools/fw.py s3 run -p ch04-interrupts --bin ch04_edge_counter -- \
 The script's path is relative to the directory you run the command from, which is the
 repository's root here and in the harness line at the top of the program. Here is what
 the S3 printed (emulated, esp32sim at revision `09d66784`, the S3 image built with
-`esp-1.98`, as every run in this chapter):
+`esp-1.100`, as every run in this chapter):
 
 ```text
 {{#include ../../code/firmware/ch04-interrupts/golden/ch04_edge_counter-s3.txt}}

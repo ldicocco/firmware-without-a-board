@@ -36,7 +36,7 @@ use esp_hal::Async;
 use esp_hal::gpio::{Input, InputConfig, Pull};
 use esp_hal::i2c::master::{Config, I2c};
 use esp_hal::interrupt::Priority;
-use esp_hal::peripherals::{FROM_CPU_INTR1, GPIO3, GPIO6, GPIO56, I2C0};
+use esp_hal::peripherals::{FROM_CPU_INTR2, GPIO3, GPIO6, GPIO56, I2C0};
 use esp_hal::time::Rate;
 use esp_println::println;
 use esp_rtos::embassy::InterruptExecutor;
@@ -138,7 +138,7 @@ const BUFFER_BYTES: usize = 480 * COLOR_BUF_LINES * 2;
 static BUFFERS: ConstStaticCell<LvglBuffers<BUFFER_BYTES>> =
     ConstStaticCell::new(LvglBuffers::new());
 static POINTER: PointerState = PointerState::new();
-static DEVICES: StaticCell<InterruptExecutor<1>> = StaticCell::new();
+static DEVICES: StaticCell<InterruptExecutor<2>> = StaticCell::new();
 
 // ANCHOR: start
 /// Starts the board's task on an interrupt executor at priority 2, on the
@@ -146,7 +146,7 @@ static DEVICES: StaticCell<InterruptExecutor<1>> = StaticCell::new();
 /// is the only one that may call it. Call it once: its buffers are static.
 pub fn start(
     parts: Parts,
-    interrupt: FROM_CPU_INTR1<'static>,
+    interrupt: FROM_CPU_INTR2<'static>,
     links: BoardLinks,
 ) -> Result<Lvgl, WidgetError> {
     let executor = DEVICES

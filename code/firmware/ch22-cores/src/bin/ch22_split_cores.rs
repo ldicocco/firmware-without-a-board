@@ -128,23 +128,18 @@ async fn report() {
 fn main() -> ! {
     let peripherals = esp_hal::init(esp_hal::Config::default());
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     println!("split: main runs on {:?}", Cpu::current());
 
     static STACK: StaticCell<Stack<8192>> = StaticCell::new();
     let stack = STACK.init(Stack::new());
-    esp_rtos::start_second_core(
-        peripherals.CPU_CTRL,
-        peripherals.FROM_CPU_INTR1,
-        stack,
-        || {
-            static EXECUTOR: StaticCell<Executor> = StaticCell::new();
-            EXECUTOR.init(Executor::new()).run_with_callbacks(
-                |spawner| spawner.spawn(ui().expect("one display loop")),
-                Meter(&CORE1),
-            )
-        },
-    );
+    esp_rtos::start_second_core(peripherals.CPU_CTRL, stack, || {
+        static EXECUTOR: StaticCell<Executor> = StaticCell::new();
+        EXECUTOR.init(Executor::new()).run_with_callbacks(
+            |spawner| spawner.spawn(ui().expect("one display loop")),
+            Meter(&CORE1),
+        )
+    });
 
     let handshake = Handshake::new().expect("the fixed keys are valid");
     static EXECUTOR: StaticCell<Executor> = StaticCell::new();

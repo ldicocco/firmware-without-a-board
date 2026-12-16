@@ -1,3 +1,3 @@
 t10: on the esp32s3
-t10: pdm 2000 samples in 125061 us, peak 8192, 124 rising zero crossings
+t10: pdm 2000 samples in 125060 us, peak 8192, 124 rising zero crossings
 t10: done

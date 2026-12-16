@@ -470,7 +470,9 @@ The book's choices, pinned in the workspace:
 - `edrv-bme280` 0.1.1, for the BMP280 (the BME280 without humidity): async on stable
   Rust, integer compensation, and a forced conversion that it waits for before reading.
 - `ina226` 0.3.0, with its `async` feature, for the bench supply's voltage and current.
-- `bq27220-async` 0.1.0, for the Mosaico's fuel gauge, later in this chapter.
+- `bq27220-async` 0.1.0, for the Mosaico's fuel gauge, later in this chapter. Only
+  the S31's program uses it, so it is optional and the crate's `s31` feature turns it
+  on.
 
 The first choice for the BMP280 was the `bme280` crate, 0.5.1, the most downloaded. Its
 `async` feature turns on `type_alias_impl_trait` and `impl_trait_in_assoc_type`, two
@@ -646,10 +648,10 @@ nothing on the bus misreads a one-byte read as a command. Some parts do, which i
 tools such as Linux's `i2cdetect` offer both reads and zero-length writes.
 
 > [!NOTE]
-> **S31:** This program is Trial T2's I²C part. esp-hal 1.2.3's I²C master works on the
+> **S31:** This program is Trial T2's I²C part. esp-hal 1.3.0's I²C master works on the
 > emulated S31 exactly as on the S3, including the acknowledge error for a missing
-> device. The same trial found that the S31's RNG returns the same word on every call
-> in esp32sim, which matters in Chapter 19, not here.
+> device. The same trial found that the S31's RNG returned the same word on every call
+> in esp32sim with esp-hal 1.2.3, which Chapter 19 takes up.
 
 ### The fuel gauge, through a crate
 

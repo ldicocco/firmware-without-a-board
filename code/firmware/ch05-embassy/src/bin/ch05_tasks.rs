@@ -26,7 +26,7 @@ use embassy_time::{Duration, Instant, Ticker, Timer};
 use esp_backtrace as _;
 use esp_hal::clock::CpuClock;
 use esp_hal::gpio::{AnyPin, Input, InputConfig, Level, Output, OutputConfig, Pull};
-use esp_hal::peripherals::{FROM_CPU_INTR0, Peripherals, TIMG0};
+use esp_hal::peripherals::{Peripherals, TIMG0};
 use esp_hal::timer::timg::TimerGroup;
 use esp_println::println;
 
@@ -45,8 +45,6 @@ struct Board {
     blink: AnyPin<'static>,
     /// The timer group whose first timer drives esp-rtos and Embassy's time.
     timg0: TIMG0<'static>,
-    /// The software interrupt esp-rtos uses to switch between threads.
-    sw_interrupt: FROM_CPU_INTR0<'static>,
 }
 
 impl From<Peripherals> for Board {
@@ -58,7 +56,6 @@ impl From<Peripherals> for Board {
             #[cfg(feature = "s31")]
             blink: peripherals.GPIO8.into(),
             timg0: peripherals.TIMG0,
-            sw_interrupt: peripherals.FROM_CPU_INTR0,
         }
     }
 }
@@ -133,7 +130,7 @@ async fn main(spawner: Spawner) {
         esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
     let board = Board::from(peripherals);
     let timg0 = TimerGroup::new(board.timg0);
-    esp_rtos::start(timg0.timer0, board.sw_interrupt);
+    esp_rtos::start(timg0.timer0);
     println!(
         "ch05_tasks: on the {}, the clock reads {} ms",
         esp_hal::chip!(),

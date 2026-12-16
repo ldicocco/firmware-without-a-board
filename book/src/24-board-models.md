@@ -949,7 +949,7 @@ lab-heater: 356 syncs, 176 readings, 4 gate changes, cutout closed
 lab-heater: 5.000 s > status
 lab-heater: 5.001 s < 34.34 °C, heater on
 lab-heater: 10.000 s > status
-lab-heater: 10.001 s < 46.77 °C, heater off
+lab-heater: 10.001 s < 46.76 °C, heater off
 lab-heater: 12.500 s > temp?
 lab-heater: 12.501 s < error: unknown command
 lab-heater: 15.000 s > status
@@ -957,7 +957,7 @@ lab-heater: 15.001 s < 45.33 °C, heater off
 ```
 
 At 115,200 baud a command's seven bytes take 608 µs on the line, and each answer was
-in the TX FIFO within 15 µs of the command's last byte: at 5.000623 s for the first.
+in the TX FIFO within 15 µs of the command's last byte: at 5.000621 s for the first.
 The answer's own 21 bytes then take 1.8 ms more on a real line; `t_end` says when the
 chip wrote them, not when they left. The run's 20 s of emulated time took a fraction
 of a second of wall time and 356 exchanges: two per period of the probe, and one for
@@ -1195,7 +1195,7 @@ for the S3, and the heater rig, which stays an example of a board in another pro
    `Thermocouple` per chip select; two selects low at once is a bug worth an
    assertion.
 
-6. **A model upstream.** Write esp32sim's issue for the S31's UART1: what esp-hal 1.2.3
+6. **A model upstream.** Write esp32sim's issue for the S31's UART1: what esp-hal 1.3.0
    writes when it starts the UART, what it waits for, what the model does, and the
    smallest program that shows it.
    *Hint:* on the S31, `t14_socket` stops at "uart1: starting"; the `--profile` flag of

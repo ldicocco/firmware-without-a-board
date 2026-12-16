@@ -101,14 +101,14 @@ follow. The plan, with every decision and the trials behind each chapter, is in
 ## Running the code
 
 Appendix A ([`book/src/A-setup.md`](book/src/A-setup.md)) lists what to install: stable
-Rust with the ESP32-S31's target, Espressif's toolchain `esp-1.98` for the ESP32-S3,
+Rust with the ESP32-S31's target, Espressif's toolchain `esp-1.100` for the ESP32-S3,
 espflash 4.7.0 (4.5 or newer), esp32sim at the pinned revision, and the mask ROMs.
 Then:
 
 ```sh
 git clone https://github.com/ldicocco/firmware-without-a-board
 cd firmware-without-a-board
-. ~/export-esp-1.98.sh                    # the ESP32-S3's GCC on PATH (or ~/export-esp.sh)
+. ~/export-esp-1.100.sh                   # the ESP32-S3's GCC on PATH (or ~/export-esp.sh)
 tools/fw.py s3  run -p ch01-hello --bin ch01_hello -- --exit-on "ch01_hello: done" --max-seconds 5
 tools/fw.py s31 run -p ch01-hello --bin ch01_hello -- --exit-on "ch01_hello: done" --max-seconds 5
 tools/run_examples.py --tests             # every program on its chips, then the host tests

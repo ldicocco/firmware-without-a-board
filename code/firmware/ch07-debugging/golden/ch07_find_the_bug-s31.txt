@@ -22,13 +22,13 @@ WARN (875) - alarm: mean 51768 m°C above the limit of 350 m°C
 panicked at ch07-debugging/src/bin/ch07_find_the_bug.rs:75:9:
 index out of bounds: the len is 8 but the index is 8
 Backtrace:
-0x40006d64
-0x4000466e
-0x40004006
-0x40003e68
-0x40006036
-0x40003e04
-0x400038c6
-0x400038c6
-0x400038c6
-0x400038c6
+0x4000806e
+0x400046d6
+0x4000402c
+0x40003ef6
+0x400073c2
+0x40003e40
+0x40003e6a
+0x400039f8
+0x400039f8
+0x400039f8

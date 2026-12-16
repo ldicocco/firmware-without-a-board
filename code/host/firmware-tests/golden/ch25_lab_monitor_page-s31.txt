@@ -10,11 +10,11 @@ ina226 at 0x41: ready
 tcs34725 at 0x29: ready
 amg8833 at 0x68: ready
 status: blue: offline
-link: online at 10.0.2.15 after 971 ms
+link: online at 10.0.2.15 after 972 ms
 supervisor: watching 2 tasks
-time: set at 1972 ms
+time: set at 1973 ms
 ota: no update: the server answered 404
-mqtt: connected to localhost at 1976 ms
+mqtt: connected to localhost at 1977 ms
 mqtt: subscribed to lab/bench-3/set/+
 page: new settings from the form
 lab: limit 26.50 °C, saved

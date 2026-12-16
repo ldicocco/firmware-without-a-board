@@ -3,5 +3,5 @@ touch: GT911 (firmware 0x1060), 480 × 480, polled every 15 ms
 sensor: limit 25.00 °C at 1700 ms
 sensor: alarm raised at 25.03 °C (sampled at 2300 ms)
 sensor: disarmed at 3100 ms
-sensor: armed at 4100 ms
+sensor: armed at 4000 ms
 ch16_widgets: done

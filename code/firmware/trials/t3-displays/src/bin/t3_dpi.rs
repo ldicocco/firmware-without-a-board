@@ -20,15 +20,13 @@ use embassy_executor::Spawner;
 use embassy_time::{Duration, Instant, Timer};
 use esp_backtrace as _;
 use esp_hal::clock::CpuClock;
-use esp_hal::dma::{
-    BurstConfig, DmaDescriptor, DmaTxBuffer, ExternalBurstConfig, Owner, Preparation,
-};
+use esp_hal::dma::{BurstSize, DmaDescriptor, DmaTxBuffer, Owner, Preparation};
 use esp_hal::gpio::Level;
 use esp_hal::i2c::master::{Config as I2cConfig, I2c};
 use esp_hal::interrupt::Priority;
-use esp_hal::lcd_cam::LcdCam;
 use esp_hal::lcd_cam::lcd::dpi::{Config, Dpi, Format, FrameTiming};
 use esp_hal::lcd_cam::lcd::{ClockMode, Phase, Polarity};
+use esp_hal::lcd_cam::{DmaConfig, DmaExternalBurst, LcdCam};
 use esp_hal::peripherals::{DMA, Interrupt, LCD_CAM};
 use esp_hal::psram::{Psram, PsramConfig};
 use esp_hal::time::Rate;
@@ -54,6 +52,8 @@ const INIT: &[&[u8]] = &[
 struct Circular {
     descriptors: &'static mut [DmaDescriptor],
     psram: bool,
+    /// The largest burst every chunk's start is aligned to.
+    align: Option<BurstSize>,
 }
 
 impl Circular {
@@ -65,7 +65,9 @@ impl Circular {
         psram: bool,
     ) -> Self {
         let mut count = 0;
+        let mut zeros = u32::MAX;
         for (descriptor, (buffer, len, eof)) in descriptors.iter_mut().zip(chunks) {
+            zeros = zeros.min(buffer.addr().trailing_zeros());
             descriptor.buffer = buffer;
             descriptor.set_size(len);
             descriptor.set_length(len);
@@ -78,7 +80,19 @@ impl Circular {
             // SAFETY: `(index + 1) % count` is an index into `descriptors`.
             descriptor.next = unsafe { first.add((index + 1) % count) };
         }
-        Self { descriptors, psram }
+        let align = match zeros {
+            6.. => Some(BurstSize::Size64),
+            5 => Some(BurstSize::Size32),
+            4 => Some(BurstSize::Size16),
+            3 => Some(BurstSize::Size8),
+            2 => Some(BurstSize::Size4),
+            _ => None,
+        };
+        Self {
+            descriptors,
+            psram,
+            align,
+        }
     }
 
     fn eof_addresses(&self) -> impl Iterator<Item = u32> + '_ {
@@ -97,10 +111,7 @@ unsafe impl DmaTxBuffer for Circular {
         Preparation {
             start: self.descriptors.as_mut_ptr(),
             accesses_psram: self.psram,
-            burst_transfer: BurstConfig {
-                external_memory: ExternalBurstConfig::Size64,
-                ..BurstConfig::default()
-            },
+            burst_align: self.align,
             check_owner: Some(false),
             auto_write_back: false,
         }
@@ -231,7 +242,7 @@ async fn main(_spawner: Spawner) {
     let peripherals =
         esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     println!("t3: on the {}", esp_hal::chip!());
 
     let mut i2c = I2c::new(
@@ -287,7 +298,7 @@ async fn main(_spawner: Spawner) {
         .with_hsync_idle_level(Level::High)
         .with_de_idle_level(Level::Low)
         .with_disable_black_region(false);
-    let dpi = Dpi::new(lcd_cam.lcd, peripherals.DMA_CH0, config)
+    let mut dpi = Dpi::new(lcd_cam.lcd, peripherals.DMA_CH0, config)
         .expect("DPI config")
         .with_vsync(peripherals.GPIO3)
         .with_hsync(peripherals.GPIO46)
@@ -309,6 +320,11 @@ async fn main(_spawner: Spawner) {
         .with_data13(peripherals.GPIO12)
         .with_data14(peripherals.GPIO13)
         .with_data15(peripherals.GPIO14);
+
+    dpi.apply_dma_config(
+        &DmaConfig::default().with_external_burst(DmaExternalBurst::Size64),
+    )
+    .expect("DMA config");
 
     // 1. Straight from PSRAM.
     const CHUNK: usize = 4032;

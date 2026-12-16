@@ -11,5 +11,5 @@ tcs34725 at 0x29: missing
 amg8833 at 0x68: missing
 no sensors: is the sensor board plugged in?
 status: blue: offline
-link: online at 10.0.2.15 after 971 ms
+link: online at 10.0.2.15 after 972 ms
 supervisor: watching 2 tasks

@@ -77,7 +77,7 @@ The **ESP32-S31** has two RISC-V cores and is Espressif's newest chip. It builds
 stable Rust, but everything around it is young: esp-hal says its support is "in early
 stages of development", and esp32sim calls its model a "draft". Much of the book runs
 on it anyway, Wi-Fi, LVGL and updates included. Where it cannot follow, because esp-hal
-1.2.3 has no driver for a peripheral or esp32sim has no model of one, the chapter says
+1.3 has no driver for a peripheral or esp32sim has no model of one, the chapter says
 which, and what would have to change.
 
 Seeing the two side by side is part of the lesson. The same Rust source builds for two
@@ -120,10 +120,11 @@ output, the board printed what the emulator prints; where they differ, the diffe
 are the limits the chapters name, such as time, the speed of flash and memory, and two
 cores that really run at once. The board also found two problems in the book's own
 code, both fixed, and settled a question the emulator had raised: images that
-Espressif's newer Rust toolchains build from esp-hal 1.2.3 fail at start-up on silicon
-too, as they do in the emulator (Chapter 26). Each chapter's "On a board" section ends with a **Run on a
-board:** note that says what its programs did on the board, and Appendix I records the
-board, the procedure and every result. An ESP32-S31 board is expected, and other
+Espressif's newer Rust toolchains built from esp-hal 1.2.3 failed at start-up on
+silicon too, as they did in the emulator; esp-hal 1.3.0 fixes the cause (Chapter 26).
+Each chapter's "On a board" section ends with a **Run on a board:** note that says what
+its programs did on the board, and Appendix I records the board, the procedure and
+every result. An ESP32-S31 board is expected, and other
 boards may follow; their results will join the first board's there. Until then, what
 the book says about the S31 rests on the emulator alone.
 
@@ -247,7 +248,7 @@ tools/fw.py s31 run -p ch01-hello --bin ch01_hello -- --exit-on "ch01_hello: don
 ```
 
 Everything after `--` goes to esp32sim. `fw.py` picks the toolchain and target from
-the chip (`cargo +esp-1.98` for the S3, `cargo +stable` for the S31), and with
+the chip (`cargo +esp-1.100` for the S3, `cargo +stable` for the S31), and with
 `flash` instead of `run` it writes the same program to a board (Appendix I). Two more
 commands run every check the book has:
 
@@ -280,22 +281,28 @@ these versions:
 
 | Piece | Version |
 | --- | --- |
-| esp-hal | 1.2.3, with its `unstable` feature |
-| esp-rtos | 0.4.0, with `embassy` |
+| esp-hal | 1.3.0, with its `unstable` feature |
+| esp-rtos | 0.5.0, with `embassy` |
 | Embassy | embassy-executor 0.10.0, embassy-time 0.5, embassy-sync 0.8.0, embassy-net 0.9.1 |
-| esp-radio | 1.0.0-beta.1 |
+| esp-radio | 1.0.0-rc.0 |
 | oxivgl | 0.9.2, with oxivgl-sys 0.2.6 (LVGL 9.5.0) |
 | espflash | 4.7.0 |
 | esp32sim | `main` at revision `09d66784` (13 December 2026) |
-| Rust for the S3 | Espressif's fork `esp-1.98` (1.98.1.0), installed by espup |
+| Rust for the S3 | Espressif's fork `esp-1.100` (1.100.0.0), installed by espup |
 | Rust for the S31 and the host | stable 1.100.1; nightly only for `code/desktop` |
+
+<!-- hal13: esp32sim revision after #505 merges -->
 
 The firmware workspace's `Cargo.toml` lists the rest, and Appendix A has the tools.
 esp32sim is pinned by revision because its latest release, `v0.4.0`, lacks fixes the
-programs need (Appendix E). The S3's toolchain is pinned to 1.98.1.0 because the newer
-forks build esp-hal 1.2.3's start-up code into images that fault before `main`, in the
-emulator and on a board alike: a known bug, fixed in esp-hal 1.3.0, which Chapter 26
-traces. When you read code for other versions, Appendix C maps the old names to these.
+programs need (Appendix E); on the S31, esp-hal 1.3 also needs the model of the core's
+CLINT that the book's pull request #505 adds. The S3's toolchain is pinned by name,
+`esp-1.100`, the fork for Rust 1.100, which esp-hal 1.3.0 and its companion crates
+require. The book was first written on esp-hal 1.2.3 with the fork 1.98.1.0, because
+the newer forks built esp-hal 1.2.3's start-up code into images that faulted before
+`main`, in the emulator and on a board alike: a bug fixed in esp-hal 1.3.0, which
+Chapter 26 traces. When you read code for other versions, Appendix C maps the old
+names to these.
 
 ## Conventions
 

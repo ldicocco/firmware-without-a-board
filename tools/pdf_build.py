@@ -126,8 +126,8 @@ def about_page(date: str) -> str:
 
 Copyright © 2026 #book-author
 
-First edition, {date}. This book targets *esp-hal 1.2.3* with *esp-rtos 0.4.0* and
-Embassy, on the ESP32-S3 (Espressif's Rust toolchain 1.98.1.0) and the ESP32-S31
+First edition, {date}. This book targets *esp-hal 1.3.0* with *esp-rtos 0.5.0* and
+Embassy, on the ESP32-S3 (Espressif's Rust toolchain 1.100.0.0) and the ESP32-S31
 (Rust 1.100 or newer, edition 2024), and runs every program in the esp32sim emulator
 at a pinned revision.
 

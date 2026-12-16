@@ -1,5 +1,5 @@
 // harness: emulate exit-on="t7: done" max-seconds=20
-//! Trial T7: esp-storage with sequential-storage on both chips. Reads the
+//! Trial T7: esp-hal's flash driver with sequential-storage on both chips. Reads the
 //! partition table, finds the book's `settings` and `log` partitions, keeps a
 //! boot counter in a map and events in a queue, and resets itself once to see
 //! that both survive.
@@ -17,9 +17,9 @@ use embassy_executor::Spawner;
 use embassy_time::Instant;
 use esp_backtrace as _;
 use esp_bootloader_esp_idf::partitions::{self, PARTITION_TABLE_MAX_LEN};
+use esp_hal::flash::{Config, Flash};
 use esp_hal::timer::timg::TimerGroup;
 use esp_println::println;
-use esp_storage::FlashStorage;
 use sequential_storage::cache::Cache;
 use sequential_storage::map::{MapConfig, MapStorage};
 use sequential_storage::queue::{QueueConfig, QueueStorage};
@@ -32,14 +32,14 @@ const BOOTS: u8 = 1;
 async fn main(_spawner: Spawner) {
     let peripherals = esp_hal::init(esp_hal::Config::default());
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     println!(
         "t7: storage on the {}, reset reason {:?}",
         esp_hal::chip!(),
         esp_hal::system::reset_reason()
     );
 
-    let mut flash = FlashStorage::new(peripherals.FLASH);
+    let mut flash = Flash::new(peripherals.FLASH, Config::default()).unwrap();
     println!("t7: flash capacity {} bytes", flash.capacity());
     let mut table_bytes = [0u8; PARTITION_TABLE_MAX_LEN];
     let table = partitions::read_partition_table(&mut flash, &mut table_bytes).unwrap();
@@ -60,8 +60,7 @@ async fn main(_spawner: Spawner) {
 
     let t0 = Instant::now();
     let boots = {
-        let mut region = settings.as_flash_region(&mut flash);
-        let nor = region.as_nor_flash().unwrap();
+        let nor = settings.as_flash_region(&mut flash).unwrap();
         let len = u32::try_from(nor_len(&nor)).unwrap();
         let mut map = MapStorage::<u8, _, _>::new(
             BlockingAsync::new(nor),
@@ -81,8 +80,7 @@ async fn main(_spawner: Spawner) {
 
     let t0 = Instant::now();
     {
-        let mut region = log.as_flash_region(&mut flash);
-        let nor = region.as_nor_flash().unwrap();
+        let nor = log.as_flash_region(&mut flash).unwrap();
         let len = u32::try_from(nor_len(&nor)).unwrap();
         let mut queue = QueueStorage::new(
             BlockingAsync::new(nor),

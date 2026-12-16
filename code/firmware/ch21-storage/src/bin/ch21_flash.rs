@@ -1,5 +1,5 @@
 // harness: emulate exit-on="flash: done" max-seconds=10
-//! How NOR flash behaves, seen through esp-storage: the partition table, a
+//! How NOR flash behaves, seen through esp-hal's flash driver: the partition table, a
 //! sector erased to ones, programming that only clears bits, and the
 //! partition's bounds, which keep a bug from reaching the application.
 
@@ -8,12 +8,11 @@
 
 use embassy_executor::Spawner;
 use embassy_time::Instant;
-use embedded_storage::nor_flash::{NorFlash, ReadNorFlash};
 use esp_backtrace as _;
 use esp_bootloader_esp_idf::partitions::{self, PARTITION_TABLE_MAX_LEN};
+use esp_hal::flash::{Config, Flash};
 use esp_hal::timer::timg::TimerGroup;
 use esp_println::println;
-use esp_storage::FlashStorage;
 
 esp_bootloader_esp_idf::esp_app_desc!();
 
@@ -21,10 +20,13 @@ esp_bootloader_esp_idf::esp_app_desc!();
 async fn main(_spawner: Spawner) {
     let peripherals = esp_hal::init(esp_hal::Config::default());
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
 
     // ANCHOR: table
-    let mut flash = FlashStorage::new(peripherals.FLASH);
+    let Ok(mut flash) = Flash::new(peripherals.FLASH, Config::default()) else {
+        println!("flash: the flash chip did not answer");
+        return;
+    };
     println!(
         "flash: {} KiB on the {}",
         flash.capacity() / 1024,
@@ -51,8 +53,7 @@ async fn main(_spawner: Spawner) {
     // ANCHOR_END: table
 
     // ANCHOR: nor
-    let mut region = log.as_flash_region(&mut flash);
-    let Ok(mut nor) = region.as_nor_flash() else {
+    let Ok(mut nor) = log.as_flash_region(&mut flash) else {
         println!("flash: the log partition is encrypted");
         return;
     };

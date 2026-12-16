@@ -53,8 +53,9 @@ impl fmt::Display for Region {
 /// The chip's fixed regions, most specific first.
 #[cfg(feature = "s3")]
 const REGIONS: [(Range<usize>, Region); 6] = [
-    // `dram2_seg`: from the end of the main RAM to the start of the ROM's data.
-    (0x3fcd_b700..0x3fce_d710, Region::Reclaimed),
+    // `dram2_seg`: from the end of the main RAM, short of the top 8 KiB below the
+    // ROM's data, which the second core's start-up uses (esp-bootloader-esp-idf 0.7).
+    (0x3fcd_b700..0x3fce_b710, Region::Reclaimed),
     (0x3fc8_8000..0x3fd0_0000, Region::InternalRam),
     (0x4037_0000..0x403e_0000, Region::InternalRam),
     (0x600f_e000..0x6010_0000, Region::LowPower),

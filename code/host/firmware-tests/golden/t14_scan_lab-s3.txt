@@ -8,11 +8,11 @@ scan: 0x40 answers
 scan: 0x41 answers
 scan: 0x68 answers
 scan: 0x76 answers
-scan: 9 parts in 3522 us
+scan: 9 parts in 3394 us
 aht20 status: Ok(18)
 bmp280 id: Ok(58)
 ina226 manufacturer: Ok(5449)
 tcs34725 id: Ok(44)
 amg8833 thermistor: Ok(0)
-ina226: 100 reads of a register in 12545 us
+ina226: 100 reads of a register in 12420 us
 t14_scan: done

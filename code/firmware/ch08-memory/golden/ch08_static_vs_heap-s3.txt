@@ -1,7 +1,7 @@
 ch08_static_vs_heap: on the esp32s3
-a local in async main: 0x3fc8bff0 (internal RAM, statics)
-a local in a plain function: 0x3fcdb560 (internal RAM, main stack)
-calibration offsets: 0x3c001a0e (flash)
+a local in async main: 0x3fc8be40 (internal RAM, statics)
+a local in a plain function: 0x3fcdb550 (internal RAM, main stack)
+calibration offsets: 0x3c001926 (flash)
 growing: room for 4 readings after 100 ms, heap 544 bytes
 growing: room for 8 readings after 500 ms, heap 576 bytes
 growing: room for 16 readings after 900 ms, heap 640 bytes
@@ -11,7 +11,7 @@ growing: room for 128 readings after 6500 ms, heap 1536 bytes
 growing: room for 256 readings after 12900 ms, heap 2560 bytes
 growing: room for 512 readings after 25700 ms, heap 4608 bytes
 growing: room for 1024 readings after 51300 ms, heap 8704 bytes
-static HistoryBuf: 520 bytes at 0x3fc8b4a0 (internal RAM, statics)
+static HistoryBuf: 520 bytes at 0x3fc8b2f0 (internal RAM, statics)
   64 readings, 21.71 °C to 22.29 °C, mean 22.01 °C
 growing Vec: 8192 bytes at 0x3fcdd8e0 (internal RAM, reclaimed from the bootloader)
   600 readings, 21.70 °C to 30.27 °C, mean 22.53 °C
@@ -20,6 +20,6 @@ window VecDeque: 512 bytes at 0x3fcdb7c0 (internal RAM, reclaimed from the bootl
 heap: 8704 of 65536 bytes in use, 12800 at most
 spikes: kept 4, first at 3700 ms, 14 more refused
 after dropping the Vec: heap 512 bytes
-burst: 2048 bytes of readings at 0x3fc8b700 (internal RAM, statics)
+burst: 2048 bytes of readings at 0x3fc8b550 (internal RAM, statics)
 burst: 256 readings, 21.71 °C to 22.28 °C, mean 22.00 °C
 ch08_static_vs_heap: done

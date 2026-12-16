@@ -82,11 +82,11 @@ async fn main(spawner: Spawner) {
         esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
     esp_alloc::heap_allocator!(size: 32 * 1024);
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     println!("ch17_round_instrument: on the {}", esp_hal::chip!());
 
     let parts = ch17_lvgl::instrument_parts!(peripherals);
-    let ui = ch17_lvgl::start(parts.display, peripherals.FROM_CPU_INTR1);
+    let ui = ch17_lvgl::start(parts.display, peripherals.FROM_CPU_INTR2);
     let sensors = match Sensors::new(parts.bus).await {
         Ok(sensors) => sensors,
         Err(error) => panic!("the motion sensors: {error}"),

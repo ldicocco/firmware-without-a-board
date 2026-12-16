@@ -1,6 +1,6 @@
 settings: boot 1, after PowerOn
 settings: found Nothing: alarm 10.00 to 30.00 C, report every 10 s, brightness 80 %
-settings: saved 21 changes at 2205 ms, in 26 us
+settings: saved 21 changes at 2206 ms, in 92 us
 settings: resetting, 0 ms after the save
 settings: boot 2, after Software
 settings: found Version(2): alarm 10.00 to 35.00 C, report every 10 s, brightness 40 %

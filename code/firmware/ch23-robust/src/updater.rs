@@ -12,12 +12,13 @@ use embassy_executor::Spawner;
 use embassy_net::StackResources;
 use embassy_time::{Duration, Timer, with_timeout};
 use esp_bootloader_esp_idf::ota::OtaImageState;
+use esp_bootloader_esp_idf::partitions::FlashStorage;
 use esp_hal::clock::CpuClock;
+use esp_hal::flash::{Config, Flash};
 use esp_hal::rng::Rng;
 use esp_hal::timer::timg::TimerGroup;
 use esp_println::println;
 use esp_radio::wifi::{Interface, WifiController};
-use esp_storage::FlashStorage;
 use static_cell::StaticCell;
 
 use ch18_wifi::link::{self, LINK, Network};
@@ -73,9 +74,9 @@ pub async fn run(spawner: Spawner, self_test: SelfTest) {
     esp_alloc::heap_allocator!(#[esp_hal::ram(reclaimed)] size: 64 * 1024);
     esp_alloc::heap_allocator!(size: 32 * 1024);
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
 
-    let mut flash = FlashStorage::new(peripherals.FLASH);
+    let mut flash = or_stop!(Flash::new(peripherals.FLASH, Config::default()));
     let slots = or_stop!(Slots::read(&mut flash));
     println!(
         "ota: {} {} in {:?}: {}",

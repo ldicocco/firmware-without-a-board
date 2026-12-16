@@ -41,11 +41,11 @@ bench = false
 [dependencies]
 esp-hal = { workspace = true }
 esp-rtos = { workspace = true }
+# `unstable-hal` reads the partition table through esp-hal's flash driver, and
 # `embedded-storage` gives a partition embedded-storage's `NorFlash` traits.
-esp-bootloader-esp-idf = { workspace = true, features = ["embedded-storage"] }
+esp-bootloader-esp-idf = { workspace = true, features = ["unstable-hal", "embedded-storage"] }
 esp-println = { workspace = true }
 esp-backtrace = { workspace = true }
-esp-storage = { workspace = true }
 embedded-storage = { workspace = true }
 sequential-storage = { workspace = true }
 embassy-embedded-hal = { workspace = true }
@@ -69,7 +69,6 @@ s3 = [
     "esp-bootloader-esp-idf/esp32s3",
     "esp-println/esp32s3",
     "esp-backtrace/esp32s3",
-    "esp-storage/esp32s3",
     "dep:sdio",
     "dep:block-device-driver",
     "dep:aligned",
@@ -81,5 +80,4 @@ s31 = [
     "esp-bootloader-esp-idf/esp32s31",
     "esp-println/esp32s31",
     "esp-backtrace/esp32s31",
-    "esp-storage/esp32s31",
 ]

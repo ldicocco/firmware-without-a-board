@@ -12,6 +12,8 @@ esp32sim's repository: `docs/cli.md` lists every flag, `docs/boards.md` every bo
 Everything here was checked against esp32sim's `main` at `09d66784` (13 December 2026):
 its `docs/`, its source, and the `--help` of the CLI built from it.
 
+<!-- hal13: esp32sim revision after #505 merges -->
+
 ## The revision the book pins
 
 | | |
@@ -28,7 +30,7 @@ features its programs need, all of them on `main`:
 | --- | --- | --- |
 | #392 | the S31's timer groups | `embassy-time` on the S31, which esp-rtos drives from TIMG0 (Chapter 5) |
 | #396 | esp-hal's GPIO interrupts on the S31 | async GPIO on the S31 (Chapters 4 and 5) |
-| #452 | SPI1 reads through the ROM | esp-storage reading flash (Chapter 21) |
+| #452 | SPI1 reads through the ROM | reading flash through the ROM, as esp-storage did and esp-hal's flash driver does (Chapter 21) |
 | #373 | the S3's CPENABLE reset value | the S3's CPU state at reset, as silicon has it |
 | #475 | the S3's eFuse holds a wafer revision | the bootloader reports chip revision v0.2, as a real S3 of that revision does (Chapter 1) |
 | #470 | `--flash-file`: a flash that outlives the run | settings across runs of the command line (Chapters 21 and 25) |
@@ -43,9 +45,10 @@ features its programs need, all of them on `main`:
 | #473, #494 | the CO5300 keeps sleep, display on/off and brightness, and is black while off or asleep | the panel's state in the Mosaico's report, which showed the brightness the drivers left out (Chapters 11 and 14) |
 
 When a release contains all of them, the book moves to it (open decision 7 of the
-plan), and this appendix will name that release. One more is open: the S31's CLINT
-(issue #504, the book's pull request #505), which esp-hal 1.3's start-up writes, and
-which the book needs before it can move to esp-hal 1.3 (Chapter 26).
+plan), and this appendix will name that release. One more was still open when this
+was written: the S31's CLINT (issue #504, the book's pull request #505). esp-hal 1.3's
+start-up on the S31 writes it, so the book's move to esp-hal 1.3 needed #505, and the
+S31's programs need a revision that has it (Chapter 26).
 
 > [!NOTE]
 > **Emulator:** `esp32sim --version` prints `esp32sim 0.4.0` on `main` too: the
@@ -232,8 +235,8 @@ Chapter 23):
 | RTC timer | keeps counting | starts again from zero |
 | RTC watchdog | stages fire at half the programmed time; no interrupt status | does not count |
 | Timer-group watchdogs | never fire | do not count |
-| Deep sleep | ends at the RTC timer's alarm, with reset cause 5 (`DSLEEP`); no other source wakes it | no driver in esp-hal 1.2.3 |
-| Light sleep | never ends | no driver in esp-hal 1.2.3 |
+| Deep sleep | ends at the RTC timer's alarm, with reset cause 5 (`DSLEEP`); no other source wakes it | not tried: esp-hal 1.2.3, which Trial T8 used, had no S31 driver |
+| Light sleep | never ends | not tried: esp-hal 1.2.3, which Trial T8 used, had no S31 driver |
 
 The bootloader is the real one in the image, so OTA slot choices after a reset are the
 same as on a board.

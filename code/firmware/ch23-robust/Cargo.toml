@@ -50,14 +50,13 @@ bench = false
 [dependencies]
 esp-hal = { workspace = true }
 esp-rtos = { workspace = true, features = ["esp-radio", "esp-alloc"] }
-esp-bootloader-esp-idf = { workspace = true }
+esp-bootloader-esp-idf = { workspace = true, features = ["unstable-hal"] }
 esp-println = { workspace = true }
 # ANCHOR: hooks
 # Two hooks of esp-backtrace's panic handler: one before it prints, one in
 # place of its endless loop at the end.
 esp-backtrace = { workspace = true, features = ["custom-pre-backtrace", "custom-halt"] }
 # ANCHOR_END: hooks
-esp-storage = { workspace = true }
 esp-alloc = { workspace = true }
 esp-radio = { workspace = true }
 embassy-executor = { workspace = true }
@@ -82,7 +81,6 @@ s3 = [
     "esp-bootloader-esp-idf/esp32s3",
     "esp-println/esp32s3",
     "esp-backtrace/esp32s3",
-    "esp-storage/esp32s3",
     "esp-alloc/esp32s3",
     "esp-radio/esp32s3",
     "ch18-wifi/s3",
@@ -94,7 +92,6 @@ s31 = [
     "esp-bootloader-esp-idf/esp32s31",
     "esp-println/esp32s31",
     "esp-backtrace/esp32s31",
-    "esp-storage/esp32s31",
     "esp-alloc/esp32s31",
     "esp-radio/esp32s31",
     "ch18-wifi/s31",

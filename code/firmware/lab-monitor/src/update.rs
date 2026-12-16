@@ -22,7 +22,8 @@ use embedded_io_async::Read;
 use esp_bootloader_esp_idf::ota::OtaImageState;
 use esp_bootloader_esp_idf::ota_updater::OtaUpdater;
 use esp_bootloader_esp_idf::partitions::{
-    self, AppPartitionSubType, FlashRegion, PARTITION_TABLE_MAX_LEN, PartitionType,
+    self, AppPartitionSubType, AutoFlashRegion, FlashRegion, PARTITION_TABLE_MAX_LEN,
+    PartitionType,
 };
 use esp_println::println;
 use lab_core::{AtBoot, Marker};
@@ -38,6 +39,10 @@ use crate::status;
 
 /// A flash sector: the unit of an erase, and of each write here.
 const SECTOR: usize = 4096;
+
+/// What a write to a slot is a multiple of: 16 bytes, the block of an
+/// encrypted write (a plain one needs 4).
+const WRITE_BLOCK: usize = 16;
 /// How long a new image has to reach the network and hear from its sensors
 /// before it counts as broken.
 const CONFIRM_WITHIN: Duration = Duration::from_secs(20);
@@ -129,7 +134,7 @@ impl Slots {
         let PartitionType::App(running) = booted.partition_type() else {
             return Err(OtaError::NotBooted.into());
         };
-        let info = app_info(&mut booted.as_flash_region(storage))?;
+        let info = app_info(&mut booted.as_flash_region(storage)?)?;
 
         let mut buffer = [0; PARTITION_TABLE_MAX_LEN];
         let mut ota = OtaUpdater::new(storage, &mut buffer)?;
@@ -146,7 +151,7 @@ impl Slots {
                 table
                     .find_partition(PartitionType::App(selected))?
                     .and_then(|entry| {
-                        app_info(&mut entry.as_flash_region(storage)).ok()
+                        app_info(&mut entry.as_flash_region(storage).ok()?).ok()
                     })
             }
             _ => None,
@@ -192,7 +197,8 @@ fn slot_state(state: OtaImageState) -> SlotState {
         OtaImageState::Valid => SlotState::Valid,
         OtaImageState::Invalid => SlotState::Invalid,
         OtaImageState::Aborted => SlotState::Aborted,
-        OtaImageState::Undefined => SlotState::Undefined,
+        // Undefined, and any state a later esp-bootloader-esp-idf adds.
+        _ => SlotState::Undefined,
     }
 }
 
@@ -371,7 +377,13 @@ async fn install(
             println!("ota: {} {offered} is newer: taking it", info.project);
             version = Some(offered);
         }
-        slot.write(offset(written), &page[..filled])?;
+        // Programming only clears bits: the sector is erased first. The last
+        // piece is padded with erased bytes to a whole block.
+        let padded = filled.next_multiple_of(WRITE_BLOCK);
+        page[filled..padded].fill(0xff);
+        let at = offset(written);
+        slot.erase(at, at + offset(SECTOR))?;
+        slot.write(at, &page[..padded])?;
         written += filled;
     }
     let checked = check.finish()?;
@@ -409,7 +421,7 @@ fn activate(flash: &mut Flash, slot: AppPartitionSubType) -> Result<(), UpdateEr
 /// the core for longer than the display may go without a heartbeat, so the
 /// check lets the other tasks run after each sector.
 async fn read_back(
-    slot: &mut FlashRegion<'_, '_>,
+    slot: &mut AutoFlashRegion<'_, '_>,
     written: &Checked,
 ) -> Result<(), UpdateError> {
     let mut check = ImageCheck::new();

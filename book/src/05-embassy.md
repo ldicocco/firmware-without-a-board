@@ -54,7 +54,7 @@ calls the waker, and the executor polls only what was woken.
 
 On a desktop, tokio's reactor calls the wakers when `epoll` or `kqueue` reports
 activity. On a microcontroller, Chapter 4's interrupt handlers take its place. Here is
-esp-hal's future for a GPIO wait, from `src/gpio/asynch.rs` in esp-hal 1.2.3:
+esp-hal's future for a GPIO wait, from `src/gpio/asynch.rs` in esp-hal 1.3.0:
 
 ```rust,ignore
 impl core::future::Future for PinFuture<'_, '_> {
@@ -243,20 +243,19 @@ that hogs the core with the emulator's profiler.
 
 An executor needs three things from the platform: a way to sleep until an interrupt, a
 way for a waker to say "there is work", and a time driver for `Timer`. On these chips,
-all three come from esp-rtos 0.4.0, a small real-time operating system for esp-hal. It
+all three come from esp-rtos 0.5.0, a small real-time operating system for esp-hal. It
 schedules threads with their own stacks, which esp-radio needs for Wi-Fi (Chapter 18),
 and with its `embassy` feature it hosts Embassy's executors and provides Embassy's time
 driver.
 
-esp-rtos needs two peripherals from you, handed over once after `esp_hal::init`: a
-hardware timer for its time driver, and the software interrupt `FROM_CPU_INTR0`. On the
-S31, esp-rtos raises that interrupt to switch between threads; on the S3 it switches
-with one of the Xtensa core's own software interrupts, which is slightly faster, and
-keeps `FROM_CPU_INTR0` for switches requested from the other core:
+esp-rtos needs one peripheral from you, handed over once after `esp_hal::init`: a
+hardware timer for its time driver. It switches between threads in an interrupt that
+esp-hal keeps for itself: on the S3 the software interrupt `FROM_CPU_INTR0`, which also
+carries requests from the other core, and on the S31 an interrupt of the core's own:
 
 ```rust,ignore
 let timg0 = TimerGroup::new(peripherals.TIMG0);
-esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+esp_rtos::start(timg0.timer0);
 ```
 
 The timer may be any timer that esp-hal offers for it (esp-rtos's `TimerSource`): a
@@ -276,7 +275,7 @@ async fn main(spawner: Spawner) {
 }
 ```
 
-The macro (in esp-hal-procmacros 0.23.0) turns your function into a task and writes the
+The macro (in esp-hal-procmacros 0.24.0) turns your function into a task and writes the
 real entry point around it. Trimmed of attributes, the expansion has this shape:
 
 ```rust,ignore
@@ -310,7 +309,7 @@ its main thread, and the executor stays on it.
 `Executor::run` in esp-rtos is the loop from the previous section:
 
 ```rust,ignore
-// esp-rtos 0.4.0, src/embassy/mod.rs, trimmed.
+// esp-rtos 0.5.0, src/embassy/mod.rs, trimmed.
 loop {
     hooks.before_poll();
     unsafe { executor.poll() };
@@ -328,7 +327,7 @@ scheduler's lock, and a signal that arrives before the thread is suspended is
 remembered rather than lost.
 
 With the main thread asleep and nothing else to run, esp-rtos runs its idle hook. In
-esp-rtos 0.4.0 that is one line in a loop, `esp_hal::interrupt::wait_for_interrupt()`,
+esp-rtos 0.5.0 that is one line in a loop, `esp_hal::interrupt::wait_for_interrupt()`,
 which executes `waiti 0` on the S3 and `wfi` on the S31, the same idle instructions
 Chapter 4 used by hand. The core stops until an interrupt arrives. The interrupt
 handler wakes a waker, the waker sets the flag, esp-rtos switches back to the main
@@ -342,8 +341,9 @@ instruction after its `wfi`, where a core waiting in `wfi` sits.
 > [!NOTE]
 > **Changed in esp-hal 1.x:** Older code uses the crate `esp-hal-embassy`, with
 > `#[esp_hal_embassy::main]` and `esp_hal_embassy::init(timg0.timer0)`. It was merged
-> into esp-rtos (esp-rtos 0.1.0). In esp-rtos 0.4, `start` takes the `FROM_CPU_INTR0`
-> peripheral itself. esp-rtos also says not to enable any `arch-*` feature of
+> into esp-rtos (esp-rtos 0.1.0). In esp-rtos 0.4, `start` took the `FROM_CPU_INTR0`
+> peripheral as well; since 0.5 (with esp-hal 1.3) it takes only the timer, and esp-hal
+> keeps the interrupts it needs. esp-rtos also says not to enable any `arch-*` feature of
 > embassy-executor: esp-rtos provides the executor. Appendix C has the full mapping.
 
 ### Core 1 stays idle
@@ -388,7 +388,7 @@ with a time limit and returns `Err(TimeoutError)` if the time runs out first, an
 There are two jobs here, and on these chips two different timers do them.
 
 **Reading the clock.** esp-rtos's time driver answers `now()` with esp-hal's
-`Instant::now()`, in microseconds. On both chips, esp-hal 1.2.3 reads that from the
+`Instant::now()`, in microseconds. On both chips, esp-hal 1.3.0 reads that from the
 SYSTIMER, a counter that runs at 16 MHz, and converts its count to microseconds.
 It is the same clock as `esp_hal::time::Instant`, which Chapter 1 used.
 
@@ -447,7 +447,7 @@ following the SYSTIMER through esp-hal's source, gives this:
 The two chips differ in three ways.
 
 **Where the count starts.** On the S3, the SYSTIMER runs from power-on, as on silicon:
-the ROM leaves it running, and esp-hal 1.2.3 does not restart it, so `Instant` counts
+the ROM leaves it running, and esp-hal 1.3.0 does not restart it, so `Instant` counts
 from power-on. (esp32sim models it that way since pull request #281.) On the S31, the
 ROM leaves the SYSTIMER's clocks gated. The first thing `esp_hal::init` does on the S31
 is the chip's `pre_init`, which enables the SYSTIMER's clock, pulses its reset and
@@ -490,7 +490,7 @@ Freenove ESP32-S3 printed its first line at 124 ms where esp32sim prints 6 ms
 
 ## Waiting for pins, racing and canceling
 
-esp-hal 1.2.3 gives `Input` (and `Flex`) async methods that wait for a pin:
+esp-hal 1.3.0 gives `Input` (and `Flex`) async methods that wait for a pin:
 
 - `wait_for_low()` and `wait_for_high()`, which wait for a level;
 - `wait_for_falling_edge()`, `wait_for_rising_edge()` and `wait_for_any_edge()`,
@@ -662,7 +662,7 @@ tools/fw.py s3 run -p ch05-embassy --bin ch05_tasks -- --board atech14 \
 
 For the S31, replace `s3` with `s31` and `atech14` with `mosaico`. Here is what the S3
 printed (emulated, esp32sim at revision `09d66784`, the S3 image built with
-`esp-1.98`, as every run in this chapter):
+`esp-1.100`, as every run in this chapter):
 
 ```text
 {{#include ../../code/firmware/ch05-embassy/golden/ch05_tasks-s3.txt}}
@@ -815,7 +815,7 @@ emulator:
   `'static`, but need not be `Send`.
 - `#[esp_rtos::main]` makes your `async fn main(spawner: Spawner)` the first task of an
   executor on the main thread; it cannot return a `Result`. `esp_rtos::start` takes a
-  timer and `FROM_CPU_INTR0`.
+  timer.
 - `Instant::now()` reads the SYSTIMER; the alarms come from the timer given to `start`.
   A tick is a microsecond. `Ticker` keeps a fixed grid; `with_timeout` limits a wait.
 - The S3's clock counts from power-on, the S31's from `esp_hal::init`. That, plus the
@@ -848,10 +848,10 @@ emulator:
 
 3. **Wake from the SYSTIMER.** Give `Board` a field `systimer: SYSTIMER<'static>` and
    start esp-rtos with an alarm of the system timer instead of TIMG0:
-   `esp_rtos::start(SystemTimer::new(board.systimer).alarm0, board.sw_interrupt)`. Run
-   the S3 program for exactly three seconds (`--max-seconds 3`, without `--exit-on`)
-   before and after the change, and compare the interrupts and instructions in the
-   `stop:` line of the report.
+   `esp_rtos::start(SystemTimer::new(board.systimer).alarm0)`. Run the S3 program for
+   exactly three seconds (`--max-seconds 3`, without `--exit-on`) before and after the
+   change, and compare the interrupts and instructions in the `stop:` line of the
+   report.
    *Hint:* `SystemTimer` is in `esp_hal::timer::systimer`. Before the change the S3
    takes 95 interrupts in three seconds, and about as many after it, since both timers
    keep time; read the per-line counts below the `stop:` line to see the source move

@@ -163,7 +163,7 @@ async fn main(spawner: Spawner) {
         esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
     esp_println::logger::init_logger_from_env();
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     info!("ch07: monitoring a probe on the {}", esp_hal::chip!());
 
     // ANCHOR: calibrate

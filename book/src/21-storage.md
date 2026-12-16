@@ -30,7 +30,8 @@ next boot finds.
 
 - how NOR flash works: reads, programming, erasing sectors, and wear
 - how the partition table divides the flash, and how to add data partitions of your own
-- how to read and write flash through esp-storage and the `embedded-storage` traits
+- how to read and write flash through esp-hal's flash driver, a partition at a time, and
+  the `embedded-storage` traits
 - how `sequential-storage` keeps settings and an append-only log, and why a power cut
   cannot corrupt them
 - how to version settings so that a new firmware reads what an old one saved
@@ -51,10 +52,10 @@ module (`--board none`).
 | `ch21_event_log` | yes | yes | an event log across a reset, and a full log |
 | `ch21_sd_log` | yes | no | a CSV file on an SD card |
 
-Flash works the same on both chips. esp-storage programs and erases it through each
-chip's mask ROM, and esp32sim runs those ROM routines on both. SD cards are S3-only in
-the emulator: esp-hal 1.2.3 has an SDMMC driver for the S31 too, but esp32sim models SD
-cards on the S3 and the P4 only.
+Flash works the same on both chips. esp-hal's flash driver programs and erases it
+through each chip's mask ROM, and esp32sim runs those ROM routines on both. SD cards
+are S3-only in the emulator: esp-hal 1.3.0 has an SDMMC driver for the S31 too, but
+esp32sim models SD cards on the S3 and the P4 only.
 
 Four crates hold the code:
 
@@ -107,12 +108,15 @@ the chapter builds on that idea.
 
 Two more facts shape the code. First, the CPU executes the program from this same chip,
 through the cache. While the chip erases or programs, it cannot answer reads, so
-esp-storage turns the cache off for the duration and runs from internal RAM. On a
-dual-core chip the other core may be fetching instructions from flash at that moment;
-by default esp-storage refuses to write while the second core runs
-(`FlashStorageError::OtherCoreRunning`), and `multicore_auto_park()` makes it park that
-core during the write instead. This chapter's programs use one core, but its `Storage`
-asks for parking anyway, ready for Chapter 22.
+esp-hal's flash driver turns the cache off for the duration and runs from internal RAM.
+That code must not call into flash, which is why esp-hal 1.3 asks to be built at
+`opt-level` 2 or 3 whatever the rest of the program uses; the workspace's `Cargo.toml`
+says so for both profiles. On a dual-core chip the other core may be fetching
+instructions from flash at that moment. The driver's `Config` chooses what happens then:
+by default (`MultiCoreStrategy::AutoPark`) it parks the other core for each operation,
+reads included, and lets it go afterwards; `MultiCoreStrategy::Error` refuses instead,
+with `OtherCoreRunning`. While only one core runs the program, as in this chapter, there
+is nothing to park. Chapter 22 starts the second.
 
 Second, the power can go at any moment, including in the middle of a program
 operation. A record that is half programmed must be recognizable as such, so the next
@@ -127,9 +131,12 @@ partition table, which the next section explains, and finds the partition named 
 {{#include ../../code/firmware/ch21-storage/src/bin/ch21_flash.rs:table}}
 ```
 
-`FlashStorage::new` takes the `FLASH` peripheral, which stands for the chip's flash and
-its controller. `read_partition_table` reads the table at `0x8000` into a buffer you
-give it and returns a view of it. Each `PartitionEntry` has a label, an offset, a
+`Flash::new` takes the `FLASH` peripheral, which stands for the chip's flash and its
+controller, and a `Config`; it fails if the flash chip does not identify itself.
+esp-bootloader-esp-idf, the crate that already provides the application descriptor,
+reads the partition table on top of the driver (its feature `unstable-hal`):
+`read_partition_table` reads the table at `0x8000` into a buffer you give it and
+returns a view of it. Each `PartitionEntry` has a label, an offset, a
 length and a type. Then the program erases a sector of the `log` partition, programs
 `0xf0` into its first word, programs `0x0f` over it, and erases it again:
 
@@ -137,8 +144,10 @@ length and a type. Then the program erases a sector of the `log` partition, prog
 {{#include ../../code/firmware/ch21-storage/src/bin/ch21_flash.rs:nor}}
 ```
 
-`as_flash_region` borrows the flash for one partition, and `as_nor_flash` makes that
-region a `NorFlash` whose addresses start at the partition's first byte. Here is the
+`as_flash_region` borrows the flash for one partition and gives a region whose addresses
+start at the partition's first byte. It refuses an encrypted partition, which needs
+`as_encrypted_flash_region` instead. Programming only clears bits, so the program
+erases before it writes; the region does not do that for you. Here is the
 whole run on the S3:
 
 ```text
@@ -147,13 +156,13 @@ whole run on the S3:
 
 The erase sets ones, `0xf0` reads back as `0xf0`, and `0x0f` over it reads `0x00`:
 programming is an AND. The S31 prints the same, except the chip's name and an erase of
-4 µs.
+23 µs.
 
 > [!NOTE]
-> **Emulator:** esp32sim erases a sector in a few microseconds of emulated time and
-> programs as fast. A real chip takes tens of milliseconds to erase, during which your
-> code cannot run from flash, so timings measured in this chapter are lower bounds. On a
-> board, measure an erase before you put one in a time-critical path.
+> **Emulator:** esp32sim erases a sector in a few tens of microseconds of emulated time
+> and programs as fast. A real chip takes tens of milliseconds to erase, during which
+> your code cannot run from flash, so timings measured in this chapter are lower bounds.
+> On a board, measure an erase before you put one in a time-critical path.
 
 ## The partition table
 
@@ -194,39 +203,43 @@ own application after someone changes the table.
 > again, unless you keep the flash in a file, as the section on settings shows. The
 > harness keeps it too, as the section on power cuts shows.
 
-## esp-storage and `embedded-storage`
+## Partitions and `embedded-storage`
 
-`FlashStorage` has methods of its own, but what matters is that it implements the
+esp-hal's `Flash` reads and writes whole words (`&[u32]`) at addresses that are a
+multiple of 4, and erases sectors of 4 KiB. Its `write` and `erase` are `unsafe`: they
+reach the whole chip, the running image included. The partition region is the safe
+way in, and with esp-bootloader-esp-idf's `embedded-storage` feature it implements the
 traits of the `embedded-storage` crate: `ReadNorFlash` (read, with a read size),
 `NorFlash` (write and erase, with a write size and an erase size) and
 `MultiwriteNorFlash` (a word can be programmed more than once, as long as it only clears
 bits). Any crate written against those traits works on the ESP32's flash, and also on a
-flash chip in RAM in a test. esp-storage reads and writes in words of 4 bytes and
+flash chip in RAM in a test. A region reads any bytes, writes in words of 4 bytes and
 erases sectors of 4 KiB.
 
-The region that `as_nor_flash` gives you implements the same traits, with two
-differences: addresses start at the partition's first byte, and nothing outside the
-partition can be reached. `ch21_flash` tries both kinds of mistake:
+Besides the traits, the region keeps you inside the partition: addresses start at its
+first byte, and nothing outside it can be reached; the partition the application runs
+from is read-only. `ch21_flash` tries both kinds of mistake:
 
 ```rust
 {{#include ../../code/firmware/ch21-storage/src/bin/ch21_flash.rs:bounds}}
 ```
 
 A write that starts at the partition's end returns `OutOfBounds`, and an erase that is
-not on a sector boundary returns the flash's own alignment error, wrapped as
-`StorageError`. A bug in the log's code can at worst damage the log. That is the reason
-to hand a library a region and never the whole `FlashStorage`.
+not on a sector boundary returns `NotAligned`. A bug in the log's code can at worst
+damage the log. That is the reason to hand a library a region and never the whole
+`Flash`.
 
 ### Blocking under an async API
 
-esp-storage is blocking: a call returns when the chip has finished. `sequential-storage`
-is async: its functions are futures, written against `embedded-storage-async`'s traits,
-so that a driver for an external flash chip on a DMA-driven SPI bus could wait without
-blocking. `embassy-embedded-hal` joins the two with `BlockingAsync`, a wrapper that
-implements the async traits by calling the blocking ones. Nothing waits for real: each
-future completes the first time it is polled, and the executor is blocked for that
-long. With erases of tens of milliseconds on a board, that is a cost to plan for. It
-is the main reason the Lab Monitor saves rarely, and from one task only.
+The flash driver is blocking: a call returns when the chip has finished.
+`sequential-storage` is async: its functions are futures, written against
+`embedded-storage-async`'s traits, so that a driver for an external flash chip on a
+DMA-driven SPI bus could wait without blocking. `embassy-embedded-hal` joins the two
+with `BlockingAsync`, a wrapper that implements the async traits by calling the blocking
+ones. Nothing waits for real: each future completes the first time it is polled, and the
+executor is blocked for that long. With erases of tens of milliseconds on a board, that
+is a cost to plan for. It is the main reason the Lab Monitor saves rarely, and from one
+task only.
 
 ### One owner for the flash
 
@@ -447,7 +460,7 @@ next section explains. On the S31:
 
 Twenty-one changes became one save, a second after the last one. The second boot finds
 version 2 of the record, with the alarm at 35 °C and the slider at 40 %. The save took
-21 µs of emulated time here, and 26 µs on the S3. On a board, expect a few program
+84 µs of emulated time here, and 92 µs on the S3. On a board, expect a few program
 operations of up to 0.4 ms each by the data sheet, and 45 ms or more when the save has
 to erase a page. The third boot is the second run. It found the same record after a
 power-on, and since it counted its boot from the flash as well, it knew not to play
@@ -579,7 +592,7 @@ The run on the S3:
 
 The first boot's events survived the reset with their times. Then 8,000 events met a
 log of twelve sectors, about 330 events each, and the log kept the newest 3,926: the
-oldest pages, with both boots' events on them, made room. Appending took 0.47 ms an
+oldest pages, with both boots' events on them, made room. Appending took 1.1 ms an
 event on average, because a queue without a cache reads its pages to find where the
 next item goes. `sequential-storage`'s caches keep page states and pointers in RAM and
 cut those reads by more than half; Exercise 1 adds one.
@@ -594,8 +607,8 @@ the middle of the real firmware.
 ### On the host, after every operation
 
 The host tests give `sequential-storage` a flash chip made of a `Vec<u8>`. It behaves as
-NOR flash does, with esp-storage's sizes, and can lose its power after a set number of
-operations:
+NOR flash does, with the flash driver's sizes, and can lose its power after a set
+number of operations:
 
 ```rust
 {{#include ../../code/firmware/ch21-storage-logic/tests/power_cuts.rs:ram_flash}}
@@ -624,9 +637,9 @@ newest is kept, in order and without gaps:
 ### In the emulator, at any moment
 
 The host tests prove the layout; the emulator proves the firmware. That includes
-esp-storage, the ROM routines it calls, the partition table, and the boot after the
-cut. For that, the harness needs two new things. `Sim::power_off` switches the chip
-off wherever it is and returns what the flash holds:
+esp-hal's flash driver, the ROM routines it calls, the partition table, and the boot
+after the cut. For that, the harness needs two new things. `Sim::power_off` switches
+the chip off wherever it is and returns what the flash holds:
 
 ```rust
 {{#include ../../code/host/sim-harness/src/sim.rs:power_off}}
@@ -848,7 +861,7 @@ device model:
 ```
 
 > [!NOTE]
-> **S31:** esp-hal 1.2.3 has an SDMMC driver for the S31 as well, but esp32sim has no
+> **S31:** esp-hal 1.3.0 has an SDMMC driver for the S31 as well, but esp32sim has no
 > SD card model there, so on the S31 this section is for a board only.
 
 > [!NOTE]
@@ -891,9 +904,10 @@ only.
   write, and put it back. Check the file on a laptop afterwards. Some cards need a
   slower clock, or pull-up resistors on the command and data lines that a socket
   board may not have.
-- **Flash encryption.** With flash encryption on, `as_nor_flash` refuses an encrypted
+- **Flash encryption.** With flash encryption on, `as_flash_region` refuses an encrypted
   partition, and data partitions should be encrypted too. That is a production topic
-  beyond this book; esp-storage's documentation describes it.
+  beyond this book; `as_encrypted_flash_region` reads and writes such a partition, and
+  esp-hal's `flash` documentation describes the rest.
 
 > [!NOTE]
 > **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), with its 8 MB
@@ -901,7 +915,10 @@ only.
 > sector in 14,470 µs, against 5. `ch21_settings` went through the same three boots and
 > found the same settings each time; a save took 330 µs against 26, since it erased
 > nothing. `ch21_event_log`, which erases as it fills, took 24.1 s for its 8,000 events,
-> against 3.8 s, and kept 2,919 of them where esp32sim kept 3,926. `ch21_sd_log` found
+> against 3.8 s, and kept 2,919 of them where esp32sim kept 3,926. These runs used
+> esp-hal 1.2.3 and the esp-storage crate, and the emulated figures beside them are from
+> the same versions; with esp-hal 1.3's flash driver, which turns the cache off and on
+> around every operation, esp32sim gives 26 µs, 92 µs and 8.8 s. `ch21_sd_log` found
 > no card: the board's slot is not on the chapter's pins. Power cuts and brown-outs have
 > not been tried.
 
@@ -925,8 +942,12 @@ only.
   and against the others, and say what you repaired.
 - **Saving every change.** A slider sends dozens of values. Wait for a quiet moment, with
   a limit.
-- **Writing while the other core runs.** With two cores running, a plain
-  `FlashStorage` refuses to write (`OtherCoreRunning`). Use `multicore_auto_park()`.
+- **Writing while the other core runs.** With two cores running, a flash driver set to
+  `MultiCoreStrategy::Error` refuses (`OtherCoreRunning`). The default, `AutoPark`,
+  parks the other core instead.
+- **Writing without erasing.** A partition region programs what you give it and erases
+  nothing, and programming only clears bits: erase the sector first, or the bytes read
+  back as the AND of old and new.
 - **A card without a partition table.** `embedded-sdmmc` 0.10 reads an MBR in block 0
   and accepts FAT16 and FAT32 partitions only.
 - **A file that was never flushed.** Until `flush` or `close`, the file's length on the
@@ -942,9 +963,10 @@ only.
 - The partition table at `0x8000` divides the flash. A `partitions.csv` beside the
   crate, given to espflash with `--partition-table`, adds `settings` and `log`; the
   firmware finds them by label with `read_partition_table`.
-- esp-storage's `FlashStorage` implements `embedded-storage`'s traits. A partition's
-  `as_nor_flash` region confines a library to its partition. `BlockingAsync` gives the
-  async traits that `sequential-storage` wants.
+- esp-hal's `Flash` reads, programs and erases the chip; a partition's region, from
+  esp-bootloader-esp-idf, implements `embedded-storage`'s traits and confines a library
+  to its partition. `BlockingAsync` gives the async traits that `sequential-storage`
+  wants.
 - `sequential-storage`'s map keeps settings and its queue keeps a log, by appending
   items with CRCs and erasing pages in turn. A power cut leaves the old value or the
   new one.

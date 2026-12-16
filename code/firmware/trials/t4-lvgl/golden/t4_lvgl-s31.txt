@@ -4,10 +4,10 @@ ui: tap 1
 ui: tap 2
 ui: tap 3
 lvgl: pool 63140 bytes, 7748 used, 8388 at most
-flush: 34 strips, 931536 bytes
+flush: 36 strips, 958256 bytes
 heap: HEAP INFO
 Size: 98304
-Current usage: 188
+Current usage: 156
 Memory Layout:
-Internal | ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ | Used: 0% (Used 188 of 98304, free: 98116)
+Internal | ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ | Used: 0% (Used 156 of 98304, free: 98148)
 t4_lvgl: done

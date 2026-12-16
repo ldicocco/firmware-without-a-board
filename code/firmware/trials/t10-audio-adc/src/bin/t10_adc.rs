@@ -24,26 +24,28 @@ async fn main(_spawner: Spawner) {
     let peripherals =
         esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     println!("t10: on the {}", esp_hal::chip!());
 
     let mut config1 = AdcConfig::new();
     let mut raw1 = config1.enable_pin(peripherals.GPIO3, Attenuation::_11dB);
-    let mut mv1 = config1.enable_pin_with_cal::<_, AdcCalCurve<ADC1<'static>>>(
-        peripherals.GPIO7,
-        Attenuation::_11dB,
-    );
-    let mut adc1 = Adc::new(peripherals.ADC1, config1);
+    let mut mv1 = config1
+        .enable_pin_with_cal::<_, AdcCalCurve<ADC1<'static>>>(
+            peripherals.GPIO7,
+            Attenuation::_11dB,
+        )
+        .expect("calibration");
+    let mut adc1 = Adc::new(peripherals.ADC1, config1).expect("ADC1");
 
     let mut config2 = AdcConfig::new();
     let mut raw2 = config2.enable_pin(peripherals.GPIO11, Attenuation::_11dB);
-    let mut adc2 = Adc::new(peripherals.ADC2, config2);
+    let mut adc2 = Adc::new(peripherals.ADC2, config2).expect("ADC2");
 
     for at in [500, 1500] {
         Timer::at(Instant::from_millis(at)).await;
-        let a = adc1.read_blocking(&mut raw1);
-        let b = adc1.read_blocking(&mut mv1);
-        let c = adc2.read_blocking(&mut raw2);
+        let a = adc1.read_blocking(&mut raw1).unwrap();
+        let b = adc1.read_blocking(&mut mv1).unwrap();
+        let c = adc2.read_blocking(&mut raw2).unwrap();
         println!(
             "t10: {at} ms blocking: adc1 gpio3 {a}, adc1 gpio7 {b} mV, adc2 gpio11 {c}"
         );
@@ -53,7 +55,7 @@ async fn main(_spawner: Spawner) {
     Timer::at(Instant::from_millis(2005)).await;
     let mut ramp = [0_u16; 8];
     for value in &mut ramp {
-        *value = adc1.read_blocking(&mut raw1);
+        *value = adc1.read_blocking(&mut raw1).unwrap();
         Timer::after(Duration::from_millis(40)).await;
     }
     println!("t10: ramp every 40 ms: {ramp:?}");
@@ -62,7 +64,8 @@ async fn main(_spawner: Spawner) {
     let read =
         with_timeout(Duration::from_millis(100), adc1.read_oneshot(&mut raw1)).await;
     match read {
-        Ok(value) => println!("t10: async adc1 gpio3 {value}"),
+        Ok(Ok(value)) => println!("t10: async adc1 gpio3 {value}"),
+        Ok(Err(error)) => println!("t10: async read failed: {error:?}"),
         Err(_) => println!("t10: async read: no result after 100 ms"),
     }
     println!("t10: done");

@@ -15,11 +15,11 @@ use esp_backtrace as _;
 use esp_bootloader_esp_idf::ota::OtaImageState;
 use esp_bootloader_esp_idf::ota_updater::OtaUpdater;
 use esp_bootloader_esp_idf::partitions::{
-    self, PARTITION_TABLE_MAX_LEN, PartitionType,
+    self, FlashStorage, PARTITION_TABLE_MAX_LEN, PartitionType,
 };
+use esp_hal::flash::{Config, Flash};
 use esp_hal::timer::timg::TimerGroup;
 use esp_println::println;
-use esp_storage::FlashStorage;
 use t8_power::Phase;
 
 esp_bootloader_esp_idf::esp_app_desc!();
@@ -61,7 +61,11 @@ fn show(flash: &mut FlashStorage<'static>) {
         .unwrap();
     for slot in [0, 0x1000] {
         let mut entry = [0; 32];
-        flash.read(otadata.offset() + slot, &mut entry).unwrap();
+        otadata
+            .as_flash_region(flash)
+            .unwrap()
+            .read(slot, &mut entry)
+            .unwrap();
         let seq = u32::from_le_bytes([entry[0], entry[1], entry[2], entry[3]]);
         let state = u32::from_le_bytes([entry[24], entry[25], entry[26], entry[27]]);
         println!("t8 ota: otadata at +{slot:#x}: seq {seq:#x}, state {state:#x}");
@@ -72,8 +76,9 @@ fn show(flash: &mut FlashStorage<'static>) {
 async fn main(_spawner: Spawner) {
     let peripherals = esp_hal::init(esp_hal::Config::default());
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
-    let mut phase = Phase::new(FlashStorage::new(peripherals.FLASH));
+    esp_rtos::start(timg0.timer0);
+    let mut phase =
+        Phase::new(Flash::new(peripherals.FLASH, Config::default()).unwrap());
     let now = phase.get();
     println!(
         "t8 ota: phase {now:#x} on the {}, reset {:?}, version {}",
@@ -102,25 +107,42 @@ async fn main(_spawner: Spawner) {
                 let table =
                     partitions::read_partition_table(flash, &mut table).unwrap();
                 let booted = table.booted_partition().unwrap().unwrap();
-                let mut region = booted.as_flash_region(flash);
+                let mut region = booted.as_flash_region(flash).unwrap();
                 let len = image_len(&mut |at, bytes| region.read(at, bytes).unwrap());
-                (booted.offset(), len)
+                (booted, len)
             };
-            println!("t8 ota: image of {len} bytes at {from:#x}");
-            let to = {
+            println!("t8 ota: image of {len} bytes at {:#x}", from.offset());
+            let slot = {
                 let mut buffer = [0; PARTITION_TABLE_MAX_LEN];
                 let mut ota = OtaUpdater::new(phase.flash(), &mut buffer).unwrap();
                 let (next, slot) = ota.next_partition().unwrap();
                 println!("t8 ota: writing {slot:?}, {} bytes", next.partition_size());
-                if from == 0x10000 { 0x190000 } else { 0x10000 }
+                slot
             };
+            let to = {
+                let flash = phase.flash();
+                let mut table = [0; PARTITION_TABLE_MAX_LEN];
+                let table =
+                    partitions::read_partition_table(flash, &mut table).unwrap();
+                table
+                    .find_partition(PartitionType::App(slot))
+                    .unwrap()
+                    .unwrap()
+            };
+            // Programming only clears bits: each sector is erased, then written.
+            // An image's length is a multiple of 16, so of the 4 a write needs.
             let mut chunk = [0; 4096];
             let flash = phase.flash();
             let mut at = 0;
             while at < len {
                 let n = (len - at).min(4096) as usize;
-                flash.read(from + at, &mut chunk[..n]).unwrap();
-                flash.write(to + at, &chunk[..n]).unwrap();
+                from.as_flash_region(flash)
+                    .unwrap()
+                    .read(at, &mut chunk[..n])
+                    .unwrap();
+                let mut target = to.as_flash_region(flash).unwrap();
+                target.erase(at, at + 4096).unwrap();
+                target.write(at, &chunk[..n]).unwrap();
                 at += n as u32;
             }
             {

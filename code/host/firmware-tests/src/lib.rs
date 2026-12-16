@@ -5,7 +5,7 @@
 //!
 //! `cargo test -p firmware-tests` builds every program it needs first, through
 //! `tools/fw.py`; the S3's builds need the Xtensa GCC on PATH
-//! (`. ~/export-esp-1.98.sh`, or `. ~/export-esp.sh` if espup wrote its default
+//! (`. ~/export-esp-1.100.sh`, or `. ~/export-esp.sh` if espup wrote its default
 //! file; Appendix A).
 
 use std::path::{Path, PathBuf};

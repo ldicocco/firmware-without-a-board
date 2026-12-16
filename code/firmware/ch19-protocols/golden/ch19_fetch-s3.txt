@@ -1,6 +1,6 @@
-link: online at 10.0.2.15 after 1139 ms
+link: online at 10.0.2.15 after 1138 ms
 fetch: the time is 2026-12-01T00:00:01Z
 fetch: http://localhost/profile.json: HTTP: Network(ConnectionReset)
 fetch: https://localhost/profile.json: connecting: ConnectionReset
-fetch: heap peak 49320 bytes at 1142 ms
+fetch: heap peak 51524 bytes at 1141 ms
 fetch: done
