@@ -1322,7 +1322,9 @@ every time; the board only had to answer yes or no, four times; and a search of 
 tracker found the cause. The book keeps `esp-1.98` with esp-hal 1.2.3 (decision 12 of
 the plan, and Appendix A says why). Moving to a newer toolchain means moving to esp-hal
 1.3 as well, which waits for esp32sim's S31: esp-hal 1.3's start-up on the S31 writes
-the core's CLINT, which esp32sim's S31 does not map yet.
+the core's CLINT, which esp32sim's S31 does not map at the book's pin. The book reported
+it as esp32sim's issue #504, and its pull request #505, open as this is written, models
+the CLINT and the software interrupt that esp-hal 1.3 and esp-rtos send through it.
 
 ### Writing the report
 

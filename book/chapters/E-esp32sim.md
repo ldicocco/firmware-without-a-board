@@ -43,7 +43,9 @@ features its programs need, all of them on `main`:
 | #473, #494 | the CO5300 keeps sleep, display on/off and brightness, and is black while off or asleep | the panel's state in the Mosaico's report, which showed the brightness the drivers left out (Chapters 11 and 14) |
 
 When a release contains all of them, the book moves to it (open decision 7 of the
-plan), and this appendix will name that release.
+plan), and this appendix will name that release. One more is open: the S31's CLINT
+(issue #504, the book's pull request #505), which esp-hal 1.3's start-up writes, and
+which the book needs before it can move to esp-hal 1.3 (Chapter 26).
 
 > [!NOTE]
 > **Emulator:** `esp32sim --version` prints `esp32sim 0.4.0` on `main` too: the
