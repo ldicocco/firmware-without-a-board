@@ -1266,18 +1266,58 @@ esp-hal 1.3.0 started and printed its three steps, as it does in esp32sim.
 The board agreed with the emulator in every case, so the second branch is closed:
 esp32sim runs these images as silicon does, and the fault lies in esp-hal 1.2.3's
 start-up code, xtensa-lx-rt 0.23.0, as the newer compilers build it. esp-hal 1.3.0's
-runtime starts with `esp-1.100`, in esp32sim and on the board. A report to esp-rs would
-be about a superseded version now; it still helps anyone who keeps esp-hal 1.2 and
-updates the compiler, and its evidence is ready: the emulator's trace and the board's
-resets.
+runtime starts with `esp-1.100`, in esp32sim and on the board.
+
+Before writing a report, search the tracker: the section below asks for it, and here it
+paid. xtensa-lx-rt 0.24.0's changelog says "`Reset` now reaches `main` when built with
+the rustc 1.99 Xtensa toolchain", and points to esp-hal's pull request
+[#6497](https://github.com/esp-rs/esp-hal/pull/6497), merged on 15 October 2026. It
+names the cause. xtensa-lx-rt 0.23.0 writes the S3's reset code, `Reset`, as several
+`global_asm!` blocks in a row: the memory set-up, the timer comparators, then the
+vector table's address (VECBASE), `__post_init` and `main`. Up to 1.98 the compiler
+emitted a module's blocks in source order, so they formed one function. rustc 1.99
+gives each block a symbol name, and the names sort in another order: the 1.99 image
+still has the later blocks, but at `0x40378667`, before `Reset`, where nothing jumps
+to them, and `Reset` ends after its first block. The disassembly of the two builds of
+`ch01_hello` shows it (`xtensa-esp32s3-elf-objdump -d`, the end of `Reset`):
+
+```text
+esp-1.98:
+403786cc:       0020c0          memw
+403786cf:       13f000          wsr.ccompare0   a0
+...
+403786de:       13e720          wsr.vecbase     a2
+403786e1:       ff4b21          l32r    a2, 40378410 <sym__post_init> (42010704 <__post_init>)
+403786e4:       0002d0          callx4  a2
+403786e7:       ff4c21          l32r    a2, 40378418 <sym_main> (4201073c <main>)
+403786ea:       0002d0          callx4  a2
+
+esp-1.99:
+403786ec:       0020c0          memw
+        ...
+
+403786f0 <__default_naked_exception>:
+403786f0:       200110          or      a0, a1, a1
+403786f3:       ffd112          addmi   a1, a1, 0xffffff00
+```
+
+In the 1.99 image, nothing follows the copy of `.data`: the core runs on past the end
+of `Reset` into the next function in memory, which is the exception handler that
+esp32sim's `epc1` pointed at. It moves the stack pointer down by 256 bytes, as if an
+exception had happened, and every pass makes things worse, until a store lands where
+nothing is mapped. VECBASE is never set and `main` never runs, and on the board, `init`
+never stops the bootloader's watchdog. The fix makes `Reset` a single block again, and
+it shipped in xtensa-lx-rt 0.24.0 with esp-hal 1.3.0 on 8 December 2026. esp-hal 1.2.3
+keeps 0.23.0, and no 1.2 release carries the fix, so there is nothing new to report:
+the book's case is a known bug, already fixed upstream.
 
 Notice how the work was shared. The emulator found the fault, showed the instruction
 and the handler that faulted, narrowed it to two versions, and did so the same way
-every time; the board only had to answer yes or no, four times. The book keeps
-`esp-1.98` with esp-hal 1.2.3 (decision 12 of the plan, and Appendix A says why).
-Moving to a newer toolchain means moving to esp-hal 1.3 as well, which waits for
-esp32sim's S31: esp-hal 1.3's start-up on the S31 writes the core's CLINT, which
-esp32sim's S31 does not map yet.
+every time; the board only had to answer yes or no, four times; and a search of the
+tracker found the cause. The book keeps `esp-1.98` with esp-hal 1.2.3 (decision 12 of
+the plan, and Appendix A says why). Moving to a newer toolchain means moving to esp-hal
+1.3 as well, which waits for esp32sim's S31: esp-hal 1.3's start-up on the S31 writes
+the core's CLINT, which esp32sim's S31 does not map yet.
 
 ### Writing the report
 
@@ -1405,7 +1445,8 @@ When the emulator and the board disagree, neither is right by default: make the 
 small, find where the two runs part, check that point against a document, and report it
 with the setup, the evidence and the limits of what you checked. The book's own open
 case went that way: the newer toolchains fail on a real S3 as they do in esp32sim, so
-the fault is in the start-up code they build, not in the emulator.
+the fault is in the start-up code they build, not in the emulator, and esp-hal's
+tracker already had the cause and the fix (#6497).
 
 Every program of the book runs on a board with `fw.py flash`, and `board_run.py` runs
 them all and compares each console with the emulator's. Appendix I records what the

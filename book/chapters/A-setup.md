@@ -86,13 +86,14 @@ Wherever the book writes `. ~/export-esp-1.98.sh`, read the name of your own fil
 > [!NOTE]
 > **Why 1.98.1.0 and not a newer fork?** With esp-hal 1.2.3, the forks 1.99.0.0 and
 > 1.100.0.0 build and link the book's firmware, but the ESP32-S3 images they produce
-> fault at start-up in esp32sim, before `main` runs. Images built by 1.98.1.0 run.
-> This was found on 7 December 2026, and a real S3 board confirmed it on 16 December:
-> the same images print nothing there and the RTC watchdog resets the chip, so the
-> fault is in the start-up code they build, not in the emulator (Chapter 26). With
-> esp-hal 1.3.0, `esp-1.100` works in both. The book moves to a newer fork together
-> with esp-hal 1.3, when esp32sim's S31 can start esp-hal 1.3's firmware: then the
-> workspace's versions change, and `tools/fw.py` names the new toolchain.
+> fault at start-up in esp32sim, before `main` runs. Images built by 1.98.1.0 run. This
+> was found on 7 December 2026, and a real S3 board confirmed it on 16 December: the
+> same images print nothing there and the RTC watchdog resets the chip, so the fault is
+> in the start-up code they build, not in the emulator (Chapter 26). It is a known bug
+> of xtensa-lx-rt 0.23.0, fixed by esp-hal's pull request #6497 in xtensa-lx-rt 0.24.0
+> and esp-hal 1.3.0, with which `esp-1.100` works in both. The book moves to a newer
+> fork together with esp-hal 1.3, when esp32sim's S31 can start esp-hal 1.3's firmware:
+> then the workspace's versions change, and `tools/fw.py` names the new toolchain.
 
 ## espflash
 

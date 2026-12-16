@@ -178,8 +178,9 @@ this chapter's program, but only the image from `esp-1.98` ran. The images from 
 newer toolchains stopped some 850,000 instructions after the bootloader jumped to
 them, inside esp-hal's exception handler, with a stack pointer that was already
 garbage. A real S3 board later failed the same way, so the fault lies in what the
-newer toolchains build from esp-hal 1.2.3's start-up code, not in the emulator. The
-book builds the S3 with `esp-1.98`, and Chapter 26 tells the whole case.
+newer toolchains build from esp-hal 1.2.3's start-up code, not in the emulator: a
+known bug, fixed in esp-hal 1.3.0. The book builds the S3 with `esp-1.98`, and Chapter
+26 tells the whole case.
 
 ### One workspace, two toolchains
 

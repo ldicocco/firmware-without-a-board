@@ -299,7 +299,10 @@ image, and UART0 was watched through the bridge at the same time:
 
 So the board agrees with esp32sim in all four cases, and Chapter 26 settles the case
 there: the fault lies in esp-hal 1.2.3's start-up code built by the newer compilers,
-not in the emulator.
+not in the emulator. It is a known bug, already fixed: rustc 1.99 no longer keeps
+xtensa-lx-rt 0.23.0's reset code in one piece, and esp-hal's pull request
+[#6497](https://github.com/esp-rs/esp-hal/pull/6497) fixed it in xtensa-lx-rt 0.24.0
+and esp-hal 1.3.0.
 
 ## What the board taught about esp32sim
 
