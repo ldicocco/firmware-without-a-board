@@ -741,10 +741,12 @@ cargo install cargo-bloat --version 0.12.1 --locked --root .tools
 It builds the program itself, so it takes the same flags as `cargo build`, the S3's
 `-Z build-std` included. Give it fw.py's target directory and the variables fw.py's
 `c_env` sets for LVGL's C compiler (Chapter 16), or LVGL's C sources do not
-compile. For the S3:
+compile. Cargo finds `cargo bloat` on your `PATH`, so the second line adds `.tools/bin`
+to it, for an install with `--root .tools`. For the S3:
 
 ```sh
 cd code/firmware
+export PATH="$PWD/../../.tools/bin:$PATH"
 T=xtensa_esp32s3_none_elf
 export CC_$T=$(which xtensa-esp32s3-elf-gcc) AR_$T=$(which xtensa-esp32s3-elf-ar)
 export BINDGEN_EXTRA_CLANG_ARGS_$T="--sysroot=$(xtensa-esp32s3-elf-gcc -print-sysroot)"

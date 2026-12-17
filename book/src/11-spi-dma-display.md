@@ -480,7 +480,7 @@ each:
 
 ```sh
 tools/fw.py s3 run -p ch11-spi-dma-display --bin ch11_draw_cost -- --board custom \
-    --device 12:11:10:9:ili9341
+    --device 12:11:10:9:ili9341 --exit-on "ch11_draw_cost: done" --max-seconds 10
 ```
 
 ```text
@@ -547,7 +547,8 @@ panel's memory instead, before any of the glass's own geometry. Add either to a 
 
 ```sh
 tools/fw.py s3 run -p ch11-spi-dma-display --bin ch11_first_screen -- --board custom \
-    --device 12:11:10:9:ili9341 --tft-png first-screen.png
+    --device 12:11:10:9:ili9341 --tft-png first-screen.png \
+    --exit-on "ch11_first_screen: done" --max-seconds 10
 ```
 
 Every display image in this book comes from a run like that. The program's harness
@@ -700,7 +701,8 @@ them at the end with the traffic:
 
 ```sh
 tools/fw.py s3 run -p ch11-spi-dma-display --bin ch11_first_screen -- --board custom \
-    --device 12:11:10:9:ili9341 --tft-png first-screen.png
+    --device 12:11:10:9:ili9341 --tft-png first-screen.png \
+    --exit-on "ch11_first_screen: done" --max-seconds 10
 ```
 
 ```text
@@ -718,7 +720,7 @@ On the S31:
 
 ```sh
 tools/fw.py s31 run -p ch11-spi-dma-display --bin ch11_first_screen -- --board mosaico \
-    --tft-png first-screen.png
+    --tft-png first-screen.png --exit-on "ch11_first_screen: done" --max-seconds 10
 ```
 
 ```text

@@ -38,7 +38,7 @@ lab: 08:39 30.8 °C 45 % 1013 hPa 120 mA, light 4000, surface 21.50 °C
 lab: 08:49 24.0 °C 45 % 1013 hPa 120 mA, light 4000, surface 21.50 °C
 mqtt: connection lost at 55586 ms: network: ConnectionReset
 link: lost the network at 56086 ms: Ok(BeaconTimeout)
-link: online at 10.0.2.15 after 57122 ms
+link: online at 10.0.2.15 after 57123 ms
 mqtt: connected to localhost at 58125 ms
 mqtt: subscribed to lab/bench-3/set/+
 start: stable for a minute; the crash count starts again

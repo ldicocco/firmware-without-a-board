@@ -36,6 +36,31 @@ support yet, so Espressif maintains a fork of the compiler. That fork builds `co
 and `alloc` for the chip from source (`-Zbuild-std`), and it links with Espressif's
 GCC.
 
+## Two checkouts, side by side
+
+You work with two repositories: the book's, with the code of every chapter, and
+esp32sim's, which you build the emulator from and which holds its browser page and the
+firmware images of its sample boards. Clone both into the same folder, whichever you
+like:
+
+```sh
+git clone https://github.com/ldicocco/firmware-without-a-board
+git clone https://github.com/mikroverk/esp32sim
+```
+
+```text
+your folder/
+├── firmware-without-a-board/   the book's code; .tools/ gets espflash, esp32sim, the ROMs
+└── esp32sim/                   the emulator's sources, its web page, sample firmware
+```
+
+The book's commands rely on this layout where they reach from one checkout into the
+other: `../firmware-without-a-board/.tools/bin/esp32sim` from esp32sim's checkout,
+`--web-dir ../esp32sim/web` from the book's. Every command runs from the root of the
+book's repository unless the text says otherwise; the few that run from esp32sim's
+checkout, or from a folder of the book's such as `code/host`, say so or start with
+their `cd`.
+
 ## Rust for the ESP32-S31 and the host
 
 Install Rust with `rustup` from <https://rustup.rs>, or update it, and add the S31's
@@ -106,7 +131,7 @@ espflash --version           # espflash 4.7.0
 ```
 
 If another project needs an older espflash, install this one into the book's folder
-instead, where `tools/fw.py` looks first:
+instead, where `tools/fw.py` looks first (from the root of the book's repository):
 
 ```sh
 cargo install espflash --version 4.7.0 --locked --root .tools
@@ -129,10 +154,9 @@ same way when you need it: `cargo install cargo-bloat --version 0.12.1 --locked`
 esp32sim is not on crates.io. Its releases carry prebuilt binaries for macOS and
 Linux (<https://github.com/mikroverk/esp32sim/releases>), but the book needs fixes that
 came after the latest release, `v0.4.0`, so build it from the revision the book pins
-(Appendix E):
+(Appendix E). From the folder that holds both checkouts:
 
 ```sh
-git clone https://github.com/mikroverk/esp32sim
 cd esp32sim
 git checkout 09d66784
 cargo build --release -p esp32sim
@@ -140,9 +164,10 @@ mkdir -p ../firmware-without-a-board/.tools/bin
 cp target/release/esp32sim ../firmware-without-a-board/.tools/bin/
 ```
 
-Adjust the last two paths to where you cloned the book's repository. Instead of
-copying the binary, you can point the variable `ESP32SIM` at it, or put it on your
-`PATH`.
+Instead of copying the binary, you can point the variable `ESP32SIM` at it, or put it
+on your `PATH`. `tools/fw.py` finds it either way; the few commands that call
+esp32sim directly name it by its path in `.tools/bin`, so with one of these choices,
+put your own path there.
 
 ## The mask ROMs
 
@@ -203,12 +228,12 @@ finds SDL2 through `pkg-config`; if another `pkg-config` comes first on your `PA
 
 ## Getting and running the book's code
 
-The book's code is at <https://github.com/ldicocco/firmware-without-a-board>:
+The book's code is at <https://github.com/ldicocco/firmware-without-a-board>, which you
+cloned at the start. From the folder that holds both checkouts:
 
 ```sh
-git clone https://github.com/ldicocco/firmware-without-a-board
 cd firmware-without-a-board
-. ~/export-esp-1.100.sh
+. ~/export-esp-1.100.sh            # or ~/export-esp.sh, espup's default name
 tools/fw.py s3  run -p ch01-hello --bin ch01_hello -- --exit-on "ch01_hello: done" --max-seconds 5
 tools/fw.py s31 run -p ch01-hello --bin ch01_hello -- --exit-on "ch01_hello: done" --max-seconds 5
 ```
@@ -253,7 +278,7 @@ name, runs it in esp32sim and compares its console with its golden file. With
 the firmware workspace, then on the whole host workspace (Chapter 10):
 
 ```sh
-. ~/export-esp-1.100.sh
+. ~/export-esp-1.100.sh                        # or ~/export-esp.sh, espup's default name
 python3 tools/run_examples.py --tests          # everything; add --only ch05 or --chip s31
 cd code/host && cargo +stable test             # the harness and the emulated tests only
 ```
@@ -290,7 +315,7 @@ the plain carrier board. Appendix E lists its other limits.
 | `failed to find tool "riscv32-unknown-elf-gcc"` | Espressif's RISC-V GCC is missing, or the build did not go through `tools/fw.py`, which names it in `CC_riscv32imafc_unknown_none_elf` |
 | `undefined reference to 'lv_init'` | LVGL's archive was written by the system's `ar`; build through `tools/fw.py`, which sets `AR_<target>` |
 | `ModuleNotFoundError: No module named 'png'` while building oxivgl | `python3 -m pip install pypng lz4` |
-| `Package sdl2 was not found` in `code/desktop` | install SDL2, or set `PKG_CONFIG_PATH` (see above) |
+| `Package sdl2 was not found` or `'SDL2/SDL.h' file not found` in `code/desktop` | install SDL2, or set `PKG_CONFIG_PATH` (see above) |
 | `No such file or directory: ~/export-esp-1.100.sh` | espup wrote its default file: `. ~/export-esp.sh` (see "Which export file" above) |
 | `ModuleNotFoundError: No module named 'tomllib'` | `run_examples.py` needs Python 3.11 or newer |
 | `no mask ROMs in ... or ESP32SIM_ROM_DIR` from a host test | the harness looks where fw.py does: fetch the ROMs into `.tools/roms` or set `ESP32SIM_ROM_DIR` |

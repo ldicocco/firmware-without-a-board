@@ -1452,19 +1452,23 @@ on both chips each, in about 15 seconds after the first build.
 Before Trial T4 there was already a reference for LVGL on the emulated S31: esp32sim's
 `examples/mosaico-demo`, an ESP-IDF v6.1 program in C that runs LVGL 9.5.0 through
 Espressif's board support for the Mosaico. esp32sim's repository includes its three
-images, so you can boot it from a clone at the book's revision, from the clone's root
-(`--rom` names the ROM you fetched in Appendix A):
+images, so you can boot it from your esp32sim checkout, which Appendix A puts next to
+the book's repository, as in Chapter 1. The first line writes a script that touches the
+panel at (300, 200) at 3 seconds and lets go 0.2 seconds later; `--rom` names the ROM
+you fetched in Appendix A:
 
 ```sh
-esp32sim --chip s31 --board mosaico --flash-mb 16 --boot rom \
-  --rom esp32s31_rev0_rom.elf \
+printf '3.0 touch 300 200 1\n3.2 touch 300 200 0\n' > demo.txt
+../firmware-without-a-board/.tools/bin/esp32sim --chip s31 --board mosaico \
+  --flash-mb 16 --boot rom \
+  --rom ../firmware-without-a-board/.tools/roms/esp32s31_rev0_rom.elf \
   --bootloader web/wasm/fw/public/s31-mosaico-demo-bootloader.bin \
   --ptable web/wasm/fw/public/s31-mosaico-demo-ptable.bin \
   --app web/wasm/fw/public/s31-mosaico-demo.bin \
   --script demo.txt --max-seconds 4 --tft-png demo.png
 ```
 
-With a script that touches (300, 200) at 3 seconds, its own console lines are:
+Its own console lines are:
 
 ```text
 demo: start
@@ -1570,6 +1574,11 @@ Ubuntu), then from `code/desktop`:
 ```sh
 cargo run -p ch16-desktop
 ```
+
+If the build stops at `'SDL2/SDL.h' file not found`, another `pkg-config` came first on
+your `PATH` (GStreamer's framework installs one on macOS): run it as
+`PKG_CONFIG_PATH=/opt/homebrew/lib/pkgconfig cargo run -p ch16-desktop`, as Appendix A
+explains.
 
 The window shows the bench panel, and the terminal the sensor's lines. Drag the slider
 with the mouse and the sensor applies the limit when you let go; click the switch and

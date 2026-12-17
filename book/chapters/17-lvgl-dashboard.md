@@ -771,13 +771,17 @@ format for the simple case, with Pillow to rasterize the glyphs and fontTools to
 their advances (`pip install pillow fonttools`):
 
 ```sh
-tools/lv_font.py --ttf Montserrat-Medium.ttf --size 72 \
+curl -LO https://raw.githubusercontent.com/lvgl/lvgl/v9.5.0/scripts/built_in_font/Montserrat-Medium.ttf
+python3 tools/lv_font.py --ttf Montserrat-Medium.ttf --size 72 \
   --chars " -.0123456789°C" --name lab_digits_72 \
   -o code/firmware/ch17-lab-ui/fonts/lab_digits_72.c
 ```
 
-The font file is the Montserrat that LVGL ships for its own built-in fonts, under the
-SIL Open Font License, whose text sits beside the C file. Fifteen characters at 72
+The font file is the Montserrat that LVGL ships for its own built-in fonts, which the
+first line downloads from LVGL 9.5.0's repository, under the SIL Open Font License,
+whose text sits beside the C file. The script rewrites the committed C file with the
+same glyphs; only its header comment, which names the font's source, comes out
+shorter. Fifteen characters at 72
 pixels and four bits a pixel come to 11,590 bytes of glyphs in flash. Converted at 14
 pixels, the script's boxes and advances match those of LVGL's own `montserrat_14`,
 which `lv_font_conv` made; the pixels differ by a level of gray here and there,
@@ -1774,7 +1778,7 @@ reads the file it wrote:
 ```sh
 tools/fw.py s3 run -p ch17-lvgl --bin ch17_dashboard -- --board waveshare-lcd4b \
   --flash-mb 16 --psram-mb 8 --script code/firmware/ch17-lvgl/scripts/dashboard.txt \
-  --tft-png dashboard.png
+  --tft-png dashboard.png --exit-on "ch17_dashboard: done" --max-seconds 40
 ```
 
 The program's own lines:
@@ -2442,7 +2446,8 @@ later shakes and flips it. On the S31:
 
 ```sh
 tools/fw.py s31 run -p ch17-lvgl --bin ch17_round_instrument -- --board mosaico \
-  --imu-motion 1 --tft-png instrument.png
+  --imu-motion 1 --tft-png instrument.png \
+  --exit-on "ch17_round_instrument: done" --max-seconds 30
 ```
 
 ```text

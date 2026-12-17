@@ -2310,7 +2310,8 @@ the second one faster, lifts the second, and lifts the first a tenth of a second
 ```sh
 $ tools/fw.py s3 run -p ch15-touch --bin ch15_two_fingers -- \
     --board waveshare-amoled175 --flash-mb 16 --psram-mb 8 \
-    --script code/firmware/ch15-touch/scripts/two-fingers.txt
+    --script code/firmware/ch15-touch/scripts/two-fingers.txt \
+    --exit-on "ch15_two_fingers: done" --max-seconds 10
 ```
 
 ```text
@@ -2367,7 +2368,8 @@ fn three_fingers_script() -> TouchScript {
 
 ```sh
 $ tools/fw.py s3 run -p ch15-touch --bin ch15_multitouch -- --board custom \
-    --device 0:0x38:ft5x06 --script code/firmware/ch15-touch/scripts/three-fingers.txt
+    --device 0:0x38:ft5x06 --script code/firmware/ch15-touch/scripts/three-fingers.txt \
+    --exit-on "ch15_multitouch: done" --max-seconds 10
 ```
 
 ```text
@@ -2649,16 +2651,19 @@ To run a program with its script, from the repository's root:
 
 ```sh
 $ tools/fw.py s31 run -p ch15-touch --bin ch15_gestures -- --board mosaico \
-    --script code/firmware/ch15-touch/scripts/gestures.txt
+    --script code/firmware/ch15-touch/scripts/gestures.txt \
+    --exit-on "ch15_gestures: done" --max-seconds 25
 ```
 
 And to be the finger yourself, replace the script with the page:
 
 ```sh
-$ tools/fw.py s31 run -p ch15-touch --bin ch15_touch_trace -- --board mosaico --web 8080
+$ tools/fw.py s31 run -p ch15-touch --bin ch15_touch_trace -- --board mosaico \
+    --web 8080 --web-dir ../esp32sim/web
 ```
 
-Open `http://127.0.0.1:8080/` and draw on the panel with the mouse. The page runs the
+`--web-dir` names the page's files in your esp32sim checkout, as in Chapter 7. Open
+`http://127.0.0.1:8080/` and draw on the panel with the mouse. The page runs the
 emulator in real time, so a stroke takes as long as you take to draw it. The pad stops
 five seconds after your last stroke; raise `IDLE_END` to keep drawing.
 

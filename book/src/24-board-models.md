@@ -651,7 +651,8 @@ same value again:
 From the command line, on `none`, nothing answers:
 
 ```console
-$ tools/fw.py s3 run -p ch24-board-models --bin ch24_thermocouple
+$ tools/fw.py s3 run -p ch24-board-models --bin ch24_thermocouple -- \
+    --exit-on "ch24_thermocouple: done" --max-seconds 10
 ```
 
 ```text

@@ -304,7 +304,8 @@ met and their fixes. In short, you need:
    default name, if you installed it without `--export-file`).
 3. **espflash** 4.7.0, which writes flash images (4.5.0 or newer is required for the
    S31).
-4. **esp32sim** at the revision the book pins, built from a clone of its repository.
+4. **esp32sim** at the revision the book pins, built from a clone of its repository
+   next to the book's.
 5. **The mask ROMs**, which a script in esp32sim's repository fetches.
 6. **The book's repository**, with `espflash`, `esp32sim` and the ROMs in its `.tools/`
    folder, where `tools/fw.py` looks for them first.
@@ -473,22 +474,25 @@ have just read, plus a `rust-toolchain.toml` for its single chip.
 ## From source to a running chip
 
 `tools/fw.py s3 run` does three things, and you can see each one, because it prints
-every command before running it.
+every command before running it. fw.py prints them with absolute paths; here they are
+with paths that start at `code/firmware`, so you can run them by hand from there, one
+after the other.
 
 **It builds** the program with the chip's toolchain, target and feature, in release
-mode:
+mode, into the S3's own target directory:
 
 ```sh
-cargo +esp-1.100 build -p ch01-hello --bin ch01_hello --target xtensa-esp32s3-none-elf \
-    --features s3 -Zbuild-std=core,alloc --release
+CARGO_TARGET_DIR=target/esp-1.100 cargo +esp-1.100 build -p ch01-hello --bin ch01_hello \
+    --target xtensa-esp32s3-none-elf --features s3 -Zbuild-std=core,alloc --release
 ```
 
 The result is an ELF file, the same format a desktop Linux program has: code, data and
 symbols, with an address for every section. A chip cannot boot an ELF file.
 
-**It writes a flash image** with espflash:
+**It writes a flash image** with espflash, into a folder of the target directory:
 
 ```sh
+mkdir -p target/esp-1.100/images
 espflash save-image --chip esp32s3 --merge \
     target/esp-1.100/xtensa-esp32s3-none-elf/release/ch01_hello \
     target/esp-1.100/images/ch01_hello-s3.bin
@@ -511,8 +515,9 @@ the image.
 **It boots the image** in esp32sim:
 
 ```sh
-esp32sim --chip s3 --boot rom --rom .tools/roms/esp32s3_rev0_rom.elf \
-    --flash-image .../images/ch01_hello-s3.bin --elf .../release/ch01_hello \
+../../.tools/bin/esp32sim --chip s3 --boot rom --rom ../../.tools/roms/esp32s3_rev0_rom.elf \
+    --flash-image target/esp-1.100/images/ch01_hello-s3.bin \
+    --elf target/esp-1.100/xtensa-esp32s3-none-elf/release/ch01_hello \
     --console usb --board none --flash-mb 4 \
     --exit-on "ch01_hello: done" --max-seconds 5
 ```

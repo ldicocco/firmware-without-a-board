@@ -504,8 +504,8 @@ without changing the program. They take names from the ELFs given with `--elf`, 
 Several more are worth knowing by name: `--peek ADDR,N` and `--disasm ADDR,N` dump
 memory or disassemble at the end of a run, `--coverage` lists the code that ran,
 `--irq-latency` measures how long interrupts wait, and `--stop-after-exceptions N` stops
-a run that faults in a loop. `esp32sim --help` and esp32sim's `docs/cli.md` list them
-all.
+a run that faults in a loop. `.tools/bin/esp32sim --help` and esp32sim's `docs/cli.md`
+list them all.
 
 ### Where the instructions went: `--profile-blocks`
 

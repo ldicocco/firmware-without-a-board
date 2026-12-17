@@ -71,6 +71,9 @@ revision instead, until a release has the fixes above.
 
 ### From source
 
+From the folder that holds the book's repository, so that the two checkouts sit side by
+side (Appendix A):
+
 ```sh
 git clone https://github.com/mikroverk/esp32sim
 cd esp32sim
@@ -91,6 +94,9 @@ Espressif's `esp-rom-elfs` release 20260528 and checks every file's SHA-256:
 ```sh
 sh tools/fetch-rom-elfs.sh DIR
 ```
+
+Run it from the esp32sim checkout; for the book, DIR is
+`../firmware-without-a-board/.tools/roms`, where `tools/fw.py` looks first.
 
 | Chip | ROM file |
 | --- | --- |
