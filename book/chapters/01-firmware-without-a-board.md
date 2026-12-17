@@ -327,9 +327,11 @@ the Pocket Synth of the Atech 14-port kit, a small synthesizer with a display, a
 encoder, buttons and LEDs, built with PlatformIO. It is not Rust, and that is the
 point: esp32sim runs whatever a board would run.
 
-From your esp32sim checkout, which Appendix A puts next to the book's repository:
+Change to your esp32sim checkout, which Appendix A puts next to the book's repository,
+and run:
 
 ```sh
+cd ../esp32sim
 FW=web/wasm/fw/public
 ../firmware-without-a-board/.tools/bin/esp32sim --boot rom \
     --rom ../firmware-without-a-board/.tools/roms/esp32s3_rev0_rom.elf \
@@ -359,7 +361,9 @@ firmware logs what it sees as JSON, and the run ends with a report. On the autho
 laptop the five emulated seconds took 1.8 seconds. Afterwards, `synth.png` holds what
 the display showed at the end, the title "POCKET SYNTH" over the note the script
 played, and `synth.wav` holds five seconds of the synthesizer's audio, which the
-firmware sent to the board's amplifier over I²S.
+firmware sent to the board's amplifier over I²S. Both files are in esp32sim's checkout;
+`cd ../firmware-without-a-board` takes you back to the book's, where the rest of the
+chapter runs.
 
 Every board's model works this way: it turns what the chip does on its pins into
 something you can look at or listen to, and turns your script into what a person would
