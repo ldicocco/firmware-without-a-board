@@ -177,10 +177,12 @@ Espressif publishes them (Apache-2.0), and esp32sim's repository has a script th
 downloads them and checks their hashes:
 
 ```sh
+cd ../esp32sim
 sh tools/fetch-rom-elfs.sh ../firmware-without-a-board/.tools/roms
 ```
 
-Run it from the esp32sim checkout. It fetches the ROMs of every chip esp32sim
+The script runs from the esp32sim checkout, and `cd ../firmware-without-a-board` takes
+you back to the book's afterwards. It fetches the ROMs of every chip esp32sim
 supports; the book uses `esp32s3_rev0_rom.elf` and `esp32s31_rev0_rom.elf`. The
 variable `ESP32SIM_ROM_DIR` can name another folder.
 

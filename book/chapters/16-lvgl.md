@@ -1453,11 +1453,12 @@ Before Trial T4 there was already a reference for LVGL on the emulated S31: esp3
 `examples/mosaico-demo`, an ESP-IDF v6.1 program in C that runs LVGL 9.5.0 through
 Espressif's board support for the Mosaico. esp32sim's repository includes its three
 images, so you can boot it from your esp32sim checkout, which Appendix A puts next to
-the book's repository, as in Chapter 1. The first line writes a script that touches the
-panel at (300, 200) at 3 seconds and lets go 0.2 seconds later; `--rom` names the ROM
-you fetched in Appendix A:
+the book's repository, as in Chapter 1. The first line changes to that checkout, and the
+second writes a script that touches the panel at (300, 200) at 3 seconds and lets go
+0.2 seconds later; `--rom` names the ROM you fetched in Appendix A:
 
 ```sh
+cd ../esp32sim
 printf '3.0 touch 300 200 1\n3.2 touch 300 200 0\n' > demo.txt
 ../firmware-without-a-board/.tools/bin/esp32sim --chip s31 --board mosaico \
   --flash-mb 16 --boot rom \
@@ -1484,6 +1485,7 @@ whole frames, 230,400 pixels each, in step with TE. The Rust programs send strip
 rows from internal RAM, at once. Both are LVGL on the same panel, with different
 trade-offs between RAM, tearing and the time a change takes to appear. Chapter 17 draws
 the demo's face in Rust and compares the two frames pixel by pixel.
+`cd ../firmware-without-a-board` takes you back to the book's repository.
 
 ## Iterating on the desktop
 

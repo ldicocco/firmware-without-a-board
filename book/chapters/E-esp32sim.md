@@ -92,10 +92,11 @@ code (Apache-2.0), not part of esp32sim. Its repository has a script that downlo
 Espressif's `esp-rom-elfs` release 20260528 and checks every file's SHA-256:
 
 ```sh
+cd ../esp32sim
 sh tools/fetch-rom-elfs.sh DIR
 ```
 
-Run it from the esp32sim checkout; for the book, DIR is
+It runs from the esp32sim checkout; for the book, DIR is
 `../firmware-without-a-board/.tools/roms`, where `tools/fw.py` looks first.
 
 | Chip | ROM file |
@@ -388,7 +389,8 @@ read from the chip (given to the emulator as `--strap` and `--efuse-regs`), and 
 peripheral reset state dumped at `reset halt`:
 
 ```sh
-# Illustrative, from an esp32sim checkout with an S3 board on USB.
+# Illustrative, with an S3 board on USB.
+cd ../esp32sim
 hw/difftest.sh 8000                # reset, then single-step 8000 instructions on both, and diff
 hw/difftest-at.sh 403c8948 6000    # run both to a PC (here the bootloader's entry), then step 6000
 ```
