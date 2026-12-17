@@ -365,6 +365,17 @@ firmware sent to the board's amplifier over I²S. Both files are in esp32sim's c
 `cd ../firmware-without-a-board` takes you back to the book's, where the rest of the
 chapter runs.
 
+Two things in the output look like errors, and neither is. The ROM's banner, from
+`ESP-ROM:esp32s3-20210327` to `entry 0x403c98b8`, appears twice: the S3's ROM prints
+on two consoles, UART0 and USB-Serial-JTAG, and esp32sim shows both. The two consoles
+come back later in this chapter; with `--console usb` the banner would appear once. And
+the run ends with a register dump, a few lines per core with the program counter, a
+field named `exccause` and the contents of the registers. It looks like a crash
+report, but esp32sim prints it at the end of every run unless you pass `--no-dump`.
+Here the run simply stopped at the five-second mark, wherever the cores happened to
+be, and `exccause=4` names only the last exception they took, an ordinary interrupt.
+Chapter 7 reads such a dump when a program stops where it should not.
+
 Every board's model works this way: it turns what the chip does on its pins into
 something you can look at or listen to, and turns your script into what a person would
 do with the board. Chapter 3 presses the same board's buttons for your own program.
