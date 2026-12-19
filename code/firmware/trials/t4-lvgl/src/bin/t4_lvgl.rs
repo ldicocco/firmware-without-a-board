@@ -2,7 +2,8 @@
 //! Trial T4, step 2: LVGL on Chapter 15's boards. oxivgl's flush pipeline sends
 //! each rendered strip to the panel from a task on an interrupt executor, Chapter
 //! 15's touch sampler feeds LVGL's pointer from the same executor, and the main task
-//! runs LVGL: a button that counts taps. After three taps it prints its counts.
+//! runs LVGL: a button that counts taps. After three taps, once LVGL has had time to
+//! draw the last, it prints its counts.
 
 #![no_std]
 #![no_main]
@@ -20,6 +21,7 @@ use ch15_touch::mosaico::{self as board};
 use ch15_touch::screen::AmoledScreen as Screen;
 use embassy_executor::Spawner;
 use embassy_futures::join::join;
+use embassy_time::{Duration, Instant};
 use embedded_graphics::prelude::{Point, Size};
 use embedded_graphics::primitives::Rectangle;
 use esp_backtrace as _;
@@ -45,6 +47,9 @@ esp_bootloader_esp_idf::esp_app_desc!();
 const WIDTH: u16 = 480;
 const HEIGHT: u16 = 480;
 const BUFFER_BYTES: usize = WIDTH as usize * COLOR_BUF_LINES * 2;
+/// How long after the third tap the program waits before it reports, so that LVGL
+/// has drawn the new count and the flush task has sent it (Chapter 16's `SETTLE`).
+const SETTLE: Duration = Duration::from_millis(200);
 
 static BUFFERS: ConstStaticCell<LvglBuffers<BUFFER_BYTES>> =
     ConstStaticCell::new(LvglBuffers::new());
@@ -111,6 +116,7 @@ struct Hello {
     button: Option<Button<'static>>,
     count: Option<Label<'static>>,
     taps: u32,
+    last_tap: Option<Instant>,
     reported: bool,
     /// Kept so that they live as long as the screen: the title and the style, and
     /// the caption, which the button deletes with itself.
@@ -147,6 +153,7 @@ impl View for Hello {
             && event.matches(button, EventCode::CLICKED)
         {
             self.taps += 1;
+            self.last_tap = Some(Instant::now());
             println!("ui: tap {}", self.taps);
             let mut text = heapless::String::<16>::new();
             let _ = write!(text, "{} taps", self.taps);
@@ -158,7 +165,8 @@ impl View for Hello {
     }
 
     fn update(&mut self) -> Result<NavAction, WidgetError> {
-        if self.taps == 3 && !self.reported {
+        let settled = self.last_tap.is_some_and(|at| at.elapsed() >= SETTLE);
+        if self.taps == 3 && settled && !self.reported {
             self.reported = true;
             let mut monitor = oxivgl_sys::lv_mem_monitor_t::default();
             // SAFETY: called from the LVGL task.
