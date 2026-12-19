@@ -10,11 +10,11 @@
 use embassy_executor::Spawner;
 use embassy_time::{Duration as Wait, Instant, Timer};
 use esp_backtrace as _;
+use esp_hal::flash::{Config, Flash};
 use esp_hal::rtc_cntl::{Rtc, RwdtStage, RwdtStageAction};
 use esp_hal::time::Duration;
 use esp_hal::timer::timg::{MwdtStage, TimerGroup};
 use esp_println::println;
-use esp_storage::FlashStorage;
 use t8_power::Phase;
 
 esp_bootloader_esp_idf::esp_app_desc!();
@@ -45,9 +45,10 @@ fn plant_panic(phase: &mut Phase) {
 async fn main(_spawner: Spawner) {
     let peripherals = esp_hal::init(esp_hal::Config::default());
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     let (boots, panics) = t8_power::count_boot();
-    let mut phase = Phase::new(FlashStorage::new(peripherals.FLASH));
+    let mut phase =
+        Phase::new(Flash::new(peripherals.FLASH, Config::default()).unwrap());
     let now = phase.get();
     println!(
         "t8: phase {now:#x} on the {}, reset {:?}, RTC memory at {:#x}: boot {boots}, {panics} panics",

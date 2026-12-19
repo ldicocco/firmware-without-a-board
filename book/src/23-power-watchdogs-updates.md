@@ -39,7 +39,7 @@ is precise about which results come from where.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `09d66784`, on the bare
+Every run in this chapter is emulated, in esp32sim at revision `ab8af48c`, on the bare
 module (`--board none`), unless it says otherwise.
 
 | Program | ESP32-S3 | ESP32-S31 | What it shows |
@@ -50,10 +50,11 @@ module (`--board none`), unless it says otherwise.
 
 The updates run the same on both chips. The watchdog program needs two things the
 emulated S31 does not have yet: an RTC watchdog that counts, and RTC memory that keeps
-its contents through a reset. Sleep needs a driver that esp-hal 1.2.3 does not have for
-the S31. On the S3, esp32sim wakes the chip from deep sleep on its timer, and from
-light sleep not at all. Trial T8 found each of these limits; the sections below say
-what it measured, and what changed since.
+its contents through a reset. esp-hal has a sleep driver for the S31 too, which the
+book has not tried in esp32sim yet, so the sleep program stays on the S3. On the S3,
+esp32sim wakes the chip from deep sleep on its timer, and from light sleep not at all.
+Trial T8 found each of these limits; the sections below say what it measured, and what
+changed since.
 
 Two crates hold the code:
 
@@ -138,7 +139,7 @@ feeds it on its own. `set_timeout` takes an `esp_hal::time::Duration`, not Embas
 > Both are in the plan's list of emulator gaps, to report upstream.
 
 > [!NOTE]
-> **On a board:** esp-hal 1.2.3's `Rwdt::set_timeout` divides the ticks it writes by
+> **On a board:** esp-hal 1.3.0's `Rwdt::set_timeout` divides the ticks it writes by
 > two (more on chips whose eFuse selects a longer delay), because the hardware stretches
 > stage 0 by the same factor. ESP-IDF applies that correction to stage 0 only, and
 > esp-hal applies it to every stage, so a stage 1 to 3 timeout probably lasts half as
@@ -279,7 +280,7 @@ names them. These are the ones Trial T8 and this chapter's programs saw:
 | `software_reset()`, and so a panic through the hooks below | `CoreSw` | `CpuSw` |
 | RTC watchdog, `ResetSystem` | `SysRtcWdt` | (never fires, T8) |
 | RTC watchdog, `ResetCpu` / `ResetCore` | `CpuRtcWdt` / `CoreRtcWdt` | (never fires) |
-| Wake from deep sleep | `CoreDeepSleep` | (no sleep driver) |
+| Wake from deep sleep | `CoreDeepSleep` | (not tried) |
 
 Chapter 21's `reset::last` maps them to the five kinds the Lab Monitor cares about:
 `PowerOn`, `Software`, `Watchdog`, `BrownOut` and `Other`. This chapter uses it as it
@@ -383,7 +384,7 @@ display task had stored its breadcrumb and gone to sleep after the network task 
 ### The panic path
 
 Chapter 7 showed esp-backtrace's panic handler: it prints the message and a backtrace,
-then halts. A device on its own should not halt. esp-backtrace 0.20 has two features for
+then halts. A device on its own should not halt. esp-backtrace 0.21 has two features for
 that, which call functions you provide:
 
 ```toml
@@ -515,18 +516,20 @@ choice, intact. On the first boot of a fresh flash, `otadata` is empty, and the
 bootloader says so on the console (`No factory image, trying OTA 0`), starts `ota_0`,
 and writes sequence 1 for it. Trial T8 read that entry back on both chips.
 
-esp-bootloader-esp-idf 0.6 reads and writes `otadata` through `OtaUpdater`. The
+esp-bootloader-esp-idf 0.7 reads and writes `otadata` through `OtaUpdater`. The
 methods the chapter uses:
 
 - `selected_partition()`, the slot that the highest sequence number selects, and
   `current_ota_state()` / `set_current_ota_state(state)`, that slot's state;
-- `next_partition()`, the slot to write the update into, as a `FlashRegion`;
+- `next_partition()`, the slot to write the update into, as an `AutoFlashRegion`, plain
+  or encrypted as the partition is;
 - `activate_next_partition()`, which writes the entry that selects it.
 
 The state is one of `OtaImageState`'s: `New`, `PendingVerify`, `Valid`, `Invalid`,
-`Aborted` or `Undefined`. The partition table's own `booted_partition()` says which slot
-is running, from the cache's memory map. That is not always the selected one, as you
-will see.
+`Aborted` or `Undefined`. The enum is `#[non_exhaustive]`, so a `match` on it ends with
+a `_` arm, which the chapter's code reads as `Undefined`. The partition table's own
+`booted_partition()` says which slot is running, from the cache's memory map. That is
+not always the selected one, as you will see.
 
 ### A bootloader that does not roll back
 
@@ -666,12 +669,12 @@ The download streams the image from HTTP into the other slot a sector at a time:
 A few details carry the design:
 
 - **The judgment comes before the first write.** The first sector contains the
-  descriptor, so `judge` runs before `slot.write` touches the flash. An unwanted image
+  descriptor, so `judge` runs before `slot.erase` touches the flash. An unwanted image
   costs one 4 KiB read and nothing else.
-- **A sector at a time.** `FlashRegion::write` goes through esp-storage's
-  `FlashStorage::write`, which reads the sector, merges the new bytes, erases it and
-  programs it back. Writing whole, aligned sectors makes that the minimum: one erase
-  and one program each. The merge needs a 4 KiB buffer on the stack, besides `page`.
+- **A sector at a time.** A slot's region programs what it is given and erases
+  nothing, and programming only clears bits, so each sector is erased before it is
+  written: one erase and one program per sector. The last piece of the image is padded
+  with erased bytes to 16, the block of an encrypted write (a plain one needs 4).
 - **The slot is not selected until the end.** If anything fails on the way, the
   function returns an error and `otadata` still selects the running slot. Half an image
   in the other slot is harmless: nothing will start it.
@@ -777,30 +780,30 @@ The first test serves 2.0.0 to 1.0.0:
 {{#include ../../code/host/firmware-tests/tests/ch23_robust.rs:confirmed}}
 ```
 
-The console of the S3's run, which takes 5.0 s of emulated time:
+The console of the S3's run, which takes 5.1 s of emulated time:
 
 ```text
 ota: ch23-robust 1.0.0 in Ota0: a confirmed image
 link: online at 10.0.2.15 after 1136 ms
-ota: downloading 551728 bytes into Ota1
+ota: downloading 539360 bytes into Ota1
 ota: ch23-robust 2.0.0 is newer: taking it
 ota: 256 KiB written
 ota: 512 KiB written
-ota: 2.0.0 written to Ota1, 551728 bytes in 1634 ms, read back and selected; restarting
+ota: 2.0.0 written to Ota1, 539360 bytes in 1673 ms, read back and selected; restarting
 ota: ch23-robust 2.0.0 in Ota1: a new image's first boot: on trial
-link: online at 10.0.2.15 after 1137 ms
+link: online at 10.0.2.15 after 1136 ms
 ota: self-test passed and online: 2.0.0 confirmed
-ota: downloading 551728 bytes into Ota0
+ota: downloading 539360 bytes into Ota0
 ota: no update: 2.0.0 is not newer
 ota: done
 ```
 
-The image of 539 KiB took 1.6 s to download, check, write and read back, about
-330 KiB/s over the emulated Wi-Fi. After the restart, 2.0.0 found itself `New`, went on
+The image of 527 KiB took 1.7 s to download, check, write and read back, about
+315 KiB/s over the emulated Wi-Fi. After the restart, 2.0.0 found itself `New`, went on
 trial, came online and confirmed itself. Then it asked the server again, as every boot
 does, was offered itself, and refused before writing a byte to `ota_0`, where 1.0.0 is
 still kept. The test then cuts the power and boots the flash again, and 2.0.0 starts as
-a confirmed image. On the S31 the image is 636 KiB and takes 1.6 s as well.
+a confirmed image. On the S31 the image is 587 KiB and takes 1.6 s.
 
 ### Rolled back
 
@@ -811,7 +814,7 @@ The second test serves the broken 2.0.1:
 ```
 
 ```text
-ota: 2.0.1 written to Ota1, 551776 bytes in 1634 ms, read back and selected; restarting
+ota: 2.0.1 written to Ota1, 539296 bytes in 1673 ms, read back and selected; restarting
 ota: ch23-robust 2.0.1 in Ota1: a new image's first boot: on trial
 panicked at ch23-robust/src/bin/ch23_ota_broken.rs:35:24:
 index out of bounds: the len is 3 but the index is 3
@@ -820,7 +823,7 @@ ota: ch23-robust 2.0.1 in Ota1: an image on trial did not confirm itself: rollin
 ota: ch23-robust 1.0.0 in Ota0: back on the previous image after a rollback
 ota: 2.0.1 failed its trial; it will not be taken again
 link: online at 10.0.2.15 after 1136 ms
-ota: downloading 551776 bytes into Ota1
+ota: downloading 539296 bytes into Ota1
 ota: no update: 2.0.1 was installed before and rolled back
 ota: done
 ```
@@ -840,7 +843,7 @@ flipped in the middle, 2.0.0 cut 4 KiB short, and 2.0.0 built for the other chip
 ```
 
 The flipped bit is found by the checksum at the end of the segments, before the SHA-256
-is even compared: `ota: no update: refused: checksum 0x0d, expected 0x0c` on the S3. The
+is even compared: `ota: no update: refused: checksum 0xad, expected 0xac` on the S3. The
 short image ends before its digest, and the foreign one is refused from its header,
 after the first sector. None of them restarts the chip, and the half-written slot is
 never selected.
@@ -848,7 +851,7 @@ never selected.
 ### The power goes off
 
 The last update test cuts the power while the download is halfway, right after
-`ota: 256 KiB written`, 2.3 s after power-on on the S3:
+`ota: 256 KiB written`, 2.4 s after power-on on the S3:
 
 ```rust
 {{#include ../../code/host/firmware-tests/tests/ch23_robust.rs:power_cut}}
@@ -888,7 +891,7 @@ domain loses power. The wake is a reset: the bootloader runs, `main` starts over
 reset reason is `CoreDeepSleep`, and only the RTC memory may still hold what the last
 run left in it.
 
-esp-hal 1.2.3 puts both behind `esp_hal::rtc_cntl::sleep::LowPower`. The timer wake is a
+esp-hal 1.3.0 puts both behind `esp_hal::rtc_cntl::sleep::LowPower`. The timer wake is a
 deadline, set with `set_wakeup_deadline(instant)`, and the other drivers arm their own
 wake sources. `sleep_light(config)` returns after the wake, and `sleep_deep(config)`
 never returns. `ch23_deep_sleep` is a sensor node's whole cycle:
@@ -923,7 +926,7 @@ for seconds; "A power budget" below does that arithmetic.
 
 Whether RTC fast memory keeps its contents through deep sleep depends on its power
 domain staying on. `RtcSleepConfig` on the S3 has a field for that,
-`rtc_fastmem_pd_en`, but esp-hal 1.2.3 does not apply it to the hardware. esp32sim
+`rtc_fastmem_pd_en`, but esp-hal 1.3.0 does not apply it to the hardware. esp32sim
 keeps the RTC memories through every deep sleep, whatever the configuration says, so
 the count growing here proves the program's logic, not the chip's. On a board it is
 the first thing to check.
@@ -937,7 +940,7 @@ resets in three wakes.
 
 > [!NOTE]
 > **Changed in esp-hal 1.x:** older examples create a `TimerWakeupSource` with a
-> duration and pass a list of sources to `Rtc::sleep_deep`. In esp-hal 1.2.3 sleep
+> duration and pass a list of sources to `Rtc::sleep_deep`. In esp-hal 1.3.0 sleep
 > belongs to `LowPower`, each driver arms its own wake source, and the timer's is an
 > absolute deadline, so time spent between arming and sleeping does not stretch the
 > sleep.
@@ -955,13 +958,14 @@ resets in three wakes.
 > are the datasheet's.
 
 > [!NOTE]
-> **S31:** esp-hal 1.2.3 has no sleep driver for the S31: `LowPower` does not exist
-> there. The S31 also runs from mains in this book.
+> **S31:** esp-hal 1.3.0 has a sleep driver for the S31 too, with the same
+> `LowPower`. The book has not tried it in esp32sim, so `ch23_deep_sleep`
+> stays on the S3. The S31 also runs from mains in this book.
 
 ### Sleep and Embassy
 
 An Embassy executor with nothing to do already waits for an interrupt (Chapter 5). The
-CPU stops executing, but its clocks run, and the chip draws milliamps. esp-rtos 0.4 can
+CPU stops executing, but its clocks run, and the chip draws milliamps. esp-rtos 0.5 can
 go further: `esp_rtos::sleep::configure(peripherals.LPWR)` returns an idle hook, and
 `esp_rtos::start_with_idle_hook` starts the scheduler with it. Whenever no task is ready,
 no `esp_hal::rtc_cntl::WakeLock` is held and the next timer is at least
@@ -1033,7 +1037,7 @@ The capstone in Chapter 25 takes the whole of `ch23-robust`:
   each wake. Feed both into the budget.
 - **Check the watchdog's timing.** Feed the RTC watchdog for a while, stop, and time the
   reset with a GPIO toggled at the last feed. Then do the same with a stage 1 timeout,
-  and compare with the half-time this chapter expects from esp-hal 1.2.3.
+  and compare with the half-time this chapter expects from esp-hal 1.3.0.
 - **Brown-outs.** A weak USB supply that dips when Wi-Fi transmits resets the chip with
   `SysBrownOut`. The boot logic does not count it as a crash, and the event log shows it.
   Many "random resets" are this.
@@ -1119,9 +1123,9 @@ The capstone in Chapter 25 takes the whole of `ch23-robust`:
   power cut halfway left 1.0.0 running.
 - Light sleep pauses the chip and continues; deep sleep powers almost all of it down and
   wakes through a reset. The emulated S3 wakes from deep sleep on its timer, a minute's
-  cycle in a fraction of a second, but never from light sleep, and esp-hal 1.2.3 has no
-  sleep driver for the S31. For a node that wakes once a minute, the time awake decides
-  the battery's life.
+  cycle in a fraction of a second, but never from light sleep. esp-hal 1.3 has a sleep
+  driver for the S31, not yet tried in esp32sim. For a node that wakes once a minute,
+  the time awake decides the battery's life.
 
 ## Exercises
 

@@ -30,7 +30,7 @@ and the plan disagree, the plan wins until it is changed.
 The crates move fast, and much of what is online describes older esp-hal releases.
 
 1. **Check every API name and signature against the pinned source** in
-   `~/.cargo/registry/src/*/` (esp-hal 1.2.3, esp-rtos 0.4.0, the Embassy crates and
+   `~/.cargo/registry/src/*/` (esp-hal 1.3.0, esp-rtos 0.5.0, the Embassy crates and
    the others of the plan's Section 6), and every emulator flag against esp32sim at the
    pinned revision (`docs/cli.md`, `esp32sim --help`).
 2. **Every Rust snippet that claims to compile comes from a file that compiles**, by
@@ -90,7 +90,7 @@ tools/build_book.py                 check the sources; chapters, README contents
   `src/bin/chNN_<name>.rs`, and their chip-independent logic in
   `code/firmware/chNN-<slug>-logic/`, tested on the host.
 - Run a program: `tools/fw.py s3|s31 run -p chNN-<slug> --bin chNN_<name> -- <esp32sim
-  flags>`. The S3 builds with `cargo +esp-1.98`, the S31 with `cargo +stable` (plan,
+  flags>`. The S3 builds with `cargo +esp-1.100`, the S31 with `cargo +stable` (plan,
   decision 12, Appendix B of the plan).
 - Code is formatted with `max_width = 88` so lines fit a printed page, and passes
   Clippy with `-D warnings`.

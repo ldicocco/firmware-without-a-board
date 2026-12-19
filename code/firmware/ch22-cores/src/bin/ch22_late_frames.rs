@@ -71,7 +71,7 @@ async fn handshakes(handshake: &Handshake) {
 async fn main(spawner: Spawner) {
     let peripherals = esp_hal::init(esp_hal::Config::default());
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
 
     // ANCHOR: alone
     let Ok(handshake) = Handshake::new() else {

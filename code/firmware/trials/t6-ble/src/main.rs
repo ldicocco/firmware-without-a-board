@@ -24,7 +24,7 @@ async fn main(_spawner: Spawner) {
     esp_alloc::heap_allocator!(#[esp_hal::ram(reclaimed)] size: 64 * 1024);
     esp_alloc::heap_allocator!(size: 64 * 1024);
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     println!("t6: BLE on the {}", esp_hal::chip!());
 
     let mut hci = match BleConnector::new(peripherals.BT, Default::default()) {

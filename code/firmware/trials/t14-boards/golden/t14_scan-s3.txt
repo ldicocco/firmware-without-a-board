@@ -3,11 +3,11 @@ scan: 0x14 answers
 scan: 0x18 answers
 scan: 0x20 answers
 scan: 0x40 answers
-scan: 4 parts in 3352 us
+scan: 4 parts in 3256 us
 aht20 status: Err(AcknowledgeCheckFailed(Address))
 bmp280 id: Err(AcknowledgeCheckFailed(Address))
 ina226 manufacturer: Err(AcknowledgeCheckFailed(Address))
 tcs34725 id: Err(AcknowledgeCheckFailed(Address))
 amg8833 thermistor: Err(AcknowledgeCheckFailed(Address))
-ina226: 0 reads of a register in 2889 us
+ina226: 0 reads of a register in 2823 us
 t14_scan: done

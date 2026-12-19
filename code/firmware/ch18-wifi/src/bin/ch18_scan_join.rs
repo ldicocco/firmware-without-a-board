@@ -35,7 +35,7 @@ async fn main(spawner: Spawner) {
 
     // The radio's driver runs tasks of its own: start the scheduler first.
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
 
     let mut controller = match WifiController::new(peripherals.WIFI, Default::default())
     {

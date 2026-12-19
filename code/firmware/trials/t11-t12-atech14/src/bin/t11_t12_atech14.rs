@@ -1,5 +1,5 @@
 // harness: emulate chips=s3 exit-on="t11: done" max-seconds=6 args="--board atech14 --script code/firmware/trials/t11-t12-atech14/scripts/knob.txt --pwm 14"
-//! Trials T11 and T12 on the `atech14` board (ESP32-S3): esp-hal 1.2.3's RMT driving
+//! Trials T11 and T12 on the `atech14` board (ESP32-S3): esp-hal's RMT driving
 //! the WS2812 ring on GPIO 8, PCNT decoding the encoder on GPIO 5 and 4, and LEDC
 //! fading a PWM output on GPIO 14.
 
@@ -16,8 +16,8 @@ use esp_hal::gpio::{DriveMode, Input, InputConfig, Level, Pull};
 use esp_hal::ledc::channel::{self, ChannelIFace};
 use esp_hal::ledc::timer::{self, TimerIFace};
 use esp_hal::ledc::{LSGlobalClkSource, Ledc, LowSpeed};
-use esp_hal::pcnt::{Pcnt, channel as pcnt_channel};
-use esp_hal::rmt::{PulseCode, Rmt, TxChannelConfig, TxChannelCreator};
+use esp_hal::pcnt::{channel as pcnt_channel, unit::Unit};
+use esp_hal::rmt::{PulseCode, Rmt, RmtConfig, TxConfig};
 use esp_hal::time::Rate;
 use esp_hal::timer::timg::TimerGroup;
 use esp_println::println;
@@ -29,22 +29,21 @@ async fn main(_spawner: Spawner) {
     let peripherals =
         esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     println!("t11: on the {}", esp_hal::chip!());
 
     // T11: RMT at 80 MHz, channel 0 on the ring's GPIO 8.
-    let rmt = Rmt::new(peripherals.RMT, Rate::from_mhz(80))
-        .expect("80 MHz")
+    let rmt = Rmt::new(peripherals.RMT, RmtConfig::default())
+        .expect("the RMT's clock")
         .into_async();
     let mut ring = rmt
-        .channel0
-        .configure_tx(
-            &TxChannelConfig::default()
-                .with_clk_divider(1)
-                .with_idle_output(true)
-                .with_idle_output_level(Level::Low),
+        .async_tx_channel(
+            peripherals.RMT_CH0,
+            TxConfig::default()
+                .with_tick_rate(Rate::from_mhz(80))
+                .with_idle_level(Level::Low),
         )
-        .expect("channel 0")
+        .expect("channel 0 at 80 MHz")
         .with_pin(peripherals.GPIO8);
     let timing = Timing::at_mhz(80).expect("fits");
     let colors: [Rgb; RING_LEDS] = core::array::from_fn(|i| match i % 3 {
@@ -58,7 +57,7 @@ async fn main(_spawner: Spawner) {
     }
     codes[RING_LEDS * 24] = PulseCode::new(Level::Low, timing.reset, Level::Low, 0);
     let start = Instant::now();
-    match ring.transmit(&codes).await {
+    match ring.transmit_async(&codes).await {
         Ok(()) => println!("t11: ring sent in {} us", start.elapsed().as_micros()),
         Err(error) => println!("t11: ring failed: {error:?}"),
     }
@@ -85,8 +84,7 @@ async fn main(_spawner: Spawner) {
     backlight.start_duty_fade(25, 75, 500).expect("fade");
 
     // T12: PCNT unit 0 decoding CLK (GPIO 5) and DT (GPIO 4) on every edge.
-    let pcnt = Pcnt::new(peripherals.PCNT);
-    let unit = pcnt.unit0;
+    let unit = Unit::new(peripherals.PCNT0_UNIT0);
     let config = InputConfig::default().with_pull(Pull::Up);
     let clk = Input::new(peripherals.GPIO5, config);
     let dt = Input::new(peripherals.GPIO4, config);

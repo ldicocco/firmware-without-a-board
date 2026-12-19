@@ -199,8 +199,8 @@ fn main() -> ! {
 // ANCHOR_END: main
 
 // ANCHOR: s3_regions
-/// The ESP32-S3's address map, as esp-hal 1.2.3's linker script and metadata give
-/// it. The same internal SRAM appears twice: at `0x4037_xxxx` for instruction
+/// The ESP32-S3's address map, as esp-bootloader-esp-idf's linker script and
+/// esp-hal's metadata give it. The same internal SRAM appears twice: at `0x4037_xxxx` for instruction
 /// fetches and at `0x3fcx_xxxx` for loads and stores.
 #[cfg(feature = "s3")]
 mod chip {
@@ -238,8 +238,8 @@ mod chip {
 // ANCHOR_END: s3_regions
 
 // ANCHOR: s31_regions
-/// The ESP32-S31's address map, as esp-hal 1.2.3's linker script and esp32sim's
-/// documentation give it: one SRAM for code and data, one window for flash and one
+/// The ESP32-S31's address map, as esp-bootloader-esp-idf's linker script and
+/// esp32sim's documentation give it: one SRAM for code and data, one window for flash and one
 /// for PSRAM.
 #[cfg(feature = "s31")]
 mod chip {

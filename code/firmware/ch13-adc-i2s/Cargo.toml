@@ -7,7 +7,8 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
-# S3 only: esp32sim has no S31 ADC model, and esp-hal 1.2.3 no S31 I²S driver.
+# S3 only: esp32sim has no S31 ADC model, and esp-hal's S31 I²S driver has not been
+# tried against esp32sim's model yet (Chapter 13).
 [[bin]]
 name = "ch13_adc_logger"
 path = "src/bin/ch13_adc_logger.rs"

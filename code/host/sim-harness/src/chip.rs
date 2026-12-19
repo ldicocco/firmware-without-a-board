@@ -28,7 +28,7 @@ impl Chip {
     /// the firmware's target directory, `code/firmware/target/<toolchain>`.
     pub const fn toolchain(self) -> &'static str {
         match self {
-            Chip::S3 => "esp-1.98",
+            Chip::S3 => "esp-1.100",
             Chip::S31 => "stable",
         }
     }

@@ -1,5 +1,5 @@
 // harness: emulate chips=s31 exit-on="t11: done" max-seconds=3 args="--board mosaico"
-//! Trial T11 on the ESP32-S31: esp-hal 1.2.3 has an RMT driver for the S31; does
+//! Trial T11 on the ESP32-S31: esp-hal has an RMT driver for the S31; does
 //! esp32sim's S31 model the peripheral? A WS2812 frame on GPIO 20, with a timeout.
 
 #![no_std]
@@ -12,7 +12,7 @@ use embassy_time::{Duration, Instant, with_timeout};
 use esp_backtrace as _;
 use esp_hal::clock::CpuClock;
 use esp_hal::gpio::Level;
-use esp_hal::rmt::{PulseCode, Rmt, TxChannelConfig, TxChannelCreator};
+use esp_hal::rmt::{PulseCode, Rmt, RmtConfig, TxConfig};
 use esp_hal::time::Rate;
 use esp_hal::timer::timg::TimerGroup;
 use esp_println::println;
@@ -24,10 +24,10 @@ async fn main(_spawner: Spawner) {
     let peripherals =
         esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     println!("t11: on the {}", esp_hal::chip!());
 
-    let rmt = match Rmt::new(peripherals.RMT, Rate::from_mhz(80)) {
+    let rmt = match Rmt::new(peripherals.RMT, RmtConfig::default()) {
         Ok(rmt) => rmt.into_async(),
         Err(error) => {
             println!("t11: no RMT: {error:?}");
@@ -36,9 +36,11 @@ async fn main(_spawner: Spawner) {
         }
     };
     let mut channel = rmt
-        .channel0
-        .configure_tx(&TxChannelConfig::default().with_clk_divider(1))
-        .expect("channel 0")
+        .async_tx_channel(
+            peripherals.RMT_CH0,
+            TxConfig::default().with_tick_rate(Rate::from_mhz(80)),
+        )
+        .expect("channel 0 at 80 MHz")
         .with_pin(peripherals.GPIO20);
     let timing = Timing::at_mhz(80).expect("fits");
     let colors = [Rgb::RED; RING_LEDS];
@@ -47,7 +49,8 @@ async fn main(_spawner: Spawner) {
         *code = PulseCode::new(Level::High, pulse.high, Level::Low, pulse.low);
     }
     let start = Instant::now();
-    match with_timeout(Duration::from_millis(500), channel.transmit(&codes)).await {
+    match with_timeout(Duration::from_millis(500), channel.transmit_async(&codes)).await
+    {
         Ok(Ok(())) => println!("t11: sent in {} us", start.elapsed().as_micros()),
         Ok(Err(error)) => println!("t11: failed: {error:?}"),
         Err(_) => println!("t11: no end after 500 ms"),

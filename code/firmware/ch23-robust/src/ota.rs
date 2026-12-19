@@ -15,10 +15,10 @@ use embedded_io_async::Read;
 use esp_bootloader_esp_idf::ota::OtaImageState;
 use esp_bootloader_esp_idf::ota_updater::OtaUpdater;
 use esp_bootloader_esp_idf::partitions::{
-    self, AppPartitionSubType, FlashRegion, PARTITION_TABLE_MAX_LEN, PartitionType,
+    self, AppPartitionSubType, AutoFlashRegion, FlashRegion, FlashStorage,
+    PARTITION_TABLE_MAX_LEN, PartitionType,
 };
 use esp_println::println;
-use esp_storage::FlashStorage;
 use reqwless::client::HttpClient;
 use reqwless::request::Method;
 use static_cell::StaticCell;
@@ -27,6 +27,10 @@ use crate::settings::{PATH, PORT, SERVER};
 
 /// A flash sector: the unit of an erase, and of each write here.
 const SECTOR: usize = 4096;
+
+/// What a write to a slot is a multiple of: 16 bytes, the block of an
+/// encrypted write (a plain one needs 4).
+const WRITE_BLOCK: usize = 16;
 
 // ANCHOR: error
 /// Why an update, or a look at the slots, failed.
@@ -119,7 +123,7 @@ impl Slots {
         let PartitionType::App(running) = booted.partition_type() else {
             return Err(OtaError::NotBooted);
         };
-        let info = app_info(&mut booted.as_flash_region(flash))?;
+        let info = app_info(&mut booted.as_flash_region(flash)?)?;
 
         let mut buffer = [0; PARTITION_TABLE_MAX_LEN];
         let mut ota = OtaUpdater::new(flash, &mut buffer)?;
@@ -135,7 +139,9 @@ impl Slots {
                 let table = partitions::read_partition_table(flash, &mut buffer)?;
                 table
                     .find_partition(PartitionType::App(selected))?
-                    .and_then(|entry| app_info(&mut entry.as_flash_region(flash)).ok())
+                    .and_then(|entry| {
+                        app_info(&mut entry.as_flash_region(flash).ok()?).ok()
+                    })
             }
             _ => None,
         };
@@ -183,7 +189,8 @@ fn slot_state(state: OtaImageState) -> SlotState {
         OtaImageState::Valid => SlotState::Valid,
         OtaImageState::Invalid => SlotState::Invalid,
         OtaImageState::Aborted => SlotState::Aborted,
-        OtaImageState::Undefined => SlotState::Undefined,
+        // Undefined, and any state a later esp-bootloader-esp-idf adds.
+        _ => SlotState::Undefined,
     }
 }
 // ANCHOR_END: slots
@@ -268,7 +275,13 @@ pub async fn install(
             println!("ota: {} {offered} is newer: taking it", info.project);
             version = Some(offered);
         }
-        slot.write(offset(written), &page[..filled])?;
+        // Programming only clears bits: the sector is erased first. The last
+        // piece is padded with erased bytes to a whole block.
+        let padded = filled.next_multiple_of(WRITE_BLOCK);
+        page[filled..padded].fill(0xff);
+        let at = offset(written);
+        slot.erase(at, at + offset(SECTOR))?;
+        slot.write(at, &page[..padded])?;
         written += filled;
         if written % (256 * 1024) == 0 {
             println!("ota: {} KiB written", written / 1024);
@@ -293,7 +306,7 @@ pub async fn install(
 /// Checks what the slot holds, not what arrived: a write that did not take
 /// shows up here, before the slot is selected.
 fn read_back(
-    slot: &mut FlashRegion<'_, '_>,
+    slot: &mut AutoFlashRegion<'_, '_>,
     written: &Checked,
 ) -> Result<(), OtaError> {
     let mut check = ImageCheck::new();

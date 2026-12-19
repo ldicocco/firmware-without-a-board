@@ -41,14 +41,14 @@ esp-bootloader-esp-idf = { workspace = true }
 # up in golden files and in logs written to a file. `log-04` installs a `log`
 # logger, `defmt-espflash` a defmt global logger, both on the same console, and
 # `timestamp` asks the program for the time (`_esp_println_timestamp`).
-esp-println = { version = "0.18.0", default-features = false, features = [
+esp-println = { version = "0.19.0", default-features = false, features = [
     "auto",
     "critical-section",
     "log-04",
     "defmt-espflash",
     "timestamp",
 ] }
-esp-backtrace = { version = "0.20.0", default-features = false, features = [
+esp-backtrace = { version = "0.21.0", default-features = false, features = [
     "panic-handler",
     "println",
 ] }

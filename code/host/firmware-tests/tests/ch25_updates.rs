@@ -210,18 +210,18 @@ fn cut(
     Ok(sim.power_off())
 }
 
-/// The first cut between `early` and `late`, to the microsecond, that finds
-/// the update at `moment` or further: a bisection, since each probe is a run
-/// from power-on.
+/// The first cut between `early` and `late`, to the microsecond, whose flash
+/// `has` what is looked for: a bisection, since each probe is a run from
+/// power-on. It needs a span in which the answer changes once, from no to yes.
 fn first_cut(
     firmware: &Firmware,
     air: &Air,
     (mut early, mut late): (Duration, Duration),
-    moment: Moment,
+    has: impl Fn(Moment) -> bool,
 ) -> Result<Duration, Box<dyn Error>> {
     while late - early > Duration::from_micros(1) {
         let middle = early + (late - early) / 2;
-        if Moment::of(&cut(firmware, air, middle)?) >= moment {
+        if has(Moment::of(&cut(firmware, air, middle)?)) {
             late = middle;
         } else {
             early = middle;
@@ -252,31 +252,44 @@ fn a_power_cut_around_the_activation_starts_the_old_version_or_the_new_on_trial(
         let untouched = Moment::of(&cut(&firmware, &air, before)?);
         assert_eq!(untouched, Moment::Before, "{chip}");
 
-        // The moment each write lands, to the microsecond.
-        let mut span = (before, restart);
-        let mut firsts = Vec::new();
-        for moment in [Moment::Marked, Moment::Window, Moment::Activated] {
-            let first = first_cut(&firmware, &air, span, moment)?;
-            firsts.push(first);
-            span.0 = first;
+        // The marker and the state `New` land once and stay: a bisection
+        // finds each to the microsecond.
+        let marked =
+            first_cut(&firmware, &air, (before, restart), |m| m >= Moment::Marked)?;
+        let activated = first_cut(&firmware, &air, (marked, restart), |m| {
+            m == Moment::Activated
+        })?;
+
+        // The window does not stay: the state's write erases the entry first,
+        // which reads as `Marked` again. Cuts 8 µs apart, back from the state,
+        // find one inside the window; two more bisections find where the
+        // sequence number opens it and where the erase closes it.
+        let micros = Duration::from_micros;
+        let mut inside = activated;
+        loop {
+            inside -= micros(8);
+            assert!(inside > marked, "{chip}: no window before {activated:?}");
+            if Moment::of(&cut(&firmware, &air, inside)?) == Moment::Window {
+                break;
+            }
         }
+        let opens =
+            first_cut(&firmware, &air, (marked, inside), |m| m >= Moment::Window)?;
+        let erased = first_cut(&firmware, &air, (inside, activated), |m| {
+            m != Moment::Window
+        })?;
+        let firsts = [marked, opens, erased, activated];
         eprintln!(
             "{chip}: read back {read_back:?}, writes land at {firsts:?}, restart {restart:?}"
         );
 
-        // Cuts on each side of each write, and through the window.
-        let micros = Duration::from_micros;
+        // Cuts on each side of each change, and through the window.
         let mut cuts = vec![before, read_back, restart];
-        for &first in &firsts {
+        for first in firsts {
             cuts.extend([first - micros(1), first]);
         }
-        let (window, activated) = (firsts[1], firsts[2]);
-        let step = ((activated - window) / 4).max(micros(1));
-        cuts.extend(
-            (1..4)
-                .map(|i| window + step * i)
-                .filter(|&at| at < activated),
-        );
+        let step = ((erased - opens) / 4).max(micros(1));
+        cuts.extend((1..4).map(|i| opens + step * i).filter(|&at| at < erased));
         cuts.sort();
         cuts.dedup();
 

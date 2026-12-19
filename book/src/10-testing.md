@@ -448,7 +448,7 @@ tools/fw.py s3 run -p ch10-testing --bin ch10_alarm -- --board custom \
 {{#include ../../code/firmware/ch10-testing/golden/ch10_alarm-s3.txt}}
 ```
 
-(Emulated, esp32sim at revision `09d66784`, as every run in this chapter.) That is the
+(Emulated, esp32sim at revision `ab8af48c`, as every run in this chapter.) That is the
 whole story the command line can tell. The model measures 25 °C until something
 changes it, nothing on the command line can, and so the alarm never fires. The code
 that matters most, the alarm and the lost sensor, never runs. On the S31 it is worse:
@@ -675,7 +675,7 @@ All of the book's checks run on the author's machine before every commit (plan,
 decision 13), from one command:
 
 ```sh
-. ~/export-esp-1.98.sh    # the Xtensa GCC for the S3 (or ~/export-esp.sh, Appendix A)
+. ~/export-esp-1.100.sh    # the Xtensa GCC for the S3 (or ~/export-esp.sh, Appendix A)
 python3 tools/run_examples.py --tests
 ```
 
@@ -701,7 +701,7 @@ For a project of your own on a CI service, the same checks make four jobs:
    chip's target and for the host.
 2. **Host tests:** `cargo test` on the logic crates. These need only stable Rust and
    run on any runner in seconds; make them the first gate.
-3. **Firmware builds:** both chips, with espup's `esp-1.98` and its GCC for the S3 and
+3. **Firmware builds:** both chips, with espup's `esp-1.100` and its GCC for the S3 and
    stable Rust for the S31, then espflash's images. Cache the toolchains and both
    target directories, which are most of the job's time.
 4. **Emulated tests:** the host workspace's `cargo test`, with the mask ROMs from

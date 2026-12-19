@@ -55,7 +55,7 @@ async fn main(_spawner: Spawner) {
     // plenty for one report. postcard and serde-json-core need none.
     esp_alloc::heap_allocator!(size: 16 * 1024);
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
 
     // The first reading of Chapter 18's run, at 2026-12-01T00:00:05Z.
     let readings = Lab::new(18).sample(Minute(55));

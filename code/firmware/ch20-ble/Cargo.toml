@@ -7,8 +7,9 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
-# S3 only: esp-radio 1.0.0-beta.1 has no Bluetooth for the S31. Built, not run:
-# esp32sim at the book's revision cannot start esp-radio's controller (Trial T6).
+# S3 only: esp-radio 1.0.0-rc.0 has Bluetooth for the S31, but esp32sim has no S31
+# Bluetooth model. Built, not run: esp32sim at the book's revision cannot start
+# esp-radio's controller (Trial T6).
 [[bin]]
 name = "ch20_ess_peripheral"
 path = "src/bin/ch20_ess_peripheral.rs"

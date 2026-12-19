@@ -3,7 +3,7 @@
 
     tools/check.py            # everything below
     tools/check.py --chips    # also Clippy on the firmware for each chip (the toolchains
-                              # of tools/fw.py; the S3's needs `. ~/export-esp-1.98.sh`)
+                              # of tools/fw.py; the S3's needs `. ~/export-esp-1.100.sh`)
 
 In order, stopping at nothing so that one run shows every failure:
 

@@ -1,6 +1,6 @@
 [package]
 name = "t7-storage"
-description = "Trial T7: esp-storage and sequential-storage on both emulated chips"
+description = "Trial T7: the flash driver and sequential-storage on both emulated chips"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -23,10 +23,9 @@ bench = false
 [dependencies]
 esp-hal = { workspace = true }
 esp-rtos = { workspace = true }
-esp-bootloader-esp-idf = { workspace = true, features = ["embedded-storage"] }
+esp-bootloader-esp-idf = { workspace = true, features = ["unstable-hal", "embedded-storage"] }
 esp-println = { workspace = true }
 esp-backtrace = { workspace = true }
-esp-storage = { version = "0.10.0", features = ["embedded-storage"] }
 embedded-storage = "0.3.1"
 sequential-storage = "8.0.2"
 embassy-embedded-hal = { workspace = true }
@@ -46,7 +45,6 @@ s3 = [
     "esp-bootloader-esp-idf/esp32s3",
     "esp-println/esp32s3",
     "esp-backtrace/esp32s3",
-    "esp-storage/esp32s3",
     "dep:sdio",
     "dep:block-device-driver",
     "dep:aligned",
@@ -58,5 +56,4 @@ s31 = [
     "esp-bootloader-esp-idf/esp32s31",
     "esp-println/esp32s31",
     "esp-backtrace/esp32s31",
-    "esp-storage/esp32s31",
 ]

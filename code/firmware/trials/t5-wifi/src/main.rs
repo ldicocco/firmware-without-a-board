@@ -51,7 +51,7 @@ async fn main(spawner: Spawner) {
     esp_alloc::heap_allocator!(size: 64 * 1024);
 
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     println!("t5: Wi-Fi on the {}", esp_hal::chip!());
     println!("t5: heap before the radio: {}", esp_alloc::HEAP.used());
 

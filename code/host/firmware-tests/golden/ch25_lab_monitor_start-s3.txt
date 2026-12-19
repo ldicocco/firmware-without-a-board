@@ -2,7 +2,7 @@ lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 
 start: 1 after a PowerOn reset: the power came on
 ota: lab-monitor 1.0.0 in Ota0: a confirmed image
 settings: alarm 10.00 to 30.00 C, report every 10 s, brightness 80 %
-memory: 73728 bytes of internal heap free before the tasks
+memory: 65536 bytes of internal heap free before the tasks
 board: touch GT911, firmware 4192
 aht20 at 0x38: ready
 bmp280 at 0x76: ready

@@ -35,7 +35,7 @@ console output can be a golden file.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `09d66784`, on the board
+Every run in this chapter is emulated, in esp32sim at revision `ab8af48c`, on the board
 the table names.
 
 | Program | ESP32-S3 | ESP32-S31 |
@@ -46,7 +46,7 @@ the table names.
 | `ch15_multitouch` | `custom` with an FT5x06, three fingers from a script | no: the `custom` board is the S3's in the CLI |
 
 Touch is the first part of Part III that runs on both chips without a gap: the drivers
-need only an I²C bus and a GPIO input, which esp-hal 1.2.3 has on the S31, and the
+need only an I²C bus and a GPIO input, which esp-hal 1.3.0 has on the S31, and the
 panels are Chapter 14's. The code is in `ch15-touch-logic`, which holds the drivers, the
 trait, the transform, the gesture recognizer and what the programs draw, all tested on
 the host, and in `ch15-touch`, which holds the boards' wiring and the four programs.
@@ -373,7 +373,7 @@ glass is untouched.
 The two ways differ in latency too, and the chapter's golden files show it. The gesture
 program runs the same swipes on the S3's polled GT911 and on the S31's CST9220 with its
 interrupt line. The script moves the finger from (360, 240) to (120, 240) in 200 ms, a
-new position every 10 ms:
+new position every 10 ms. The second swipe, as each chip saw it:
 
 ```text
 gesture: swipe left from (348, 240) to (120, 240)     # S3, GT911, polled
@@ -802,7 +802,8 @@ the second one faster, lifts the second, and lifts the first a tenth of a second
 ```console
 $ tools/fw.py s3 run -p ch15-touch --bin ch15_two_fingers -- \
     --board waveshare-amoled175 --flash-mb 16 --psram-mb 8 \
-    --script code/firmware/ch15-touch/scripts/two-fingers.txt
+    --script code/firmware/ch15-touch/scripts/two-fingers.txt \
+    --exit-on "ch15_two_fingers: done" --max-seconds 10
 ```
 
 ```text
@@ -821,7 +822,7 @@ them as above.
 > line drives contact 0, so the one-finger scripts are unchanged. With `--web` on this
 > board, the page takes two pointers on a touch screen, and with a mouse, Alt-drag
 > adds contact 1 opposite the pointer through the panel's center, for a pinch. At
-> revision `09d66784` one other board takes more: `custom`, for an FT5x06 on its bus,
+> revision `ab8af48c` one other board takes more: `custom`, for an FT5x06 on its bus,
 > as the next program shows. Every other board takes contact 0 only, the Mosaico's
 > CST9220 included, which is why the program does not run on the S31.
 
@@ -839,7 +840,8 @@ each its own distance, and the generator of the next section writes it:
 
 ```console
 $ tools/fw.py s3 run -p ch15-touch --bin ch15_multitouch -- --board custom \
-    --device 0:0x38:ft5x06 --script code/firmware/ch15-touch/scripts/three-fingers.txt
+    --device 0:0x38:ft5x06 --script code/firmware/ch15-touch/scripts/three-fingers.txt \
+    --exit-on "ch15_multitouch: done" --max-seconds 10
 ```
 
 ```text
@@ -922,16 +924,19 @@ To run a program with its script, from the repository's root:
 
 ```console
 $ tools/fw.py s31 run -p ch15-touch --bin ch15_gestures -- --board mosaico \
-    --script code/firmware/ch15-touch/scripts/gestures.txt
+    --script code/firmware/ch15-touch/scripts/gestures.txt \
+    --exit-on "ch15_gestures: done" --max-seconds 25
 ```
 
 And to be the finger yourself, replace the script with the page:
 
 ```console
-$ tools/fw.py s31 run -p ch15-touch --bin ch15_touch_trace -- --board mosaico --web 8080
+$ tools/fw.py s31 run -p ch15-touch --bin ch15_touch_trace -- --board mosaico \
+    --web 8080 --web-dir ../esp32sim/web
 ```
 
-Open `http://127.0.0.1:8080/` and draw on the panel with the mouse. The page runs the
+`--web-dir` names the page's files in your esp32sim checkout, as in Chapter 7. Open
+`http://127.0.0.1:8080/` and draw on the panel with the mouse. The page runs the
 emulator in real time, so a stroke takes as long as you take to draw it. The pad stops
 five seconds after your last stroke; raise `IDLE_END` to keep drawing.
 

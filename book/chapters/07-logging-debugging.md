@@ -26,8 +26,8 @@ one: the report that got esp-hal firmware running on esp32sim in the first place
 - what the emulator cannot show you, how to tell when you have reached its limits, and
   how to report an emulator bug so that it gets fixed
 
-Every run in this chapter is emulated: esp32sim at revision `09d66784`, on its default
-board for `fw.py` (`--board none`), with the S3 image built with `esp-1.98`.
+Every run in this chapter is emulated: esp32sim at revision `ab8af48c`, on its default
+board for `fw.py` (`--board none`), with the S3 image built with `esp-1.100`.
 
 ## Three bugs in one run
 
@@ -69,13 +69,13 @@ WARN (881) - alarm: mean 51768 m°C above the limit of 350 m°C
 panicked at ch07-debugging/src/bin/ch07_find_the_bug.rs:75:9:
 index out of bounds: the len is 8 but the index is 8
 Backtrace:
-0x42013201
-0x4201333f
-0x42011160
-0x42010ba8
-0x42010a01
-0x420129e9
-0x4037877a
+0x42013a11
+0x4201428b
+0x4201127c
+0x42010c99
+0x42010b59
+0x420136ad
+0x40378732
 ```
 
 A program that panics never prints a last line to wait for, so the run has no
@@ -114,14 +114,14 @@ crate declares esp-println and esp-backtrace itself, to choose their features:
 # up in golden files and in logs written to a file. `log-04` installs a `log`
 # logger, `defmt-espflash` a defmt global logger, both on the same console, and
 # `timestamp` asks the program for the time (`_esp_println_timestamp`).
-esp-println = { version = "0.18.0", default-features = false, features = [
+esp-println = { version = "0.19.0", default-features = false, features = [
     "auto",
     "critical-section",
     "log-04",
     "defmt-espflash",
     "timestamp",
 ] }
-esp-backtrace = { version = "0.20.0", default-features = false, features = [
+esp-backtrace = { version = "0.21.0", default-features = false, features = [
     "panic-handler",
     "println",
 ] }
@@ -173,7 +173,7 @@ for (probe, millikelvin) in (1..=3).zip([293_150, 294_650, 301_900]) {
 
 ```text
 ch07_log: plain text still works
-INFO (5) - log on the esp32s3
+INFO (6) - log on the esp32s3
 INFO (106) - sample probe 1: 293150 mK
 INFO (206) - sample probe 2: 294650 mK
 INFO (306) - sample probe 3: 301900 mK
@@ -239,7 +239,7 @@ for (probe, millikelvin) in (1..=3).zip([293_150, 294_650, 301_900]) {
 the ELF. The `{=u8}` and `{=str}` hints fix an argument's wire type; a plain `{}` works
 for any `defmt::Format` type.
 
-The crate's manifest has `defmt` 1.2.0, which esp-println 0.18.0's `defmt-espflash`
+The crate's manifest has `defmt` 1.2.0, which esp-println 0.19.0's `defmt-espflash`
 feature accepts (it asks for 1.1). That feature makes esp-println defmt's *global
 logger* and frames each message with rzCOBS, an encoding in which each frame starts
 with the bytes `0xFF 0x00`, so a reader can find a message in the middle of a stream.
@@ -295,7 +295,7 @@ run into it:
 tools/fw.py s3 build -p ch07-debugging --bin ch07_defmt
 tools/fw.py s3 run -p ch07-debugging --bin ch07_defmt -- \
     --exit-on "ch07_defmt: done" --max-seconds 5 2>/dev/null \
-  | defmt-print -e code/firmware/target/esp-1.98/xtensa-esp32s3-none-elf/release/ch07_defmt
+  | defmt-print -e code/firmware/target/esp-1.100/xtensa-esp32s3-none-elf/release/ch07_defmt
 ```
 
 ```text
@@ -328,7 +328,7 @@ The images differ less than you might expect, because both programs also link
 | --- | --- | --- |
 | Formatting | on the chip | on the host, from the ELF |
 | Five messages on the wire | 191 bytes | 70 bytes |
-| S3 application size (`ch07_log`, `ch07_defmt`) | 88,368 bytes | 87,392 bytes |
+| S3 application size (`ch07_log`, `ch07_defmt`) | 94,336 bytes | 93,280 bytes |
 | Level filter | build time (`ESP_LOG`), checked at run time | build time (`DEFMT_LOG`), compiled out |
 | Reading the console | any terminal, a file, a golden | defmt-print or espflash, with the exact ELF |
 
@@ -357,25 +357,25 @@ program's ELF:
 
 ```sh
 xtensa-esp32s3-elf-addr2line -pfiaCs \
-    -e code/firmware/target/esp-1.98/xtensa-esp32s3-none-elf/release/ch07_find_the_bug \
-    0x42013201 0x4201333f 0x42011160 0x42010ba8 0x42010a01 0x420129e9 0x4037877a
+    -e code/firmware/target/esp-1.100/xtensa-esp32s3-none-elf/release/ch07_find_the_bug \
+    0x42013a11 0x4201428b 0x4201127c 0x42010c99 0x42010b59 0x420136ad 0x40378732
 ```
 
 ```text
-0x42013201: core::panicking::panic_fmt at ch07_find_the_bug.700768efc01fa812-cgu.0:?
-0x4201333f: core::panicking::panic_bounds_check at panicking.rs:271
-0x42011160: <ch07_find_the_bug::MovingAverage>::push at ch07_find_the_bug.rs:75
+0x42013a11: core::panicking::panic_fmt at ch07_find_the_bug.1626b98763138bbb-cgu.0:?
+0x4201428b: core::panicking::panic_bounds_check at panicking.rs:271
+0x4201127c: <ch07_find_the_bug::MovingAverage>::push at ch07_find_the_bug.rs:75
  (inlined by) ch07_find_the_bug::__sampler_task::__sampler_task_inner_function::{closure#0} at ch07_find_the_bug.rs:121
  (inlined by) <embassy_executor::raw::TaskStorage<ch07_find_the_bug::__sampler_task::__sampler_task_inner_function::{closure#0}>>::poll at mod.rs:253
-0x42010ba8: <embassy_executor::raw::SyncExecutor>::poll::{closure#0} at mod.rs:479
+0x42010c99: <embassy_executor::raw::SyncExecutor>::poll::{closure#0} at mod.rs:479
  (inlined by) <embassy_executor::raw::run_queue::RunQueue>::dequeue_all::<<embassy_executor::raw::SyncExecutor>::poll::{closure#0}> at run_queue.rs:91
  (inlined by) <embassy_executor::raw::SyncExecutor>::poll at mod.rs:472
  (inlined by) <embassy_executor::raw::Executor>::poll at mod.rs:580
  (inlined by) <esp_rtos::embassy::Executor>::run_inner::<ch07_find_the_bug::__main::__xtensa_lx_rt_main::{closure#0}, <esp_rtos::embassy::Executor>::run::NoHooks> at mod.rs:293
-0x42010a01: <esp_rtos::embassy::Executor>::run::<ch07_find_the_bug::__main::__xtensa_lx_rt_main::{closure#0}> at mod.rs:234
-0x420129e9: ch07_find_the_bug::__main::__xtensa_lx_rt_main at ch07_find_the_bug.rs:160
+0x42010b59: <esp_rtos::embassy::Executor>::run::<ch07_find_the_bug::__main::__xtensa_lx_rt_main::{closure#0}> at mod.rs:234
+0x420136ad: ch07_find_the_bug::__main::__xtensa_lx_rt_main at ch07_find_the_bug.rs:160
  (inlined by) main at ch07_find_the_bug.rs:160
-0x4037877a: Reset at ??:?
+0x40378732: _esp_bootloader_entry at ??:?
 ```
 
 Seven addresses, fourteen functions. An address belongs to one machine function, but
@@ -416,7 +416,7 @@ sampler's.
 The S31's ten addresses, symbolized the same way (the Xtensa `addr2line` reads RISC-V
 ELFs too, as Chapter 2 showed), give the same story from `panic_bounds_check` down to
 `main`. `panic_fmt` is missing, because RISC-V turned that call into a tail call. The
-last four lines repeat the start-up code's address.
+last three lines repeat the start-up code's address.
 
 ### When the CPU faults instead
 
@@ -430,7 +430,7 @@ the `Context` line is cut after its useful part:
 
 ```text
 ====================== PANIC ======================
-panicked at …/esp-hal-1.2.3/src/exception_handler/mod.rs:10:5:
+panicked at …/esp-hal-1.3.0/src/exception_handler/mod.rs:10:5:
 
 
 Exception occurred on ProCpu 'LoadProhibited'
@@ -504,8 +504,8 @@ without changing the program. They take names from the ELFs given with `--elf`, 
 Several more are worth knowing by name: `--peek ADDR,N` and `--disasm ADDR,N` dump
 memory or disassemble at the end of a run, `--coverage` lists the code that ran,
 `--irq-latency` measures how long interrupts wait, and `--stop-after-exceptions N` stops
-a run that faults in a loop. `esp32sim --help` and esp32sim's `docs/cli.md` list them
-all.
+a run that faults in a loop. `.tools/bin/esp32sim --help` and esp32sim's `docs/cli.md`
+list them all.
 
 ### Where the instructions went: `--profile-blocks`
 
@@ -524,10 +524,10 @@ The run stops before the panic. At the end, esp32sim prints the twenty functions
 executed the most instructions (here the first three):
 
 ```text
-[profile-blocks] top 20 functions of 138136351 instructions (4664 blocks seen)
-   98.81%     136496578  <embassy_executor[266115f04bbd8758]::raw::TaskStorage<ch07_find_the_bug[700768efc01fa812]::__sampler_task::__sampler_task_inner_function::{closure#0}>>::poll
-    0.42%        583797  ets_delay_us
-    0.32%        444844  403cd000
+[profile-blocks] top 20 functions of 138071661 instructions (4669 blocks seen)
+   98.84%     136465168  <embassy_executor[84cae4ab58a0eb29]::raw::TaskStorage<ch07_find_the_bug[1626b98763138bbb]::__sampler_task::__sampler_task_inner_function::{closure#0}>>::poll
+    0.42%        586257  ets_delay_us
+    0.34%        466370  403cd000
 ```
 
 esp32sim prints symbol names as the ELF stores them, mangled. Piping through
@@ -557,7 +557,7 @@ take the prefix from the ELF instead of typing it. `nm` lists the symbols, and e
 task's `poll` starts with the same characters up to `TaskStorage`:
 
 ```sh
-ELF=code/firmware/target/esp-1.98/xtensa-esp32s3-none-elf/release/ch07_find_the_bug
+ELF=code/firmware/target/esp-1.100/xtensa-esp32s3-none-elf/release/ch07_find_the_bug
 TASKS=$(xtensa-esp32s3-elf-nm "$ELF" | grep -o '_RNv[A-Za-z0-9_]*TaskStorage' | head -1)
 tools/fw.py s3 run -p ch07-debugging --bin ch07_find_the_bug -- \
     --max-seconds 0.6 --no-dump --trace-fn "$TASKS" 2>&1 \
@@ -568,25 +568,25 @@ tools/fw.py s3 run -p ch07-debugging --bin ch07_find_the_bug -- \
 The `sed` at the end shortens each demangled line to the task's name:
 
 ```text
-[fn] i=928475 t=0.0039s c0 embassy_main task polled
-[fn] i=1501033 t=0.0063s c0 sampler task polled
-[fn] i=1501713 t=0.0063s c0 heartbeat task polled
-[fn] i=1504814 t=0.1063s c0 sampler task polled
-[fn] i=19521797 t=0.2063s c0 sampler task polled
-[fn] i=37535982 t=0.2813s c0 heartbeat task polled
-[fn] i=37544191 t=0.3063s c0 sampler task polled
-[fn] i=55561184 t=0.4063s c0 sampler task polled
-[fn] i=73578003 t=0.5063s c0 heartbeat task polled
-[fn] i=73582406 t=0.5063s c0 sampler task polled
+[fn] i=962264 t=0.0040s c0 embassy_main task polled
+[fn] i=1532188 t=0.0064s c0 sampler task polled
+[fn] i=1532880 t=0.0064s c0 heartbeat task polled
+[fn] i=1536099 t=0.1064s c0 sampler task polled
+[fn] i=19544837 t=0.2064s c0 sampler task polled
+[fn] i=37550783 t=0.2814s c0 heartbeat task polled
+[fn] i=37556331 t=0.3064s c0 sampler task polled
+[fn] i=55565020 t=0.4064s c0 sampler task polled
+[fn] i=73574423 t=0.5064s c0 heartbeat task polled
+[fn] i=73576943 t=0.5064s c0 sampler task polled
 ```
 
 `i` is the number of instructions executed so far, `t` the emulated time. The sampler
 is polled every 100 ms, as its `Ticker` asks. Look at the instruction counts: between
-the sampler's polls at 0.1063 s and 0.2063 s, the core executed 18 million
+the sampler's polls at 0.1064 s and 0.2064 s, the core executed 18 million
 instructions. At 240 MHz that is 75 ms of work, inside a single poll. The heartbeat
-was due at 0.2563 s and was polled at 0.2813 s, when the sampler's second poll ended.
-The heartbeat at 0.5063 s was on time, because the sampler's poll at 0.4063 s had
-finished by 0.4813 s.
+was due at 0.2564 s and was polled at 0.2814 s, when the sampler's second poll ended.
+The heartbeat at 0.5064 s was on time, because the sampler's poll at 0.4064 s had
+finished by 0.4814 s.
 
 The 75 ms is `CONVERSION_MS`, and it points straight at `convert`:
 
@@ -621,8 +621,8 @@ xtensa-esp32s3-elf-nm -C "$ELF" | grep -E 'OFFSET|ALARM_LIMIT'
 ```
 
 ```text
-3fc8a9e4 d ch07_find_the_bug::ALARM_LIMIT
-3fc8b3c0 b ch07_find_the_bug::OFFSET
+3fc8aa94 d ch07_find_the_bug::ALARM_LIMIT
+3fc8b250 b ch07_find_the_bug::OFFSET
 ```
 
 `b` means `.bss`, statics that start at zero, and `d` means `.data`, statics with an
@@ -630,11 +630,11 @@ initial value (Chapter 2). Watch `OFFSET`:
 
 ```sh
 tools/fw.py s3 run -p ch07-debugging --bin ch07_find_the_bug -- \
-    --max-seconds 2 --watch 0x3fc8b3c0
+    --max-seconds 2 --watch 0x3fc8b250
 ```
 
 ```text
-[emu] stop: Watch(1070117824, 0, 30000) — core0 1500815 + core1 0 insns in 0.0s wall = 41.4 Minsn/s; emulated 0.006s (1500864 cycles); 108 exceptions, 1 interrupts
+[emu] stop: Watch(1070117456, 0, 30000) — core0 1531969 + core1 0 insns in 0.0s wall = 42.0 Minsn/s; emulated 0.006s (1531968 cycles); 94 exceptions, 1 interrupts
 ```
 
 The stop line gives the address in decimal, the old value and the new one: 0 became
@@ -642,14 +642,14 @@ The stop line gives the address in decimal, the old value and the new one: 0 bec
 its function (shortened here):
 
 ```text
-core0: pc=42012621 _RNvMs1_NtCs3ii5FWGO8nk_16embassy_executor3rawINtB5_11TaskStorageNCNvNvNtCs9CkiHmLvfR6_17ch07_find_the_bug6___main21_____embassy_main_task…
+core0: pc=42013161 _RNvMs1_NtCsboQNGTFyQvR_16embassy_executor3rawINtB5_11TaskStorageNCNvNvNtCs1TUsF3xd7NT_17ch07_find_the_bug6___main21_____embassy_main_task…
 ```
 
 That is `main`'s task. `addr2line` unfolds it:
 
 ```text
-0x42012621: core::sync::atomic::atomic_store::<i32> at atomic.rs:3875
- (inlined by) <core::sync::atomic::Atomic<i32>>::store at atomic.rs:2884
+0x42013161: core::sync::atomic::atomic_store::<i32, false> at atomic.rs:4303
+ (inlined by) <core::sync::atomic::Atomic<i32>>::store at atomic.rs:3222
  (inlined by) ch07_find_the_bug::apply_calibration at ch07_find_the_bug.rs:100
  (inlined by) ch07_find_the_bug::__main::____embassy_main_task::____embassy_main_task_inner_function::{closure#0} at ch07_find_the_bug.rs:171
  (inlined by) <embassy_executor::raw::TaskStorage<ch07_find_the_bug::__main::____embassy_main_task::____embassy_main_task_inner_function::{closure#0}>>::poll at mod.rs:253
@@ -688,30 +688,30 @@ bootloader as it loads the image. Exercise 4 shows what that means.
 
 `--break PC` stops when a core reaches an address, and the register dump shows the
 state there. Take bug 1 again. Instead of reading the backtrace after the fact, stop on
-entry to `core::panicking::panic_bounds_check` (`nm -C` puts it at `0x4201331c`):
+entry to `core::panicking::panic_bounds_check` (`nm -C` puts it at `0x42014268`):
 
 ```sh
 tools/fw.py s3 run -p ch07-debugging --bin ch07_find_the_bug -- \
-    --max-seconds 2 --break 0x4201331c
+    --max-seconds 2 --break 0x42014268
 ```
 
 ```text
-[emu] stop: Breakpoint(1107374876) — core0 163655992 + core1 0 insns in 3.8s wall = 43.2 Minsn/s; emulated 0.981s (235503487 cycles); 662 exceptions, 30 interrupts
+[emu] stop: Breakpoint(1107378792) — core0 163614364 + core1 0 insns in 2.8s wall = 57.9 Minsn/s; emulated 0.981s (235534419 cycles); 278 exceptions, 31 interrupts
 ```
 
 The dump includes the windowed registers:
 
 ```text
-a8 =82011163 a9 =00000007 a10=00000008 a11=00000008 a12=3c0017e8 a13=000124f8 a14=00000001 a15=0000003f
+a8 =8201127f a9 =00000001 a10=00000008 a11=00000008 a12=3c0016fc a13=000124f8 a14=00000001 a15=0000003f
 ```
 
 On the S3 a function's arguments arrive in its caller's `a10`, `a11` and so on, and a
 breakpoint on the first instruction sees them before the window moves: the index 8 and
-the length 8. `a8` holds the return address, `0x82011163`, whose top two bits encode
-the size of the call (Chapter 2). With `0x4` in their place, it is `0x42011163`, in
-`push`. The breakpoint slows the run: it took a few seconds of wall time instead of
-under one. On the S31, the dump shows only the program counter and a few control
-registers, not the general registers.
+the length 8. `a8` holds the return address, `0x8201127f`, whose top two bits encode the
+size of the call (Chapter 2). With `0x4` in their place, it is `0x4201127f`, the return
+into `push`, 3 bytes past the backtrace's `0x4201127c`. The breakpoint slows the run: it
+took a few seconds of wall time instead of under one. On the S31, the dump shows only
+the program counter and a few control registers, not the general registers.
 
 ### `--no-jit`: the oracle
 
@@ -747,43 +747,43 @@ or in the bootloader (`0x403c_xxxx`). Lines with a program counter in flash
 (`0x42xx_xxxx`) are your program's, and there are thirteen:
 
 ```text
-[periph] W APB_CTRL+0x0a8 (0x600260a8) = 0x0 pc=0x42011aac
-[periph] R APB_CTRL+0x09c (0x6002609c)  pc=0x42011baf
-[periph] W APB_CTRL+0x09c (0x6002609c) = 0x0 pc=0x42011bb9
-[periph] R BB+0x054 (0x6001d054)  pc=0x42011bc1
-[periph] W BB+0x054 (0x6001d054) = 0x0 pc=0x42011bcb
-[periph] R NRX+0xcd4 (0x6001ccd4)  pc=0x42011bd3
-[periph] W NRX+0xcd4 (0x6001ccd4) = 0x0 pc=0x42011bdf
-[periph] R FE+0x090 (0x60006090)  pc=0x42011be8
-[periph] W FE+0x090 (0x60006090) = 0x0 pc=0x42011bf4
-[periph] R FE2+0x0f0 (0x600050f0)  pc=0x42011bfd
-[periph] W FE2+0x0f0 (0x600050f0) = 0x0 pc=0x42011c08
-[periph] R APB_CTRL+0x0b0 (0x600260b0)  pc=0x42011c10
-[periph] W APB_CTRL+0x0b0 (0x600260b0) = 0x0 pc=0x42011c1b
+[periph] W APB_CTRL+0x0a8 (0x600260a8) = 0x0 pc=0x42012764
+[periph] R APB_CTRL+0x09c (0x6002609c)  pc=0x42012863
+[periph] W APB_CTRL+0x09c (0x6002609c) = 0x0 pc=0x4201286d
+[periph] R BB+0x054 (0x6001d054)  pc=0x42012875
+[periph] W BB+0x054 (0x6001d054) = 0x0 pc=0x4201287f
+[periph] R NRX+0xcd4 (0x6001ccd4)  pc=0x42012887
+[periph] W NRX+0xcd4 (0x6001ccd4) = 0x0 pc=0x42012893
+[periph] R FE+0x090 (0x60006090)  pc=0x4201289c
+[periph] W FE+0x090 (0x60006090) = 0x0 pc=0x420128a8
+[periph] R FE2+0x0f0 (0x600050f0)  pc=0x420128b1
+[periph] W FE2+0x0f0 (0x600050f0) = 0x0 pc=0x420128bc
+[periph] R APB_CTRL+0x0b0 (0x600260b0)  pc=0x420128c4
+[periph] W APB_CTRL+0x0b0 (0x600260b0) = 0x0 pc=0x420128cf
 ```
 
 BB, NRX, FE and FE2 are blocks of the radio. A temperature monitor that never starts
 Wi-Fi is touching the radio, so ask `addr2line` who made one of these accesses:
 
 ```text
-0x42011bd3: core::ptr::read_volatile::<u8> at mod.rs:2132
+0x42012887: core::ptr::read_volatile::<u8> at mod.rs:2163
  (inlined by) <vcell::VolatileCell<u8>>::get at lib.rs:33
  (inlined by) <esp32s3::generic::Reg<esp32s3::nrx::nrxpd_ctrl::NRXPD_CTRL_SPEC>>::modify::<esp_hal::rtc_cntl::sleep::sleep_impl::rtc_sleep_pu::{closure#4}> at generic.rs:694
- (inlined by) esp_hal::rtc_cntl::sleep::sleep_impl::rtc_sleep_pu at esp32s3.rs:177
- (inlined by) <esp_hal::rtc_cntl::sleep::sleep_impl::RtcSleepConfig>::base_settings at esp32s3.rs:400
- (inlined by) esp_hal::rtc_cntl::sleep::init at mod.rs:64
- (inlined by) esp_hal::init at lib.rs:767
+ (inlined by) esp_hal::rtc_cntl::sleep::sleep_impl::rtc_sleep_pu at esp32s3.rs:205
+ (inlined by) <esp_hal::rtc_cntl::sleep::sleep_impl::RtcSleepConfig>::base_settings at esp32s3.rs:434
+ (inlined by) esp_hal::rtc_cntl::sleep::init at mod.rs:178
+ (inlined by) esp_hal::init at lib.rs:842
  (inlined by) ch07_bugs_fixed::__main::____embassy_main_task::____embassy_main_task_inner_function::{closure#0} at ch07_bugs_fixed.rs:161
  (inlined by) <embassy_executor::raw::TaskStorage<ch07_bugs_fixed::__main::____embassy_main_task::____embassy_main_task_inner_function::{closure#0}>>::poll at mod.rs:253
 ```
 
 It is `esp_hal::init`. While it sets up sleep, `rtc_sleep_pu(false)` clears the bits
-that force the radio's memories to stay powered (`esp-hal` 1.2.3,
-`src/rtc_cntl/sleep/esp32s3.rs`, line 177), and its neighbors in `base_settings` do the
+that force the radio's memories to stay powered (`esp-hal` 1.3.0,
+`src/rtc_cntl/sleep/esp32s3.rs`, line 205), and its neighbors in `base_settings` do the
 same for other blocks. esp32sim keeps the values and models nothing behind them. A
 program that does not use the radio depends on none of them: the lead is harmless.
 
-`--debug mmio` logs *every* peripheral access, modeled or not: 50,475 lines for this
+`--debug mmio` logs *every* peripheral access, modeled or not: 50,998 lines for this
 run, so search them:
 
 ```sh
@@ -793,16 +793,16 @@ tools/fw.py s3 run -p ch07-debugging --bin ch07_bugs_fixed -- \
 ```
 
 ```text
-[wr] SHA+0x0b0 (0x6003b0b0) <- 0x6001ccd4 pc=0x40056f60
-[rd] NRX+0xcd4 (0x6001ccd4) -> 0x00000000 pc=0x42011bd3
-[rd] NRX+0xcd4 (0x6001ccd4) -> 0x00000000 pc=0x42011bdf
-[wr] NRX+0xcd4 (0x6001ccd4) <- 0x00000000 pc=0x42011bdf
+[wr] SHA+0x098 (0x6003b098) <- 0x6001ccd4 pc=0x40056f68
+[rd] NRX+0xcd4 (0x6001ccd4) -> 0x00000000 pc=0x42012887
+[rd] NRX+0xcd4 (0x6001ccd4) -> 0x00000000 pc=0x42012893
+[wr] NRX+0xcd4 (0x6001ccd4) <- 0x00000000 pc=0x42012893
 ```
 
 The first line is a false match, the boot ROM hashing a value that equals the
 address. `NRXPD_CTRL` is 8 bits wide, and esp-hal accesses it one byte at a time.
 esp32sim's S3 bus turns a byte store to these radio registers into a 32-bit read and a
-32-bit write, which is why the store at `pc=0x42011bdf` shows as both. A byte store to
+32-bit write, which is why the store at `pc=0x42012893` shows as both. A byte store to
 any other peripheral register is refused with a fault, because the S3's registers are
 modeled as whole words. Until October 2026 that included `NRXPD_CTRL`, and every
 esp-hal program faulted inside `esp_hal::init` on the emulated S3: item 4 of the bug
@@ -814,40 +814,48 @@ The S31's report ends with lines about its model. For `ch07_bugs_fixed`, the las
 them is the one Chapter 1 showed for `ch01_hello`:
 
 ```text
-esp32s31: 3 peripheral registers whose model refused an access (dropped; last value written): 0x20581048x2(last write 0x0) 0x20581064x4(last write 0x0) 0x20587118x1(last write 0x62e)
+esp32s31: 4 peripheral registers whose model refused an access (dropped; last value written): 0x2010f024x1(last write 0x8) 0x20581048x4(last write 0x400000) 0x20581064x4(last write 0x0) 0x20587118x1(last write 0x62f)
 ```
 
 Each entry is an address, the number of refused accesses, and the last value written.
 `--log-periph` and `--debug mmio` print nothing for them on the S31, so identify them
-by address, with the peripheral access crate (PAC) esp-hal uses, `esp32s31` 0.3.0 in
+by address, with the peripheral access crate (PAC) esp-hal uses, `esp32s31` 0.4.0 in
 your cargo registry. Its `lib.rs` gives each block's base address, and the block's
 module each register's offset:
 
 | Address | Block (base) | Register (offset) | Last write |
 | --- | --- | --- | --- |
-| `0x2058_1048` | `TIMG1` (`0x2058_1000`) | `WDTCONFIG0` (`0x48`) | `0x0`: watchdog off |
+| `0x2010_f024` | `MODEM_LPCON` (`0x2010_f000`) | `RST_CONF` (`0x24`) | `0x8`: bit 3, `RST_LP_TIMER` |
+| `0x2058_1048` | `TIMG1` (`0x2058_1000`) | `WDTCONFIG0` (`0x48`) | `0x400000`: watchdog off, bit 22 to apply it |
 | `0x2058_1064` | `TIMG1` | `WDTWPROTECT` (`0x64`) | `0x0`: write protection back on |
-| `0x2058_7118` | `HP_SYS_CLKRST` (`0x2058_7000`) | `TIMERGRP0_TGRT_CTRL0` (`0x118`) | `0x62e` |
+| `0x2058_7118` | `HP_SYS_CLKRST` (`0x2058_7000`) | `TIMERGRP0_TGRT_CTRL0` (`0x118`) | `0x62f` |
 
-The first two are timer group 1's watchdog. `esp_hal::init` disables it (`esp-hal`
-1.2.3, `src/lib.rs`, line 779, `Wdt::<TIMG1>::new().disable()`): it writes the unlock
-key to `WDTWPROTECT`, clears `WDTCONFIG0`, and locks it again with 0. The emulator has
-no model for that watchdog, so the program loses nothing. The third decodes with the
-PAC's field layout: bit 0 is the clock enable (0), bits 1 to 4 the source (7), and bits
-5 to 20 the divider minus one (49). A search of esp-hal for the register name finds
-`configure_timg_calibration_clock_impl` in `src/soc/esp32s31/clocks.rs`, which selects
-the source 7 with a divider of 50 for `RcFastDivClk`. That is the clock that calibrates
-the slow RTC clock, which this program never uses.
+The first is in the modem's low-power control block. A search of esp-hal for
+`rst_lp_timer` finds `configure_ble_lp_clk_impl` in `src/soc/esp32s31/clocks.rs`,
+which resets the Bluetooth LE low-power timer after it sets that timer's clock, as
+ESP-IDF's `modem_lpcon_ll_reset_ble_rtc_timer` does. esp-hal's default clock
+configuration includes that clock, so `esp_hal::init` sets it up even though no radio
+runs here. The next two are timer group 1's watchdog. `esp_hal::init` disables it
+(`esp-hal` 1.3.0, `src/lib.rs`, line 854, `Wdt::<TIMG1>::new().disable()`): it writes
+the unlock key to `WDTWPROTECT`, clears the enable bit in `WDTCONFIG0`, sets
+`WDT_CONF_UPDATE_EN` (bit 22) so that the change takes effect, and locks it again with
+0. The emulator has no model for that watchdog, so the program loses nothing. The last
+decodes with the PAC's field layout: bit 0 is the clock enable (1), bits 1 to 4 the
+source (7), and bits 5 to 20 the divider minus one (49). A search of esp-hal for the
+register name finds `configure_timg_calibration_clock_impl` in the same `clocks.rs`,
+which selects the source 7 with a divider of 50 for `RcFastDivClk`, and
+`enable_timg_calibration_clock_impl` next to it, which sets the enable bit. That is the
+clock that calibrates the slow RTC clock, which this program never uses.
 
-All three leads are harmless, and now you can say why. (`--trace-fn` would not have
+All four leads are harmless, and now you can say why. (`--trace-fn` would not have
 helped: `Wdt::disable` is inlined and has no symbol of its own.)
 
 > [!NOTE]
 > **S31:** esp32sim's S31 support is newer than the S3's, and its unknown accesses go
 > to the end-of-run report, not to `--log-periph`. The same report has a second line,
-> "15 unmodelled peripheral registers used as storage", for registers that esp32sim
+> "30 unmodelled peripheral registers used as storage", for registers that esp32sim
 > lets the program write and read back without modeling them. `--regstat`, which counts
-> accesses per register, works only on the S3 at `09d66784`; the S31 refuses it.
+> accesses per register, works only on the S3 at `ab8af48c`; the S31 refuses it.
 
 ## Emulated time and wall time
 
@@ -924,13 +932,13 @@ symptoms. These are the ones worth checking first:
   has no register windows, or interrupts far beyond what your timers should need.
 
 The last sign appeared in this chapter's runs while the book pinned esp32sim at
-`dbd421ae`. The fixed program's report ended with `394 interrupts` on the S3 and `80
+`dbd421ae` and built with esp-hal 1.2.3. The fixed program's report ended with `394 interrupts` on the S3 and `80
 interrupts` on the S31. esp-rtos takes an interrupt
 from its timer, TIMG0's timer 0, at each wake-up time it needs, so count the calls to
 its handler, with the mangled name from `nm`:
 
 ```sh
-ELF=code/firmware/target/esp-1.98/xtensa-esp32s3-none-elf/release/ch07_bugs_fixed
+ELF=code/firmware/target/esp-1.100/xtensa-esp32s3-none-elf/release/ch07_bugs_fixed
 TICK=$(xtensa-esp32s3-elf-nm "$ELF" | grep -o '_RN[A-Za-z0-9_]*timer_tick_handler' | head -1)
 tools/fw.py s3 run -p ch07-debugging --bin ch07_bugs_fixed -- \
     --exit-on "ch07: 12 samples, done" --max-seconds 3 --no-dump --trace-fn "$TICK" 2>&1 \
@@ -961,7 +969,7 @@ finds it early, and arms the timer for the remaining 50 ms, and the interrupt co
 after 25 ms, then after 12.5, halving the distance until the deadline is reached. A
 pattern like that has one explanation: the timer counts twice as fast as the program
 thinks. Chapter 5's Emulator note under "Which hardware keeps the time" has the
-cause. esp-hal 1.2.3 selects the 40 MHz crystal as the S3's timer-group clock, and
+cause. esp-hal selects the 40 MHz crystal as the S3's timer-group clock, and
 esp32sim's model at `dbd421ae` counted at the 80 MHz APB clock whatever the timer
 selected. The S31's model counted from the selected clock, so the S31 was right.
 
@@ -973,8 +981,8 @@ would have woken twice too early in the emulator.
 
 The book reported this one upstream (Chapter 26 shows the report), and the fix,
 esp32sim's pull request #480, is in the revision the book pins now. Run the same
-command there and the S3 calls the handler 27 times, first at 0.1063, 0.1813 and
-0.2063 s, the tasks' wake-up times as on the S31, and its report ends with `81
+command there and the S3 calls the handler 28 times, first at 0.1064, 0.1814 and
+0.2064 s, the tasks' wake-up times as on the S31, and its report ends with `82
 interrupts`.
 
 When you reach a limit, do three things. Check whether it is known, in the docs and in
@@ -1018,7 +1026,7 @@ that week with a reading from a board, in
 within a day, checked every register fact against ESP-IDF's headers, and both pull
 requests were merged on 24 and 25 October, in time for release `v0.4.0`. Item 5 took
 longer: the fix that landed, [#373](https://github.com/mikroverk/esp32sim/pull/373),
-came from another user who had met the same fault, and `09d66784` contains it.
+came from another user who had met the same fault, and `ab8af48c` contains it.
 
 What made it work is easy to copy:
 

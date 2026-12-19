@@ -58,14 +58,13 @@ with code written for older releases.
   - esp-alloc, <https://docs.espressif.com/projects/rust/esp-alloc/latest/>
   - esp-println, <https://docs.espressif.com/projects/rust/esp-println/latest/>
   - esp-backtrace, <https://docs.espressif.com/projects/rust/esp-backtrace/latest/>
-  - esp-storage, <https://docs.espressif.com/projects/rust/esp-storage/latest/>
 
-  "latest" follows the newest release. The book uses esp-hal 1.2.3; if the pages
+  "latest" follows the newest release. The book uses esp-hal 1.3.0; if the pages
   have moved on, select that version, or read the source in your registry.
 - **esp-hal's repository**, <https://github.com/esp-rs/esp-hal>, and its examples,
   <https://github.com/esp-rs/esp-hal/tree/main/examples>. The examples on `main` may
-  use API newer than 1.2.3. The repository's README holds the peripheral support
-  tables per chip that Appendix D summarizes, and its issues and pull requests,
+  use API newer than 1.3.0. The repository's README rates each driver as stable or
+  unstable, the ratings Appendix D uses, and its issues and pull requests,
   <https://github.com/esp-rs/esp-hal/issues>, are the first place to search when
   esp-hal misbehaves: Chapter 26's start-up fault was already there, with its fix
   (#6497).
@@ -192,7 +191,7 @@ expect, or when you write one.
 - **ESP32-S31 Technical Reference Manual**,
   <https://www.espressif.com/sites/default/files/documentation/esp32-s31_technical_reference_manual_en.pdf>
 
-These links are the ones esp-hal 1.2.3's README gives. Datasheets of the devices the
+These links are the ones esp-hal 1.3.0's README gives. Datasheets of the devices the
 book drives (the TMP102, the AHT20, the CO5300 and the others) come from their
 manufacturers; Chapter 9 shows how to read one.
 
@@ -247,7 +246,7 @@ previews while ESP-IDF supports it as one.
   `esp32s31.md` for what each chip models, `architecture.md` for how it is built,
   `socket-board.md` for boards in another process, `networking-howto.md` for the
   virtual access points and the NAT, and `adding.md` for adding a board or a
-  device. The book pins `main` at `09d66784` (Appendix E).
+  device. The book pins `main` at `ab8af48c` (Appendix E).
   `hardware-testing.md` describes how its S3 model is compared with silicon, instruction
   by instruction over JTAG (Chapter 26).
 - **The browser page**, <https://mikroverk.github.io/esp32sim/>. The emulator in a tab,

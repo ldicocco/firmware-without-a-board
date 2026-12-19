@@ -40,7 +40,7 @@ emulated panel, and a test compares the two frames pixel by pixel.
 
 ## What runs where
 
-Every run on a chip in this chapter is emulated, in esp32sim at revision `09d66784`, on
+Every run on a chip in this chapter is emulated, in esp32sim at revision `ab8af48c`, on
 the board the table names.
 
 | Program | ESP32-S3 | ESP32-S31 | Computer |
@@ -771,13 +771,17 @@ format for the simple case, with Pillow to rasterize the glyphs and fontTools to
 their advances (`pip install pillow fonttools`):
 
 ```sh
-tools/lv_font.py --ttf Montserrat-Medium.ttf --size 72 \
+curl -LO https://raw.githubusercontent.com/lvgl/lvgl/v9.5.0/scripts/built_in_font/Montserrat-Medium.ttf
+python3 tools/lv_font.py --ttf Montserrat-Medium.ttf --size 72 \
   --chars " -.0123456789°C" --name lab_digits_72 \
   -o code/firmware/ch17-lab-ui/fonts/lab_digits_72.c
 ```
 
-The font file is the Montserrat that LVGL ships for its own built-in fonts, under the
-SIL Open Font License, whose text sits beside the C file. Fifteen characters at 72
+The font file is the Montserrat that LVGL ships for its own built-in fonts, which the
+first line downloads from LVGL 9.5.0's repository, under the SIL Open Font License,
+whose text sits beside the C file. The script rewrites the committed C file with the
+same glyphs; only its header comment, which names the font's source, comes out
+shorter. Fifteen characters at 72
 pixels and four bits a pixel come to 11,590 bytes of glyphs in flash. Converted at 14
 pixels, the script's boxes and advances match those of LVGL's own `montserrat_14`,
 which `lv_font_conv` made; the pixels differ by a level of gray here and there,
@@ -1736,12 +1740,12 @@ async fn main(spawner: Spawner) {
         esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
     esp_alloc::heap_allocator!(size: 32 * 1024);
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     println!("ch17_dashboard: on the {}", esp_hal::chip!());
 
     let parts = ch16_lvgl::board_parts!(peripherals);
     let lvgl =
-        ch16_lvgl::start(parts, peripherals.FROM_CPU_INTR1).expect("LVGL starts");
+        ch16_lvgl::start(parts, peripherals.FROM_CPU_INTR2).expect("LVGL starts");
 
     // The hour before 09:00, for the chart; then the lab runs on its own.
     let mut bench = Bench::new(SEED, LIMIT, ARMED);
@@ -1774,7 +1778,7 @@ reads the file it wrote:
 ```sh
 tools/fw.py s3 run -p ch17-lvgl --bin ch17_dashboard -- --board waveshare-lcd4b \
   --flash-mb 16 --psram-mb 8 --script code/firmware/ch17-lvgl/scripts/dashboard.txt \
-  --tft-png dashboard.png
+  --tft-png dashboard.png --exit-on "ch17_dashboard: done" --max-seconds 40
 ```
 
 The program's own lines:
@@ -2419,11 +2423,11 @@ async fn main(spawner: Spawner) {
         esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
     esp_alloc::heap_allocator!(size: 32 * 1024);
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     println!("ch17_round_instrument: on the {}", esp_hal::chip!());
 
     let parts = ch17_lvgl::instrument_parts!(peripherals);
-    let ui = ch17_lvgl::start(parts.display, peripherals.FROM_CPU_INTR1);
+    let ui = ch17_lvgl::start(parts.display, peripherals.FROM_CPU_INTR2);
     let sensors = match Sensors::new(parts.bus).await {
         Ok(sensors) => sensors,
         Err(error) => panic!("the motion sensors: {error}"),
@@ -2442,7 +2446,8 @@ later shakes and flips it. On the S31:
 
 ```sh
 tools/fw.py s31 run -p ch17-lvgl --bin ch17_round_instrument -- --board mosaico \
-  --imu-motion 1 --tft-png instrument.png
+  --imu-motion 1 --tft-png instrument.png \
+  --exit-on "ch17_round_instrument: done" --max-seconds 30
 ```
 
 ```text
@@ -2481,7 +2486,7 @@ rolled sideways at rest.
 
 ![The round instrument on the ESP-Mosaico after eight seconds: a black face with a ring of cyan major ticks and gray minor ticks, the heading 193° S in white at the top, a cyan level ring in the middle with its bubble low on the left, a needle whose red north end points down and to the right toward a red N, a gray south end, a light hub, the title Lab Monitor in cyan, and ESP32-S31 • up 7 s in gray at the bottom.](../images/screens/ch17-round-instrument-s31.png)
 
-![The same face on the Waveshare AMOLED 1.8's 368 × 448 panel from the ESP32-S3: the ring of ticks, the roll -60° at the top, the bubble low on the left of its ring, no needle, Lab Monitor, and ESP32-S3 • up 7 s.](../images/screens/ch17-round-instrument-s3.png)
+![The same face on the Waveshare AMOLED 1.8's 368 × 448 panel from the ESP32-S3: the ring of ticks, the roll -60° at the top, the bubble low on the left of its ring, no needle, Lab Monitor, and ESP32-S3 • up 8 s.](../images/screens/ch17-round-instrument-s3.png)
 
 The AMOLED 1.8's panel is a rectangle, so the ring is as large as its width allows, 344
 pixels, and the heading and title sit at the same fraction of the ring's radius as on
@@ -2489,10 +2494,11 @@ the Mosaico, not at the C demo's 146 pixels, which on the smaller ring would cro
 ticks.
 
 > [!NOTE]
-> **On a board:** both screens say "up 7 s" although the console has printed
-> its eighth second. The screen shows the last frame LVGL finished, and the motion task
-> runs ahead of it by up to a refresh and a flush. Render time on silicon decides how
-> far behind the face runs; measure it there before you promise a smooth needle.
+> **On a board:** the Mosaico's screen says "up 7 s" although the console has
+> printed its eighth second; the S3's has caught up and says "up 8 s". The screen
+> shows the last frame LVGL finished, and the motion task runs ahead of it by up to a
+> refresh and a flush. Render time on silicon decides how far behind the face runs;
+> measure it there before you promise a smooth needle.
 
 ## Comparing frames with the C demo
 

@@ -2,8 +2,8 @@
 //! Chapter 12: the Lab Monitor's haptic alarm on the ESP-Mosaico (ESP32-S31). The
 //! vibration motor on GPIO 8 plays a pattern for each event: a tick when the AI button
 //! is pressed, three long pulses when Chapter 6's heater raises the alarm, two short
-//! ones when it clears. esp-hal 1.2.3 has no LEDC driver for the S31, so the motor is
-//! a plain output: on or off. The status ring's colors go out too, as a WS2812 bit
+//! ones when it clears. esp-hal 1.3 has no LEDC driver for the S31, so the motor is a
+//! plain output: on or off. The status ring's colors go out too, as a WS2812 bit
 //! stream on SPI2's MOSI, since esp32sim does not model the S31's RMT.
 //!
 //! From the repository's root:
@@ -159,7 +159,7 @@ async fn main(spawner: Spawner) {
     let peripherals =
         esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     println!("ch12_haptics: on the {}", esp_hal::chip!());
 
     // ANCHOR: gpio

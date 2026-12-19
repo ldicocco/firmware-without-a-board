@@ -46,7 +46,7 @@ about giving a model back to esp32sim.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `09d66784`.
+Every run in this chapter is emulated, in esp32sim at revision `ab8af48c`.
 
 | Program | ESP32-S3 | ESP32-S31 | Board |
 | --- | --- | --- | --- |
@@ -142,7 +142,7 @@ the calls they make, and the table holds at the pinned revision:
 | `released_inputs`, `touch_at`, `lcd_frame` | yes | no |
 
 > [!NOTE]
-> **Emulator:** at `09d66784` the S31's bus calls a board for time, I²C devices, SPI,
+> **Emulator:** at `ab8af48c` the S31's bus calls a board for time, I²C devices, SPI,
 > GPIO output levels (`gpio_changes`) and GPIO inputs, but not for UARTs or for
 > `gpio_output_at`. A board that needs those on the S31 waits for esp32sim to add
 > them; the socket board below is one.
@@ -651,7 +651,8 @@ same value again:
 From the command line, on `none`, nothing answers:
 
 ```console
-$ tools/fw.py s3 run -p ch24-board-models --bin ch24_thermocouple
+$ tools/fw.py s3 run -p ch24-board-models --bin ch24_thermocouple -- \
+    --exit-on "ch24_thermocouple: done" --max-seconds 10
 ```
 
 ```text
@@ -714,7 +715,7 @@ same readings. The model counted eight frames, all with chip select low, and no
 transaction without it.
 
 > [!NOTE]
-> **Emulator:** both chips call `spi_transfer` for GP-SPI2 and GP-SPI3 at `09d66784`,
+> **Emulator:** both chips call `spi_transfer` for GP-SPI2 and GP-SPI3 at `ab8af48c`,
 > and both deliver what it returns by DMA: the S31 already did at the book's earlier
 > pin, the S3 since commit `1dd0575d` (6 December 2026, merged with #462). Transfers
 > take no time on the wire, as Chapter 11 measured. On the S31's Mosaico, SPI2 is the
@@ -757,7 +758,7 @@ the transfer, which no exchange over a socket can do at the chip's speed.
 
 The first plan for this chapter was a serial temperature probe on UART1. T14 tried it
 at the book's earlier pin, `f788546f`, and the program never got past starting the
-UART. On the S3, esp-hal 1.2.3's `Uart::new` writes the UART's `REG_UPDATE` bit (bit 31
+UART. On the S3, esp-hal's `Uart::new` writes the UART's `REG_UPDATE` bit (bit 31
 of `UART_ID_REG`, offset 0x80) to move the new settings into the UART's clock domain,
 and waits for the hardware to clear it. esp32sim's S3 UART model treated that register
 as plain storage, so the bit stayed set and the driver waited forever. On the S31
@@ -949,7 +950,7 @@ lab-heater: 356 syncs, 176 readings, 4 gate changes, cutout closed
 lab-heater: 5.000 s > status
 lab-heater: 5.001 s < 34.34 °C, heater on
 lab-heater: 10.000 s > status
-lab-heater: 10.001 s < 46.77 °C, heater off
+lab-heater: 10.001 s < 46.76 °C, heater off
 lab-heater: 12.500 s > temp?
 lab-heater: 12.501 s < error: unknown command
 lab-heater: 15.000 s > status
@@ -957,7 +958,7 @@ lab-heater: 15.001 s < 45.33 °C, heater off
 ```
 
 At 115,200 baud a command's seven bytes take 608 µs on the line, and each answer was
-in the TX FIFO within 15 µs of the command's last byte: at 5.000623 s for the first.
+in the TX FIFO within 15 µs of the command's last byte: at 5.000621 s for the first.
 The answer's own 21 bytes then take 1.8 ms more on a real line; `t_end` says when the
 chip wrote them, not when they left. The run's 20 s of emulated time took a fraction
 of a second of wall time and 356 exchanges: two per period of the probe, and one for
@@ -1006,7 +1007,7 @@ would be hard to run on a bench, where the fault means a burnt heater.
 > nanosecond clock: the peer's drives reached the chip (GPIO 6 read low, and five
 > periods of the TMP05 measured within 2 µs of the S3's), but the chip's outputs did
 > not reach the peer, since the S31's bus does not call `gpio_output_at`, and T14's
-> program stopped at starting UART1, which `09d66784` does not model yet. `ch24_heater`
+> program stopped at starting UART1, which `ab8af48c` does not model yet. `ch24_heater`
 > therefore runs on the S3 only.
 
 ## Contributing a model upstream
@@ -1195,7 +1196,7 @@ for the S3, and the heater rig, which stays an example of a board in another pro
    `Thermocouple` per chip select; two selects low at once is a bug worth an
    assertion.
 
-6. **A model upstream.** Write esp32sim's issue for the S31's UART1: what esp-hal 1.2.3
+6. **A model upstream.** Write esp32sim's issue for the S31's UART1: what esp-hal 1.3.0
    writes when it starts the UART, what it waits for, what the model does, and the
    smallest program that shows it.
    *Hint:* on the S31, `t14_socket` stops at "uart1: starting"; the `--profile` flag of

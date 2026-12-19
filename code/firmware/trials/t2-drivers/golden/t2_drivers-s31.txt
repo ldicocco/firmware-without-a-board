@@ -13,5 +13,5 @@ bq27220 voltage mV: Ok(()) 3900
 bq27220 state of charge %: Ok(()) 80
 bq27220 temperature 0.1K: Ok(()) 2982
 missing device: Err(AcknowledgeCheckFailed(Address))
-rng: 0x168307a3 0x168307a3
+rng: 0xb89ccf98 0x0c943acf
 t2_drivers: done

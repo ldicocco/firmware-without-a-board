@@ -474,7 +474,8 @@ Chapters build its pieces, and Chapter 25 assembles it for two boards on two chi
 (Chapter 25)
 
 **LCD_CAM.** The S3's peripheral for parallel displays (RGB/DPI and i8080) and
-cameras. esp-hal 1.2.3 has no such driver for the S31. (Chapter 14)
+cameras. esp-hal 1.3 drives the S31's as well, but esp32sim does not model it, so
+the book uses LCD_CAM on the S3 only. (Chapter 14)
 
 **LEDC.** The LED controller: PWM channels with configurable frequency and
 resolution, and hardware fades. (Chapter 12)
@@ -669,7 +670,7 @@ in which they change gives the direction of rotation. The `atech14` knob is one.
 within one executor. (Chapter 6)
 
 **Reclaimed RAM.** The internal RAM the second-stage bootloader used, free once the
-application runs: about 72 KiB on the S3 and 64 KiB on the S31.
+application runs: 64 KiB on either chip.
 `#[esp_hal::ram(reclaimed)]` places a static there, such as a heap. (Chapters 8 and 25)
 
 **Repeated start.** An I²C start condition sent without a stop before it, so a

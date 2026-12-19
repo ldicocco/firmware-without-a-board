@@ -2,8 +2,8 @@ ch14_rgb_panel: on the esp32s3
 panel: 35 commands through the expander
 scanout: 2 blocks of 16 lines, 520 us to refill each
 sampler: alarm raised at 28.12 °C (sampled at 3400 ms)
-scanout: 272 frames, 60.244 Hz, 16587 to 16609 us apart
+scanout: 272 frames, 60.245 Hz, 16581 to 16603 us apart
 scanout: 8159 refills, 0 blocks missed, 45 swaps
-display: 45 screens drawn, the longest in 8686 us
+display: 45 screens drawn, the longest in 8578 us
 display: showing 29.86 °C (sampled at 4500 ms), alarm true
 ch14_rgb_panel: done

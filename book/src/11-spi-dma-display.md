@@ -164,7 +164,7 @@ bytes, eight descriptors' worth, and that larger buffers waste memory.
 > [!NOTE]
 > **Changed in esp-hal 1.x:** older tutorials configure the channel with
 > `configure(false, DmaPriority::Priority0)` before `with_dma`, and get a separate
-> `SpiDmaBus` type from `with_buffers`. In esp-hal 1.2.3, `with_dma` takes the channel
+> `SpiDmaBus` type from `with_buffers`. In esp-hal 1.3.0, `with_dma` takes the channel
 > as it is, `with_buffers(rx, tx)` returns the same `SpiDma`, and that one type has the
 > slice methods, the async ones and the buffer-moving ones.
 
@@ -177,7 +177,7 @@ the hardware is done with it. esp-hal expresses that with ownership. Here is
 `half_duplex_write_buffer`'s signature, abridged:
 
 ```rust,ignore
-// esp-hal 1.2.3, src/spi/master/dma.rs, abridged.
+// esp-hal 1.3.0, src/spi/master/dma.rs, abridged.
 pub fn half_duplex_write_buffer<TX: DmaTxBuffer>(
     self,                    // the driver, by value
     data_mode: DataMode,
@@ -480,14 +480,14 @@ each:
 
 ```sh
 tools/fw.py s3 run -p ch11-spi-dma-display --bin ch11_draw_cost -- --board custom \
-    --device 12:11:10:9:ili9341
+    --device 12:11:10:9:ili9341 --exit-on "ch11_draw_cost: done" --max-seconds 10
 ```
 
 ```text
 {{#include ../../code/firmware/ch11-spi-dma-display/golden/ch11_draw_cost-s3.txt}}
 ```
 
-(Emulated, esp32sim at revision `09d66784`, as every run in this chapter.) The last
+(Emulated, esp32sim at revision `ab8af48c`, as every run in this chapter.) The last
 column is the bytes' time on a 40 MHz wire, which the emulator leaves out. The clear,
 153,611 bytes in 44 transactions, is the 31 ms the introduction promised.
 
@@ -547,7 +547,8 @@ panel's memory instead, before any of the glass's own geometry. Add either to a 
 
 ```sh
 tools/fw.py s3 run -p ch11-spi-dma-display --bin ch11_first_screen -- --board custom \
-    --device 12:11:10:9:ili9341 --tft-png first-screen.png
+    --device 12:11:10:9:ili9341 --tft-png first-screen.png \
+    --exit-on "ch11_first_screen: done" --max-seconds 10
 ```
 
 Every display image in this book comes from a run like that. The program's harness
@@ -645,7 +646,7 @@ fail, are matched with `match never {}`, which the compiler accepts because a va
 an empty type never exists.
 
 > [!NOTE]
-> **S31:** Trial T3 passed on the Mosaico: esp-hal 1.2.3's SPI2 in quad mode with the
+> **S31:** Trial T3 passed on the Mosaico: esp-hal 1.3.0's SPI2 in quad mode with the
 > AXI-GDMA reaches esp32sim's CO5300 model. A full 480 × 480 frame in 30 transfers of
 > 16 lines arrives as one RAMWR and 230,400 pixels. The book's driver does not wait for
 > the panel's tearing-effect signal (TE, on GPIO 43), so on silicon a tile can be
@@ -700,7 +701,8 @@ them at the end with the traffic:
 
 ```sh
 tools/fw.py s3 run -p ch11-spi-dma-display --bin ch11_first_screen -- --board custom \
-    --device 12:11:10:9:ili9341 --tft-png first-screen.png
+    --device 12:11:10:9:ili9341 --tft-png first-screen.png \
+    --exit-on "ch11_first_screen: done" --max-seconds 10
 ```
 
 ```text
@@ -718,7 +720,7 @@ On the S31:
 
 ```sh
 tools/fw.py s31 run -p ch11-spi-dma-display --bin ch11_first_screen -- --board mosaico \
-    --tft-png first-screen.png
+    --tft-png first-screen.png --exit-on "ch11_first_screen: done" --max-seconds 10
 ```
 
 ```text

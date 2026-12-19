@@ -37,7 +37,7 @@ a test can make a broker lose a message at the moment it chooses.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `09d66784`, on the bare
+Every run in this chapter is emulated, in esp32sim at revision `ab8af48c`, on the bare
 module (`--board none`), as in Chapter 18.
 
 | Program | ESP32-S3 | ESP32-S31 | What it shows |
@@ -238,7 +238,7 @@ async fn main(_spawner: Spawner) {
     // plenty for one report. postcard and serde-json-core need none.
     esp_alloc::heap_allocator!(size: 16 * 1024);
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
 
     // The first reading of Chapter 18's run, at 2026-12-01T00:00:05Z.
     let readings = Lab::new(18).sample(Minute(55));
@@ -253,7 +253,7 @@ serialize: Report { time: 1796083205, temperature: 22.24, humidity: 44.19, press
 serialize: postcard         21 bytes  85 9c b8 d8 06 85 eb b1 41 8f c2 30 42 00 20 7d 44 14 ae ec 42
 serialize: serde-json-core  91 bytes  {"time":1796083205,"temperature":22.24,"humidity":44.19,"pressure":1012.5,"current":118.34}
 serialize: serde_json       91 bytes, 128 on the heap
-serialize: 1000 encodings take 503 / 11340 / 14534 µs
+serialize: 1000 encodings take 503 / 11340 / 14612 µs
 serialize: heap peak 128 bytes
 serialize: done
 ```
@@ -343,9 +343,9 @@ println!("serialize: done");
 
 | Encoder | Size | Heap | 1,000 encodings, S3 / S31 | Flash, S3 / S31 |
 | --- | --- | --- | --- | --- |
-| postcard | 21 bytes | none | 613 / 503 µs | 2,296 / 2,532 bytes |
-| serde-json-core | 91 bytes | none | 12,046 / 11,340 µs | 38,072 / 39,338 bytes |
-| serde_json | 91 bytes | 128 bytes | 16,834 / 14,534 µs | 31,952 / 33,268 bytes |
+| postcard | 21 bytes | none | 612 / 503 µs | 2,256 / 2,624 bytes |
+| serde-json-core | 91 bytes | none | 11,925 / 11,340 µs | 38,576 / 40,496 bytes |
+| serde_json | 91 bytes | 128 bytes | 16,842 / 14,612 µs | 31,668 / 33,600 bytes |
 
 The flash column is what each encoder adds to `ch19_serialize`, encoding and decoding:
 the size of the program with all three, less the size without that one. The times are
@@ -560,7 +560,7 @@ tools/fw.py s31 run -p ch19-protocols --bin ch19_fetch -- \
 The firmware dials `localhost`, which esp32sim's DNS resolves on your computer, and the
 NAT opens the connection to your computer's loopback (Chapter 18's note on 127.0.0.1
 applies: on a real network, build with `LAB_SERVER` set to the server's name). The
-S31's console, on 8 December 2026:
+S31's console, on 8 December 2026, built with esp-hal 1.2.3:
 
 ```text
 link: online at 10.0.2.15 after 969 ms
@@ -875,14 +875,15 @@ impl rand_core::CryptoRng for ChipRng {}
 
 `CryptoRng` is a marker with no methods: implementing it is a promise that the numbers
 are fit for keys. Espressif documents the generator as true random while the radio is
-on, which is why the handshake happens only once the station has joined. esp-hal
-1.2.3's `Rng` has no `Trng` type for the S31 (esp-hal's development branch adds one),
-so the same `Rng` serves both chips.
+on, which is why the handshake happens only once the station has joined. The same
+`Rng` serves both chips. esp-hal also has a `Trng` type, on both chips; the book does
+not use it, since the radio is on whenever `ChipRng` runs.
 
 > [!NOTE]
-> **Emulator:** the emulated S31's generator returns the same word on every call
-> (Section 14 of the plan, found in Trial T2): esp32sim's model produces new numbers
-> only while sampling bits that esp-hal does not set for a plain read. The handshakes
+> **Emulator:** esp32sim's model of the S31's generator gives reproducible noise, not
+> entropy: new words only while its sampling bits are on, and the same sequence in every
+> run. esp-hal turns sampling on at start-up, so the words change from call to call,
+> but every run draws the same sequence. The handshakes
 > work, since the server cannot tell, but every run uses the same private key. That is
 > harmless for golden runs and tests, and it is the reason a device must never create a
 > long-lived secret, such as its own key pair, in the emulator.
@@ -1251,15 +1252,16 @@ async fn ticker() {
 }
 ```
 
-On both chips, against `lab-server`:
+On both chips, against the lab's server inside the test (A network inside the test,
+above), with `lab-server`'s certificate and key:
 
 | Cost | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |
-| handshake, emulated time | 319 ms | 132 ms |
-| deepest stack during it | 27,744 of 207,224 bytes | 29,412 of 318,016 bytes |
+| handshake, emulated time | 320 ms | 132 ms |
+| deepest stack during it | 29,904 of 205,880 bytes | 29,444 of 313,488 bytes |
 | the 10 ms ticker, at worst | 256 ms late | 100 ms late |
-| flash added by HTTPS | 143,820 bytes | 128,106 bytes |
-| static RAM added by HTTPS | 27,032 bytes | 27,032 bytes |
+| flash added by HTTPS | 144,852 bytes | 132,144 bytes |
+| static RAM added by HTTPS | 27,968 bytes | 27,968 bytes |
 
 The flash and RAM rows compare `ch19_fetch` with and without its HTTPS half; 20,736 of
 the RAM is the record buffers. The flash is mostly elliptic-curve arithmetic, AES, SHA-2
@@ -1277,9 +1279,9 @@ one.
 > [!NOTE]
 > **Emulator:** esp32sim models the AES, SHA and RSA accelerators, and ESP-IDF's TLS
 > uses them. embedded-tls computes in software with RustCrypto's crates, so the
-> accelerators stay idle. On the S3, the run's `[emu] crypto:` line shows it: 11,053
-> SHA blocks with HTTPS and the same 11,053 with no network at all, all of them the
-> bootloader's check of the application image's SHA-256 at boot (686,784 bytes, 64 to a
+> accelerators stay idle. On the S3, the run's `[emu] crypto:` line shows it: 10,804
+> SHA blocks with HTTPS and the same 10,804 with no network at all, all of them the
+> bootloader's check of the application image's SHA-256 at boot (670,832 bytes, 64 to a
 > block, and the ROM's check of the bootloader); the Wi-Fi join's key derivation runs in
 > software as well. The S31's model prints no crypto
 > line. Software crypto takes the emulated time of the instructions it executes, so the
@@ -1450,7 +1452,7 @@ async fn main(spawner: Spawner) {
     esp_alloc::heap_allocator!(#[esp_hal::ram(reclaimed)] size: 64 * 1024);
     esp_alloc::heap_allocator!(size: 32 * 1024);
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
 
     ensure_mac();
     let controller = WifiController::new(peripherals.WIFI, Default::default())
@@ -1547,7 +1549,7 @@ tools/fw.py s31 run -p ch19-protocols --bin ch19_config_page -- \
 ```
 
 Open `http://127.0.0.1:8081/` in your browser, or ask with `curl` from another
-terminal. A session on the S31, on 8 December 2026, showing the settings, then the form
+terminal. A session on the S31, on 8 December 2026 (built with esp-hal 1.2.3), showing the settings, then the form
 as a browser posts it with the box unticked, the settings again, and a limit out of
 range:
 
@@ -2503,7 +2505,7 @@ allocation from the heap, freed when the packet is handled: rust-mqtt's `alloc` 
 is the reason. The alternative, `BumpBuffer`, takes slices of one fixed buffer and
 must be reset between packets with an `unsafe` call, a promise that nothing still
 borrows from it. For packets of a hundred bytes, a heap that the radio needs anyway is
-the simpler choice: the S31's heap peak in this chapter's run, 52,936 bytes, is
+the simpler choice: the S31's heap peak in this chapter's run, 55,332 bytes, is
 Chapter 18's to the byte.
 
 rust-mqtt's errors borrow from the client, so they cannot outlive it. The program keeps
@@ -2900,7 +2902,7 @@ async fn main(spawner: Spawner) {
     esp_alloc::heap_allocator!(#[esp_hal::ram(reclaimed)] size: 64 * 1024);
     esp_alloc::heap_allocator!(size: 32 * 1024);
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
 
     let controller = WifiController::new(peripherals.WIFI, Default::default())
         .expect("the radio starts");
@@ -2964,7 +2966,8 @@ tools/fw.py s31 run -p ch19-protocols --bin ch19_mqtt_telemetry -- \
 ```
 
 After a few readings, type a command into the broker's terminal: a topic, a space and
-a payload, `lab/bench-3/set/limit 29.5`. The S31's console, on 8 December 2026:
+a payload, `lab/bench-3/set/limit 29.5`. The S31's console, on 8 December 2026, built
+with esp-hal 1.2.3 (with esp-hal 1.3 the heap peak is 55,332 bytes, as in the tests):
 
 ```text
 mqtt: 20 readings for localhost:1883 as bench-3
@@ -3010,7 +3013,7 @@ and after the last one the backlog has kept 16 and dropped 4:
 
 ```text
 mqtt: localhost:1883 refused; readings wait
-mqtt: 0 acknowledged, 16 waiting, 4 dropped; heap peak 52936 bytes
+mqtt: 0 acknowledged, 16 waiting, 4 dropped; heap peak 55332 bytes
 ```
 
 ## Putting it together: a broker that loses a message
@@ -3102,7 +3105,7 @@ mqtt: connection lost at 2030 ms: network: NotConnected
 mqtt: connected to localhost at 3032 ms, session resumed
 mqtt: sent the unacknowledged reading again, packet 1
 mqtt: subscribed to lab/bench-3/set/+
-mqtt: 20 acknowledged, 0 waiting, 0 dropped; heap peak 52936 bytes
+mqtt: 20 acknowledged, 0 waiting, 0 dropped; heap peak 55332 bytes
 mqtt: done
 ```
 
@@ -3147,7 +3150,7 @@ Each protocol answers a different question, and the Lab Monitor uses most of the
 | HTTP client | the device dials a server | 2 KiB of sockets and a response buffer | fetching documents |
 | MQTT | the device dials a broker | 2 KiB of sockets, a heap buffer per packet | telemetry, commands, many readers |
 | WebSocket | a browser, on an HTTP connection | one server task while the page is open | a live view in one page |
-| TLS 1.3 | under any of them | 20 KiB of records, 128 to 144 KB of flash | anything that leaves the bench |
+| TLS 1.3 | under any of them | 20 KiB of records, 132 to 145 KB of flash | anything that leaves the bench |
 
 Raw TCP, Chapter 18's line format, belongs in this table only for two programs you own
 at both ends. MQTT adds very little to it and buys a broker, retained state, wills and
@@ -3161,20 +3164,20 @@ for the local network, where a person with a browser stands next to the device. 
 WebSocket is the right live view for that one page, and MQTT the right one for many
 readers anywhere: a dashboard subscribes to the broker, not to the device.
 
-What the four programs weigh, flash and static RAM (`.data` and `.bss`, the 32 KiB heap
-region among them):
+What the four programs weigh: flash as the application image espflash makes (less the
+padding it adds on the S3 to align segments, which changes from build to build), and
+static RAM as `.data` and `.bss` in `size -A` (the 32 KiB heap region among them):
 
 | Program | S3 flash | S3 RAM | S31 flash | S31 RAM |
 | --- | --- | --- | --- | --- |
-| `ch19_serialize` | 147,301 | 20,676 | 158,848 | 19,520 |
-| `ch19_fetch` | 685,149 | 92,088 | 770,140 | 100,692 |
-| `ch19_mqtt_telemetry` | 625,093 | 65,360 | 725,252 | 74,020 |
-| `ch19_config_page` | 589,909 | 81,432 | 688,542 | 89,436 |
-| `ch18_tcp_telemetry` | 499,409 | 61,624 | 605,744 | 70,524 |
+| `ch19_serialize` | 154,252 | 23,796 | 169,904 | 23,700 |
+| `ch19_fetch` | 670,832 | 95,048 | 717,104 | 103,208 |
+| `ch19_mqtt_telemetry` | 610,560 | 68,352 | 672,208 | 76,536 |
+| `ch19_config_page` | 575,440 | 83,776 | 635,616 | 91,944 |
+| `ch18_tcp_telemetry` | 486,700 | 64,848 | 551,872 | 73,032 |
 
 Chapter 18's telemetry program is the baseline: Wi-Fi, embassy-net, DHCP, DNS and SNTP.
-MQTT with JSON adds about 120 KB of flash to it on both chips, and only a few kilobytes
-of RAM. The fetch, with HTTP and TLS, adds the most RAM, almost all of it the record
+MQTT with JSON adds about 120 KB of flash to it on both chips, and 3.4 KiB of RAM. The fetch, with HTTP and TLS, adds the most RAM, almost all of it the record
 buffers. All of them fit the 4 MB factory partition several times over.
 
 ## The Lab Monitor
@@ -3214,7 +3217,7 @@ this chapter's HTTP, streamed.
   handshake, and decide what the device does when SNTP is unreachable.
 - **The handshake's duration.** Measure it on the board, at 240 MHz on the S3 and 320
   MHz on the S31, with the same line of `ch19_fetch`, and compare it with the emulated
-  319 and 132 ms. The ticker's lateness is the number Chapter 22 must beat.
+  320 and 132 ms. The ticker's lateness is the number Chapter 22 must beat.
 - **A real broker.** Mosquitto and the cloud brokers keep sessions and retained
   messages as `lab-broker` does, but they enforce limits it does not: a maximum packet
   size, a maximum keep-alive, and client names unique per broker. A second device with
@@ -3227,14 +3230,15 @@ this chapter's HTTP, streamed.
 > [!NOTE]
 > **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), built for a
 > home router's network, `ch19_serialize` printed the same encodings, byte for byte, and
-> took 856, 16,892 and 24,157 µs for its 1,000 encodings, against 613, 12,046 and
-> 16,834 in esp32sim. The networked programs joined, and set their clocks from a real
+> took 856, 16,892 and 24,157 µs for its 1,000 encodings, against 612, 11,925 and
+> 16,842 in esp32sim. The networked programs joined, and set their clocks from a real
 > time server, but kept the book's `localhost` for the server and the broker, which the
 > router's DNS does not know: `ch19_fetch` reported `Dns` for both requests, and
 > `ch19_config_page` served its page at the board's address. `ch19_mqtt_telemetry` first
 > retried in silence; it now prints "mqtt: localhost has no address; readings wait", the
-> fix this board led to. The handshake, a real broker and a browser on the page wait for
-> servers on the network.
+> fix this board led to. The board ran the programs as built with esp-hal 1.2.3; the
+> esp32sim figures are esp-hal 1.3's. The handshake, a real broker and a browser on the
+> page wait for servers on the network.
 
 ## Common pitfalls
 
@@ -3252,8 +3256,8 @@ this chapter's HTTP, streamed.
   expired certificate passes. Synchronize first.
 - **An `UnsecureProvider` left in.** It makes TLS work against any server, which is
   the problem. Search for it before shipping.
-- **The emulator's random numbers in real keys.** The emulated S31's generator repeats.
-  Never create a device's long-lived key in the emulator.
+- **The emulator's random numbers in real keys.** The emulated S31's generator gives
+  the same numbers in every run. Never create a device's long-lived key in the emulator.
 - **Expecting a TLS alert.** embedded-tls closes without an alert when it refuses a
   certificate. The server's log shows a broken connection, not a reason; the reason is
   on the device's console.
@@ -3279,14 +3283,14 @@ this chapter's HTTP, streamed.
 - serde separates what a type contains from how it is encoded. postcard is compact and
   fast for programs you own at both ends; serde-json-core writes JSON into a fixed
   buffer with no heap; serde_json with `alloc` is the familiar API at the cost of an
-  allocation. JSON costs 32 to 39 KB of flash with either crate, and twenty times
+  allocation. JSON costs 32 to 40 KB of flash with either crate, and twenty times
   postcard's time.
 - reqwless is an HTTP client over embassy-net's TCP and DNS. Its response buffer holds
   the head and, with `read_to_end`, the body; a large body is read in pieces.
 - embedded-tls opens TLS 1.3 without a heap. The device supplies a trust anchor, random
   numbers and the time, and 20 KiB of record buffers. The verifier refuses an impostor
   and an expired certificate, silently. The handshake computes for 132 ms on the
-  emulated S31 and 319 ms on the S3 without yielding, and other tasks wait.
+  emulated S31 and 320 ms on the S3 without yielding, and other tasks wait.
 - picoserve serves a page, a JSON API and a form from a router of async handlers, with
   a task per connection. A WebSocket upgrades one of those connections and streams
   readings to the page.

@@ -77,7 +77,6 @@ t8: spinning, 1100 ms
 t8: spinning, 1200 ms
 t8: spinning, 1300 ms
 t8: spinning, 1400 ms
-t8: spinning, 1500 ms
 t8: nothing reset the chip in 1500 ms
 t8: a panic next
 [31m
@@ -86,16 +85,16 @@ panicked at trials/t8-power/src/bin/t8_watchdog.rs:41:19:
 a planted panic
 [0m
 Backtrace:
-0x400091fc
-0x400043bc
-0x40006b16
-0x4000417a
-0x40003fdc
-0x40006f9e
-0x40003fa0
-0x40003a62
-0x40003a62
-0x40003a62
+0x4000a2d6
+0x4000467c
+0x400079e0
+0x40004404
+0x400042ce
+0x400083f4
+0x40004230
+0x4000425a
+0x40003de8
+0x40003de8
 t8: custom_halt, software reset
 t8: phase 0x6 on the esp32s31, reset Some(CpuSw), RTC memory at 0x2e000000: boot 1, 0 panics
 t8: rtc time since power-up 4 ms

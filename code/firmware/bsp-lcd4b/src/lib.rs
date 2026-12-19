@@ -48,10 +48,11 @@ use esp_hal::i2c::master::I2c;
 use esp_hal::i2s::master::{Channels, DataFormat, I2s, TdmConfig};
 use esp_hal::interrupt::Priority;
 use esp_hal::peripherals::{
-    DMA_CH1, FROM_CPU_INTR1, GPIO5, GPIO6, GPIO7, GPIO15, GPIO16, I2S0, PSRAM, RMT,
+    DMA_CH1, FROM_CPU_INTR2, GPIO5, GPIO6, GPIO7, GPIO15, GPIO16, I2S0, PSRAM, RMT,
+    RMT_CH0, RMT_CH1, RMT_CH2, RMT_CH3, RMT_CH4, RMT_CH5, RMT_CH6,
 };
 use esp_hal::psram::{Psram, PsramConfig};
-use esp_hal::rmt::{self, PulseCode, Rmt, Tx, TxChannelConfig, TxChannelCreator};
+use esp_hal::rmt::{PulseCode, Rmt, RmtConfig, TxChannel, TxConfig, TxError};
 use esp_hal::time::Rate;
 use esp_println::println;
 use esp_rtos::embassy::InterruptExecutor;
@@ -91,11 +92,11 @@ pub const SIZE: (i32, i32) = (480, 480);
 
 // ANCHOR: heap
 /// The heap in internal RAM, in bytes: all of the RAM the second-stage
-/// bootloader used (72 KiB of its 72.02), and none of the main RAM, which
+/// bootloader used (64 KiB of its 64.02), and none of the main RAM, which
 /// LVGL's pool and the main stack need. The main stack is what the main RAM
 /// leaves over, and LVGL draws on it: with 16 KiB of heap there, 19 KiB of
 /// stack was too little, and the overflow wrote into Wi-Fi's state below.
-pub const RECLAIMED_HEAP: usize = 72 * 1024;
+pub const RECLAIMED_HEAP: usize = 64 * 1024;
 pub const DRAM_HEAP: usize = 0;
 // ANCHOR_END: heap
 
@@ -108,8 +109,23 @@ pub struct Parts {
     pub psram: PSRAM<'static>,
     pub speaker: SpeakerParts,
     pub rmt: RMT<'static>,
+    pub rmt_channel: RingChannel,
     pub ring: GPIO15<'static>,
 }
+
+/// The ring's RMT channel, 0, with the RAM blocks of channels 1 to 6: 336 codes,
+/// room for a whole frame, so the driver never refills the channel's RAM while it
+/// plays. A refill comes from the ring's task, and the executor it shares with
+/// LVGL and Wi-Fi is too busy to make one every 30 µs.
+pub type RingChannel = (
+    RMT_CH0<'static>,
+    RMT_CH1<'static>,
+    RMT_CH2<'static>,
+    RMT_CH3<'static>,
+    RMT_CH4<'static>,
+    RMT_CH5<'static>,
+    RMT_CH6<'static>,
+);
 
 /// I²S0 and its pins, as the board wires them to the ES8311; the panel's
 /// DMA has channel 0, so the speaker's has channel 1.
@@ -138,6 +154,15 @@ macro_rules! board_parts {
                 dout: $peripherals.GPIO6,
             },
             rmt: $peripherals.RMT,
+            rmt_channel: (
+                $peripherals.RMT_CH0,
+                $peripherals.RMT_CH1,
+                $peripherals.RMT_CH2,
+                $peripherals.RMT_CH3,
+                $peripherals.RMT_CH4,
+                $peripherals.RMT_CH5,
+                $peripherals.RMT_CH6,
+            ),
             ring: $peripherals.GPIO15,
         }
     };
@@ -162,6 +187,7 @@ const AUDIO_FRAME_BYTES: usize = 4;
 /// The RMT's clock, and the ring's frame: 24 pulses an LED, then the reset.
 const RMT_MHZ: u32 = 80;
 const CODES: usize = RING.count * 24 + 1;
+const _: () = assert!(CODES < 7 * 48, "the frame fits the RingChannel's RAM");
 type Bus = Mutex<CriticalSectionRawMutex, I2c<'static, Async>>;
 type Device = I2cDevice<'static, CriticalSectionRawMutex, I2c<'static, Async>>;
 
@@ -182,7 +208,7 @@ const BUFFER_BYTES: usize = 480 * ROWS * 2;
 static BUFFERS: ConstStaticCell<LvglBuffers<BUFFER_BYTES>> =
     ConstStaticCell::new(LvglBuffers::new());
 static POINTER: PointerState = PointerState::new();
-static DEVICES: StaticCell<InterruptExecutor<1>> = StaticCell::new();
+static DEVICES: StaticCell<InterruptExecutor<2>> = StaticCell::new();
 
 // ANCHOR: start
 /// Starts the board's task on an interrupt executor at priority 2, on the
@@ -190,7 +216,7 @@ static DEVICES: StaticCell<InterruptExecutor<1>> = StaticCell::new();
 /// is the only one that may call it. Call it once: its buffers are static.
 pub fn start(
     parts: Parts,
-    interrupt: FROM_CPU_INTR1<'static>,
+    interrupt: FROM_CPU_INTR2<'static>,
     links: BoardLinks,
 ) -> Result<Lvgl, WidgetError> {
     let executor = DEVICES
@@ -258,7 +284,7 @@ async fn board(parts: Parts, links: BoardLinks) {
         feed_pointer(touch),
         sense(bus, &links),
         speak(parts.speaker, bus, links.cues),
-        glow(parts.rmt, parts.ring, links.ring),
+        glow(parts.rmt, parts.rmt_channel, parts.ring, links.ring),
     )
     .await;
 }
@@ -467,13 +493,23 @@ fn fill(out: &mut [u8], sound: &mut Option<Sound>) -> usize {
 // ANCHOR: glow
 /// The status ring: every LED in the ring's color, sent again each time the
 /// lab task signals one.
-async fn glow(rmt: RMT<'static>, pin: GPIO15<'static>, colors: &'static RingSignal) {
-    let channel = Rmt::new(rmt, Rate::from_mhz(RMT_MHZ)).map(Rmt::into_async);
-    let config = TxChannelConfig::default()
-        .with_clk_divider(1)
-        .with_idle_output(true)
-        .with_idle_output_level(Level::Low);
-    let mut leds = match channel.and_then(|rmt| rmt.channel0.configure_tx(&config)) {
+async fn glow(
+    rmt: RMT<'static>,
+    channel: RingChannel,
+    pin: GPIO15<'static>,
+    colors: &'static RingSignal,
+) {
+    let rmt = match Rmt::new(rmt, RmtConfig::default()) {
+        Ok(rmt) => rmt.into_async(),
+        Err(error) => {
+            println!("ring: RMT: {error:?}");
+            return;
+        }
+    };
+    let config = TxConfig::default()
+        .with_tick_rate(Rate::from_mhz(RMT_MHZ))
+        .with_idle_level(Level::Low);
+    let mut leds = match rmt.async_tx_channel(channel, config) {
         Ok(channel) => channel.with_pin(pin),
         Err(error) => {
             println!("ring: RMT: {error:?}");
@@ -494,10 +530,10 @@ async fn glow(rmt: RMT<'static>, pin: GPIO15<'static>, colors: &'static RingSign
 
 /// Sends one color to every LED of the ring, then the reset.
 async fn show(
-    leds: &mut rmt::Channel<'static, Async, Tx>,
+    leds: &mut TxChannel<'_, Async>,
     timing: &Timing,
     ring: Ring,
-) -> Result<(), rmt::Error> {
+) -> Result<(), TxError> {
     let [r, g, b] = ring.led();
     let chain = [Rgb { r, g, b }; RING.count];
     let mut codes = [PulseCode::end_marker(); CODES];
@@ -505,6 +541,6 @@ async fn show(
         *code = PulseCode::new(Level::High, pulse.high, Level::Low, pulse.low);
     }
     codes[CODES - 1] = PulseCode::new(Level::Low, timing.reset, Level::Low, 0);
-    leds.transmit(&codes).await
+    leds.transmit_async(&codes).await
 }
 // ANCHOR_END: glow

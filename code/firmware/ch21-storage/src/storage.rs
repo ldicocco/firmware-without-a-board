@@ -8,18 +8,18 @@ use ch21_storage_logic::store::{self, Count, StoreError};
 use ch21_storage_logic::{Loaded, Settings, Stamped};
 use embassy_embedded_hal::adapter::BlockingAsync;
 use esp_bootloader_esp_idf::partitions::{
-    self, FlashRegion, NorFlashRegion, PARTITION_TABLE_MAX_LEN, PartitionEntry,
+    self, FlashRegion, FlashStorage, PARTITION_TABLE_MAX_LEN, PartitionEntry,
 };
+use esp_hal::flash::{self, Config, Flash};
 use esp_hal::peripherals::FLASH;
-use esp_storage::FlashStorage;
 use sequential_storage::cache::{Cache, Uncached};
 use sequential_storage::map::{MapConfig, MapStorage};
 use sequential_storage::queue::{QueueConfig, QueueStorage};
 
-/// A partition through embedded-storage-async's traits: esp-storage blocks
-/// while it reads, programs or erases, and `BlockingAsync` gives that the
-/// async shape sequential-storage expects.
-type Nor<'r, 'a> = BlockingAsync<NorFlashRegion<'r, 'a, 'static>>;
+/// A partition through embedded-storage-async's traits: the flash driver
+/// blocks while it reads, programs or erases, and `BlockingAsync` gives that
+/// the async shape sequential-storage expects.
+type Nor<'a> = BlockingAsync<FlashRegion<'a, 'static>>;
 
 /// sequential-storage without a cache: nothing kept between two operations.
 type NoCache<K> = Cache<Uncached, Uncached, Uncached, K>;
@@ -28,6 +28,8 @@ type NoCache<K> = Cache<Uncached, Uncached, Uncached, K>;
 /// What can go wrong with the Lab Monitor's storage.
 #[derive(Debug)]
 pub enum StorageError {
+    /// The flash driver did not recognize the flash chip.
+    Flash(flash::ConfigError),
     /// The partition table, or a partition, refused the access.
     Partitions(partitions::Error),
     /// The partition table has no partition with this label.
@@ -36,6 +38,12 @@ pub enum StorageError {
     Layout(&'static str),
     /// sequential-storage, or the encoding of a value.
     Store(StoreError<partitions::Error>),
+}
+
+impl From<flash::ConfigError> for StorageError {
+    fn from(error: flash::ConfigError) -> Self {
+        Self::Flash(error)
+    }
 }
 
 impl From<partitions::Error> for StorageError {
@@ -53,6 +61,7 @@ impl From<StoreError<partitions::Error>> for StorageError {
 impl fmt::Display for StorageError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Flash(error) => write!(f, "flash: {error}"),
             Self::Partitions(error) => write!(f, "partition: {error}"),
             Self::Missing(label) => write!(f, "no partition named {label}"),
             Self::Layout(label) => write!(f, "partition {label} cannot hold a store"),
@@ -74,10 +83,11 @@ pub struct Storage {
 
 impl Storage {
     /// Reads the partition table and finds `settings` and `log` by their labels.
-    /// A write parks the other core while it runs (Chapter 22): the flash
-    /// cannot be read while it is written, and that core may run from it.
+    /// The driver's default parks the other core while a write runs
+    /// (Chapter 22): the flash cannot be read while it is written, and that
+    /// core may run from it.
     pub fn new(flash: FLASH<'static>) -> Result<Self, StorageError> {
-        let mut flash = FlashStorage::new(flash).multicore_auto_park();
+        let mut flash = Flash::new(flash, Config::default())?;
         let mut table = [0; PARTITION_TABLE_MAX_LEN];
         let table = partitions::read_partition_table(&mut flash, &mut table)?;
         let find = |label| {
@@ -98,27 +108,27 @@ impl Storage {
     // ANCHOR: methods
     /// The stored settings, or the defaults.
     pub async fn load_settings(&mut self) -> Result<Loaded, StorageError> {
-        let mut region = self.settings.as_flash_region(&mut self.flash);
-        Ok(store::load_settings(&mut map(&mut region)?).await?)
+        let region = self.settings.as_flash_region(&mut self.flash)?;
+        Ok(store::load_settings(&mut map(region)?).await?)
     }
 
     pub async fn save_settings(
         &mut self,
         settings: &Settings,
     ) -> Result<(), StorageError> {
-        let mut region = self.settings.as_flash_region(&mut self.flash);
-        Ok(store::save_settings(&mut map(&mut region)?, settings).await?)
+        let region = self.settings.as_flash_region(&mut self.flash)?;
+        Ok(store::save_settings(&mut map(region)?, settings).await?)
     }
 
     /// Counts this boot and returns its number, 1 for the first.
     pub async fn count_boot(&mut self) -> Result<u32, StorageError> {
-        let mut region = self.settings.as_flash_region(&mut self.flash);
-        Ok(store::count_boot(&mut map(&mut region)?).await?)
+        let region = self.settings.as_flash_region(&mut self.flash)?;
+        Ok(store::count_boot(&mut map(region)?).await?)
     }
 
     pub async fn append(&mut self, event: &Stamped) -> Result<(), StorageError> {
-        let mut region = self.log.as_flash_region(&mut self.flash);
-        Ok(store::append(&mut queue(&mut region)?, event).await?)
+        let region = self.log.as_flash_region(&mut self.flash)?;
+        Ok(store::append(&mut queue(region)?, event).await?)
     }
 
     /// Calls `each` with every event in the log, oldest first.
@@ -126,31 +136,31 @@ impl Storage {
         &mut self,
         each: impl FnMut(Stamped),
     ) -> Result<Count, StorageError> {
-        let mut region = self.log.as_flash_region(&mut self.flash);
-        Ok(store::for_each(&mut queue(&mut region)?, each).await?)
+        let region = self.log.as_flash_region(&mut self.flash)?;
+        Ok(store::for_each(&mut queue(region)?, each).await?)
     }
 }
 
 /// The settings partition as a sequential-storage map. Addresses are the
 /// partition's own: 0 is its first byte.
-fn map<'r, 'a>(
-    region: &'r mut FlashRegion<'a, 'static>,
-) -> Result<MapStorage<u8, Nor<'r, 'a>, NoCache<u8>>, StorageError> {
-    let config = size(region)
+fn map<'a>(
+    region: FlashRegion<'a, 'static>,
+) -> Result<MapStorage<u8, Nor<'a>, NoCache<u8>>, StorageError> {
+    let config = size(&region)
         .and_then(|size| MapConfig::try_new(0..size).ok())
         .ok_or(StorageError::Layout("settings"))?;
-    let flash = BlockingAsync::new(region.as_nor_flash()?);
+    let flash = BlockingAsync::new(region);
     Ok(MapStorage::new(flash, config, Cache::new_uncached()))
 }
 
 /// The log partition as a sequential-storage queue.
-fn queue<'r, 'a>(
-    region: &'r mut FlashRegion<'a, 'static>,
-) -> Result<QueueStorage<Nor<'r, 'a>, NoCache<()>>, StorageError> {
-    let config = size(region)
+fn queue<'a>(
+    region: FlashRegion<'a, 'static>,
+) -> Result<QueueStorage<Nor<'a>, NoCache<()>>, StorageError> {
+    let config = size(&region)
         .and_then(|size| QueueConfig::try_new(0..size).ok())
         .ok_or(StorageError::Layout("log"))?;
-    let flash = BlockingAsync::new(region.as_nor_flash()?);
+    let flash = BlockingAsync::new(region);
     Ok(QueueStorage::new(flash, config, Cache::new_uncached()))
 }
 // ANCHOR_END: methods

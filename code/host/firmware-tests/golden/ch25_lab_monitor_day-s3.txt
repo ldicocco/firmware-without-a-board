@@ -2,7 +2,7 @@ lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 
 start: 1 after a PowerOn reset: the power came on
 ota: lab-monitor 1.0.0 in Ota0: a confirmed image
 settings: alarm 10.00 to 30.00 C, report every 10 s, brightness 80 %
-memory: 73728 bytes of internal heap free before the tasks
+memory: 65536 bytes of internal heap free before the tasks
 board: touch GT911, firmware 4192
 aht20 at 0x38: ready
 bmp280 at 0x76: ready
@@ -36,9 +36,9 @@ status: green: all is well
 speaker: Cleared
 lab: 08:39 30.8 °C 45 % 1013 hPa 120 mA, light 4000, surface 21.50 °C
 lab: 08:49 24.0 °C 45 % 1013 hPa 120 mA, light 4000, surface 21.50 °C
-mqtt: connection lost at 55590 ms: network: ConnectionReset
-link: lost the network at 56090 ms: Ok(BeaconTimeout)
-link: online at 10.0.2.15 after 57127 ms
-mqtt: connected to localhost at 58129 ms
+mqtt: connection lost at 55586 ms: network: ConnectionReset
+link: lost the network at 56086 ms: Ok(BeaconTimeout)
+link: online at 10.0.2.15 after 57123 ms
+mqtt: connected to localhost at 58125 ms
 mqtt: subscribed to lab/bench-3/set/+
 start: stable for a minute; the crash count starts again

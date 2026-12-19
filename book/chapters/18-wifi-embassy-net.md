@@ -41,7 +41,7 @@ chapter says where.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `09d66784`, on the bare
+Every run in this chapter is emulated, in esp32sim at revision `ab8af48c`, on the bare
 module (`--board none`): the network is the emulator's, not a board's, so no board
 model is needed.
 
@@ -117,7 +117,7 @@ async fn main(spawner: Spawner) {
 
     // The radio's driver runs tasks of its own: start the scheduler first.
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
 
     let mut controller = match WifiController::new(peripherals.WIFI, Default::default())
     {
@@ -134,23 +134,23 @@ async fn main(spawner: Spawner) {
     );
 ```
 
-The radio takes about 47 KB of the heap when it starts (46,844 bytes on the S3, 49,788
+The radio takes about 50 KB of the heap when it starts (49,048 bytes on the S3, 52,264
 on the S31), and peaks at 54 to 56 KB while joining. The rest of each program, embassy-net
 included, allocates nothing: its sockets' buffers are arrays the caller owns, as you
 will see.
 
 `WifiController::new` takes the `WIFI` peripheral and a `ControllerConfig`, whose
 defaults set the buffer counts above, and returns the controller. Creating it starts
-the driver: 37 ms after boot on the S3, 29 ms on the S31, the radio is on. Nothing is
+the driver: 36 ms after boot on the S3, 29 ms on the S31, the radio is on. Nothing is
 joined yet.
 
 The network crates are pinned in the workspace, next to the others:
 
 ```toml
 # The network (Chapters 18 and 19). esp-radio wraps Espressif's closed Wi-Fi
-# libraries; 1.0.0-beta.2 is yanked, so beta.1 is pinned exactly. embassy-net
+# libraries; it is a release candidate, so 1.0.0-rc.0 is pinned exactly. embassy-net
 # is the TCP/IP stack on smoltcp, with only the protocols the book uses.
-esp-radio = { version = "=1.0.0-beta.1", features = ["wifi"] }
+esp-radio = { version = "=1.0.0-rc.0", features = ["wifi"] }
 embassy-net = { version = "0.9.1", features = [
     "medium-ethernet",
     "proto-ipv4",
@@ -181,9 +181,11 @@ every other esp crate in the book does.
 > **Changed in esp-hal 1.x:** older tutorials use a crate named `esp-wifi`, an
 > `EspWifiController` and an explicit `esp_wifi::init` that takes a timer and the RNG.
 > The crate is esp-radio now: the scheduler comes from esp-rtos, and
-> `WifiController::new` takes only the peripheral and a configuration. esp-radio
-> 1.0.0-beta.2 is yanked, so the book pins `=1.0.0-beta.1`. Appendix C maps the old
-> names.
+> `WifiController::new` takes only the peripheral and a configuration. esp-radio is a
+> release candidate, so the book pins it exactly, `=1.0.0-rc.0`, the release that goes
+> with esp-hal 1.3. Since that release the default country is world safe mode (`"01"`),
+> which refuses an access point on channel 12 or 13; the book's uses channel 6.
+> Appendix C maps the old names.
 
 ## Scanning
 
@@ -229,8 +231,8 @@ lists but nobody can join, with `--wifi-nearby`: `Workshop` on channel 11 at -67
 and `Office-2F` on channel 1 at -81 dBm. On the S3:
 
 ```text
-scan_join: radio on after 37 ms, heap 46844 bytes
-scan_join: scan done after 198 ms, 4 heard
+scan_join: radio on after 36 ms, heap 49048 bytes
+scan_join: scan done after 538 ms, 4 heard
   lab          channel  6   -40 dBm  WPA2
   guest        channel  6   -40 dBm  open
   Workshop     channel 11   -67 dBm  WPA2
@@ -411,32 +413,32 @@ match link::join(&mut controller, &network).await {
 }
 ```
 
-With the right passphrase, the S3 has joined `lab` 1.3 seconds after boot:
+With the right passphrase, the S3 has joined `lab` 1.6 seconds after boot:
 
 ```text
-scan_join: joined lab on channel 6 after 1296 ms
+scan_join: joined lab on channel 6 after 1635 ms
 ```
 
 Give the access point another passphrase, `--wifi ssid=lab,psk=not-the-passphrase`,
 and the driver reports a handshake that timed out:
 
 ```text
-scan_join: scan done after 178 ms, 1 heard
+scan_join: scan done after 518 ms, 1 heard
   lab          channel  6   -40 dBm  WPA2
 link: joining lab failed: FourWayHandshakeTimeout
-scan_join: lab: the passphrase was refused after 7303 ms
+scan_join: lab: the passphrase was refused after 7642 ms
 ```
 
 Name the access point `workshop` instead, and the driver finds no `lab`:
 
 ```text
-scan_join: scan done after 178 ms, 1 heard
+scan_join: scan done after 518 ms, 1 heard
   workshop     channel  6   -40 dBm  WPA2
 link: joining lab failed: NoAccessPointFound
-scan_join: lab: the network was not found after 1740 ms
+scan_join: lab: the network was not found after 2200 ms
 ```
 
-A refused passphrase takes seven seconds to report, a missing network under two: the
+A refused passphrase takes seven seconds to report, a missing network about two: the
 station waits through several rounds of the handshake before it gives up, as it
 should, since a lost frame looks the same as a wrong passphrase for a while. Both runs
 are an emulated test in `firmware-tests`, which boots the firmware with the access
@@ -620,21 +622,20 @@ With the runner spawned, `wait_config_up` returns once DHCP has given the stack 
 address, and `config_v4` reads it. On the S3:
 
 ```text
-scan_join: address 10.0.2.15/24 after 1296 ms
+scan_join: address 10.0.2.15/24 after 1635 ms
 scan_join: gateway Some(10.0.2.2)
 scan_join: DNS servers [10.0.2.3]
-scan_join: heap 47752 bytes, peak 55748
+scan_join: heap 49876 bytes, peak 54544
 scan_join: done
 ```
 
-The address came in under a millisecond. esp32sim's DHCP server is inside the
-emulator and answers at once; a router takes a few milliseconds, and a busy one longer,
-which is why the program gives it ten seconds. A capture of the run (`--pcap`, later
-in the chapter) holds the whole exchange: a DISCOVER, an OFFER, a REQUEST and the ACK
-(on the S31, the DISCOVER and the OFFER twice), all within one millisecond of emulated
-time.
+The address came in under a millisecond. esp32sim's DHCP server is inside the emulator
+and answers at once; a router takes a few milliseconds, and a busy one longer, which is
+why the program gives it ten seconds. A capture of the run (`--pcap`, later in the
+chapter) holds the whole exchange: a DISCOVER, an OFFER, a REQUEST and the ACK, all
+within one millisecond of emulated time.
 
-The heap barely moved: from 46,844 bytes with the radio on to 47,752 with the network
+The heap barely moved: from 49,048 bytes with the radio on to 49,876 with the network
 up. embassy-net allocated nothing; the difference is the driver's own.
 
 ## Names, sockets and time
@@ -1198,7 +1199,7 @@ async fn main(spawner: Spawner) {
     esp_alloc::heap_allocator!(#[esp_hal::ram(reclaimed)] size: 64 * 1024);
     esp_alloc::heap_allocator!(size: 32 * 1024);
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
 
     let controller = WifiController::new(peripherals.WIFI, Default::default())
         .expect("the radio starts");
@@ -1249,7 +1250,7 @@ telemetry: 20 readings for 127.0.0.1:7878
 link: online at 10.0.2.15 after 1135 ms
 telemetry: the time is 2026-12-01T00:00:01Z
 telemetry: 127.0.0.1:7878 refused; readings wait
-telemetry: 0 sent, 16 waiting, 4 dropped; heap peak 49492 bytes
+telemetry: 0 sent, 16 waiting, 4 dropped; heap peak 51616 bytes
 telemetry: done
 ```
 
@@ -1299,18 +1300,18 @@ tools/fw.py s31 run -p ch18-wifi --bin ch18_tcp_telemetry -- \
     --exit-on "telemetry: done"
 ```
 
-The run's first and last lines, on the S31, on 8 December 2026:
+The run's first and last lines, on the S31, on 16 December 2026:
 
 ```text
 telemetry: 20 readings for 127.0.0.1:7878
 link: online at 10.0.2.15 after 969 ms
-telemetry: the time is 2026-12-08T11:29:07Z
-telemetry: connected to 127.0.0.1:7878 at 2082 ms
-telemetry: sent 2026-12-08T11:29:06Z temperature=22.24 humidity=44.19 pressure=1012.50 current=118.34
-telemetry: sent 2026-12-08T11:29:07Z temperature=22.27 humidity=43.96 pressure=1012.49 current=120.17
+telemetry: the time is 2026-12-16T14:44:46Z
+telemetry: connected to 127.0.0.1:7878 at 2176 ms
+telemetry: sent 2026-12-16T14:44:45Z temperature=22.24 humidity=44.19 pressure=1012.50 current=118.34
+telemetry: sent 2026-12-16T14:44:46Z temperature=22.27 humidity=43.96 pressure=1012.49 current=120.17
 ...
-telemetry: sent 2026-12-08T11:29:25Z temperature=28.91 humidity=38.54 pressure=1012.26 current=131.02
-telemetry: 20 sent, 0 waiting, 0 dropped; heap peak 52936 bytes
+telemetry: sent 2026-12-16T14:45:04Z temperature=28.91 humidity=38.54 pressure=1012.26 current=131.02
+telemetry: 20 sent, 0 waiting, 0 dropped; heap peak 55332 bytes
 telemetry: done
 ```
 
@@ -1318,16 +1319,16 @@ and the collector's:
 
 ```text
 collector: listening on 127.0.0.1:7878
-collector: 127.0.0.1:64187 connected
-2026-12-08T11:29:06Z temperature=22.24 humidity=44.19 pressure=1012.50 current=118.34
+collector: 127.0.0.1:63273 connected
+2026-12-16T14:44:45Z temperature=22.24 humidity=44.19 pressure=1012.50 current=118.34
 ...
-2026-12-08T11:29:25Z temperature=28.91 humidity=38.54 pressure=1012.26 current=131.02
-collector: 127.0.0.1:64187 closed
+2026-12-16T14:45:04Z temperature=28.91 humidity=38.54 pressure=1012.26 current=131.02
+collector: 127.0.0.1:63273 closed
 ```
 
 The time came from pool.ntp.org this time, and your computer resolved its name. The
 first reading, taken a second before the clock was set, still has its right time,
-11:29:06, one second before "the time is". That is `WallClock` at work: the reading
+14:44:45, one second before "the time is". That is `WallClock` at work: the reading
 kept its uptime, and the time was worked out when it was sent.
 
 > [!NOTE]
@@ -1681,7 +1682,7 @@ in the NAT when the air was cut at the moment it was sent ("Data in flight" amon
 pitfalls). None of them shows on a desk where the router never restarts.
 
 > [!NOTE]
-> **Emulator:** at `09d66784`, a station whose access point leaves the air is never
+> **Emulator:** at `ab8af48c`, a station whose access point leaves the air is never
 > told. A real station's driver notices the missing beacons within a few seconds and
 > reports `BeaconTimeout` (reason 200), and an access point that comes back answers a
 > stranger's data with a deauthentication (reason 7), which the station reports too.
@@ -1714,7 +1715,7 @@ At the end of a run, esp32sim prints what happened on the air and on the network
 S31's scan-and-join run, with its two access points and two nearby networks:
 
 ```text
-[emu] wifi: 26 frames sent by the station, 103 received (0 dropped: no descriptor); AP 'lab': 9 beacons, 19 probe responses, 3 data frames from the station, state Associated; AP 'guest': 11 beacons, 19 probe responses, 0 data frames from the station, state Idle
+[emu] wifi: 23 frames sent by the station, 102 received (0 dropped: no descriptor); AP 'lab': 14 beacons, 17 probe responses, 2 data frames from the station, state Associated; AP 'guest': 14 beacons, 17 probe responses, 0 data frames from the station, state Idle
 [emu] net: 1 DHCP leases, 0 ARP replies, 0 DNS answers, 0 NTP answers, 0 TCP refused, 0 pings, 0 frames ignored
 ```
 
@@ -1771,7 +1772,7 @@ async fn main(spawner: Spawner) {
     esp_alloc::heap_allocator!(#[esp_hal::ram(reclaimed)] size: 64 * 1024);
     esp_alloc::heap_allocator!(size: 32 * 1024);
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
 
     let mut controller = WifiController::new(peripherals.WIFI, Default::default())
         .expect("the radio starts");
@@ -1977,13 +1978,13 @@ The device's console, on the S31:
 
 ```text
 setup: LabMonitor-Setup is on the air after 334 ms
-setup: 02:53:54:41:00:01 joined after 398 ms
-setup: offered 192.168.4.50 after 399 ms
-setup: acknowledged 192.168.4.50 after 399 ms
+setup: 02:53:54:41:00:01 joined after 399 ms
+setup: offered 192.168.4.50 after 400 ms
+setup: acknowledged 192.168.4.50 after 400 ms
 setup: 192.168.4.50:50000 asked for "GET / HTTP/1.1"
 ```
 
-The virtual station joined 64 ms after the access point came up, took the first
+The virtual station joined 65 ms after the access point came up, took the first
 lease, and carried curl's request from its own address. On the S3 the same run takes
 a little longer to start the access point, 498 ms, and the rest follows within
 milliseconds. The harness run of the program stops at the ACK, which is what its
@@ -2039,15 +2040,16 @@ MQTT's at quality of service 1, closes that gap.
 > [!NOTE]
 > **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), built with a
 > home router's network in `LAB_SSID` and `LAB_PASSPHRASE`, `ch18_scan_join` joined
-> after about 1.2 s in every run (1,198 ms in the last), against 1,296 in esp32sim, and
+> after about 1.2 s in every run (1,198 ms in the last), against 1,635 in esp32sim, and
 > the router's DHCP gave it an address 250 to 270 ms later. The networks it heard
 > changed from run to run, four to six of the neighbors'. `ch18_tcp_telemetry` joined as well, but kept the
 > book's collector, 127.0.0.1:7878: on a board that is the board itself, so every
 > reading was unreachable, and the program left the network and rejoined it every six
 > seconds, as this chapter's design intends. Build it with your computer's address in
 > `LAB_COLLECTOR`. `ch18_setup_ap` put its access point on the air after 854 ms (498 in
-> esp32sim); no phone joined it. Signal strength over a day, antennas and routers that
-> restart have not been tried yet.
+> esp32sim); no phone joined it. The board ran the programs as built with esp-hal 1.2.3,
+> before the book moved to 1.3; the esp32sim figures are esp-hal 1.3's. Signal strength
+> over a day, antennas and routers that restart have not been tried yet.
 
 ## Common pitfalls
 

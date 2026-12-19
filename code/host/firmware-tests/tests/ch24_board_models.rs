@@ -197,7 +197,7 @@ fn the_thermostat_holds_the_block_near_45_degrees() -> Result<(), Box<dyn Error>
         said,
         [
             "34.34 °C, heater on",
-            "46.77 °C, heater off",
+            "46.76 °C, heater off",
             "error: unknown command",
             "45.33 °C, heater off",
         ]

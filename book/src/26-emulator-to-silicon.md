@@ -18,15 +18,17 @@ collecting these, and here they become a checklist.
 
 The chapter ends where the book's method is tested hardest: when the emulator and the
 board disagree. One of the book's own findings went through exactly that test. In
-Trial T1, images built with Espressif's Rust toolchains 1.99 and 1.100 faulted at
-start-up in esp32sim, and the question was whether silicon would fail too. You will
+Trial T1, images built from esp-hal 1.2.3 with Espressif's Rust toolchains 1.99 and
+1.100 faulted at start-up in esp32sim, and the question was whether silicon would fail
+too. You will
 learn how to decide which side is wrong, how to make the case small, and how to report
 it so the right people can fix it, and you will see how a board settled that case.
 
 A word on what this chapter shows. The book's trials had no board, and the chapter was
 first written without one: every command for a board below was checked against
 espflash 4.7.0's source and help. Once the book was written, its programs went to a
-board, a Freenove ESP32-S3 camera board on a breakout board (Appendix I). Wherever that
+board, a Freenove ESP32-S3 camera board on a breakout board (Appendix I), built with
+esp-hal 1.2.3 and `esp-1.98` before the book moved to esp-hal 1.3. Wherever that
 board has printed or measured something, this chapter shows it, names the board, and
 sets it beside what esp32sim printed. Where no board has run a check yet, the text says
 what to expect and why. The measurements of size, build time and versions are real,
@@ -72,7 +74,7 @@ hands it to espflash with the crate's partition table:
 For Chapter 1's program on an S3 board, and for the capstone:
 
 ```sh
-. ~/export-esp-1.98.sh       # or ~/export-esp.sh, espup's default name
+. ~/export-esp-1.100.sh      # or ~/export-esp.sh, espup's default name
 tools/fw.py s3 flash -p ch01-hello --bin ch01_hello
 tools/fw.py s3 flash -p lab-monitor --bin lab_monitor
 tools/fw.py s31 flash -p lab-monitor --bin lab_monitor -- --port /dev/ttyACM0
@@ -88,7 +90,7 @@ To flash the capstone without fw.py, run the command `fw.py flash` builds:
 ```sh
 espflash flash --monitor --chip esp32s3 \
     --partition-table code/firmware/lab-monitor/partitions.csv \
-    code/firmware/target/esp-1.98/xtensa-esp32s3-none-elf/release/lab_monitor
+    code/firmware/target/esp-1.100/xtensa-esp32s3-none-elf/release/lab_monitor
 ```
 
 One flag differs from the image that `fw.py image` writes. For the emulator, fw.py
@@ -153,8 +155,7 @@ bridge works.
 > **S31:** espflash 4.7.0 has everything the S31 needs: it recognizes the chip by the ID
 > its ROM reports, carries a flasher stub for it (esp-flasher-stub 1.4.1) and a bundled
 > bootloader, built from ESP-IDF v6.1 with `idf.py --preview`, ESP-IDF's mark for a
-> target still in development. esp-hal calls its S31 support "in early stages of
-> development". None of this has been tried on an S31 board for this book yet (one is
+> target still in development. None of this has been tried on an S31 board for this book yet (one is
 > expected, Appendix I); the commands are the same with `--chip esp32s31`, and `fw.py
 > s31 flash` passes it. Expect more surprises than on the S3, and check espflash's
 > changelog first.
@@ -274,10 +275,10 @@ cache miss on flash. The two cores take turns of 64 instructions.
 
 So every time the book measured is a figure about the firmware's own work, labeled as
 emulated, and every one of them needs measuring again on a board: frame rates (Chapters
-14 and 16), the TLS handshake (319 ms on the emulated S3, 132 ms on the S31, Chapter
+14 and 16), the TLS handshake (320 ms on the emulated S3, 132 ms on the S31, Chapter
 19), how late a display loop falls behind it (Chapter 22), WPA2's key derivation (515 ms
-on the emulated S3, Chapter 25), and the window of the update's activation (340 µs on
-the emulated S3, 245 µs on the S31, also Chapter 25). Chapter 22 explained why the S31 came out more than
+on the emulated S3, Chapter 25), and the window of the update's activation (61 µs on
+the emulated S3, 53 µs on the S31, also Chapter 25). Chapter 22 explained why the S31 came out more than
 twice as fast as the S3 in the emulator, 41 million instructions for a handshake against
 75 million at a higher clock; on silicon, real instructions take different numbers of
 cycles, and the ratio will change. Expect most of these figures to grow on a board, the
@@ -290,7 +291,7 @@ much (`ch05_tasks`: "the clock reads 124 ms"). Straight loops ran about 1.4 time
 slower than in esp32sim (`ch08_psram`, `ch19_serialize`). Chapter 22's TLS handshake
 computed for 1,206 ms against 313 emulated, about four times as long, so its display
 loop in thread mode missed 39 frames where the emulated run missed 19. And
-`ch22_shared`'s three ways of counting took 37, 45 and 101 ms against 5, 8 and 22: an
+`ch22_shared`'s three ways of counting took 37, 45 and 101 ms against 5, 8 and 21: an
 atomic instruction or a critical section costs five to seven times the emulated
 figure. None of this changed what a program printed, only when.
 
@@ -320,12 +321,13 @@ and Chapter 14's missed bounce-buffer refills are the measurements that show whe
 faster setting pays.
 
 The Freenove board ran with the defaults. `ch08_psram` wrote and read 32 KiB in 730 µs
-in internal RAM and 717 µs in PSRAM, where esp32sim gave 513 for both: a sequential
+in internal RAM and 717 µs in PSRAM, where esp32sim gave 512 for both: a sequential
 fill misses the cache once per line, so the two stay close, and the gap a scattered
 order would show is still to be measured. Flash was another matter: `ch21_flash`
 erased a sector in 14,470 µs, against 5 in esp32sim, and `ch21_event_log`, which erases
 as its log fills, took 24 s for 8,000 events instead of 3.8 and kept 2,919 of them
-instead of 3,926.
+instead of 3,926 (both with esp-hal 1.2.3; esp-hal 1.3's driver takes 26 µs and 8.8 s
+in esp32sim, still far from the chip's).
 
 ### Analog
 
@@ -408,7 +410,7 @@ Timer-group watchdogs fire on a board, the RTC watchdog's stages last their full
 time instead of half, and the S31's watchdogs count at all (Chapter 23). esp-hal's
 stack guard stops an overflow with a debug exception, where the emulator let Chapter
 25's stack run into Wi-Fi's statics. The S31's random number generator produces new
-numbers (in the emulator it repeated one word, Chapter 19). The S3's GPIO ignores a
+numbers (in the emulator every run draws the same sequence, Chapter 19). The S3's GPIO ignores a
 pin whose input buffer is off, which the S3 model does not (Chapter 3). Each is a place where a program that passed in the emulator can behave
 differently, usually better.
 
@@ -430,7 +432,7 @@ Espressif's Xtensa toolchain attaches with the ELF of the image on the board:
 
 ```sh
 xtensa-esp32s3-elf-gdb -ex "target extended-remote :3333" \
-    code/firmware/target/esp-1.98/xtensa-esp32s3-none-elf/release/lab_monitor
+    code/firmware/target/esp-1.100/xtensa-esp32s3-none-elf/release/lab_monitor
 ```
 
 Then `monitor reset halt`, breakpoints, `bt` and `info registers` work as on a desktop.
@@ -540,7 +542,8 @@ itself. The rest wait for the parts each chapter connects.
   the ends of the range, the divider's impedance, a clamp to protect the pad, ADC1 for
   inputs that must work during Wi-Fi. The MAX98357A's gain and channel pins; the
   microphone's clock range (some reject 1.024 MHz). Listen: the WAV was samples, not
-  sound. S31: nothing to check until esp-hal has an I²S driver and esp32sim an ADC.
+  sound. S31: nothing to check yet: esp-hal 1.3 has an I²S driver for it, which the
+  book's S31 programs do not use, and esp32sim has no S31 ADC.
 
 ### Part III: Displays and User Interfaces
 
@@ -584,16 +587,17 @@ itself. The rest wait for the parts each chapter connects.
 - **Chapter 19, Application Protocols.** Set `LAB_SERVER`, `LAB_BROKER` and
   `LAB_DEVICE`; give the server a certificate for its real name; synchronize the time
   before the first handshake. Measure the handshake at 240 MHz and 320 MHz against the
-  emulated 319 and 132 ms. Real brokers limit packet size and keep-alive, and a second
-  device with the same client name takes over the first one's session. S31: the RNG
-  repeated one word in the emulator; on silicon it does not, which is why no key pair
-  was ever made there.
+  emulated 320 and 132 ms. Real brokers limit packet size and keep-alive, and a second
+  device with the same client name takes over the first one's session. S31: the emulated
+  RNG draws the same sequence in every run; on silicon it does not, which is why no
+  key pair was ever made in the emulator.
 - **Chapter 20, Bluetooth LE.** Everything: nothing of this chapter ran in esp32sim
   (T6). A phone's scanner app shows the service and its formats; subscribe and time the
   notifications; test pairing with a bonded and an unbonded phone; check the heap's peak
   and the link's stability with Wi-Fi and MQTT running (coexistence); forget the device
-  on the phone after changing the attribute table. S3 only: esp-radio has no Bluetooth
-  for the S31.
+  on the phone after changing the attribute table. S3 only for now: esp-radio
+  1.0.0-rc.0 has Bluetooth LE for the S31 too, but the book builds the service for the
+  S3.
 - **Chapter 21, Storage.** Time a save that erases a page: tens of milliseconds, during
   which the keeper's executor runs nothing else. Cut the power for real a few hundred
   times with a relay while the firmware saves in a loop: a cut inside an erase or a
@@ -606,7 +610,8 @@ itself. The rest wait for the parts each chapter connects.
   instructions, with one cycle per instruction; the S31's idle core spins.
 - **Chapter 23, Power, Watchdogs and Updates.** Measure the current awake and asleep and
   feed the budget. Time the RTC watchdog's reset with a pin toggled at the last feed,
-  for stage 0 and for a stage 1 timeout, which esp-hal 1.2.3 probably halves on silicon.
+  for stage 0 and for a stage 1 timeout, which esp-hal 1.3.0 probably halves on
+  silicon.
   Run `ch23_deep_sleep` and check that its wake counter in RTC fast memory grows (on the
   Freenove board it did, to wake 17, with esp-hal 1.2.3's defaults). Interrupt an update
   by switching the access point off. A bootloader with rollback for the window before
@@ -645,12 +650,13 @@ addresses, the MPU-6500 with AD0 high (0x69), and on the S3 the WS2812 ring on G
    `BeaconTimeout` 17.5 s later in the emulator. Switch it on again and time the rejoin,
    which did not trip the supervisor in the emulator.
 4. **The chime.** The ES8311's model answered its identity only, so a speaker is the
-   first real check of the codec's registers. S31: no sound until esp-hal has I²S.
+   first real check of the codec's registers. S31: no sound until the book's S31
+   programs use esp-hal 1.3's I²S driver.
 5. **The configuration page** from a real browser on the lab's network: the request
    head must fit picoserve's 1 KiB (a browser sends more headers than the tests did,
    and cookies would make it larger).
 6. **The stack.** Paint the S3's main stack (Chapter 25's Exercise 4) and run the day
-   with the page open. The emulated runs left 5,232 of 25,176 bytes untouched; on the
+   with the page open. The emulated runs left 6,160 of 27,320 bytes untouched; on the
    board, LVGL's draws with real data may go deeper, and if one overflows, esp-hal's
    guard stops it with a panic instead of corrupting Wi-Fi's statics silently.
 7. **The update marker.** Put the supply on a relay, timed from the console's "read
@@ -685,13 +691,13 @@ espflash reports the image when it makes one. For the capstone, `fw.py image` pr
 Chip type:         esp32s3
 Merge:             true
 Skip padding:      false
-App/part. size:    1,453,776/3,145,728 bytes, 46.21%
+App/part. size:    1,432,848/3,145,728 bytes, 45.55%
 ```
 
-and on the S31, `App/part. size: 1,526,896/3,145,728 bytes, 48.54%`. That is the
+and on the S31, `App/part. size: 1,477,296/3,145,728 bytes, 46.96%`. That is the
 application image, segments and headers, against the 3 MiB slot of Chapter 25's
-partition table; Chapter 1's `ch01_hello` takes 87,504 bytes on the S3 and 45,280 on
-the S31. The ELF files are much larger, 19.4 MiB and 25.1 MiB, because of their debug
+partition table; Chapter 1's `ch01_hello` takes 93,280 bytes on the S3 and 53,024 on
+the S31. The ELF files are much larger, 19.9 MiB and 26.0 MiB, because of their debug
 information (the release profile keeps `debug = 2` for backtraces and the debugger),
 which never reaches the chip.
 
@@ -702,17 +708,17 @@ these are the ones that take space on the chip (bytes, from the release builds):
 
 | Section | S3 | S31 | What it is |
 | --- | --- | --- | --- |
-| `.text` | 1,019,301 | 1,097,804 | code run from flash |
-| `.rodata`, `.rodata.wifi` | 364,856 | 380,996 | constants in flash: fonts, LVGL's tables, strings |
-| `.rwtext`, `.rwtext.wifi` (and the S31's `.trap`) | 46,952 | 28,808 | code copied to RAM: interrupt handlers, `#[ram]` functions, the radio's |
-| `.data`, `.data.wifi` | 21,272 | 18,920 | statics with initial values, copied to RAM |
-| `.bss` | 247,336 | 247,080 | zeroed statics: task pools, LVGL's pool and draw buffers, socket buffers |
-| `.stack` | 25,176 | 151,560 | the main stack: what main RAM leaves over |
-| `.dram2_uninit` | 73,728 | 65,536 | the bootloader's reclaimed RAM, the heap here |
+| `.text` | 1,010,085 | 1,058,904 | code run from flash |
+| `.rodata`, `.rodata.wifi` | 361,036 | 369,052 | constants in flash: fonts, LVGL's tables, strings |
+| `.rwtext`, `.rwtext.checked`, `.rwtext.wifi` (and the S31's `.trap`) | 48,544 | 36,932 | code copied to RAM: interrupt handlers, `#[ram]` functions, the radio's |
+| `.data`, `.data.wifi` | 11,800 | 12,040 | statics with initial values, copied to RAM |
+| `.bss` | 253,064 | 252,088 | zeroed statics: task pools, LVGL's pool and draw buffers, socket buffers |
+| `.stack` | 27,320 | 145,304 | the main stack: what main RAM leaves over |
+| `.dram2_uninit` | 65,536 | 65,536 | the bootloader's reclaimed RAM, the heap here |
 
 The image is roughly the sum of the first four rows. The S3 runs more code from RAM
 than the S31 (its interrupt vectors and esp-radio's handlers), and has the same
-`.bss`, but its main RAM is smaller, so its stack is a sixth of the S31's.
+`.bss`, but its main RAM is smaller, so its stack is about a fifth of the S31's.
 
 ### What is large: `cargo bloat`
 
@@ -728,42 +734,44 @@ cargo install cargo-bloat --version 0.12.1 --locked --root .tools
 It builds the program itself, so it takes the same flags as `cargo build`, the S3's
 `-Z build-std` included. Give it fw.py's target directory and the variables fw.py's
 `c_env` sets for LVGL's C compiler (Chapter 16), or LVGL's C sources do not
-compile. For the S3:
+compile. Cargo finds `cargo bloat` on your `PATH`, so the second line adds `.tools/bin`
+to it, for an install with `--root .tools`. For the S3:
 
 ```sh
 cd code/firmware
+export PATH="$PWD/../../.tools/bin:$PATH"
 T=xtensa_esp32s3_none_elf
 export CC_$T=$(which xtensa-esp32s3-elf-gcc) AR_$T=$(which xtensa-esp32s3-elf-ar)
 export BINDGEN_EXTRA_CLANG_ARGS_$T="--sysroot=$(xtensa-esp32s3-elf-gcc -print-sysroot)"
-CARGO_TARGET_DIR=target/esp-1.98 cargo +esp-1.98 bloat --release \
+CARGO_TARGET_DIR=target/esp-1.100 cargo +esp-1.100 bloat --release \
     -p lab-monitor --bin lab_monitor --features s3 \
     --target xtensa-esp32s3-none-elf -Zbuild-std=core,alloc --crates -n 20
 ```
 
 ```text
 File  .text     Size Crate
-1.6%  31.1% 310.0KiB [Unknown]
-0.7%  14.8% 146.9KiB oxivgl_sys
-0.5%   9.1%  90.4KiB lab_monitor
-0.3%   6.2%  61.9KiB rust_mqtt
-0.2%   4.6%  45.5KiB bsp_lcd4b
-0.2%   3.3%  33.1KiB embassy_executor
-0.2%   3.2%  31.5KiB ch18_wifi
-0.1%   2.8%  28.2KiB esp_hal
-0.1%   2.2%  22.3KiB picoserve
-0.1%   2.2%  22.2KiB sequential_storage
-0.1%   2.1%  20.9KiB core
-0.1%   1.5%  14.4KiB smoltcp
-0.1%   1.3%  13.2KiB esp_radio
-0.0%   1.0%   9.5KiB lab_ui
+1.5%  30.7% 302.6KiB [Unknown]
+0.7%  14.9% 146.9KiB oxivgl_sys
+0.4%   8.7%  85.9KiB lab_monitor
+0.3%   6.3%  61.7KiB rust_mqtt
+0.2%   4.0%  39.8KiB bsp_lcd4b
+0.2%   3.6%  35.8KiB esp_hal
+0.2%   3.4%  33.9KiB embassy_executor
+0.2%   3.1%  30.8KiB ch18_wifi
+0.1%   2.2%  22.0KiB sequential_storage
+0.1%   2.2%  21.8KiB picoserve
+0.1%   2.1%  20.8KiB core
+0.1%   1.4%  14.1KiB smoltcp
+0.1%   1.4%  13.5KiB esp_radio
+0.0%   1.0%   9.4KiB lab_ui
+0.0%   0.9%   8.8KiB ch14_large_panels
 0.0%   0.8%   8.3KiB lhash
-0.0%   0.7%   7.0KiB ch23_robust
-0.0%   0.7%   6.9KiB esp_rtos
+0.0%   0.7%   6.9KiB ch23_robust
+0.0%   0.7%   6.6KiB esp_rtos
 0.0%   0.6%   6.1KiB ch17_lab_ui
-0.0%   0.6%   5.5KiB esp_bootloader_esp_idf
-0.0%   0.5%   4.7KiB const_sha1
-0.2%   3.9%  39.1KiB And 49 more crates. Use -n N to show more.
-5.0% 100.0% 995.4KiB .text section size, the file size is 19.4MiB
+0.0%   0.5%   5.2KiB esp_bootloader_esp_idf
+0.2%   4.2%  41.8KiB And 48 more crates. Use -n N to show more.
+4.8% 100.0% 986.4KiB .text section size, the file size is 19.9MiB
 
 Note: numbers above are a result of guesswork. They are not 100% correct and never will be.
 ```
@@ -773,28 +781,28 @@ The S31's, with the stable toolchain and `--target riscv32imafc-unknown-none-elf
 
 ```text
 File  .text     Size Crate
-1.7%  41.0% 439.4KiB [Unknown]
-0.7%  15.8% 169.4KiB oxivgl_sys
-0.3%   7.8%  83.8KiB lab_monitor
-0.2%   5.3%  57.2KiB rust_mqtt
-0.1%   2.9%  31.5KiB ch18_wifi
-0.1%   2.8%  30.5KiB embassy_executor
-0.1%   2.6%  27.8KiB esp_hal
-0.1%   2.5%  26.4KiB std
-0.1%   2.4%  25.2KiB bsp_mosaico
-0.1%   2.2%  23.4KiB sequential_storage
-0.1%   2.0%  21.9KiB picoserve
-0.1%   1.5%  16.0KiB esp_radio
+1.5%  37.5% 387.6KiB [Unknown]
+0.6%  16.4% 169.4KiB oxivgl_sys
+0.3%   8.1%  84.0KiB lab_monitor
+0.2%   5.5%  57.2KiB rust_mqtt
+0.1%   3.4%  35.0KiB embassy_executor
+0.1%   3.1%  32.4KiB esp_hal
+0.1%   3.0%  31.4KiB ch18_wifi
+0.1%   2.6%  27.1KiB std
+0.1%   2.5%  25.5KiB bsp_mosaico
+0.1%   2.3%  23.9KiB sequential_storage
+0.1%   2.1%  22.1KiB picoserve
+0.1%   1.8%  19.1KiB esp_radio
 0.1%   1.4%  14.7KiB smoltcp
+0.0%   0.9%   9.8KiB esp_rtos
 0.0%   0.9%   9.5KiB lab_ui
-0.0%   0.9%   9.3KiB esp_rtos
 0.0%   0.8%   8.2KiB ch23_robust
 0.0%   0.7%   7.6KiB ch17_lab_ui
 0.0%   0.7%   7.6KiB lhash
-0.0%   0.6%   6.9KiB esp_bootloader_esp_idf
-0.0%   0.4%   4.8KiB const_sha1
-0.2%   4.7%  50.6KiB And 48 more crates. Use -n N to show more.
-4.2% 100.0%   1.0MiB .text section size, the file size is 25.1MiB
+0.0%   0.6%   6.2KiB esp_bootloader_esp_idf
+0.0%   0.5%   5.0KiB ch14_large_panels
+0.2%   4.9%  50.5KiB And 48 more crates. Use -n N to show more.
+3.9% 100.0%   1.0MiB .text section size, the file size is 26.0MiB
 
 Note: numbers above are a result of guesswork. They are not 100% correct and never will be.
 ```
@@ -809,18 +817,18 @@ Reading them takes some care, and the tool's last line says why:
 - **`oxivgl_sys` is LVGL**, the C library compiled into that crate.
 - **Generic code counts where it was instantiated, mostly.** Every async task is a
   state machine with what it awaits inlined, compiled where the task is written:
-  `lab_monitor`'s 90 KiB are its MQTT task (17.9 KiB), the update's `install`
-  (15.9 KiB), the page and the rest. rust-mqtt's client, 30.3 KiB for its largest
+  `lab_monitor`'s 86 KiB are its MQTT task (16.8 KiB), the update's `install`
+  (15.8 KiB), the page and the rest. rust-mqtt's client, 30.3 KiB for its largest
   function, is generic over the socket and the buffers and counts as `rust_mqtt`;
-  smoltcp's `Interface::poll`, 16.0 KiB, counts as `ch18_wifi`, which instantiates it
+  smoltcp's `Interface::poll`, 16.6 KiB, counts as `ch18_wifi`, which instantiates it
   for esp-radio's interface. And the largest function of all (the list without
-  `--crates`), the main task's future at 32.9 KiB, counts as `embassy_executor`,
+  `--crates`), the main task's future at 33.7 KiB, counts as `embassy_executor`,
   because its name begins with the executor's `TaskStorage`: one of the guesses the
   tool's last line warns about.
 - **`core` and `std`.** The S3 builds `core` and `alloc` from source and shows them by
   name; on the S31 they come precompiled and cargo bloat calls them `std`
   (`--split-std` separates them).
-- **Only `.text`.** The 356 KiB of constants (fonts, LVGL's tables, strings) are not in
+- **Only `.text`.** The 353 KiB of constants (fonts, LVGL's tables, strings) are not in
   the list; `size` showed them.
 
 With fat LTO and one codegen unit, functions from many crates are inlined into each
@@ -832,7 +840,10 @@ on the ELF lists every symbol with its size, largest last.
 ### What the profile changes
 
 The workspace's profiles (Chapter 1) optimize for size in both: `opt-level = "s"`
-always, and in release `lto = "fat"` and `codegen-units = 1`. Each can be changed for
+always, and in release `lto = "fat"` and `codegen-units = 1`. One crate is the
+exception: esp-hal itself is built at `opt-level = 2` in both profiles, as esp-hal 1.3
+asks (Chapter 21), and an override for one package is not changed by the variables
+below, so the rows that change the level leave esp-hal's code as it is. Each can be changed for
 one build through Cargo's environment variables, `CARGO_PROFILE_RELEASE_OPT_LEVEL`,
 `CARGO_PROFILE_RELEASE_LTO` and `CARGO_PROFILE_RELEASE_CODEGEN_UNITS`, which fw.py
 passes on to Cargo:
@@ -848,33 +859,36 @@ target directory beside fw.py's so that its builds stay as they are:
 
 | Release profile | `lab_monitor`, S3 | `lab_monitor`, S31 | `ch01_hello`, S3 | `ch01_hello`, S31 |
 | --- | --- | --- | --- | --- |
-| the book's: `s`, fat LTO, 1 unit | 1,454,128 | 1,527,056 | 87,504 | 45,280 |
-| `opt-level = "z"` | 1,427,504 (−1.8 %) | 1,496,544 (−2.0 %) | 87,952 (+0.5 %) | 43,520 (−3.9 %) |
-| `opt-level = 2` | 1,656,976 (+13.9 %) | 1,717,344 (+12.5 %) | 92,880 (+6.1 %) | 46,992 (+3.8 %) |
-| `opt-level = 3` | 1,758,192 (+20.9 %) | 1,820,704 (+19.2 %) | 97,296 (+11.2 %) | 50,048 (+10.5 %) |
-| `lto = "thin"` | 1,487,696 (+2.3 %) | 1,589,376 (+4.1 %) | 89,616 (+2.4 %) | 47,856 (+5.7 %) |
-| `lto = "off"` | 1,539,760 (+5.9 %) | 1,632,064 (+6.9 %) | 96,688 (+10.5 %) | 55,056 (+21.6 %) |
-| `codegen-units = 16` | fails to build | 1,529,936 (+0.2 %) | fails to build | 45,440 (+0.4 %) |
-| `lto = "off"`, 16 units | 1,600,912 (+10.1 %) | 1,701,840 (+11.4 %) | 99,456 (+13.7 %) | 52,880 (+16.8 %) |
+| the book's: `s`, fat LTO, 1 unit | 1,433,520 | 1,478,256 | 93,280 | 53,024 |
+| `opt-level = "z"` | 1,419,904 (−0.9 %) | 1,448,016 (−2.0 %) | 92,720 (−0.6 %) | 51,632 (−2.6 %) |
+| `opt-level = 2` | 1,618,864 (+12.9 %) | 1,660,896 (+12.4 %) | 94,112 (+0.9 %) | 53,184 (+0.3 %) |
+| `opt-level = 3` | 1,719,936 (+20.0 %) | 1,773,856 (+20.0 %) | 97,920 (+5.0 %) | 56,704 (+6.9 %) |
+| `lto = "thin"` | 1,470,992 (+2.6 %) | 1,544,448 (+4.5 %) | 95,696 (+2.6 %) | 56,208 (+6.0 %) |
+| `lto = "off"` | 1,518,912 (+6.0 %) | 1,590,448 (+7.6 %) | 96,400 (+3.3 %) | 73,776 (+39.1 %) |
+| `codegen-units = 16` | 1,434,032 (+0.04 %) | 1,479,888 (+0.1 %) | 93,408 (+0.1 %) | 53,312 (+0.5 %) |
+| `lto = "off"`, 16 units | 1,577,632 (+10.1 %) | 1,648,992 (+11.5 %) | 100,288 (+7.5 %) | 60,304 (+13.7 %) |
 
-The first row differs from the figures above by under 1 KiB (1,453,776 and 1,526,896
-from fw.py's own target directory, built after a later change to the panel drivers);
-the comparison is within each column. What the numbers say:
+The first row differs from the figures above by under 1 KiB for the capstone
+(1,432,848 and 1,477,296 from fw.py's own target directory; the path of the target
+directory is in some of the program's strings) and not at all for
+`ch01_hello`; the comparison is within each column. What the numbers say:
 
-- **`"s"` is the right default.** `"z"` saves another 2 % on the capstone and costs
+- **`"s"` is the right default.** `"z"` saves another 1 to 2 % on the capstone and costs
   speed (it inlines even less than `"s"`), which this chapter did not measure; `2` and
-  `3` add 13 to 21 %, still inside the 3 MiB slot, for speed that only a board can show,
+  `3` add 12 to 20 %, still inside the 3 MiB slot, for speed that only a board can show,
   since emulated time counts instructions, not cache misses.
-- **Fat LTO earns its build time.** Without it the capstone grows 6 to 7 %, and the
-  small program far more: in `ch01_hello`, most of the code is esp-hal's and the
-  runtime's, which only LTO can trim to what the program calls.
-- **Codegen units matter little with fat LTO**, which merges them anyway: 0.2 % on the
-  S31. On the S3 the combination does not build at all with `esp-1.98`: with fat LTO
-  and 16 codegen units, the assembly in xtensa-lx-rt, the S3's runtime, stops
-  assembling, with 203 errors of the form `invalid operand for instruction` on special
-  registers such as `LBEG` and `EXCSAVE5`. Without LTO, 16 units build fine. It is one
-  more reason to leave the profile as it is, and a toolchain finding worth a report of
-  its own (the section on disagreements shows the shape).
+- **Fat LTO earns its build time.** Without it the capstone grows 6 to 8 %, and the
+  small program on the S31 far more, 39 %: in `ch01_hello`, most of the code is
+  esp-hal's and the runtime's, which only LTO can trim to what the program calls.
+- **Codegen units matter little with fat LTO**, which merges them anyway: 0.1 % or less on
+  the capstone, 0.5 % at most on `ch01_hello`. On the S3 the combination did not build
+  at all with `esp-1.98` and esp-hal 1.2.3: with fat LTO and 16 codegen units, the
+  assembly in xtensa-lx-rt 0.23, the S3's runtime, stopped assembling, with 203 errors
+  of the form `invalid operand for instruction` on special registers such as `LBEG`
+  and `EXCSAVE5`, while without LTO 16 units built fine. With `esp-1.100` and esp-hal
+  1.3.0, whose runtime is xtensa-lx-rt 0.24, it builds. A toolchain finding like that
+  one is worth a report of its own (the section on disagreements shows the shape), and
+  worth trying again after each upgrade.
 
 Each variant was built once, one after another in the same target directory, so their
 build times are not comparable with each other: a variant reuses whatever an earlier one
@@ -884,8 +898,8 @@ built with the same settings. The next section measures build time properly.
 
 On the S3, flash was never the constraint: the capstone uses less than half of its
 slot. RAM was. Chapter 25's main stack is what main RAM leaves after `.bss` and
-`.data`, and every static future, socket buffer and draw buffer comes out of it: 34.5
-KiB before the configuration page, 24.6 KiB after it. A size optimization rarely gives
+`.data`, and every static future, socket buffer and draw buffer comes out of it: 36.0
+KiB before the configuration page, 26.7 KiB after it. A size optimization rarely gives
 RAM back, because RAM goes to buffers, not code; the levers are the ones Chapter 25
 used (fewer server tasks, smaller buffers, the heap in reclaimed RAM, PSRAM for what
 tolerates it). Watch the `.bss` and `.stack` rows of `size -A` the way you watch the
@@ -896,28 +910,30 @@ image size.
 Measured on the author's Mac, with every crate already downloaded (`cargo fetch`), each
 in a target directory of its own:
 
-| Build | S3 (`esp-1.98`) | S31 (`stable`) |
+| Build | S3 (`esp-1.100`) | S31 (`stable`) |
 | --- | --- | --- |
-| `ch01_hello`, release, from clean | 15.0 s | 13.5 s |
-| `lab_monitor`, release, from clean | 78.7 s | 77.2 s |
-| `lab_monitor`, release, nothing changed | 0.3 s | 0.2 s |
-| `lab_monitor`, release, after touching `lab-monitor/src/app.rs` | 10.1 s | 8.5 s |
-| `lab_monitor`, release, after touching `lab-core/src/lib.rs` | 10.5 s | 8.6 s |
-| `lab_monitor`, dev, first build beside the release one | 77.9 s | 76.6 s |
-| `lab_monitor`, dev, after touching `lab-monitor/src/app.rs` | 3.6 s | 0.9 s |
+| `ch01_hello`, release, from clean | 19.3 s | 18.0 s |
+| `lab_monitor`, release, from clean | 54.8 s | 55.7 s |
+| `lab_monitor`, release, nothing changed | 0.2 s | 0.2 s |
+| `lab_monitor`, release, after touching `lab-monitor/src/app.rs` | 9.6 s | 8.3 s |
+| `lab_monitor`, release, after touching `lab-core/src/lib.rs` | 9.9 s | 8.6 s |
+| `lab_monitor`, dev, first build beside the release one | 53.4 s | 50.5 s |
+| `lab_monitor`, dev, after touching `lab-monitor/src/app.rs` | 3.5 s | 1.1 s |
 
-Trial T1 recorded 17 s for the S31's `ch01_hello` from clean. The S3 takes only 1.5 s
+Trial T1 recorded 17 s for the S31's `ch01_hello` from clean. The S3 takes only 1.3 s
 longer than the S31 despite building `core` and `alloc` from source, which costs a few
 seconds once. The capstone's clean build includes LVGL's C sources, which oxivgl-sys
-downloads into the new target directory and compiles, and bindgen. A clean build is rare: fw.py keeps one
+downloads into the new target directory and compiles, and bindgen; the times above
+leave the download out (LVGL's archive, 97 MiB, was put in place first), since its
+time is the network's. A clean build is rare: fw.py keeps one
 target directory per toolchain, so the S3 and the S31 never invalidate each other's
 artifacts.
 
 The number to watch is the one you wait for many times a day: the rebuild after an
 edit. In release, every edit costs a fat-LTO link of the whole program, about 10 s on
 the S3 whatever you touched. The dev profile (`fw.py --debug`) skips LTO and builds in
-many codegen units, and the same edit takes 3.6 s on the S3 and under a second on the
-S31. Its images are larger, 1,827,728 bytes on the S3 and 1,808,096 on the S31, and
+many codegen units, and the same edit takes 3.5 s on the S3 and about a second on the
+S31. Its images are larger, 1,808,000 bytes on the S3 and 1,771,520 on the S31, and
 still fit the 3 MiB slot, and debug assertions and overflow checks are on, which you
 want while you develop. So iterate in dev and test in release: the golden files and
 the timing figures of this book come from release builds.
@@ -953,7 +969,7 @@ should report.
 Two more fields come from elsewhere. The build date and time are not when your program
 was built: esp-bootloader-esp-idf's build script records the time it ran, which is
 when that crate was last compiled in your target directory, possibly days earlier (the
-run below says 7 December for a program built on the 8th). And the ELF's SHA-256 is not
+S3's run below gives 11:01 UTC for a program built after 16:40 UTC the same day). And the ELF's SHA-256 is not
 known when the program is compiled, since the ELF does not exist yet: espflash computes
 it when it makes the image and writes it into the descriptor's `app_elf_sha256`
 field. The program reads the descriptor where it lives, in flash, so it sees what
@@ -975,14 +991,14 @@ security eFuses:
 {{#include ../../code/firmware/ch26-silicon/src/bin/ch26_version.rs:main}}
 ```
 
-Run on the emulated S3 on 8 December (`tools/fw.py s3 run -p ch26-silicon --bin
-ch26_version`, esp32sim at revision `50efed94`), the program's lines are:
+Run on the emulated S3 on 16 December (`tools/fw.py s3 run -p ch26-silicon --bin
+ch26_version`), the program's lines are:
 
 ```text
 ch26_version: ch26-silicon 1.4.0 on the esp32s3
-commit b9beaf8624f5
-built 2026-12-07 20:14:46 UTC
-ELF SHA-256 0fd5c58bb10a74c1
+commit 08a97a83ce70
+built 2026-12-16 11:01:38 UTC
+ELF SHA-256 e1859c0bfedf99f6
 descriptor's secure version 0
 secure boot off, flash encryption off, eFuse secure version 0
 ch26_version: done
@@ -992,9 +1008,9 @@ and on the S31, with its own ELF:
 
 ```text
 ch26_version: ch26-silicon 1.4.0 on the esp32s31
-commit b9beaf8624f5
-built 2026-12-07 20:20:43 UTC
-ELF SHA-256 c554dee9f7ec18db
+commit 08a97a83ce70
+built 2026-12-16 16:17:18 UTC
+ELF SHA-256 7ce4177e7dd8400a
 descriptor's secure version 0
 secure boot off, flash encryption off, eFuse secure version 0
 ch26_version: done
@@ -1003,14 +1019,14 @@ ch26_version: done
 The digest's first eight bytes are enough to find the ELF. On your computer:
 
 ```sh
-shasum -a 256 code/firmware/target/esp-1.98/xtensa-esp32s3-none-elf/release/ch26_version
+shasum -a 256 code/firmware/target/esp-1.100/xtensa-esp32s3-none-elf/release/ch26_version
 ```
 
-prints `0fd5c58bb10a74c1…`, the same prefix. So keep every ELF you ship, named or
+prints `e1859c0bfedf99f6…`, the same prefix. So keep every ELF you ship, named or
 indexed by its SHA-256, and a device's report leads you to the file that
 `espflash monitor --elf` needs. The golden files of `ch26_version` contain only the
 lines that do not change between builds: the commit, the date and the digest are left
-out, and the lines they keep are the same at `09d66784`, the revision the book pins.
+out, and the lines they keep are the same at `ab8af48c`, the revision the book pins.
 On the Freenove board of Appendix I, the image esp32sim booted printed the same lines,
 digest included: the descriptor is part of the image, not of the chip.
 
@@ -1038,16 +1054,17 @@ image espflash made from it were hashed (SHA-256, first eight bytes):
 
 | Build | S3 ELF | S3 image | S31 ELF | S31 image |
 | --- | --- | --- | --- | --- |
-| `SOURCE_DATE_EPOCH=1796083200` (1 December 2026) | `ae00bd142e9f4d89` | `18d53abaefabc6a4` | `e345ffad13717982` | `49b004d30ba4502a` |
-| the same, from clean again | `ae00bd142e9f4d89` | `18d53abaefabc6a4` | `e345ffad13717982` | `49b004d30ba4502a` |
-| the same, in another target directory | `ae00bd142e9f4d89` | `18d53abaefabc6a4` | `e345ffad13717982` | `49b004d30ba4502a` |
-| without the variable | `ec9da82905543178` | `0658798e95e76200` | `7ed356d8c6c45f19` | `f634157af869237a` |
+| `SOURCE_DATE_EPOCH=1796083200` (1 December 2026) | `e9a6195ab43067d9` | `e59fc8856027bb24` | `9f3dc6d84f1ed924` | `d57a6d453fec1a5c` |
+| the same, from clean again | `e9a6195ab43067d9` | `e59fc8856027bb24` | `9f3dc6d84f1ed924` | `d57a6d453fec1a5c` |
+| the same, in another target directory | `e9a6195ab43067d9` | `e59fc8856027bb24` | `9f3dc6d84f1ed924` | `d57a6d453fec1a5c` |
+| without the variable | `bd2b28e16e69fe7d` | `c66f605c880ec8b6` | `12e1fed066d7e792` | `c285e0c4a9148510` |
 
 With the variable set, the bytes are the same, ELF and image, on both chips; without
 it, the clock makes every clean build different. That holds for this program on one
 machine, one toolchain and one lock file; a different toolchain or a different
 checkout path for the source (which can end up in panic messages) needs the same
-check again before you rely on it. The commit line has the same property for free,
+check again before you rely on it (`ch26_version` keeps no path, but the capstone does:
+built in another target directory, its S3 image came out 656 bytes smaller). The commit line has the same property for free,
 since it changes only when the source does.
 
 ### The secure version
@@ -1108,10 +1125,11 @@ Where the esp-rs tools stand at the book's versions:
   written with `espflash write-bin` to its partition.
 - **On the firmware's side**, esp-hal reads the eFuses (`efuse::read_bit`,
   `efuse::read_field_le` and fields such as `SECURE_BOOT_EN` and `SPI_BOOT_CRYPT_CNT`,
-  which `ch26_version` uses) and burns none. esp-storage can read and write encrypted
-  flash, and esp-bootloader-esp-idf's partition entries know whether they are
-  encrypted; Chapter 21 noted that `as_nor_flash` refuses an encrypted partition, so
-  the settings would need esp-storage's encrypted access.
+  which `ch26_version` uses) and burns none. Its flash driver can read and write
+  encrypted flash, and esp-bootloader-esp-idf's partition entries know whether they are
+  encrypted; Chapter 21 noted that `as_flash_region` refuses an encrypted partition, so
+  the settings would need `as_encrypted_flash_region`, whose region does not implement
+  the NOR flash traits that `sequential-storage` needs.
 - **In the emulator**, the eFuses are blank unless a board's model sets some (the
   Mosaico's has a read-protected HMAC key), so `ch26_version` reports everything off on
   both chips, as a new board from the factory would.
@@ -1123,7 +1141,7 @@ still allows reflashing, on a spare board; and switch to release mode only for
 production, with a written procedure.
 
 > [!NOTE]
-> **S31:** esp-hal 1.2.3 has the S31's eFuse fields (`SECURE_BOOT_EN`,
+> **S31:** esp-hal 1.3.0 has the S31's eFuse fields (`SECURE_BOOT_EN`,
 > `SPI_BOOT_CRYPT_CNT`, `SECURE_VERSION` at their own bit positions), and `ch26_version`
 > reads them there. ESP-IDF supports the S31 as a preview target, so its security
 > features are not yet documented for production; do not burn security eFuses on an
@@ -1183,7 +1201,7 @@ each settled a different way:
 | --- | --- | --- |
 | The model contradicts the documentation | the S3's timer groups counted the 80 MHz APB clock whatever clock was selected (Chapter 4, fixed by #480); the S3's RTC watchdog lacks stage 0's multiplier and fires at half time (Chapter 23); the S3's UART never cleared `REG_UPDATE`, so `Uart::new` spun (Chapter 24, fixed by #478) | the TRM and ESP-IDF's headers; a bug report with the register and the reference |
 | The model leaves something out | no RMT on the S31 (Chapter 12), no light sleep on the S3 (Chapter 23), the S31's watchdogs do not count, the S3's data watchpoints never fire (Chapter 25), `--ble` does not know esp-radio's controller (Chapter 20) | the emulator's documentation; a feature request, not a bug report |
-| A library may be wrong, and only silicon can say | esp-hal 1.2.3's `Rwdt::set_timeout` divides every stage where the hardware stretches stage 0 only (Chapter 23); its S3 sleep configuration ignores `rtc_fastmem_pd_en` (on the Freenove board, RTC fast memory was kept anyway); LVGL on the S31's second core beside esp-radio hangs, in esp32sim or in esp-rtos (Chapter 25) | a measurement on a board, then a report to the library or to the emulator |
+| A library may be wrong, and only silicon can say | esp-hal's `Rwdt::set_timeout` (1.3.0) divides every stage where the hardware stretches stage 0 only (Chapter 23); its S3 sleep configuration ignores `rtc_fastmem_pd_en` (on the Freenove board, RTC fast memory was kept anyway); LVGL on the S31's second core beside esp-radio hangs, in esp32sim or in esp-rtos (Chapter 25) | a measurement on a board, then a report to the library or to the emulator |
 | A choice, not a fault | the NAT acknowledges TCP data before the host has it, as QEMU's does; it dials 10.0.2.2 literally, where QEMU's reaches the host (Chapter 18) | a discussion upstream, and a note in your own documentation |
 
 The emulator found real library bugs too, by running the real code: esp-rom-sys's
@@ -1210,7 +1228,7 @@ The cleanest example of the method is a case that stayed open until a board came
 Trial T1, `ch01_hello` built with `esp-1.98` ran in esp32sim, while the same source
 built with `esp-1.99` or `esp-1.100` stopped during start-up. Built again with
 `esp-1.99` (rustc 1.99.0.0) for this chapter and booted the same way, the run ends here
-(emulated, esp32sim `09d66784`; the ROM's and bootloader's lines are as in Chapter 1,
+(emulated, esp32sim `ab8af48c`; the ROM's and bootloader's lines are as in Chapter 1,
 and the application prints nothing):
 
 ```text
@@ -1312,19 +1330,23 @@ exception had happened, and every pass makes things worse, until a store lands w
 nothing is mapped. VECBASE is never set and `main` never runs, and on the board, `init`
 never stops the bootloader's watchdog. The fix makes `Reset` a single block again, and
 it shipped in xtensa-lx-rt 0.24.0 (dated 7 December 2026 in its changelog), the runtime
-of esp-hal 1.3.0. esp-hal 1.2.3
-keeps 0.23.0, and no 1.2 release carries the fix, so there is nothing new to report:
-the book's case is a known bug, already fixed upstream.
+of esp-hal 1.3.0. esp-hal 1.2.3 keeps 0.23.0, and no 1.2 release carries the fix, so
+there was nothing new to report: the book's case is a known bug, already fixed
+upstream.
 
 Notice how the work was shared. The emulator found the fault, showed the instruction
 and the handler that faulted, narrowed it to two versions, and did so the same way
 every time; the board only had to answer yes or no, four times; and a search of the
-tracker found the cause. The book keeps `esp-1.98` with esp-hal 1.2.3 (decision 12 of
-the plan, and Appendix A says why). Moving to a newer toolchain means moving to esp-hal
-1.3 as well, which waits for esp32sim's S31: esp-hal 1.3's start-up on the S31 writes
-the core's CLINT, which esp32sim's S31 does not map at the book's pin. The book reported
-it as esp32sim's issue #504, and its pull request #505, open as this is written, models
-the CLINT and the software interrupt that esp-hal 1.3 and esp-rtos send through it.
+tracker found the cause. The book kept `esp-1.98` with esp-hal 1.2.3 (decision 12 of
+the plan) until it could move to esp-hal 1.3 on both chips, because a newer toolchain
+meant esp-hal 1.3 as well. That move waited for esp32sim's S31: esp-hal 1.3's
+inter-processor calls use each RISC-V core's machine software interrupt, so its
+start-up on the S31 writes the CLINT's MSIP register at `0x1000_0000`, and esp32sim's
+S31 did not map the CLINT. The book reported it as esp32sim's issue #504, and its pull
+request #505 models the CLINT and the software interrupt raised through it. With #505
+merged, and #506, which lets the S3's RMT report its read address, the book moved to
+esp-hal 1.3.0 and `esp-1.100` on both chips, and `esp-1.98`
+is no longer needed (Appendix A).
 
 ### Writing the report
 
@@ -1424,7 +1446,7 @@ Taking the book's firmware to a board comes down to a few habits:
 - **Timing figures carried over.** A number measured in emulated time is a figure about
   your firmware's work, not a deadline it will meet on silicon. Measure again.
 - **A size measured in the wrong profile.** The capstone's dev image is 26 % larger
-  than the release one on the S3 and 18 % on the S31; decide whether an update fits its
+  than the release one on the S3 and 20 % on the S31; decide whether an update fits its
   slot with the release build.
 - **Copying an eFuse command.** See the IMPORTANT note above: there is no undo.
 
@@ -1450,9 +1472,9 @@ the book leaves them to Espressif's guides and a spare board.
 
 When the emulator and the board disagree, neither is right by default: make the case
 small, find where the two runs part, check that point against a document, and report it
-with the setup, the evidence and the limits of what you checked. The book's own open
-case went that way: the newer toolchains fail on a real S3 as they do in esp32sim, so
-the fault is in the start-up code they build, not in the emulator, and esp-hal's
+with the setup, the evidence and the limits of what you checked. The book's own
+case went that way: the newer toolchains, with esp-hal 1.2.3's start-up code, failed on
+a real S3 as they did in esp32sim, so the fault was in the start-up code they built, not in the emulator, and esp-hal's
 tracker already had the cause and the fix (#6497).
 
 Every program of the book runs on a board with `fw.py flash`, and `board_run.py` runs
@@ -1480,7 +1502,7 @@ ready for the wall of a real lab.
 
 3. **What one crate costs.** Measure what the configuration page of Chapter 25 adds to
    the S3's image and to its `.bss`, by building `lab_monitor` with the page's task
-   left out, and compare with the 10,184 bytes of RAM Chapter 25 found.
+   left out, and compare with the 9,536 bytes of RAM Chapter 25 found.
    *Hint:* `cargo bloat --filter picoserve` lists the crate's functions; `size -A`
    before and after gives the sections.
 

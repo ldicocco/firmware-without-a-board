@@ -17,10 +17,10 @@ encoder's edges in hardware. MCPWM drives motors with complementary outputs. You
 sets them up, changes a number now and then, and goes back to sleep.
 
 The two chips differ most in this chapter. The S3 has all four peripherals, in esp-hal
-and in the emulator. The S31 has them in silicon, but esp-hal 1.2.3 lacks the drivers
-or esp32sim lacks the models, so its program shows two techniques worth knowing anyway:
-a motor driven as a plain output, and an SPI controller made to produce the waveform of
-the RMT it cannot use.
+and in the emulator. The S31 has them in silicon, but esp-hal 1.3.0 lacks two of the
+drivers and esp32sim lacks two of the models, so its program shows two techniques worth
+knowing anyway: a motor driven as a plain output, and an SPI controller made to produce
+the waveform of the RMT it cannot use.
 
 **In this chapter you will learn:**
 
@@ -35,23 +35,24 @@ the RMT it cannot use.
 
 ## What runs where
 
-Four peripherals, two chips, and two questions for each: does esp-hal 1.2.3 have a
-driver, and does esp32sim at revision `09d66784` model it?
+Four peripherals, two chips, and two questions for each: does esp-hal 1.3.0 have a
+driver, and does esp32sim at revision `ab8af48c` model it?
 
 | Peripheral | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |
 | LEDC (PWM) | driver and model | no driver (esp32sim models it) |
 | RMT (pulse trains) | driver and model, TX only | driver, no model |
-| PCNT (pulse counter) | driver and model | no driver |
+| PCNT (pulse counter) | driver and model | driver, no model |
 | MCPWM (motor PWM) | driver, partial model | no driver |
 
 Trials T11 and T12 checked the S3's column on the `atech14` board: RMT drives the
 board's ring of twelve WS2812 LEDs on GPIO 8, PCNT decodes its encoder on GPIOs 5 and
 4, and LEDC fades an output whose frequency and duty the emulator reports. On the S31,
-a program that uses `esp_hal::ledc` or `esp_hal::pcnt` does not compile, since
-esp-hal 1.2.3 has neither for the chip. The RMT driver compiles, and on the emulated
-S31 its registers are plain storage: a transmission starts and never ends, so
-T11's S31 run gave up after 500 ms. So this chapter has an S3 program, the status ring,
+a program that uses `esp_hal::ledc` does not compile, since esp-hal 1.3.0 has no LEDC
+driver for the chip. Its PCNT driver compiles, but esp32sim does
+not model the S31's PCNT. The RMT driver compiles too, and on the emulated S31 its
+registers are plain storage: a transmission starts and never ends, so T11's S31 run
+gave up after 500 ms. So this chapter has an S3 program, the status ring,
 and an S31 program, the haptic alarm, each built for its own chip only through Cargo's
 `required-features`.
 
@@ -346,36 +347,55 @@ length of zero ends the transmission. esp-hal's `PulseCode::new(level1, length1,
 level2, length2)` builds one, and `PulseCode::end_marker()` is the all-zero word.
 
 The codes live in the RMT's own RAM, 48 words per channel on the S3. A frame of twelve
-LEDs is 289 codes, more than fits, and esp-hal handles that: it loads the first block,
-and refills it from an interrupt while the hardware plays the rest. A channel can also
-borrow the next channels' blocks with `with_memsize`, which avoids the refills at the
-cost of those channels.
+LEDs is 289 codes, more than one channel's block holds. esp-hal can play it from one
+block anyway: it loads the first 47 codes, and each time the hardware has played half
+the block, an interrupt wakes the sending task, whose future writes the next 24. That
+refill must come within 24 codes' time, 30 µs, from a task that waits its turn on its
+executor; when it comes late, the hardware has already stopped at the end marker the
+driver left after the codes so far, and `transmit_async` returns `TxError::Underrun`. A
+channel can instead borrow the next channels' blocks, given as a tuple of channels: with
+channels 0 to 6, channel 0 has seven blocks, 336 codes, room for the whole frame, so
+there is nothing to refill. This program uses no other RMT channel, so they cost
+nothing.
 
 Setting up the ring's channel:
 
 ```rust
-let rmt = Rmt::new(peripherals.RMT, Rate::from_mhz(RMT_MHZ))
-    .expect("80 MHz is the RMT's own clock")
+let rmt = Rmt::new(peripherals.RMT, RmtConfig::default())
+    .expect("the RMT's own clock")
     .into_async();
+let channel = (
+    peripherals.RMT_CH0,
+    peripherals.RMT_CH1,
+    peripherals.RMT_CH2,
+    peripherals.RMT_CH3,
+    peripherals.RMT_CH4,
+    peripherals.RMT_CH5,
+    peripherals.RMT_CH6,
+);
 let mut ring_leds = rmt
-    .channel0
-    .configure_tx(
-        &TxChannelConfig::default()
-            .with_clk_divider(1)
-            .with_idle_output(true)
-            .with_idle_output_level(Level::Low),
+    .async_tx_channel(
+        channel,
+        TxConfig::default()
+            .with_tick_rate(Rate::from_mhz(RMT_MHZ))
+            .with_idle_level(Level::Low),
     )
-    .expect("channel 0 transmits")
+    .expect("80 MHz ticks on channel 0")
     .with_pin(peripherals.GPIO8);
 let timing = Timing::at_mhz(RMT_MHZ).expect("80 MHz ticks fit the RMT");
 ```
 
-`Rmt::new` takes the peripheral and the RMT's source clock, 80 MHz on the S3, and
-`into_async` gives channels whose `transmit` is a future. `channel0` is a field, a
-channel creator, and `configure_tx` turns it into a transmit channel; on the S3 only
-channels 0 to 3 have that method, so a mistake shows at compile time. A clock divider
-of 1 keeps the 80 MHz ticks. `with_idle_output(true)` with a low idle level holds the
-line low between frames, which the LEDs read as the reset.
+`Rmt::new` takes the peripheral and an `RmtConfig`, whose default runs the RMT from its
+source clock, 80 MHz on the S3, and `into_async` gives channels whose `transmit_async`
+is a future. Each channel is a peripheral of its own: `async_tx_channel` takes
+`RMT_CH0`, here with the six channels after it for their RAM, and makes it a transmit
+channel; on the S3 only channels 0 to 3 can transmit, and a tuple must hold neighbors
+in order, so a mistake shows at compile time. `CODES < RMT_BLOCKS * 48`, asserted where
+the constants are, keeps the frame within those blocks. The tick rate of 80 MHz keeps the clock's own ticks;
+for another rate the driver picks the nearest period it can reach, and fails only for a
+rate above the group clock or below a 256th of it. The low idle level holds the
+line low between frames, which the LEDs read as the reset. The channel borrows the
+`Rmt`, which stays in `main` with it.
 
 Sending a frame:
 
@@ -384,25 +404,26 @@ Sending a frame:
 /// LED in the chain's order, then the reset. The task sleeps until the RMT's
 /// end-of-transmission interrupt.
 async fn show(
-    ring: &mut rmt::Channel<'static, Async, Tx>,
+    ring: &mut TxChannel<'_, Async>,
     timing: &Timing,
     clockwise: &[Rgb; RING_LEDS],
-) -> Result<(), rmt::Error> {
+) -> Result<(), TxError> {
     let chain = in_chain_order(clockwise);
     let mut codes = [PulseCode::end_marker(); CODES];
     for (code, pulse) in codes.iter_mut().zip(pulses(&chain, timing)) {
         *code = PulseCode::new(Level::High, pulse.high, Level::Low, pulse.low);
     }
-    // Low for the reset time, then a zero length: the end marker.
+    // Low for the reset time. The driver ends the frame with its end marker.
     codes[CODES - 1] = PulseCode::new(Level::Low, timing.reset, Level::Low, 0);
-    ring.transmit(&codes).await
+    ring.transmit_async(&codes).await
 }
 ```
 
 The 289 codes are 1,156 bytes on the task's stack. Each pulse from the logic crate
 becomes one code, and the last code holds the line low for the reset and then ends,
-since its second half has a length of zero. `transmit(&codes).await` puts the task to
-sleep until the end-of-transmission interrupt. Trial T11 timed it: 668 µs of emulated
+since its second half has a length of zero; the driver adds an end marker of its own
+after the codes in any case. `transmit_async(&codes).await` puts the task to sleep until
+the end-of-transmission interrupt. Trial T11 timed it: 672 µs of emulated
 time for twelve LEDs, the 288 bits' 360 µs plus the 300 µs reset. The RMT model times
 its pulses, unlike Chapter 11's SPI.
 
@@ -436,17 +457,20 @@ its model reports the LEDs in physical order, which the tests below rely on.
 
 > [!NOTE]
 > **Emulator:** the S3's RMT model covers transmit channels: the symbol RAM, the clock
-> divider, the end marker and the done interrupt. Receive is not modeled. The `atech14`
+> divider, the end marker and the done interrupt, and, since the book's pull request
+> #506, the read address (`MEM_RADDR_EX`) that esp-hal checks after every
+> transmission and all of the S3's RMT RAM, which a frame spread over seven blocks
+> needs. Receive is not modeled. The `atech14`
 > board decodes each transmission on GPIO 8 into the ring's colors, and on GPIOs 6 and
 > 43 into its two 3 × 3 grids. The end-of-run report shows them:
 > `[emu] ring: 12 updates, leds [[0, 255, 0], [0, 29, 0], [0, 29, 0], [0, 29, 0]]`,
 > the first four LEDs counter-clockwise from the top.
 
-A ready-made driver exists: `esp-hal-smartled` 0.18.0 from esp-rs, built against
-esp-hal 1.2, wraps an RMT channel behind the `smart-leds` traits. The book writes its
-own encoder instead, for two reasons: thirty lines in a logic crate are testable on the
-host, and the same colors must also go out as SPI bytes on the S31, which the next
-section shows.
+A ready-made driver exists: `esp-hal-smartled` 0.18.0 from esp-rs wraps an RMT
+channel behind the `smart-leds` traits, but it requires esp-hal `~1.2`, which Cargo
+does not pair with the book's 1.3.0. The book writes its own encoder instead, for two
+reasons: thirty lines in a logic crate are testable on the host, and the same colors
+must also go out as SPI bytes on the S31, which the next section shows.
 
 ## The same LEDs without RMT: an SPI bit stream
 
@@ -599,8 +623,7 @@ direction: four counts per detent, the most a quadrature signal can give. Here i
 setup:
 
 ```rust
-let pcnt = Pcnt::new(peripherals.PCNT);
-let unit = pcnt.unit0;
+let unit = Unit::new(peripherals.PCNT0_UNIT0);
 let pull_up = InputConfig::default().with_pull(Pull::Up);
 let clk = Input::new(peripherals.GPIO5, pull_up);
 let dt = Input::new(peripherals.GPIO4, pull_up);
@@ -620,14 +643,15 @@ unit.clear();
 unit.resume();
 ```
 
-`peripheral_input()` gives a signal from an input pin that the GPIO matrix can route
-to any peripheral, here to both channels at once, each pin as the edge of one channel
-and the control of the other. The `Input`s keep the pins configured with their
-pull-ups, so they must outlive the counting; the program hands them to the knob task,
-which owns them for good. `clear` sets the counter to zero, and `resume` starts it.
-Which direction counts up depends on the wiring; the edge modes here make a clockwise
-turn of the `atech14` knob count up, which Trial T12 checked: with the opposite modes,
-`knob cw 3` counted to -12.
+Each unit is a peripheral of its own, `PCNT0_UNIT0` for the first, and `Unit::new` takes
+one, as `async_tx_channel` takes an RMT channel. `peripheral_input()` gives a signal
+from an input pin that the GPIO matrix can route to any peripheral, here to both
+channels at once, each pin as the edge of one channel and the control of the other. The
+`Input`s keep the pins configured with their pull-ups, so they must outlive the
+counting; the program hands them to the knob task, which owns them for good. `clear`
+sets the counter to zero, and `resume` starts it. Which direction counts up depends on
+the wiring; the edge modes here make a clockwise turn of the `atech14` knob count up,
+which Trial T12 checked: with the opposite modes, `knob cw 3` counted to -12.
 
 A unit can also raise an interrupt at limits and thresholds you set
 (`set_high_limit`, `set_threshold0`, `listen`), and reset at its limits. The status
@@ -639,11 +663,7 @@ a hundred times a second loses nothing:
 /// pages. PCNT counts every edge in hardware, so a late read misses nothing: the
 /// counts wait in the counter.
 #[embassy_executor::task]
-async fn knob(
-    unit: Unit<'static, 0>,
-    _pins: [Input<'static>; 2],
-    changes: ChangeSender,
-) {
+async fn knob(unit: Unit<'static>, _pins: [Input<'static>; 2], changes: ChangeSender) {
     let Some(mut detents) = Detents::new(COUNTS_PER_DETENT, unit.value()) else {
         return;
     };
@@ -790,7 +810,7 @@ driver on GPIO 8, with a pull-down on its gate, so the motor is off while the pi
 undriven, during boot.
 
 On the S3, an LEDC channel on the driver's pin would give the motor a strength: the
-duty sets the average voltage. On the S31, esp-hal 1.2.3 has no LEDC driver, although
+duty sets the average voltage. On the S31, esp-hal 1.3.0 has no LEDC driver, although
 the chip has the peripheral and esp32sim models it. So `ch12_haptics` drives the motor
 as a plain output, on or off:
 
@@ -908,14 +928,14 @@ sampler: alarm raised at 28.11 °C (sampled at 3400 ms)
 pixels: alarm, 264 bytes in 4 us
 motor: AlarmRaised played in 1600 ms
 sampler: alarm cleared at 26.83 °C (sampled at 6300 ms)
-pixels: normal, 264 bytes in 4 us
+pixels: normal, 264 bytes in 3 us
 motor: AlarmCleared played in 280 ms
 ch12_haptics: done
 ```
 
-(Emulated, esp32sim at revision `09d66784`, as every run in this chapter.) The script
-presses the AI button at 1 s, and the heater raises the alarm at 3.4 s and clears it
-at 6.3 s. The `pixels` lines say 4 µs for 264 bytes, which on a wire take 660 µs: the
+(Emulated, esp32sim at revision `ab8af48c`, as every run in this chapter.) The script
+presses the AI button at 1 s, and the heater raises the alarm at 3.4 s and clears it at
+6.3 s. The `pixels` lines say 3 or 4 µs for 264 bytes, which on a wire take 660 µs: the
 emulator's SPI, as in Chapter 11, completes transfers without wire time. The Mosaico's
 board report adds what the motor did:
 
@@ -937,7 +957,7 @@ DC motor, or a three-phase driver for a brushless one, needs. It can capture an
 encoder's or a Hall sensor's timing, and shut the outputs down in hardware on a fault
 signal, faster than any interrupt.
 
-esp-hal 1.2.3 has an MCPWM driver for the S3. esp32sim models its up-counting timers,
+esp-hal 1.3.0 has an MCPWM driver for the S3. esp32sim models its up-counting timers,
 compare latching and simple generator actions, but not sync, capture, fault, carrier
 or dead time, the parts that make MCPWM worth using over LEDC. So the book stops at
 this overview. For a vibration motor, a fan, or a DC motor through a driver chip that
@@ -972,7 +992,7 @@ type ChangeSender = channel::Sender<'static, Shared, Change, 8>;
 
 A channel, not three watches, because the ring's owner needs to wait for whichever
 change comes first, and a single queue of an enum gives that with one `receive`. It
-holds eight changes, more than the three senders produce between two frames of 668 µs.
+holds eight changes, more than the three senders produce between two frames of 672 µs.
 
 The owner keeps the state, applies each change, and redraws:
 
@@ -1231,6 +1251,10 @@ The `atech14` kit has everything this chapter's S3 program uses, so flashing
 
 - **Frequency and resolution that do not fit.** LEDC's `configure` fails when
   frequency × 2^bits exceeds the clock: 100 kHz at 10 bits does. Lower one of them.
+- **A frame longer than the channel's RAM.** With one block, the driver refills the
+  channel's RAM from the sending task every 30 µs, and a busy executor misses that:
+  `TxError::Underrun`, and on a board some LEDs take stale colors. Give the channel
+  enough blocks for the whole frame.
 - **GRB, not RGB.** A WS2812 takes green first. Red and green swapped means the bytes
   went out in RGB order.
 - **No reset gap, or too short.** Recent WS2812Bs need more than 280 µs low to latch.
@@ -1258,14 +1282,15 @@ The `atech14` kit has everything this chapter's S3 program uses, so flashing
   needed, and the logic crate's `Lightness` computes it in whole numbers.
 - A WS2812 chain takes 24 bits per LED, green, red, blue, as pulses of 400 or 800 ns in
   1.25 µs bits, then a reset of more than 280 µs.
-- The RMT plays pulse codes, two (level, length) halves per 32-bit word, and esp-hal's
-  async `transmit` refills its 48-word block from an interrupt for longer frames.
+- The RMT plays pulse codes, two (level, length) halves per 32-bit word, from its own
+  RAM, 48 words per channel; a channel given its neighbors' blocks holds a whole frame,
+  where a refill from the task could come too late.
 - Without an RMT, an SPI controller at 3.2 MHz draws each WS2812 bit with four SPI bits;
   the bytes go out by DMA.
 - PCNT counts quadrature edges in hardware with two channels per unit; a task reads the
   16-bit counter whenever it likes, with wrapping subtraction for rollovers, and
   `Detents` rounds counts to clicks.
-- A motor needs a driver transistor and a diode; on the S31 with esp-hal 1.2.3 it is a
+- A motor needs a driver transistor and a diode; on the S31 with esp-hal 1.3.0 it is a
   plain output, and patterns from the logic crate say what each event feels like.
 - MCPWM drives bridges with dead time and fault inputs; LEDC covers simpler motors.
 - `Sim::leds` and `Sim::turn_knob` let a test drive the knob and check the LEDs the

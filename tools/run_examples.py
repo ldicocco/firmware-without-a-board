@@ -43,7 +43,7 @@ Usage:
     tools/run_examples.py --tests              # also the host tests: the chip-independent crates,
                                                # then code/host (the harness and the emulated tests)
 
-The ESP32-S3's builds need the Xtensa GCC on PATH (`. ~/export-esp-1.98.sh`, or
+The ESP32-S3's builds need the Xtensa GCC on PATH (`. ~/export-esp-1.100.sh`, or
 `. ~/export-esp.sh` if espup wrote its default file; Appendix A).
 """
 

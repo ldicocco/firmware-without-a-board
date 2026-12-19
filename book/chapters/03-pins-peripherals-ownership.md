@@ -56,7 +56,7 @@ What is in one of those values? Nothing at all. esp-hal generates every peripher
 from the same macro, and stripped of attributes and methods, each looks like this:
 
 ```rust
-// The shape esp-hal 1.2.3 generates for every peripheral (src/peripherals/mod.rs).
+// The shape esp-hal 1.3.0 generates for every peripheral (src/peripherals/mod.rs).
 pub struct GPIO21<'a> {
     _marker: core::marker::PhantomData<&'a mut ()>,
 }
@@ -145,7 +145,7 @@ Drivers inside esp-hal use it where they must; the book's programs never do.
 
 A *driver* in esp-hal is a struct that holds the peripherals it uses and offers the
 operations that make sense for them. The GPIO output driver's constructor has this
-signature in esp-hal 1.2.3:
+signature in esp-hal 1.3.0:
 
 ```rust
 impl<'d> Output<'d> {
@@ -177,7 +177,7 @@ Each pin has its own type, `GPIO17`, `GPIO21` and so on, which is precise but aw
 when you want to store "the indicator pin" in a struct whose pin differs between two
 boards. `AnyPin` erases the number from the type: `peripherals.GPIO21.into()` (or
 `.degrade()`) gives an `AnyPin<'static>` that remembers the number at run time. In
-esp-hal 1.2.3 an `AnyPin` is one byte, the pin's number, plus the same lifetime marker,
+esp-hal 1.3.0 an `AnyPin` is one byte, the pin's number, plus the same lifetime marker,
 and `Output`, `Input` and `Flex` wrap one each. A pin driver is one byte of RAM.
 
 > [!NOTE]
@@ -245,7 +245,7 @@ same for low. On a board, a pin shorted to ground or to the supply, or one that 
 circuit holds, fails it. That needs a pin that is an output and an input at once,
 which is what `Flex` is for.
 
-One thing dropping a driver does *not* do is reset the pin. esp-hal 1.2.3's GPIO
+One thing dropping a driver does *not* do is reset the pin. esp-hal 1.3.0's GPIO
 drivers have no `Drop` implementation, so after `reads_back` returns, GPIO 21 is still
 an output driving low. The next driver that takes the pin configures it from scratch:
 every GPIO constructor starts by putting the pin in a known state.
@@ -502,7 +502,7 @@ derived `Debug`, `High` or `Low`. `delay.delay(BLINK)` waits 250 ms.
 ### How `Delay` waits
 
 `Delay` lives in `esp_hal::delay`, one of the modules behind the `unstable` feature.
-Its implementation in esp-hal 1.2.3 is three lines:
+Its implementation in esp-hal 1.3.0 is three lines:
 
 ```rust
 pub fn delay(&self, delay: Duration) {
@@ -538,16 +538,16 @@ run's bus log:
 ```text
 # buslog: t=seconds since reset, g<pin>^=high g<pin>v=low
 # 30 gpio edges
-0.006015  g21^
-0.006016  g21v
-0.006035  g21^
+0.006123  g21^
+0.006124  g21v
+0.006132  g21^
 ... 0.250s idle ...
-0.256048  g21v
+0.256137  g21v
 0.300000  g17v
 ... 0.100s idle ...
 0.400000  g17^
 ... 0.106s idle ...
-0.506060  g21^
+0.506142  g21^
 ```
 
 The first two edges are `reads_back` driving GPIO 21 high and low, within a
@@ -562,22 +562,22 @@ At the end of every run, esp32sim prints what the cores did. Here is the S3's li
 this chapter's program:
 
 ```text
-[emu] stop: Halted — core0 889061275 + core1 0 insns in 4.1s wall = 217.6 Minsn/s; emulated 3.704s (889061376 cycles); 195 exceptions, 0 interrupts
+[emu] stop: Halted — core0 889061318 + core1 0 insns in 4.3s wall = 208.7 Minsn/s; emulated 3.704s (889061376 cycles); 109 exceptions, 0 interrupts
 ```
 
-In 3.704 seconds of emulated time, core 0 ran 889,061,275 instructions in 889,061,376
+In 3.704 seconds of emulated time, core 0 ran 889,061,318 instructions in 889,061,376
 cycles. In this run esp32sim counted one cycle per instruction, so those two numbers
-say that the core executed an instruction on all but about a hundred of the
+say that the core executed an instruction on all but about sixty of the
 3.7 seconds' cycles. It was never idle: while the program waited for 250 ms to pass, it
-was reading the timer. The S31's run says the same at its own clock rate: 1,185,480,704
-instructions in 1,185,480,704 cycles, in 3.705 seconds at 320 MHz.
+was reading the timer. The S31's run says the same at its own clock rate: 1,185,546,240
+instructions in 1,185,546,240 cycles, in 3.705 seconds at 320 MHz.
 
 Compare a program that waits differently. Trial T1's Embassy program, in
 `code/firmware/trials/t1-embassy`, runs two tasks that wake on timers for 600 ms and
 lets the core sleep in between. Its S3 run ended with this line:
 
 ```text
-[emu] stop: Halted — core0 1591763 + core1 0 insns in 0.0s wall = 67.3 Minsn/s; emulated 0.606s (145555638 cycles); 184 exceptions, 23 interrupts
+[emu] stop: Halted — core0 1591243 + core1 0 insns in 0.0s wall = 81.1 Minsn/s; emulated 0.607s (145621344 cycles); 116 exceptions, 23 interrupts
 ```
 
 1.6 million instructions in 145.6 million cycles: the core was busy for about one
@@ -700,16 +700,16 @@ println!("polling: {raw_presses} presses seen raw, {presses} debounced");
 println!("ch03_blinky_button: done");
 ```
 
-On the S3 the loop went round 6,819,309 times in 2,198 ms, about 3,100 times a
-millisecond, to take one sample per millisecond. On the S31, 15,766,067 times in
+On the S3 the loop went round 7,125,845 times in 2,198 ms, about 3,200 times a
+millisecond, to take one sample per millisecond. On the S31, 15,881,402 times in
 2,201 ms. Nearly every pass does nothing but read a timer and a pin and find nothing
 due. That is polling: correct, responsive to a millisecond, and as expensive as
 `Delay`, because it never stops either.
 
 > [!NOTE]
 > **S31:** The S31 makes more passes for two reasons: its core runs at 320 MHz instead
-> of 240 MHz, and one pass of this loop takes fewer instructions on it, about 45
-> against about 77 on the S3. Both numbers come from the emulator, which charges one
+> of 240 MHz, and one pass of this loop takes fewer instructions on it, about 44
+> against about 74 on the S3. Both numbers come from the emulator, which charges one
 > cycle per instruction; on silicon, caches and pipelines change the counts, and the
 > pass count is the one line of the program's output you should not expect a board to
 > repeat.
@@ -878,8 +878,8 @@ it would from the real one. Add `--vcd ch03.vcd` or `--buslog ch03.txt` to see t
 pins.
 
 The program's console on the S3, from the golden file the book's examples runner
-checks every run against (emulated, esp32sim at revision `09d66784`, the S3 image
-built with `esp-1.98`):
+checks every run against (emulated, esp32sim at revision `ab8af48c`, the S3 image
+built with `esp-1.100`):
 
 ```text
 ch03_blinky_button on the esp32s3 (atech14)
@@ -897,7 +897,7 @@ blinky: saw the button pressed 0 times
  2802 ms  release 2, held 196 ms
  3298 ms  press 3
  3698 ms  release 3, held 400 ms
-polling: 6819309 passes of the loop in 2198 ms
+polling: 7125845 passes of the loop in 2198 ms
 polling: 6 presses seen raw, 3 debounced
 ch03_blinky_button: done
 ```
@@ -927,7 +927,7 @@ tells `tools/run_examples.py` how to run it on each chip:
 
 > [!NOTE]
 > **S31:** Everything in this chapter runs on the S31, in esp32sim's `mosaico`
-> board. esp-hal 1.2.3's GPIO driver, `Delay` and `Instant` work on it as on the S3,
+> board. esp-hal 1.3.0's GPIO driver, `Delay` and `Instant` work on it as on the S3,
 > and the program is the same source; only its board module differs.
 
 ## On a board

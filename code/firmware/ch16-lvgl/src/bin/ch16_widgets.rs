@@ -74,12 +74,12 @@ async fn main(spawner: Spawner) {
         esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
     esp_alloc::heap_allocator!(size: 32 * 1024);
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     println!("ch16_widgets: on the {}", esp_hal::chip!());
 
     let parts = ch16_lvgl::board_parts!(peripherals);
     let lvgl =
-        ch16_lvgl::start(parts, peripherals.FROM_CPU_INTR1).expect("LVGL starts");
+        ch16_lvgl::start(parts, peripherals.FROM_CPU_INTR2).expect("LVGL starts");
     spawner.spawn(sensor(SETTINGS.receiver()).expect("one sensor task"));
 
     let bench = Bench::new(Links {

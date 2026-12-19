@@ -11,12 +11,12 @@ use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::channel::Channel;
 use embassy_time::{Duration, Instant, Ticker, Timer};
 use esp_backtrace as _;
+use esp_hal::flash::{Config, Flash, MultiCoreStrategy};
 use esp_hal::interrupt::Priority;
 use esp_hal::system::{Cpu, Stack};
 use esp_hal::timer::timg::TimerGroup;
 use esp_println::println;
 use esp_rtos::embassy::{Executor, InterruptExecutor};
-use esp_storage::FlashStorage;
 use static_cell::StaticCell;
 
 esp_bootloader_esp_idf::esp_app_desc!();
@@ -59,34 +59,32 @@ async fn ticker(name: &'static str, period_ms: u64, count: u32) {
 async fn main(spawner: Spawner) {
     let peripherals = esp_hal::init(esp_hal::Config::default());
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     println!(
         "t9: two cores on the {}, main on {:?}",
         esp_hal::chip!(),
         Cpu::current()
     );
 
-    // Flash before the second core starts, then while it runs.
-    let mut flash = FlashStorage::new(peripherals.FLASH);
-    let word = [0x5au8; 4];
-    println!(
-        "t9: write with one core: {:?}",
-        flash.write_nor(0x3f_0000, &word)
-    );
+    // Flash before the second core starts, then while it runs: first with the
+    // strategy that refuses while the other core runs, then with auto-park.
+    // SAFETY (each write): 0x3f_0000 lies past the image, in flash that
+    // nothing maps or reads.
+    let strict = Config::default().with_multi_core_strategy(MultiCoreStrategy::Error);
+    let mut flash = Flash::new(peripherals.FLASH, strict).unwrap();
+    let word = [0x5a5a_5a5a];
+    println!("t9: write with one core: {:?}", unsafe {
+        flash.write(0x3f_0000, &word)
+    });
 
     static STACK: StaticCell<Stack<8192>> = StaticCell::new();
     let stack = STACK.init(Stack::new());
-    esp_rtos::start_second_core(
-        peripherals.CPU_CTRL,
-        peripherals.FROM_CPU_INTR1,
-        stack,
-        || {
-            static EXECUTOR: StaticCell<Executor> = StaticCell::new();
-            EXECUTOR.init(Executor::new()).run(|spawner| {
-                spawner.spawn(counter().unwrap());
-            });
-        },
-    );
+    esp_rtos::start_second_core(peripherals.CPU_CTRL, stack, || {
+        static EXECUTOR: StaticCell<Executor> = StaticCell::new();
+        EXECUTOR.init(Executor::new()).run(|spawner| {
+            spawner.spawn(counter().unwrap());
+        });
+    });
     for _ in 0..3 {
         let (n, x) = FROM_CORE1.receive().await;
         println!(
@@ -94,15 +92,13 @@ async fn main(spawner: Spawner) {
             Instant::now().as_millis()
         );
     }
-    println!(
-        "t9: write with two cores: {:?}",
-        flash.write_nor(0x3f_0004, &word)
-    );
-    let mut flash = flash.multicore_auto_park();
-    println!(
-        "t9: write with auto-park: {:?}",
-        flash.write_nor(0x3f_0008, &word)
-    );
+    println!("t9: write with two cores: {:?}", unsafe {
+        flash.write(0x3f_0004, &word)
+    });
+    flash.apply_config(&Config::default()).unwrap();
+    println!("t9: write with auto-park: {:?}", unsafe {
+        flash.write(0x3f_0008, &word)
+    });
 
     // A 5 ms ticker in thread mode, and one in an interrupt executor, while
     // thread mode computes for 50 ms without yielding.

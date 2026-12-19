@@ -10,9 +10,10 @@ compile_error!("choose a chip: the feature `s3` or `s31`");
 #[cfg(all(feature = "s3", feature = "s31"))]
 compile_error!("choose one chip only");
 
-use esp_bootloader_esp_idf::partitions::{self, PARTITION_TABLE_MAX_LEN};
+use esp_bootloader_esp_idf::partitions::{
+    self, FlashStorage, PARTITION_TABLE_MAX_LEN, PartitionEntry,
+};
 use esp_println::println;
-use esp_storage::FlashStorage;
 use portable_atomic::{AtomicU32, Ordering};
 
 /// "T8RT": the counter below holds a value only if the magic word does.
@@ -57,29 +58,35 @@ pub fn custom_halt() -> ! {
 /// a fresh image.
 pub struct Phase {
     flash: FlashStorage<'static>,
-    at: u32,
+    trial: PartitionEntry,
 }
 
 impl Phase {
-    pub fn new(flash: FlashStorage<'static>) -> Self {
-        let mut flash = flash;
+    pub fn new(mut flash: FlashStorage<'static>) -> Self {
         let mut table = [0; PARTITION_TABLE_MAX_LEN];
-        let at = partitions::read_partition_table(&mut flash, &mut table)
-            .ok()
-            .and_then(|table| table.iter().find(|e| e.label_as_str() == "trial"))
-            .map(|entry| entry.offset())
-            .unwrap_or(0x31_0000);
-        Self { flash, at }
+        let trial = partitions::read_partition_table(&mut flash, &mut table)
+            .expect("a partition table")
+            .iter()
+            .find(|e| e.label_as_str() == "trial")
+            .expect("a partition named trial");
+        Self { flash, trial }
     }
 
     pub fn get(&mut self) -> u32 {
         let mut word = [0; 4];
-        self.flash.read(self.at, &mut word).unwrap();
+        self.region().read(0, &mut word).unwrap();
         u32::from_le_bytes(word)
     }
 
+    /// Programming only clears bits: the sector is erased first.
     pub fn set(&mut self, phase: u32) {
-        self.flash.write(self.at, &phase.to_le_bytes()).unwrap();
+        let mut region = self.region();
+        region.erase(0, 4096).unwrap();
+        region.write(0, &phase.to_le_bytes()).unwrap();
+    }
+
+    fn region(&mut self) -> partitions::FlashRegion<'_, 'static> {
+        self.trial.as_flash_region(&mut self.flash).unwrap()
     }
 
     pub fn flash(&mut self) -> &mut FlashStorage<'static> {

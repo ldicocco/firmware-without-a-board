@@ -9,16 +9,16 @@
 
 The chip decides the toolchain, the target and the crate feature (Trial T1, 7 December 2026):
 
-    s3   cargo +esp-1.98 --target xtensa-esp32s3-none-elf -Zbuild-std=core,alloc --features s3
-    s31  cargo +stable   --target riscv32imafc-unknown-none-elf               --features s31
+    s3   cargo +esp-1.100 --target xtensa-esp32s3-none-elf -Zbuild-std=core,alloc --features s3
+    s31  cargo +stable    --target riscv32imafc-unknown-none-elf               --features s31
 
 `--features F` adds Cargo features to the chip's, for the programs that need one: the Lab
 Monitor's Bluetooth LE build is `-p lab-monitor --bin lab_monitor_ble --features ble`.
 
-The S3's toolchain is Espressif's fork, installed by `espup install --toolchain-version 1.98.1.0`
-(its GCC must be on PATH: `. ~/export-esp-1.98.sh`, the file Appendix A has espup write, or
-`. ~/export-esp.sh`, espup's default). esp-1.99 and esp-1.100 link esp-hal 1.2.3 firmware that
-faults at start-up, in esp32sim and on an S3 board alike (Chapter 26).
+The S3's toolchain is Espressif's fork, installed by `espup install --toolchain-version 1.100.0.0`
+(its GCC must be on PATH: `. ~/export-esp-1.100.sh`, the file Appendix A has espup write, or
+`. ~/export-esp.sh`, espup's default). esp-hal 1.3.0 needs Rust 1.100, so the fork is named,
+not taken as whatever `esp` espup installed last (Chapter 1).
 
 `image` writes a merged flash image (bootloader, partition table, app) with espflash, which
 must be 4.5.0 or newer for the S31; `run` boots it in esp32sim from the chip's mask ROM.
@@ -49,11 +49,11 @@ TOOLS = ROOT / ".tools"
 XTENSA_GCC = "xtensa-esp32s3-elf-gcc"
 # espup's export file puts the Xtensa GCC on PATH: the one Appendix A names, or espup's
 # default when it was installed without `--export-file`.
-EXPORT_HINT = "load it with `. ~/export-esp-1.98.sh` (or `. ~/export-esp.sh`, espup's default)"
+EXPORT_HINT = "load it with `. ~/export-esp-1.100.sh` (or `. ~/export-esp.sh`, espup's default)"
 
 CHIPS = {
     "s3": {
-        "toolchain": "esp-1.98",
+        "toolchain": "esp-1.100",
         "target": "xtensa-esp32s3-none-elf",
         "extra": ["-Zbuild-std=core,alloc"],
         "espflash_chip": "esp32s3",

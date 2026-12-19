@@ -1,5 +1,5 @@
 // harness: emulate chips=s3 exit-on="t10: done" max-seconds=6 args="--board atech14 --i2s-tone 1:440:0.5"
-//! Trial T10, I²S part (ESP32-S3): esp-hal 1.2.3's I²S master with DMA stream
+//! Trial T10, I²S part (ESP32-S3): esp-hal's I²S master with DMA stream
 //! buffers. I2S0 plays a 1 kHz sine at 16 kHz, 16-bit stereo, to the `atech14`'s
 //! MAX98357A pins for half a second (`--wav` captures it); then I2S1 records 100 ms of
 //! `--i2s-tone 1:440:0.5` and reports its peak and frequency.
@@ -42,7 +42,7 @@ async fn main(_spawner: Spawner) {
     let peripherals =
         esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     println!("t10: on the {}", esp_hal::chip!());
 
     let config = TdmConfig::new_tdm_philips()

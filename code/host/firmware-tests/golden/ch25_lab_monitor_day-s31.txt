@@ -10,11 +10,11 @@ ina226 at 0x41: ready
 tcs34725 at 0x29: ready
 amg8833 at 0x68: ready
 status: blue: offline
-link: online at 10.0.2.15 after 971 ms
+link: online at 10.0.2.15 after 972 ms
 supervisor: watching 2 tasks
-time: set at 1972 ms
+time: set at 1973 ms
 ota: no update: the server answered 404
-mqtt: connected to localhost at 1976 ms
+mqtt: connected to localhost at 1977 ms
 mqtt: subscribed to lab/bench-3/set/+
 lab: 08:09 21.5 °C 45 % 1013 hPa 120 mA, light 4000, surface 21.50 °C
 lab: 08:19 26.8 °C 45 % 1013 hPa 120 mA, light 4000, surface 21.50 °C
@@ -31,7 +31,7 @@ status: green: all is well
 lab: 08:39 31.0 °C 45 % 1013 hPa 120 mA, light 4000, surface 21.50 °C
 lab: 08:49 24.0 °C 45 % 1013 hPa 120 mA, light 4000, surface 21.50 °C
 mqtt: connection lost at 55387 ms: network: ConnectionReset
-link: lost the network at 55887 ms: Ok(BeaconTimeout)
+link: lost the network at 55888 ms: Ok(BeaconTimeout)
 link: online at 10.0.2.15 after 56923 ms
-mqtt: connected to localhost at 57925 ms
+mqtt: connected to localhost at 57926 ms
 mqtt: subscribed to lab/bench-3/set/+

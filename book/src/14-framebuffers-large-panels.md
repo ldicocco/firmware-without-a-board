@@ -35,12 +35,12 @@ book's chip-independent design meets a device with real bandwidth.
 
 ## What runs where
 
-Trial T3 ran esp-hal 1.2.3's LCD_CAM and SPI drivers against esp32sim at revision
-`09d66784` (`trials/t3-displays`). Every run in this chapter is on that revision.
+Trial T3 ran esp-hal's LCD_CAM and SPI drivers against esp32sim at revision
+`ab8af48c` (`trials/t3-displays`). Every run in this chapter is on that revision.
 
 | Program | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |
-| `ch14_rgb_direct` | `waveshare-lcd4b`: LCD_CAM in DPI mode, from PSRAM | no: no LCD_CAM driver in esp-hal 1.2.3, no RGB panel on the Mosaico |
+| `ch14_rgb_direct` | `waveshare-lcd4b`: LCD_CAM in DPI mode, from PSRAM | no: esp-hal 1.3 has an S31 LCD_CAM driver, but esp32sim does not model the S31's LCD_CAM, and the Mosaico has no RGB panel |
 | `ch14_rgb_panel` | `waveshare-lcd4b`: bounce buffers, double buffering | no, as above |
 | `ch14_amoled` | `waveshare-amoled18-v2`: CO5300, 368 × 448 | `mosaico`: CO5300, 480 × 480 |
 
@@ -266,7 +266,10 @@ memory stays put for the transfer. `prepare` returns the first descriptor and ho
 DMA should treat the memory. `check_owner: Some(false)` tells the DMA not to check the
 descriptors' owner bits, and `auto_write_back: false` not to write them back, so the
 same ring can go round forever without the CPU handing descriptors back to the DMA.
-`accesses_psram` and the 64-byte burst size matter when the pieces are in PSRAM.
+`accesses_psram` says whether the pieces are in PSRAM. `burst_align` is the alignment
+the buffer guarantees, the largest burst that every piece's start is a multiple of,
+which `new` works out from the addresses (`burst_for`). The burst size is not the
+buffer's to choose: it is the driver's DMA configuration, which the next program sets.
 
 ### Scanning straight from PSRAM
 
@@ -304,6 +307,10 @@ checks that the frame is memory a DMA can read, aligned as it must be, and
 what PSRAM held before the CPU drew, in stripes as wide as the lines that had not been
 written back.
 
+Before it starts the transfer, `start` asks the DMA for 64-byte bursts from external
+memory with `apply_dma_config`: PSRAM gives its best in bursts of a cache line, and
+every piece of the ring holds whole bursts.
+
 The interrupt is the second new thing. The DPI driver owns DMA channel 0 but takes no
 interrupt from it, so the program binds its own handler to `DMA_OUT_CH0` and enables
 the channel's EOF interrupt with a register write. Each frame's last descriptor has
@@ -330,11 +337,12 @@ second, with the CPU doing nothing at all:
 {{#include ../../code/firmware/ch14-large-panels/golden/ch14_rgb_direct-s3.txt}}
 ```
 
-The frame came from the first byte of PSRAM, `0x3c02_0000`, as Chapter 8's map said.
-Sixty frames in a second at 60.243 Hz, against 60.331 Hz computed: 0.15 % slow. That
-difference is the emulator's, not the program's. esp32sim spreads each frame's bytes
-over the whole frame period and rounds a fraction of a byte away at each step, so its
-frames run about 24 µs long. A board's frame takes the 16,575 µs the timing says.
+The frame came from the first byte of PSRAM, `0x3c03_0000`: esp-hal maps PSRAM after the
+pages the flash already uses (Chapter 8), three of them in this program. Sixty frames in
+a second at 60.243 Hz, against 60.331 Hz computed: 0.15 % slow. That difference is the
+emulator's, not the program's. esp32sim spreads each frame's bytes over the whole frame
+period and rounds a fraction of a byte away at each step, so its frames run about 24 µs
+long. A board's frame takes the 16,575 µs the timing says.
 
 ![The RGB panel of the Waveshare ESP32-S3-Touch-LCD-4B, 480 × 480, from ch14_rgb_direct: eight vertical color bars over the top two thirds (white, yellow, cyan, green, magenta, red, blue, black), and under them a ramp of 32 grays from black on the left to white on the right.](../images/screens/ch14-rgb-direct-s3.png)
 
@@ -484,7 +492,7 @@ it:
 
 Read it from the bottom. 45 screens drawn and 45 swaps: every frame the program drew
 reached the panel whole. 8,159 refills in 272 frames is thirty per frame, one per
-segment, and not one block was missed. Drawing a whole screen took at most 8.7 ms of
+segment, and not one block was missed. Drawing a whole screen took at most 8.6 ms of
 emulated time, half a frame, which leaves room. The alarm went up at 3,400 ms, as in
 Chapters 6 and 11.
 
@@ -575,7 +583,7 @@ The firmware side is a loop:
 {{#include ../../code/firmware/ch14-large-panels/src/bin/ch14_rgb_direct.rs:wake}}
 ```
 
-It took 435 ms in `ch14_rgb_direct`'s output: 140 ms of waits the panel asks for, and
+It took 434 ms in `ch14_rgb_direct`'s output: 140 ms of waits the panel asks for, and
 about 3,500 I²C writes at 400 kHz. Slow, and done once at boot. The function gives the
 bus back at the end, because the board's touch controller (Chapter 15) is on it too.
 
@@ -936,7 +944,7 @@ in one place, drivers that take them as values.
 - **Binding the interrupt too early.** Creating the DPI driver disables the DMA
   channel's interrupt; bind the handler afterward.
 - **One-shot DPI in the emulator.** `send(false, …)` never completes in esp32sim
-  `09d66784`; use a descriptor ring and continuous mode.
+  `ab8af48c`; use a descriptor ring and continuous mode.
 - **A refill that is too slow.** Long critical sections elsewhere, or a lower interrupt
   priority than the work around it, and blocks are missed.
 - **The column offset.** A CO5300 picture shifted left by 16 pixels on Waveshare's

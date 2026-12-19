@@ -21,15 +21,13 @@ use embassy_time::{Duration, Instant, Timer};
 use embedded_graphics::prelude::{Point, Size};
 use embedded_graphics::primitives::Rectangle;
 use esp_hal::dma::aligned::DmaAlignedMut;
-use esp_hal::dma::{
-    BurstConfig, DmaDescriptor, DmaTxBuffer, ExternalBurstConfig, Owner, Preparation,
-};
+use esp_hal::dma::{BurstSize, DmaDescriptor, DmaTxBuffer, Owner, Preparation};
 use esp_hal::gpio::Level;
 use esp_hal::i2c::master::{Config as I2cConfig, I2c};
 use esp_hal::interrupt::{InterruptHandler, Priority};
-use esp_hal::lcd_cam::LcdCam;
 use esp_hal::lcd_cam::lcd::dpi::{Config, Dpi, DpiTransfer, Format, FrameTiming};
 use esp_hal::lcd_cam::lcd::{ClockMode, Phase, Polarity};
+use esp_hal::lcd_cam::{DmaConfig, DmaExternalBurst, LcdCam};
 use esp_hal::peripherals::{DMA, Interrupt};
 use esp_hal::time::Rate;
 use esp_hal::{Async, Blocking};
@@ -155,6 +153,8 @@ pub fn lcd4b(parts: Lcd4bParts) -> Result<Lcd4b, Error> {
 pub struct Circular {
     descriptors: &'static mut [DmaDescriptor],
     in_psram: bool,
+    /// The largest burst every piece's start is aligned to.
+    burst_align: Option<BurstSize>,
 }
 
 impl Circular {
@@ -168,7 +168,9 @@ impl Circular {
         in_psram: bool,
     ) -> Result<Self, Error> {
         let mut used = 0;
+        let mut align = u32::MAX;
         for (descriptor, (buffer, len, eof)) in descriptors.iter_mut().zip(pieces) {
+            align = align.min(buffer.addr().trailing_zeros());
             descriptor.buffer = buffer;
             descriptor.set_size(len);
             descriptor.set_length(len);
@@ -186,6 +188,7 @@ impl Circular {
         Ok(Self {
             descriptors: ring,
             in_psram,
+            burst_align: burst_for(align),
         })
     }
 
@@ -197,6 +200,18 @@ impl Circular {
             .filter(|descriptor| descriptor.flags.suc_eof())
             .map(|descriptor| core::ptr::from_ref(descriptor).addr())
             .filter_map(|address| u32::try_from(address).ok())
+    }
+}
+
+/// The largest burst that an address with `zeros` trailing zero bits is aligned to.
+fn burst_for(zeros: u32) -> Option<BurstSize> {
+    match zeros {
+        6.. => Some(BurstSize::Size64),
+        5 => Some(BurstSize::Size32),
+        4 => Some(BurstSize::Size16),
+        3 => Some(BurstSize::Size8),
+        2 => Some(BurstSize::Size4),
+        _ => None,
     }
 }
 
@@ -212,10 +227,7 @@ unsafe impl DmaTxBuffer for Circular {
         Preparation {
             start: self.descriptors.as_mut_ptr(),
             accesses_psram: self.in_psram,
-            burst_transfer: BurstConfig {
-                external_memory: ExternalBurstConfig::Size64,
-                ..BurstConfig::default()
-            },
+            burst_align: self.burst_align,
             check_owner: Some(false),
             auto_write_back: false,
         }
@@ -288,7 +300,7 @@ impl Direct {
     /// data cache, and the DMA reads PSRAM itself: the frame's cache lines go back
     /// to PSRAM first, or the panel shows what PSRAM held before.
     pub fn start(
-        dpi: Dpi<'static, Blocking>,
+        mut dpi: Dpi<'static, Blocking>,
         descriptors: &'static mut [DmaDescriptor; FRAME_DESCRIPTORS],
         frame: &'static mut [u8],
     ) -> Result<Self, Error> {
@@ -304,6 +316,11 @@ impl Direct {
             (start, len, offset + len == FRAME_BYTES)
         });
         let ring = Circular::new(descriptors, pieces, true)?;
+        // PSRAM gives its best in 64-byte bursts, which every piece holds whole.
+        dpi.apply_dma_config(
+            &DmaConfig::default().with_external_burst(DmaExternalBurst::Size64),
+        )
+        .map_err(|_| Error::Config)?;
         listen_for_eof(frame_sent);
         let running = dpi.send(true, ring).map_err(|(error, _, _)| error)?;
         Ok(Self { _running: running })

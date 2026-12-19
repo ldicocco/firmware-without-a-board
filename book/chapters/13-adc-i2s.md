@@ -35,15 +35,16 @@ that, is the subject of "Why the S31 cannot follow yet", near the end.
 
 ## What runs where
 
-Trial T10 ran esp-hal 1.2.3's ADC and I²S drivers against esp32sim at revision
-`09d66784` (`trials/t10-audio-adc`):
+Trial T10 ran esp-hal's ADC and I²S drivers against esp32sim at revision `ab8af48c`
+(`trials/t10-audio-adc`). esp-hal 1.3.0 has an I²S driver for the S31 too, which the
+trial does not use yet:
 
 | Peripheral | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |
 | ADC, one-shot | ADC1 and ADC2, blocking and async; calibration works | esp-hal driver, no esp32sim model: a conversion never completes |
-| I²S out | I2S0 and I2S1 with DMA; `--wav` captures it | esp32sim models it, esp-hal 1.2.3 has no driver |
-| I²S in, standard | 16 and 32-bit slots; `--i2s-tone`, `--mic-wav` | esp32sim models it, no driver |
-| I²S in, PDM | I2S0, with the hardware PDM-to-PCM converter | no driver |
+| I²S out | I2S0 and I2S1 with DMA; `--wav` captures it | esp32sim models it; esp-hal driver, not yet tried |
+| I²S in, standard | 16 and 32-bit slots; `--i2s-tone`, `--mic-wav` | esp32sim models it; esp-hal driver, not yet tried |
+| I²S in, PDM | I2S0, with the hardware PDM-to-PCM converter | esp-hal driver, not yet tried |
 
 So the three programs of this chapter, `ch13_adc_logger`, `ch13_alarm_tone` and
 `ch13_sound_level`, are limited to the S3 by `required-features`, as Chapter 12's were
@@ -93,7 +94,7 @@ turns a raw count into millivolts with one of three schemes, each building on th
 
 With a scheme, `read_oneshot` returns millivolts instead of counts. Trial T10 read
 the same voltages both ways: 0.50 V gave a raw count of 521 and a calibrated 500 mV;
-1.50 V gave 1616 and 1501 mV. The difference between raw counts and millivolts is the
+1.50 V gave 1616 and 1500 mV. The difference between raw counts and millivolts is the
 calibration's work.
 
 > [!NOTE]
@@ -161,18 +162,26 @@ Setting up the pad takes three lines:
 
 ```rust
 let mut config = AdcConfig::new();
-let pad = config.enable_pin_with_cal::<_, AdcCalCurve<ADC1<'static>>>(
-    peripherals.GPIO3,
-    Attenuation::_11dB,
-);
-let adc = Adc::new(peripherals.ADC1, config).into_async();
+let pad = config
+    .enable_pin_with_cal::<_, AdcCalCurve<ADC1<'static>>>(
+        peripherals.GPIO3,
+        Attenuation::_11dB,
+    )
+    .expect("GPIO 3 is an ADC1 pad");
+let adc = Adc::new(peripherals.ADC1, config)
+    .expect("ADC1 calibrates")
+    .into_async();
 ```
 
 `AdcConfig` collects the pads of one unit and their attenuations; each
 `enable_pin_with_cal` returns an `AdcPin` that owns the GPIO, with the calibration
 scheme in its type. `Adc::new` takes the unit and the configuration, and `into_async`
 gives a driver whose `read_oneshot` is a future: it starts a conversion and sleeps
-until the ADC's done interrupt. The types get long, so the program names them:
+until the ADC's done interrupt. Each of the three can fail, and says so with a
+`Result`: calibration data that the eFuses do not hold, an attenuation that has no
+calibration point, or a read from a pad that is not in the configuration. The setup's
+failures are mistakes in the program, so `expect` names them; the sampler prints a
+failed read and skips that sample. The types get long, so the program names them:
 
 ```rust
 type Adc1 = Adc<'static, ADC1<'static>, Async>;
@@ -414,7 +423,13 @@ async fn sampler(mut adc: Adc1, mut pad: SupplyPad, reports: Reports) {
     let mut count = 0_u32;
     loop {
         ticker.next().await;
-        let pad_mv = adc.read_oneshot(&mut pad).await;
+        let pad_mv = match adc.read_oneshot(&mut pad).await {
+            Ok(mv) => mv,
+            Err(error) => {
+                println!("adc: no sample: {error:?}");
+                continue;
+            }
+        };
         let supply = BENCH_DIVIDER.supply(Millivolts(u32::from(pad_mv)));
         let sample = i32::try_from(supply.0).unwrap_or(i32::MAX);
         raw.push(sample);
@@ -510,33 +525,33 @@ tools/fw.py s3 run -p ch13-adc-i2s --bin ch13_adc_logger -- --board atech14 \
 
 ```text
 ch13_adc_logger: on the esp32s3
-  256 ms: supply 12.01 V (raw 12.01 V to 12.01 V)
-  506 ms: supply 12.01 V (raw 12.01 V to 12.01 V)
-  756 ms: supply 12.01 V (raw 12.01 V to 12.01 V)
- 1006 ms: supply 12.01 V (raw 12.01 V to 15.00 V)
- 1256 ms: supply 12.01 V (raw 12.01 V to 12.01 V)
- 1506 ms: supply 12.01 V (raw 12.01 V to 12.01 V)
- 1756 ms: supply 12.01 V (raw 12.01 V to 12.01 V)
- 2006 ms: supply 12.01 V (raw 11.11 V to 12.01 V)
- 2256 ms: supply 11.14 V (raw 11.11 V to 11.11 V)
+  256 ms: supply 12.00 V (raw 12.00 V to 12.00 V)
+  506 ms: supply 12.00 V (raw 12.00 V to 12.00 V)
+  756 ms: supply 12.00 V (raw 12.00 V to 12.00 V)
+ 1006 ms: supply 12.00 V (raw 12.00 V to 15.00 V)
+ 1256 ms: supply 12.00 V (raw 12.00 V to 12.00 V)
+ 1506 ms: supply 12.00 V (raw 12.00 V to 12.00 V)
+ 1756 ms: supply 12.00 V (raw 12.00 V to 12.00 V)
+ 2006 ms: supply 12.00 V (raw 11.10 V to 12.00 V)
+ 2256 ms: supply 11.13 V (raw 11.10 V to 11.10 V)
  2256 ms: supply low
- 2506 ms: supply 11.11 V (raw 11.11 V to 11.11 V)
- 2756 ms: supply 11.11 V (raw 11.11 V to 11.11 V)
- 3006 ms: supply 11.11 V (raw 11.11 V to 12.01 V)
- 3256 ms: supply 11.97 V (raw 12.01 V to 12.01 V)
+ 2506 ms: supply 11.10 V (raw 11.10 V to 11.10 V)
+ 2756 ms: supply 11.10 V (raw 11.10 V to 11.10 V)
+ 3006 ms: supply 11.10 V (raw 11.10 V to 12.00 V)
+ 3256 ms: supply 11.97 V (raw 12.00 V to 12.00 V)
  3256 ms: supply good
- 3506 ms: supply 12.00 V (raw 12.01 V to 12.01 V)
- 3756 ms: supply 12.01 V (raw 12.01 V to 12.01 V)
+ 3506 ms: supply 12.00 V (raw 12.00 V to 12.00 V)
+ 3756 ms: supply 12.00 V (raw 12.00 V to 12.00 V)
 ch13_adc_logger: done
 ```
 
-(Emulated, esp32sim at revision `09d66784`, as every run in this chapter.) Read it from
-the top. The supply shows 12.01 V, not 12.00: the calibrated reading of 2 V is 2001 or
-2002 mV, and the divider multiplies that millivolt by six. At 1006 ms the raw maximum
+(Emulated, esp32sim at revision `ab8af48c`, as every run in this chapter.) Read it from
+the top. The supply shows 12.00 V: the calibrated reading of the pin's 2 V is 2000 mV,
+and the divider multiplies it by six. At 1006 ms the raw maximum
 shows the 15 V spike, and the filtered value does not move. At 2006 ms the raw minimum
 shows the sag, but the filtered value has not followed yet: the median let it through
 one sample late, and the average has taken only its first step. A quarter of a second
-later the average has nearly arrived, 11.14 V, which is already below 11.40 V, so the
+later the average has nearly arrived, 11.13 V, which is already below 11.40 V, so the
 supply is reported low. At 3256 ms it is good again, 11.97 V on its way back.
 
 ## I²S: audio as a synchronous stream
@@ -561,7 +576,7 @@ made at a rate a little off drifts against another clock over a long session.
 
 ### esp-hal's I²S
 
-esp-hal 1.2.3's driver is `esp_hal::i2s::master`, and it always uses DMA. A
+esp-hal 1.3.0's driver is `esp_hal::i2s::master`, and it always uses DMA. A
 configuration names the standard, the rate, the data format and the slots:
 
 ```rust
@@ -1323,15 +1338,16 @@ at 879 Hz.
 ## Why the S31 cannot follow yet
 
 The S31 has ADCs and two I²S controllers, and the two halves of the stack each cover a
-different part. esp-hal 1.2.3 has an ADC driver for the S31, but esp32sim has no S31
+different part. esp-hal 1.3.0 has an ADC driver for the S31, but esp32sim has no S31
 ADC model: its registers keep what is written, and a conversion never completes. Trial
 T10's `t10_adc_s31` shows it with an async read and a timeout (`no conversion after
 500 ms`); a blocking read spins forever. For I²S it is the other way round: esp32sim
 models the S31's I2S0 and I2S1, with the Mosaico's ES8311 codec on I2S0 and `--wav`
-capturing its output, but esp-hal 1.2.3 has no S31 I²S driver. esp-hal's `main` branch
-has one, marked partial. When a release includes it, `ch13_alarm_tone` and
-`ch13_sound_level` move to both chips, with the ES8311's I²C setup from Chapter 9's
-patterns; the logic crate already runs anywhere.
+capturing its output, and esp-hal 1.3.0 has an I²S driver for the S31. This chapter's
+programs do not use it yet. Moving `ch13_alarm_tone` and
+`ch13_sound_level` to both chips takes a trial of that driver against esp32sim's model,
+and the ES8311's I²C setup from Chapter 9's patterns; the logic crate already runs
+anywhere.
 
 The S31's ADC also differs in a way the logic crate would have to know: esp-hal
 documents it as differential, with a single attenuation setting and readings from 0 to

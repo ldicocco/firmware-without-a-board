@@ -7,6 +7,6 @@ sampler: alarm raised at 28.11 °C (sampled at 3400 ms)
 pixels: alarm, 264 bytes in 4 us
 motor: AlarmRaised played in 1600 ms
 sampler: alarm cleared at 26.83 °C (sampled at 6300 ms)
-pixels: normal, 264 bytes in 4 us
+pixels: normal, 264 bytes in 3 us
 motor: AlarmCleared played in 280 ms
 ch12_haptics: done

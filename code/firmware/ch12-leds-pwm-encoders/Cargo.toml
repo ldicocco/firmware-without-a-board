@@ -7,8 +7,8 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
-# Each program needs peripherals one chip has and the other lacks (esp-hal 1.2.3 has
-# no LEDC or PCNT driver for the S31, and esp32sim no S31 RMT model), so each builds
+# Each program needs peripherals one chip has and the other lacks (esp-hal 1.3.0 has
+# no LEDC driver for the S31, and esp32sim no S31 RMT or PCNT model), so each builds
 # for its own chip only.
 [[bin]]
 name = "ch12_status_ring"

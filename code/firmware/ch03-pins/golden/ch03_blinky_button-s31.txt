@@ -13,6 +13,6 @@ blinky: saw the button pressed 0 times
  2805 ms  release 2, held 196 ms
  3301 ms  press 3
  3701 ms  release 3, held 400 ms
-polling: 15766067 passes of the loop in 2201 ms
+polling: 15881402 passes of the loop in 2201 ms
 polling: 6 presses seen raw, 3 debounced
 ch03_blinky_button: done

@@ -1,5 +1,5 @@
 // harness: emulate chips=s31 exit-on="t3: done" max-seconds=5 args="--board mosaico"
-//! Trial T3: esp-hal 1.2.3's SPI2 in quad mode with DMA driving esp32sim's model of
+//! Trial T3: esp-hal's SPI2 in quad mode with DMA driving esp32sim's model of
 //! the ESP-Mosaico's CO5300 AMOLED (ESP32-S31).
 
 #![no_std]
@@ -28,7 +28,7 @@ async fn main(_spawner: Spawner) {
     let peripherals =
         esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     println!("t3: on the {}", esp_hal::chip!());
 
     // Supply on (active low), then a reset pulse.

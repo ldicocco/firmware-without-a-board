@@ -135,7 +135,7 @@ You will see this at work at the end of the chapter: esp32sim reports, for every
 which lines each core took and which sources were connected to them.
 
 > [!NOTE]
-> **S31:** esp-hal 1.2.3 drives the S31's CLIC with its own code, selected for the chip
+> **S31:** esp-hal 1.3.0 drives the S31's CLIC with its own code, selected for the chip
 > at build time (`interrupt/riscv/clic.rs`), and esp32sim models the S31's matrix and
 > CLIC for the sources it implements. The S31's GPIO interrupts work in esp32sim since
 > pull request #396, which the release v0.4.0 does not include; the book pins a revision
@@ -257,8 +257,10 @@ What "no interrupt can run" means is up to an implementation that the `critical-
 crate leaves to the platform, and esp-hal provides it (its `impl-critical-section`
 setting, on by default). On both chips it does two things. It masks interrupts on the
 current core: on the S3 it raises the core's interrupt level to 5 (the `rsil`
-instruction), which masks every level esp-hal uses; on the S31 it clears the global
-interrupt-enable bit in `mstatus`. Then, because the chips have two cores and masking
+instruction), which masks every level esp-hal uses; on the S31 it raises the CLIC's
+threshold (`mintthresh`) to its maximum and clears the global interrupt-enable bit in
+`mstatus`, the first a workaround for a bug of the chip's compressed push and pop
+instructions, which esp-hal applies on the S31. Then, because the chips have two cores and masking
 interrupts on one core does nothing to the other, it takes a spinlock shared by both
 cores, with an atomic compare-and-exchange. When the closure ends, it releases the lock
 and restores the interrupt state it found, so critical sections can nest.
@@ -423,9 +425,8 @@ The program's second interrupt comes from a timer. Both chips have two kinds of
 general-purpose hardware timer, and esp-hal drives both through the same two types.
 
 - **The timer groups**, `TIMG0` and `TIMG1`. Each has 54-bit counters with a prescaler
-  and an alarm, and a watchdog. On the S3 each group has two timers, `timer0` and
-  `timer1`; esp-hal 1.2.3 gives each S31 group one, `timer0`. You create them with
-  `TimerGroup::new(peripherals.TIMG0)`.
+  and an alarm, and a watchdog. Each group has two timers, `timer0` and `timer1`, on
+  both chips. You create them with `TimerGroup::new(peripherals.TIMG0)`.
 - **The system timer**, `SYSTIMER`: a 52-bit counter that runs at 16 MHz on both chips,
   with three *alarms*, comparators that fire when the counter reaches the value you
   set. It is the same counter that `esp_hal::time::Instant::now()` reads, so creating
@@ -465,7 +466,7 @@ handler records that a period ended; the main code does the reporting.
 
 > [!NOTE]
 > **Emulator:** Until revision `09d66784`, esp32sim counted the S3's timer groups at
-> the 80 MHz APB clock whatever clock the timer selected. esp-hal 1.2.3 selects the
+> the 80 MHz APB clock whatever clock the timer selected. esp-hal selects the
 > 40 MHz crystal clock for them, so on the emulated S3 a timer-group `PeriodicTimer`
 > fired twice as often as it should: a 500 ms period came out as 250 ms, as the first
 > version of this program showed. The SYSTIMER was right on both chips, which is why
@@ -505,7 +506,7 @@ Closing the window by hand means masking interrupts around the check and then sl
 in a way that unmasks them in the same instant, which each architecture does
 differently. Chapter 5's executor takes care of it: esp-rtos checks its wake-up flag and
 suspends the waiting thread while holding its scheduler's lock, and remembers a wake-up
-that arrives before the thread went to sleep (`ThreadFlag`, in esp-rtos 0.4.0).
+that arrives before the thread went to sleep (`ThreadFlag`, in esp-rtos 0.5.0).
 
 At the end, the program stops the timer, which means borrowing it back from its
 `static`:
@@ -541,8 +542,8 @@ tools/fw.py s3 run -p ch04-interrupts --bin ch04_edge_counter -- \
 
 The script's path is relative to the directory you run the command from, which is the
 repository's root here and in the harness line at the top of the program. Here is what
-the S3 printed (emulated, esp32sim at revision `09d66784`, the S3 image built with
-`esp-1.98`, as every run in this chapter):
+the S3 printed (emulated, esp32sim at revision `ab8af48c`, the S3 image built with
+`esp-1.100`, as every run in this chapter):
 
 ```text
 {{#include ../../code/firmware/ch04-interrupts/golden/ch04_edge_counter-s3.txt}}
@@ -560,9 +561,9 @@ ticks and seven edges, and nothing else. Between them the core executed nothing.
 emulator confirms it in its end-of-run report:
 
 ```text
-[emu] stop: Halted — core0 1503539 + core1 0 insns in 0.0s wall = 41.4 Minsn/s; emulated 3.006s (721485952 cycles); 161 exceptions, 13 interrupts
+[emu] stop: Halted — core0 1499368 + core1 0 insns in 0.0s wall = 51.7 Minsn/s; emulated 3.006s (721486010 cycles); 85 exceptions, 13 interrupts
 [irq] per core, cpu-int: count (peripheral sources mapped to it)
-  core0 int1          6  sources [57]
+  core0 int1          6  sources [57,79]
   core0 int19         7  sources [16]
 ```
 
@@ -573,13 +574,14 @@ and the emulator ran its three seconds in about 0.03 s of wall time (the line ro
 to 0.0 s), because it skips ahead while the core waits for an interrupt. The next
 lines are the interrupt matrix and esp-hal's priorities at work: line 1 of core 0,
 esp-hal's line for priority 1, was taken six times, for source 57, the SYSTIMER's
-first alarm; line 19, its line for priority 2, seven times, for source 16, GPIO.
+first alarm (source 79, `FROM_CPU_INTR0`, is on the same line for requests from the
+other core, and never came); line 19, its line for priority 2, seven times, for source 16, GPIO.
 
 The S31's report has the same shape: 13 interrupts, the alarm's source 33 on one line
 and GPIO's source 61 on another, the lines esp-hal uses for priorities 1 and 2. (The
 report counts the S31's lines from the first one after the CLIC's 16 reserved ones, so
 esp-hal's lines 16 and 17 appear as `int0` and `int1`.) Its instruction count does not
-show the sleep: on the S31 it equals the cycle count, 961,151,032 for 3.004 s at
+show the sleep: on the S31 it equals the cycle count, 961,216,568 for 3.004 s at
 320 MHz. The wall time does: 0.5 s for three emulated seconds, where `ch01_hello` needed
 3.0 s for one and a half.
 
@@ -622,8 +624,8 @@ see that latency.
 ## Common pitfalls
 
 - **Not clearing the interrupt.** Comment out `button.clear_interrupt()` and run the
-  program: no report ever appears. In the emulator, the S3 took the GPIO line 663,756
-  times in two seconds and the S31 740,553 times, and the timer's line not once,
+  program: no report ever appears. In the emulator, the S3 took the GPIO line 800,395
+  times in two seconds and the S31 902,428 times, and the timer's line not once,
   because a priority-2 request was always pending. On a board the firmware seems to
   hang the same way, and a watchdog fed from the main loop (Chapter 23) would reset the
   chip; esp32sim's timer-group watchdogs never fire.

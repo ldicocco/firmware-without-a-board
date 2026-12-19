@@ -33,8 +33,8 @@ use esp_hal::ledc::channel::{self as ledc_channel, ChannelIFace};
 use esp_hal::ledc::timer::{self as ledc_timer, TimerIFace};
 use esp_hal::ledc::{LSGlobalClkSource, Ledc, LowSpeed};
 use esp_hal::pcnt::channel::{CtrlMode, EdgeMode};
-use esp_hal::pcnt::{Pcnt, unit::Unit};
-use esp_hal::rmt::{self, PulseCode, Rmt, Tx, TxChannelConfig, TxChannelCreator};
+use esp_hal::pcnt::unit::Unit;
+use esp_hal::rmt::{PulseCode, Rmt, RmtConfig, TxChannel, TxConfig, TxError};
 use esp_hal::time::Rate;
 use esp_hal::timer::timg::TimerGroup;
 use esp_println::println;
@@ -64,10 +64,14 @@ const DIM: Lightness = match Lightness::new(30) {
 const FADE_MS: u16 = 400;
 const DEBOUNCE: Duration = Duration::from_millis(30);
 
-/// The RMT clock: 80 MHz, so a tick is 12.5 ns.
+/// The RMT channel's tick rate: 80 MHz, so a tick is 12.5 ns.
 const RMT_MHZ: u32 = 80;
 /// One pulse code per bit, and one for the reset that ends the frame.
 const CODES: usize = RING_LEDS * 24 + 1;
+/// The RAM blocks of channels 0 to 6, 48 codes each: room for the whole frame, so
+/// the driver never has to refill the channel's RAM while it plays.
+const RMT_BLOCKS: usize = 7;
+const _: () = assert!(CODES < RMT_BLOCKS * 48);
 
 // ANCHOR: changes
 /// What changed, from the task that saw it to the task that owns the ring.
@@ -88,11 +92,7 @@ type ChangeSender = channel::Sender<'static, Shared, Change, 8>;
 /// pages. PCNT counts every edge in hardware, so a late read misses nothing: the
 /// counts wait in the counter.
 #[embassy_executor::task]
-async fn knob(
-    unit: Unit<'static, 0>,
-    _pins: [Input<'static>; 2],
-    changes: ChangeSender,
-) {
+async fn knob(unit: Unit<'static>, _pins: [Input<'static>; 2], changes: ChangeSender) {
     let Some(mut detents) = Detents::new(COUNTS_PER_DETENT, unit.value()) else {
         return;
     };
@@ -177,18 +177,18 @@ async fn sampler(
 /// LED in the chain's order, then the reset. The task sleeps until the RMT's
 /// end-of-transmission interrupt.
 async fn show(
-    ring: &mut rmt::Channel<'static, Async, Tx>,
+    ring: &mut TxChannel<'_, Async>,
     timing: &Timing,
     clockwise: &[Rgb; RING_LEDS],
-) -> Result<(), rmt::Error> {
+) -> Result<(), TxError> {
     let chain = in_chain_order(clockwise);
     let mut codes = [PulseCode::end_marker(); CODES];
     for (code, pulse) in codes.iter_mut().zip(pulses(&chain, timing)) {
         *code = PulseCode::new(Level::High, pulse.high, Level::Low, pulse.low);
     }
-    // Low for the reset time, then a zero length: the end marker.
+    // Low for the reset time. The driver ends the frame with its end marker.
     codes[CODES - 1] = PulseCode::new(Level::Low, timing.reset, Level::Low, 0);
-    ring.transmit(&codes).await
+    ring.transmit_async(&codes).await
 }
 // ANCHOR_END: show
 
@@ -197,22 +197,30 @@ async fn main(spawner: Spawner) {
     let peripherals =
         esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     println!("ch12_status_ring: on the {}", esp_hal::chip!());
 
     // ANCHOR: rmt
-    let rmt = Rmt::new(peripherals.RMT, Rate::from_mhz(RMT_MHZ))
-        .expect("80 MHz is the RMT's own clock")
+    let rmt = Rmt::new(peripherals.RMT, RmtConfig::default())
+        .expect("the RMT's own clock")
         .into_async();
+    let channel = (
+        peripherals.RMT_CH0,
+        peripherals.RMT_CH1,
+        peripherals.RMT_CH2,
+        peripherals.RMT_CH3,
+        peripherals.RMT_CH4,
+        peripherals.RMT_CH5,
+        peripherals.RMT_CH6,
+    );
     let mut ring_leds = rmt
-        .channel0
-        .configure_tx(
-            &TxChannelConfig::default()
-                .with_clk_divider(1)
-                .with_idle_output(true)
-                .with_idle_output_level(Level::Low),
+        .async_tx_channel(
+            channel,
+            TxConfig::default()
+                .with_tick_rate(Rate::from_mhz(RMT_MHZ))
+                .with_idle_level(Level::Low),
         )
-        .expect("channel 0 transmits")
+        .expect("80 MHz ticks on channel 0")
         .with_pin(peripherals.GPIO8);
     let timing = Timing::at_mhz(RMT_MHZ).expect("80 MHz ticks fit the RMT");
     // ANCHOR_END: rmt
@@ -241,8 +249,7 @@ async fn main(spawner: Spawner) {
     // ANCHOR_END: ledc
 
     // ANCHOR: pcnt
-    let pcnt = Pcnt::new(peripherals.PCNT);
-    let unit = pcnt.unit0;
+    let unit = Unit::new(peripherals.PCNT0_UNIT0);
     let pull_up = InputConfig::default().with_pull(Pull::Up);
     let clk = Input::new(peripherals.GPIO5, pull_up);
     let dt = Input::new(peripherals.GPIO4, pull_up);

@@ -30,7 +30,8 @@ next boot finds.
 
 - how NOR flash works: reads, programming, erasing sectors, and wear
 - how the partition table divides the flash, and how to add data partitions of your own
-- how to read and write flash through esp-storage and the `embedded-storage` traits
+- how to read and write flash through esp-hal's flash driver, a partition at a time, and
+  the `embedded-storage` traits
 - how `sequential-storage` keeps settings and an append-only log, and why a power cut
   cannot corrupt them
 - how to version settings so that a new firmware reads what an old one saved
@@ -41,7 +42,7 @@ next boot finds.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `09d66784`, on the bare
+Every run in this chapter is emulated, in esp32sim at revision `ab8af48c`, on the bare
 module (`--board none`).
 
 | Program | ESP32-S3 | ESP32-S31 | What it shows |
@@ -51,10 +52,10 @@ module (`--board none`).
 | `ch21_event_log` | yes | yes | an event log across a reset, and a full log |
 | `ch21_sd_log` | yes | no | a CSV file on an SD card |
 
-Flash works the same on both chips. esp-storage programs and erases it through each
-chip's mask ROM, and esp32sim runs those ROM routines on both. SD cards are S3-only in
-the emulator: esp-hal 1.2.3 has an SDMMC driver for the S31 too, but esp32sim models SD
-cards on the S3 and the P4 only.
+Flash works the same on both chips. esp-hal's flash driver programs and erases it
+through each chip's mask ROM, and esp32sim runs those ROM routines on both. SD cards
+are S3-only in the emulator: esp-hal 1.3.0 has an SDMMC driver for the S31 too, but
+esp32sim models SD cards on the S3 and the P4 only.
 
 Four crates hold the code:
 
@@ -72,13 +73,15 @@ Four crates hold the code:
 The storage crates are pinned next to the others:
 
 ```toml
-# Storage (Chapter 21). esp-storage reads and writes the flash chip; 0.11 needs
-# esp-hal 1.3 and Rust 1.100, so the book stays on 0.10. sequential-storage keeps
-# a key-value map and a queue on any NOR flash, through the async traits of
+# Storage (Chapter 21). esp-hal's `flash` driver reads, writes and erases the
+# flash chip.
+# esp-bootloader-esp-idf reads the partition table on top of it (its
+# `unstable-hal` feature), and its `embedded-storage` feature gives each
+# partition embedded-storage's NOR flash traits. sequential-storage keeps a
+# key-value map and a queue on any NOR flash, through the async traits of
 # embedded-storage-async (embassy-embedded-hal's `BlockingAsync` adapts the
 # blocking flash). The SD card: esp-hal's SDMMC host under the `sdio` crate's
 # card, and embedded-sdmmc's FAT on top.
-esp-storage = { version = "0.10.0", features = ["embedded-storage"] }
 embedded-storage = "0.3.1"
 embedded-storage-async = "0.4.1"
 sequential-storage = "=8.0.2"
@@ -120,12 +123,15 @@ the chapter builds on that idea.
 
 Two more facts shape the code. First, the CPU executes the program from this same chip,
 through the cache. While the chip erases or programs, it cannot answer reads, so
-esp-storage turns the cache off for the duration and runs from internal RAM. On a
-dual-core chip the other core may be fetching instructions from flash at that moment;
-by default esp-storage refuses to write while the second core runs
-(`FlashStorageError::OtherCoreRunning`), and `multicore_auto_park()` makes it park that
-core during the write instead. This chapter's programs use one core, but its `Storage`
-asks for parking anyway, ready for Chapter 22.
+esp-hal's flash driver turns the cache off for the duration and runs from internal RAM.
+That code must not call into flash, which is why esp-hal 1.3 asks to be built at
+`opt-level` 2 or 3 whatever the rest of the program uses; the workspace's `Cargo.toml`
+says so for both profiles. On a dual-core chip the other core may be fetching
+instructions from flash at that moment. The driver's `Config` chooses what happens then:
+by default (`MultiCoreStrategy::AutoPark`) it parks the other core for each operation,
+reads included, and lets it go afterwards; `MultiCoreStrategy::Error` refuses instead,
+with `OtherCoreRunning`. While only one core runs the program, as in this chapter, there
+is nothing to park. Chapter 22 starts the second.
 
 Second, the power can go at any moment, including in the middle of a program
 operation. A record that is half programmed must be recognizable as such, so the next
@@ -137,7 +143,10 @@ boot can ignore it.
 partition table, which the next section explains, and finds the partition named `log`:
 
 ```rust
-let mut flash = FlashStorage::new(peripherals.FLASH);
+let Ok(mut flash) = Flash::new(peripherals.FLASH, Config::default()) else {
+    println!("flash: the flash chip did not answer");
+    return;
+};
 println!(
     "flash: {} KiB on the {}",
     flash.capacity() / 1024,
@@ -163,15 +172,17 @@ let Some(log) = table.iter().find(|entry| entry.label_as_str() == "log") else {
 };
 ```
 
-`FlashStorage::new` takes the `FLASH` peripheral, which stands for the chip's flash and
-its controller. `read_partition_table` reads the table at `0x8000` into a buffer you
-give it and returns a view of it. Each `PartitionEntry` has a label, an offset, a
+`Flash::new` takes the `FLASH` peripheral, which stands for the chip's flash and its
+controller, and a `Config`; it fails if the flash chip does not identify itself.
+esp-bootloader-esp-idf, the crate that already provides the application descriptor,
+reads the partition table on top of the driver (its feature `unstable-hal`):
+`read_partition_table` reads the table at `0x8000` into a buffer you give it and
+returns a view of it. Each `PartitionEntry` has a label, an offset, a
 length and a type. Then the program erases a sector of the `log` partition, programs
 `0xf0` into its first word, programs `0x0f` over it, and erases it again:
 
 ```rust
-let mut region = log.as_flash_region(&mut flash);
-let Ok(mut nor) = region.as_nor_flash() else {
+let Ok(mut nor) = log.as_flash_region(&mut flash) else {
     println!("flash: the log partition is encrypted");
     return;
 };
@@ -196,8 +207,10 @@ nor.read(0, &mut word).unwrap();
 println!("flash: erased again: {word:02x?}");
 ```
 
-`as_flash_region` borrows the flash for one partition, and `as_nor_flash` makes that
-region a `NorFlash` whose addresses start at the partition's first byte. Here is the
+`as_flash_region` borrows the flash for one partition and gives a region whose addresses
+start at the partition's first byte. It refuses an encrypted partition, which needs
+`as_encrypted_flash_region` instead. Programming only clears bits, so the program
+erases before it writes; the region does not do that for you. Here is the
 whole run on the S3:
 
 ```text
@@ -207,24 +220,24 @@ flash: phy_init  at 0x00f000,    4 KiB, Data(Phy)
 flash: factory   at 0x010000, 3968 KiB, App(Factory)
 flash: settings  at 0x3f0000,   16 KiB, Data(Undefined)
 flash: log       at 0x3f4000,   48 KiB, Data(Undefined)
-flash: erased a sector in 5 us: [ff, ff, ff, ff]
+flash: erased a sector in 26 us: [ff, ff, ff, ff]
 flash: programmed f0: [f0, f0, f0, f0]
 flash: programmed 0f over it: [00, 00, 00, 00]
 flash: erased again: [ff, ff, ff, ff]
 flash: a write past the partition: Err(OutOfBounds)
-flash: an erase not on a sector: Err(StorageError)
+flash: an erase not on a sector: Err(NotAligned)
 flash: done
 ```
 
 The erase sets ones, `0xf0` reads back as `0xf0`, and `0x0f` over it reads `0x00`:
 programming is an AND. The S31 prints the same, except the chip's name and an erase of
-4 µs.
+23 µs.
 
 > [!NOTE]
-> **Emulator:** esp32sim erases a sector in a few microseconds of emulated time and
-> programs as fast. A real chip takes tens of milliseconds to erase, during which your
-> code cannot run from flash, so timings measured in this chapter are lower bounds. On a
-> board, measure an erase before you put one in a time-critical path.
+> **Emulator:** esp32sim erases a sector in a few tens of microseconds of emulated time
+> and programs as fast. A real chip takes tens of milliseconds to erase, during which
+> your code cannot run from flash, so timings measured in this chapter are lower bounds.
+> On a board, measure an erase before you put one in a time-critical path.
 
 ## The partition table
 
@@ -279,19 +292,22 @@ own application after someone changes the table.
 > again, unless you keep the flash in a file, as the section on settings shows. The
 > harness keeps it too, as the section on power cuts shows.
 
-## esp-storage and `embedded-storage`
+## Partitions and `embedded-storage`
 
-`FlashStorage` has methods of its own, but what matters is that it implements the
+esp-hal's `Flash` reads and writes whole words (`&[u32]`) at addresses that are a
+multiple of 4, and erases sectors of 4 KiB. Its `write` and `erase` are `unsafe`: they
+reach the whole chip, the running image included. The partition region is the safe
+way in, and with esp-bootloader-esp-idf's `embedded-storage` feature it implements the
 traits of the `embedded-storage` crate: `ReadNorFlash` (read, with a read size),
 `NorFlash` (write and erase, with a write size and an erase size) and
 `MultiwriteNorFlash` (a word can be programmed more than once, as long as it only clears
 bits). Any crate written against those traits works on the ESP32's flash, and also on a
-flash chip in RAM in a test. esp-storage reads and writes in words of 4 bytes and
+flash chip in RAM in a test. A region reads any bytes, writes in words of 4 bytes and
 erases sectors of 4 KiB.
 
-The region that `as_nor_flash` gives you implements the same traits, with two
-differences: addresses start at the partition's first byte, and nothing outside the
-partition can be reached. `ch21_flash` tries both kinds of mistake:
+Besides the traits, the region keeps you inside the partition: addresses start at its
+first byte, and nothing outside it can be reached; the partition the application runs
+from is read-only. `ch21_flash` tries both kinds of mistake:
 
 ```rust
 let end = u32::try_from(nor.capacity()).unwrap_or(u32::MAX);
@@ -306,20 +322,21 @@ println!(
 ```
 
 A write that starts at the partition's end returns `OutOfBounds`, and an erase that is
-not on a sector boundary returns the flash's own alignment error, wrapped as
-`StorageError`. A bug in the log's code can at worst damage the log. That is the reason
-to hand a library a region and never the whole `FlashStorage`.
+not on a sector boundary returns `NotAligned`. A bug in the log's code can at worst
+damage the log. That is the reason to hand a library a region and never the whole
+`Flash`.
 
 ### Blocking under an async API
 
-esp-storage is blocking: a call returns when the chip has finished. `sequential-storage`
-is async: its functions are futures, written against `embedded-storage-async`'s traits,
-so that a driver for an external flash chip on a DMA-driven SPI bus could wait without
-blocking. `embassy-embedded-hal` joins the two with `BlockingAsync`, a wrapper that
-implements the async traits by calling the blocking ones. Nothing waits for real: each
-future completes the first time it is polled, and the executor is blocked for that
-long. With erases of tens of milliseconds on a board, that is a cost to plan for. It
-is the main reason the Lab Monitor saves rarely, and from one task only.
+The flash driver is blocking: a call returns when the chip has finished.
+`sequential-storage` is async: its functions are futures, written against
+`embedded-storage-async`'s traits, so that a driver for an external flash chip on a
+DMA-driven SPI bus could wait without blocking. `embassy-embedded-hal` joins the two
+with `BlockingAsync`, a wrapper that implements the async traits by calling the blocking
+ones. Nothing waits for real: each future completes the first time it is polled, and the
+executor is blocked for that long. With erases of tens of milliseconds on a board, that
+is a cost to plan for. It is the main reason the Lab Monitor saves rarely, and from one
+task only.
 
 ### One owner for the flash
 
@@ -336,10 +353,11 @@ pub struct Storage {
 
 impl Storage {
     /// Reads the partition table and finds `settings` and `log` by their labels.
-    /// A write parks the other core while it runs (Chapter 22): the flash
-    /// cannot be read while it is written, and that core may run from it.
+    /// The driver's default parks the other core while a write runs
+    /// (Chapter 22): the flash cannot be read while it is written, and that
+    /// core may run from it.
     pub fn new(flash: FLASH<'static>) -> Result<Self, StorageError> {
-        let mut flash = FlashStorage::new(flash).multicore_auto_park();
+        let mut flash = Flash::new(flash, Config::default())?;
         let mut table = [0; PARTITION_TABLE_MAX_LEN];
         let table = partitions::read_partition_table(&mut flash, &mut table)?;
         let find = |label| {
@@ -364,27 +382,27 @@ a queue on it, do one thing, and let it go:
 ```rust
     /// The stored settings, or the defaults.
     pub async fn load_settings(&mut self) -> Result<Loaded, StorageError> {
-        let mut region = self.settings.as_flash_region(&mut self.flash);
-        Ok(store::load_settings(&mut map(&mut region)?).await?)
+        let region = self.settings.as_flash_region(&mut self.flash)?;
+        Ok(store::load_settings(&mut map(region)?).await?)
     }
 
     pub async fn save_settings(
         &mut self,
         settings: &Settings,
     ) -> Result<(), StorageError> {
-        let mut region = self.settings.as_flash_region(&mut self.flash);
-        Ok(store::save_settings(&mut map(&mut region)?, settings).await?)
+        let region = self.settings.as_flash_region(&mut self.flash)?;
+        Ok(store::save_settings(&mut map(region)?, settings).await?)
     }
 
     /// Counts this boot and returns its number, 1 for the first.
     pub async fn count_boot(&mut self) -> Result<u32, StorageError> {
-        let mut region = self.settings.as_flash_region(&mut self.flash);
-        Ok(store::count_boot(&mut map(&mut region)?).await?)
+        let region = self.settings.as_flash_region(&mut self.flash)?;
+        Ok(store::count_boot(&mut map(region)?).await?)
     }
 
     pub async fn append(&mut self, event: &Stamped) -> Result<(), StorageError> {
-        let mut region = self.log.as_flash_region(&mut self.flash);
-        Ok(store::append(&mut queue(&mut region)?, event).await?)
+        let region = self.log.as_flash_region(&mut self.flash)?;
+        Ok(store::append(&mut queue(region)?, event).await?)
     }
 
     /// Calls `each` with every event in the log, oldest first.
@@ -392,31 +410,31 @@ a queue on it, do one thing, and let it go:
         &mut self,
         each: impl FnMut(Stamped),
     ) -> Result<Count, StorageError> {
-        let mut region = self.log.as_flash_region(&mut self.flash);
-        Ok(store::for_each(&mut queue(&mut region)?, each).await?)
+        let region = self.log.as_flash_region(&mut self.flash)?;
+        Ok(store::for_each(&mut queue(region)?, each).await?)
     }
 }
 
 /// The settings partition as a sequential-storage map. Addresses are the
 /// partition's own: 0 is its first byte.
-fn map<'r, 'a>(
-    region: &'r mut FlashRegion<'a, 'static>,
-) -> Result<MapStorage<u8, Nor<'r, 'a>, NoCache<u8>>, StorageError> {
-    let config = size(region)
+fn map<'a>(
+    region: FlashRegion<'a, 'static>,
+) -> Result<MapStorage<u8, Nor<'a>, NoCache<u8>>, StorageError> {
+    let config = size(&region)
         .and_then(|size| MapConfig::try_new(0..size).ok())
         .ok_or(StorageError::Layout("settings"))?;
-    let flash = BlockingAsync::new(region.as_nor_flash()?);
+    let flash = BlockingAsync::new(region);
     Ok(MapStorage::new(flash, config, Cache::new_uncached()))
 }
 
 /// The log partition as a sequential-storage queue.
-fn queue<'r, 'a>(
-    region: &'r mut FlashRegion<'a, 'static>,
-) -> Result<QueueStorage<Nor<'r, 'a>, NoCache<()>>, StorageError> {
-    let config = size(region)
+fn queue<'a>(
+    region: FlashRegion<'a, 'static>,
+) -> Result<QueueStorage<Nor<'a>, NoCache<()>>, StorageError> {
+    let config = size(&region)
         .and_then(|size| QueueConfig::try_new(0..size).ok())
         .ok_or(StorageError::Layout("log"))?;
-    let flash = BlockingAsync::new(region.as_nor_flash()?);
+    let flash = BlockingAsync::new(region);
     Ok(QueueStorage::new(flash, config, Cache::new_uncached()))
 }
 ```
@@ -431,6 +449,8 @@ in the CSV, which `StorageError::Layout` names:
 /// What can go wrong with the Lab Monitor's storage.
 #[derive(Debug)]
 pub enum StorageError {
+    /// The flash driver did not recognize the flash chip.
+    Flash(flash::ConfigError),
     /// The partition table, or a partition, refused the access.
     Partitions(partitions::Error),
     /// The partition table has no partition with this label.
@@ -439,6 +459,12 @@ pub enum StorageError {
     Layout(&'static str),
     /// sequential-storage, or the encoding of a value.
     Store(StoreError<partitions::Error>),
+}
+
+impl From<flash::ConfigError> for StorageError {
+    fn from(error: flash::ConfigError) -> Self {
+        Self::Flash(error)
+    }
 }
 
 impl From<partitions::Error> for StorageError {
@@ -456,6 +482,7 @@ impl From<StoreError<partitions::Error>> for StorageError {
 impl fmt::Display for StorageError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Flash(error) => write!(f, "flash: {error}"),
             Self::Partitions(error) => write!(f, "partition: {error}"),
             Self::Missing(label) => write!(f, "no partition named {label}"),
             Self::Layout(label) => write!(f, "partition {label} cannot hold a store"),
@@ -973,7 +1000,7 @@ next section explains. On the S31:
 ```text
 settings: boot 1, after PowerOn
 settings: found Nothing: alarm 10.00 to 30.00 C, report every 10 s, brightness 80 %
-settings: saved 21 changes at 2200 ms, in 21 us
+settings: saved 21 changes at 2200 ms, in 84 us
 settings: resetting, 0 ms after the save
 settings: boot 2, after Software
 settings: found Version(2): alarm 10.00 to 35.00 C, report every 10 s, brightness 40 %
@@ -985,7 +1012,7 @@ settings: done
 
 Twenty-one changes became one save, a second after the last one. The second boot finds
 version 2 of the record, with the alarm at 35 °C and the slider at 40 %. The save took
-21 µs of emulated time here, and 26 µs on the S3. On a board, expect a few program
+84 µs of emulated time here, and 92 µs on the S3. On a board, expect a few program
 operations of up to 0.4 ms each by the data sheet, and 45 ms or more when the save has
 to erase a page. The third boot is the second run. It found the same record after a
 power-on, and since it counted its boot from the flash as well, it knew not to play
@@ -1250,16 +1277,16 @@ log: boot 1 at 0.75 s: network lost
 log: boot 1 at 1.00 s: network back
 log: boot 2 at 0.00 s: boot (Software)
 log: 6 events, 0 unreadable
-log: 8000 more events in 3786 ms
+log: 8000 more events in 8838 ms
 log: 3926 events kept
-log: oldest boot 2 at 1.95 s: network lost
-log: newest boot 2 at 3.79 s: network back
+log: oldest boot 2 at 4.55 s: network lost
+log: newest boot 2 at 8.84 s: network back
 log: done
 ```
 
 The first boot's events survived the reset with their times. Then 8,000 events met a
 log of twelve sectors, about 330 events each, and the log kept the newest 3,926: the
-oldest pages, with both boots' events on them, made room. Appending took 0.47 ms an
+oldest pages, with both boots' events on them, made room. Appending took 1.1 ms an
 event on average, because a queue without a cache reads its pages to find where the
 next item goes. `sequential-storage`'s caches keep page states and pointers in RAM and
 cut those reads by more than half; Exercise 1 adds one.
@@ -1274,11 +1301,11 @@ the middle of the real firmware.
 ### On the host, after every operation
 
 The host tests give `sequential-storage` a flash chip made of a `Vec<u8>`. It behaves as
-NOR flash does, with esp-storage's sizes, and can lose its power after a set number of
-operations:
+NOR flash does, with the flash driver's sizes, and can lose its power after a set
+number of operations:
 
 ```rust
-/// NOR flash in RAM, with esp-storage's sizes: 4-byte words, 4 KiB sectors.
+/// NOR flash in RAM, with esp-hal's flash sizes: 4-byte words, 4 KiB sectors.
 /// Programming can only clear bits, erasing sets a sector to ones, and with
 /// `cut_after` set the power goes after that many operations: the operation
 /// that would exceed it fails and writes nothing more.
@@ -1467,9 +1494,9 @@ fn a_full_log_drops_its_oldest_events() {
 ### In the emulator, at any moment
 
 The host tests prove the layout; the emulator proves the firmware. That includes
-esp-storage, the ROM routines it calls, the partition table, and the boot after the
-cut. For that, the harness needs two new things. `Sim::power_off` switches the chip
-off wherever it is and returns what the flash holds:
+esp-hal's flash driver, the ROM routines it calls, the partition table, and the boot
+after the cut. For that, the harness needs two new things. `Sim::power_off` switches
+the chip off wherever it is and returns what the flash holds:
 
 ```rust
 /// Cuts the power, wherever the firmware is: in the middle of a flash write,
@@ -1568,12 +1595,12 @@ fn settings_survive_the_power_going_off() -> Result<(), SimError> {
 ```
 
 The second one does what the host test did, in emulated time. It runs to the reset
-that follows the save, then boots fresh chips and cuts their power at moments 4 µs
-apart, from that reset back to before the save began:
+that follows the save, then boots fresh chips and cuts their power at 45 moments 4 µs
+apart, from that reset back 176 µs, to before the save of about 90 µs began:
 
 ```rust
 /// The power goes off at moments around the save, 4 microseconds apart, from the
-/// reset that follows it back to before it began (a save takes 20 to 30 us in
+/// reset that follows it back to before it began (a save takes about 90 us in
 /// esp32sim). Each time, the next boot finds the settings from before the save
 /// or from after it, and nothing to repair.
 #[test]
@@ -1586,7 +1613,7 @@ fn a_power_cut_during_a_save_keeps_the_old_settings_or_the_new() -> Result<(), S
             sim.run_until_console("settings: resetting", Duration::from_secs(5))?;
 
         let (mut old, mut new) = (0, 0);
-        for step in 0..18 {
+        for step in 0..45 {
             let cut = reset - Duration::from_micros(4 * step);
             let mut sim = Sim::boot(&firmware, Board::None)?;
             sim.run_for(cut)?;
@@ -1966,7 +1993,7 @@ python3 tools/fw.py s3 run -p ch21-storage --bin ch21_sd_log -- \
 The program prints:
 
 ```text
-sd: card ready in 1310 us
+sd: card ready in 1301 us
 sd: READINGS.CSV holds 198 bytes
 sd: done
 ```
@@ -2023,7 +2050,7 @@ fn readings_on_the_sd_card_can_be_read_on_a_computer() -> Result<(), SimError> {
 ```
 
 > [!NOTE]
-> **S31:** esp-hal 1.2.3 has an SDMMC driver for the S31 as well, but esp32sim has no
+> **S31:** esp-hal 1.3.0 has an SDMMC driver for the S31 as well, but esp32sim has no
 > SD card model there, so on the S31 this section is for a board only.
 
 > [!NOTE]
@@ -2066,9 +2093,10 @@ only.
   write, and put it back. Check the file on a laptop afterwards. Some cards need a
   slower clock, or pull-up resistors on the command and data lines that a socket
   board may not have.
-- **Flash encryption.** With flash encryption on, `as_nor_flash` refuses an encrypted
+- **Flash encryption.** With flash encryption on, `as_flash_region` refuses an encrypted
   partition, and data partitions should be encrypted too. That is a production topic
-  beyond this book; esp-storage's documentation describes it.
+  beyond this book; `as_encrypted_flash_region` reads and writes such a partition, and
+  esp-hal's `flash` documentation describes the rest.
 
 > [!NOTE]
 > **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), with its 8 MB
@@ -2076,7 +2104,10 @@ only.
 > sector in 14,470 µs, against 5. `ch21_settings` went through the same three boots and
 > found the same settings each time; a save took 330 µs against 26, since it erased
 > nothing. `ch21_event_log`, which erases as it fills, took 24.1 s for its 8,000 events,
-> against 3.8 s, and kept 2,919 of them where esp32sim kept 3,926. `ch21_sd_log` found
+> against 3.8 s, and kept 2,919 of them where esp32sim kept 3,926. These runs used
+> esp-hal 1.2.3 and the esp-storage crate, and the emulated figures beside them are from
+> the same versions; with esp-hal 1.3's flash driver, which turns the cache off and on
+> around every operation, esp32sim gives 26 µs, 92 µs and 8.8 s. `ch21_sd_log` found
 > no card: the board's slot is not on the chapter's pins. Power cuts and brown-outs have
 > not been tried.
 
@@ -2100,8 +2131,12 @@ only.
   and against the others, and say what you repaired.
 - **Saving every change.** A slider sends dozens of values. Wait for a quiet moment, with
   a limit.
-- **Writing while the other core runs.** With two cores running, a plain
-  `FlashStorage` refuses to write (`OtherCoreRunning`). Use `multicore_auto_park()`.
+- **Writing while the other core runs.** With two cores running, a flash driver set to
+  `MultiCoreStrategy::Error` refuses (`OtherCoreRunning`). The default, `AutoPark`,
+  parks the other core instead.
+- **Writing without erasing.** A partition region programs what you give it and erases
+  nothing, and programming only clears bits: erase the sector first, or the bytes read
+  back as the AND of old and new.
 - **A card without a partition table.** `embedded-sdmmc` 0.10 reads an MBR in block 0
   and accepts FAT16 and FAT32 partitions only.
 - **A file that was never flushed.** Until `flush` or `close`, the file's length on the
@@ -2117,9 +2152,10 @@ only.
 - The partition table at `0x8000` divides the flash. A `partitions.csv` beside the
   crate, given to espflash with `--partition-table`, adds `settings` and `log`; the
   firmware finds them by label with `read_partition_table`.
-- esp-storage's `FlashStorage` implements `embedded-storage`'s traits. A partition's
-  `as_nor_flash` region confines a library to its partition. `BlockingAsync` gives the
-  async traits that `sequential-storage` wants.
+- esp-hal's `Flash` reads, programs and erases the chip; a partition's region, from
+  esp-bootloader-esp-idf, implements `embedded-storage`'s traits and confines a library
+  to its partition. `BlockingAsync` gives the async traits that `sequential-storage`
+  wants.
 - `sequential-storage`'s map keeps settings and its queue keeps a log, by appending
   items with CRCs and erasing pages in turn. A power cut leaves the old value or the
   new one.

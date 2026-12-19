@@ -49,10 +49,9 @@ bench = false
 [dependencies]
 esp-hal = { workspace = true }
 esp-rtos = { workspace = true, features = ["esp-radio", "esp-alloc"] }
-esp-bootloader-esp-idf = { workspace = true }
+esp-bootloader-esp-idf = { workspace = true, features = ["unstable-hal", "embedded-storage"] }
 esp-println = { workspace = true }
 esp-backtrace = { workspace = true, features = ["custom-pre-backtrace", "custom-halt"] }
-esp-storage = { workspace = true }
 esp-alloc = { workspace = true, features = ["internal-heap-stats"] }
 esp-radio = { workspace = true }
 embassy-executor = { workspace = true }
@@ -99,7 +98,6 @@ s3 = [
     "esp-bootloader-esp-idf/esp32s3",
     "esp-println/esp32s3",
     "esp-backtrace/esp32s3",
-    "esp-storage/esp32s3",
     "esp-alloc/esp32s3",
     "esp-radio/esp32s3",
     "ch18-wifi/s3",
@@ -114,7 +112,6 @@ s31 = [
     "esp-bootloader-esp-idf/esp32s31",
     "esp-println/esp32s31",
     "esp-backtrace/esp32s31",
-    "esp-storage/esp32s31",
     "esp-alloc/esp32s31",
     "esp-radio/esp32s31",
     "ch18-wifi/s31",
@@ -122,8 +119,8 @@ s31 = [
     "ch23-robust/s31",
 ]
 # Bluetooth LE beside Wi-Fi, which needs esp-radio's coexistence, on the S3
-# only (esp-radio 1.0.0-beta.1 has no Bluetooth for the S31): its RAM comes out
-# of the board's draw buffers.
+# only (esp32sim has no S31 Bluetooth model, and the book's S31 programs do not
+# use esp-radio's): its RAM comes out of the board's draw buffers.
 ble = [
     "bsp-lcd4b?/ble",
     "esp-radio/ble",

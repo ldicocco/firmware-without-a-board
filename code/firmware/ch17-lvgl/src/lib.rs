@@ -22,7 +22,7 @@ use ch15_touch::screen::AmoledScreen;
 use embedded_graphics::prelude::{Point, Size};
 use embedded_graphics::primitives::Rectangle;
 use esp_hal::interrupt::Priority;
-use esp_hal::peripherals::FROM_CPU_INTR1;
+use esp_hal::peripherals::FROM_CPU_INTR2;
 use esp_rtos::embassy::InterruptExecutor;
 use oxivgl::display::{Buffers, COLOR_BUF_LINES, LvglBuffers};
 use oxivgl::flush_pipeline::{
@@ -138,11 +138,11 @@ async fn display(parts: AmoledParts) {
 // ANCHOR_END: panel
 
 // ANCHOR: start
-static DEVICES: StaticCell<InterruptExecutor<1>> = StaticCell::new();
+static DEVICES: StaticCell<InterruptExecutor<2>> = StaticCell::new();
 
 /// Starts the panel on an interrupt executor at priority 2, then LVGL on this
 /// task. Call it once: its buffers are static.
-pub fn start(display_parts: AmoledParts, interrupt: FROM_CPU_INTR1<'static>) -> Ui {
+pub fn start(display_parts: AmoledParts, interrupt: FROM_CPU_INTR2<'static>) -> Ui {
     let executor = DEVICES
         .init(InterruptExecutor::new(interrupt))
         .start(Priority::Priority2);

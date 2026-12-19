@@ -56,7 +56,7 @@ out. Here the limits are hard and small, and the program knows them before it ru
 
 To see where things land, this chapter's crate, `ch08-memory`, has a small library
 shared by its three programs. Its `MemoryMap` names the region an address belongs to,
-from esp-hal's linker scripts and from symbols the scripts define at the edges of
+from the linker scripts and from symbols the scripts define at the edges of
 `.data`, `.bss` and the stack, as `ch02_memory_map` did:
 
 ```rust
@@ -104,14 +104,14 @@ Run it on the S3:
 tools/fw.py s3 run -p ch08-memory --bin ch08_static_vs_heap -- --max-seconds 5
 ```
 
-The first lines (emulated, esp32sim at revision `09d66784`, the S3 image built with
-`esp-1.98`, as every run in this chapter):
+The first lines (emulated, esp32sim at revision `ab8af48c`, the S3 image built with
+`esp-1.100`, as every run in this chapter):
 
 ```text
 ch08_static_vs_heap: on the esp32s3
-a local in async main: 0x3fc8bff0 (internal RAM, statics)
-a local in a plain function: 0x3fcdb560 (internal RAM, main stack)
-calibration offsets: 0x3c001a0e (flash)
+a local in async main: 0x3fc8be40 (internal RAM, statics)
+a local in a plain function: 0x3fcdb550 (internal RAM, main stack)
+calibration offsets: 0x3c001926 (flash)
 ```
 
 The offsets are in flash, as Chapter 2 led you to expect: an immutable static without
@@ -170,7 +170,7 @@ async fn burst(map: &'static MemoryMap, mut sensor: SimulatedSensor) {
 ```
 
 ```text
-burst: 2048 bytes of readings at 0x3fc8b700 (internal RAM, statics)
+burst: 2048 bytes of readings at 0x3fc8b550 (internal RAM, statics)
 burst: 256 readings, 21.71 °C to 22.28 °C, mean 22.00 °C
 ```
 
@@ -189,23 +189,27 @@ them, and `-C` demangles Rust's names:
 
 ```sh
 xtensa-esp32s3-elf-nm -C -S --size-sort \
-    code/firmware/target/esp-1.98/xtensa-esp32s3-none-elf/release/ch08_static_vs_heap \
-    | grep -i ' [bd] ' | tail -6
+    code/firmware/target/esp-1.100/xtensa-esp32s3-none-elf/release/ch08_static_vs_heap \
+    | grep -i ' [bd] ' | tail -7
 ```
 
 ```text
-3fc8bf38 000000f8 b ch08_static_vs_heap::__main::__embassy_main::POOL
-3fc8ab70 00000114 d esp_hal::soc::implementation::clocks::CLOCK_TREE
-3fc8b4a0 0000020c b ch08_static_vs_heap::HISTORY
-3fc8af48 00000558 d esp_rtos::scheduler::SCHEDULER
-3fc8b6b8 00000880 b ch08_static_vs_heap::burst::POOL
+3fc8bd88 000000f8 b ch08_static_vs_heap::__main::__embassy_main::POOL
+3c000020 00000100 D esp_app_desc
+3fc8ab40 0000017c d esp_hal::soc::implementation::clocks::CLOCK_TREE
+3fc8b2f0 0000020c b ch08_static_vs_heap::HISTORY
+3fc8ad68 00000580 d esp_rtos::scheduler::SCHEDULER
+3fc8b508 00000880 b ch08_static_vs_heap::burst::POOL
+3fc8c260 00000c00 b esp_rtos::task::SWITCH_STACKS
 3fcdb700 00010000 b ch08_static_vs_heap::__main::____embassy_main_task::____embassy_main_task_inner_function::{closure#0}::HEAP
 ```
 
 The letter is the symbol's section: `b` for `.bss`, `d` for `.data`. The task pool
 `burst::POOL` takes `0x880`, 2,176 bytes: the 2,048 of the array and 128 more for the
 task's header, its arguments and the rest of its state. `main`'s pool takes 248 bytes.
-`HISTORY`, which the next section explains, takes 524. The largest symbol of all is the
+`HISTORY`, which the next section explains, takes 524. `esp_app_desc` is the image's
+descriptor, in flash (Chapter 26), and esp-rtos's `SWITCH_STACKS`, 3 KiB, are the stacks
+its scheduler runs on, one per core. The largest symbol of all is the
 heap this chapter adds, 64 KiB, and its address, `0x3fcd_b700`, is past the end of the
 main RAM. More on that soon. Run the same command on the S31's ELF (in
 `target/stable/riscv32imafc-unknown-none-elf/release/`) and the sizes of the pools
@@ -218,7 +222,7 @@ larger and watches both the pool and the stack respond.
 
 Chapter 2 showed that the main stack is whatever remains of the main RAM after `.data`
 and `.bss`. Every byte a pool or a static takes comes off the stack. In
-`ch08_static_vs_heap` the stack still has 325,228 bytes on the S3, but nothing warns
+`ch08_static_vs_heap` the stack still has 321,644 bytes on the S3, but nothing warns
 you as it shrinks, until the link fails below esp-hal's floor of 8 KiB
 (`ESP_HAL_CONFIG_ENSURE_MAIN_STACK_MINIMUM`).
 
@@ -228,7 +232,7 @@ future is static, but a deep chain of plain function calls inside a task, or a l
 local in one of them, still uses the main stack.
 
 > [!NOTE]
-> **Emulator:** As Chapter 2 explained, esp32sim at `09d66784` models neither chip's
+> **Emulator:** As Chapter 2 explained, esp32sim at `ab8af48c` models neither chip's
 > stack guard. A stack that overflows into `.bss` in the emulator corrupts statics
 > silently, and task pools are statics. If a task's state changes for no reason, think
 > of the stack before you think of the task.
@@ -307,7 +311,7 @@ println!(
 ```text
 spikes: kept 4, first at 3700 ms, 14 more refused
 after dropping the Vec: heap 512 bytes
-burst: 2048 bytes of readings at 0x3fc8b700 (internal RAM, statics)
+burst: 2048 bytes of readings at 0x3fc8b550 (internal RAM, statics)
 burst: 256 readings, 21.71 °C to 22.28 °C, mean 22.00 °C
 ch08_static_vs_heap: done
 ```
@@ -387,14 +391,15 @@ reset, and shows which chip's emulator keeps such memory across a reset.
 
 ### The bootloader's RAM
 
-Chapter 2 found that esp-hal's linker scripts end the application's main RAM where the
-bootloader's loader starts, and leave the rest, `dram2_seg`, for later. The ranges come
-from `ld/esp32s3/memory.x` and `ld/esp32s31/memory.x`:
+Chapter 2 found that the linker scripts end the application's main RAM where the
+bootloader's loader starts, and leave the rest, `dram2_seg`, for later. The scripts are
+esp-bootloader-esp-idf's, which owns the memory layout: its `ld/esp32s3/memory.x` and
+`ld/esp32s31/memory.x`, whose `build.rs` sets the ranges per chip:
 
 | | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |
 | Main RAM (statics, stack) | `0x3fc8_8000`–`0x3fcd_b700`, 333.75 KiB | `0x2f00_0000`–`0x2f06_cfb0`, 435.9 KiB |
-| Reclaimed RAM (`dram2_seg`) | `0x3fcd_b700`–`0x3fce_d710`, 72 KiB | `0x2f06_cfb0`–`0x2f07_cfb0`, 64 KiB |
+| Reclaimed RAM (`dram2_seg`) | `0x3fcd_b700`–`0x3fce_b710`, 64 KiB | `0x2f06_cfb0`–`0x2f07_cfb0`, 64 KiB |
 
 (The S3's main RAM also holds the data-bus mirror of the RAM code, as Chapter 2
 explained.)
@@ -403,8 +408,10 @@ While the bootloader runs, its loader sits in that RAM and copies your image, so
 image cannot carry anything to put there: it would overwrite the code doing the
 copying. Once your program starts, the bootloader is gone and the RAM is free. That is
 why `#[ram(reclaimed)]` accepts only data that needs no initial value, such as a
-`MaybeUninit` buffer, and why it is the ideal place for a heap: 64 or 72 KiB that cost
-the main stack nothing.
+`MaybeUninit` buffer, and why it is the ideal place for a heap: 64 KiB on either chip
+that cost the main stack nothing. (On the S3 the bootloader's RAM runs 8 KiB higher,
+but esp-bootloader-esp-idf leaves that top 8 KiB to the second core's start-up, which
+writes there.)
 
 ## A heap with esp-alloc
 
@@ -448,7 +455,7 @@ a `no_std` crate.
 
 ### Regions and capabilities
 
-`EspHeap` holds up to three regions. Each region has *capabilities*, a set of
+`EspHeap` holds up to three regions by default (`ESP_ALLOC_CONFIG_MAX_REGIONS`). Each region has *capabilities*, a set of
 `MemoryCapability` values: `Internal` for internal RAM, `External` for PSRAM. When an
 allocation asks for capabilities, `EspHeap` walks its regions in the order they were
 added and uses the first one that has them and has room. A plain `Box::new` asks for
@@ -475,7 +482,7 @@ allocator-api2 = { workspace = true }
 
 ### Two algorithms
 
-esp-alloc 0.11 has two allocators inside, chosen when esp-alloc is built through its
+esp-alloc 0.12 has two allocators inside, chosen when esp-alloc is built through its
 configuration option `heap_algorithm`, which you set with the environment variable
 `ESP_ALLOC_CONFIG_HEAP_ALGORITHM`:
 
@@ -710,7 +717,7 @@ println!(
 ```
 
 ```text
-static HistoryBuf: 520 bytes at 0x3fc8b4a0 (internal RAM, statics)
+static HistoryBuf: 520 bytes at 0x3fc8b2f0 (internal RAM, statics)
   64 readings, 21.71 °C to 22.29 °C, mean 22.01 °C
 growing Vec: 8192 bytes at 0x3fcdd8e0 (internal RAM, reclaimed from the bootloader)
   600 readings, 21.70 °C to 30.27 °C, mean 22.53 °C
@@ -747,7 +754,7 @@ staying, as statics do:
 
 ```text
 after dropping the Vec: heap 512 bytes
-burst: 2048 bytes of readings at 0x3fc8b700 (internal RAM, statics)
+burst: 2048 bytes of readings at 0x3fc8b550 (internal RAM, statics)
 burst: 256 readings, 21.71 °C to 22.28 °C, mean 22.00 °C
 ch08_static_vs_heap: done
 ```
@@ -958,7 +965,7 @@ for small, hot data scattered over memory, where most accesses would miss.
 
 > [!NOTE]
 > **S31:** Everything in this chapter runs on both chips, PSRAM included: esp-hal
-> 1.2.3's S31 PSRAM driver works in esp32sim on `--board mosaico`, the only S31 board
+> 1.3.0's S31 PSRAM driver works in esp32sim on `--board mosaico`, the only S31 board
 > with PSRAM. This was the PSRAM part of the book's Trial T2.
 
 ### `ch08_psram`
@@ -1048,7 +1055,7 @@ here. You cannot tell flash from PSRAM by the window on the S3, which is why
 > it emulates on the S3 when `--psram-mb` is 4, 8, 16, 32 or 64. Its default, 2 MiB,
 > has no MR2 code, so esp-hal sees the register's reset value, 8 MiB, and maps 8 MiB
 > of which 2 exist: in the book's check, a 3 MiB allocation ended in a
-> `StoreProhibited` exception. Pass `--psram-mb 8`. With 32, esp-hal 1.2.3 panics in
+> `StoreProhibited` exception. Pass `--psram-mb 8`. With 32, esp-hal 1.3.0 panics in
 > its mapping code (`cache_dbus_mmu_set failed`): the S3's 32 MiB data window cannot
 > hold 32 MiB of PSRAM next to the flash's pages. On the S31, esp32sim refuses the
 > accesses through which esp-hal talks to the PSRAM chip's mode registers (`MEMSPI3`,
@@ -1141,8 +1148,8 @@ for (name, buffer) in [("internal RAM", &mut fast[..]), ("PSRAM", &mut slow[..])
 ```
 
 ```text
-32 KiB written and read in internal RAM: 513 us (sum 0x1fff000)
-32 KiB written and read in PSRAM: 513 us (sum 0x1fff000)
+32 KiB written and read in internal RAM: 512 us (sum 0x1fff000)
+32 KiB written and read in PSRAM: 512 us (sum 0x1fff000)
 ```
 
 The two numbers are equal, because esp32sim does not time the cache. On a board, a
@@ -1163,7 +1170,7 @@ where PSRAM should fall behind. Measure on your board, with this program.
 > or in PSRAM. Use the emulator to check where buffers are and
 > that they hold the right data; use a board for anything about speed.
 
-The S31 ran the same code in 282 µs on both buffers, against 513 µs on the S3. Do not
+The S31 ran the same code in 282 µs on both buffers, against 512 µs on the S3. Do not
 read a chip comparison into that either: emulated time counts instructions at each
 chip's clock, 320 MHz and 240 MHz, and the two compilers produced different loops.
 
@@ -1238,7 +1245,7 @@ This chapter gives it a budget to fill, with the numbers measured above:
 | Memory | ESP32-S3 | ESP32-S31 (Mosaico) | Holds |
 | --- | --- | --- | --- |
 | Main RAM | 333.75 KiB | 435.9 KiB | statics, task pools, driver state, and the stack: whatever is left |
-| Reclaimed RAM | 72 KiB | 64 KiB | the internal heap: the radio's buffers, oxivgl's callbacks, small buffers |
+| Reclaimed RAM | 64 KiB | 64 KiB | the internal heap: the radio's buffers, oxivgl's callbacks, small buffers |
 | PSRAM | 8 MiB (module dependent) | 16 MiB | framebuffers (450 KiB each at 480 × 480), large histories, images |
 | Flash | 4 MiB in the book's images | 4 MiB in the book's images | code, constant tables, fonts, settings (Chapter 21) |
 
@@ -1284,7 +1291,7 @@ guard where the emulator corrupts memory silently.
 > ESP32-S3-WROOM-1 with 8 MB of PSRAM, `ch08_static_vs_heap` and `ch08_fragmentation`
 > printed exactly what esp32sim prints. `ch08_psram` found all 8 MiB of PSRAM, mapped it
 > at the same address, and placed every buffer where the emulator did. Its two timing
-> lines read 730 µs in internal RAM and 717 µs in PSRAM, against 513 and 513: slower
+> lines read 730 µs in internal RAM and 717 µs in PSRAM, against 512 and 512: slower
 > than the emulated figure, and still about equal, because a sequential fill misses the
 > cache once per line. The scattered order and the stack guard have not been tried on
 > the board yet.
@@ -1325,7 +1332,7 @@ guard where the emulator corrupts memory silently.
   `heapless` collections carry their capacity in their type, and their failure to push
   is a value you handle.
 - `#[ram]` places functions in RAM and statics in low-power RAM, persistent or zeroed
-  memory, or the bootloader's reclaimed RAM, 72 KiB on the S3 and 64 KiB on the S31.
+  memory, or the bootloader's reclaimed RAM, 64 KiB on either chip.
 - `esp_alloc::heap_allocator!` adds a region to the global allocator `HEAP`;
   `HEAP.stats()` reports usage, and its peak with `internal-heap-stats`. The algorithm
   is LLFF or TLSF, chosen with `ESP_ALLOC_CONFIG_HEAP_ALGORITHM`.

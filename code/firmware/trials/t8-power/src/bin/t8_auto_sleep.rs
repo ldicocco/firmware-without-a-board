@@ -21,11 +21,7 @@ async fn main(_spawner: Spawner) {
     let peripherals = esp_hal::init(esp_hal::Config::default());
     let timg0 = TimerGroup::new(peripherals.TIMG0);
     let sleep = esp_rtos::sleep::configure(peripherals.LPWR);
-    esp_rtos::start_with_idle_hook(
-        timg0.timer0,
-        peripherals.FROM_CPU_INTR0,
-        sleep.light_sleep_hook,
-    );
+    esp_rtos::start_with_idle_hook(timg0.timer0, sleep.light_sleep_hook);
     println!("t8 auto: reset {:?}", esp_hal::system::reset_reason());
     if esp_hal::system::reset_reason()
         != Some(esp_hal::rtc_cntl::SocResetReason::ChipPowerOn)

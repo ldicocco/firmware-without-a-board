@@ -1,5 +1,5 @@
 //! The flash chip, with one owner: Chapter 21's settings and log, Chapter 23's
-//! OTA slots, and the update marker. esp-storage takes the `FLASH` peripheral
+//! OTA slots, and the update marker. The flash driver takes the `FLASH` peripheral
 //! once, so every partition goes through this one value: the boot's, then,
 //! behind a mutex, the keeper's and the updater's.
 
@@ -11,10 +11,10 @@ use embassy_embedded_hal::adapter::BlockingAsync;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::mutex::Mutex;
 use esp_bootloader_esp_idf::partitions::{
-    self, FlashRegion, NorFlashRegion, PARTITION_TABLE_MAX_LEN, PartitionEntry,
+    self, FlashRegion, FlashStorage, PARTITION_TABLE_MAX_LEN, PartitionEntry,
 };
+use esp_hal::flash::{self as driver, Config};
 use esp_hal::peripherals::FLASH;
-use esp_storage::FlashStorage;
 use lab_core::Marker;
 use sequential_storage::cache::{Cache, Uncached};
 use sequential_storage::map::{MapConfig, MapStorage};
@@ -23,13 +23,18 @@ use sequential_storage::queue::{QueueConfig, QueueStorage};
 /// The flash, for the tasks that share it.
 pub type Shared = Mutex<CriticalSectionRawMutex, Flash>;
 
-type Nor<'r, 'a> = BlockingAsync<NorFlashRegion<'r, 'a, 'static>>;
+type Nor<'a> = BlockingAsync<FlashRegion<'a, 'static>>;
 type NoCache<K> = Cache<Uncached, Uncached, Uncached, K>;
+
+/// A flash sector, the unit of an erase: the marker partition's whole size.
+const SECTOR: u32 = 4096;
 
 // ANCHOR: error
 /// What can go wrong with the flash.
 #[derive(Debug)]
 pub enum FlashError {
+    /// The flash driver did not recognize the flash chip.
+    Driver(driver::ConfigError),
     Partitions(partitions::Error),
     /// The partition table has no partition with this label.
     Missing(&'static str),
@@ -41,6 +46,7 @@ pub enum FlashError {
 impl fmt::Display for FlashError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Driver(error) => write!(f, "{error}"),
             Self::Partitions(error) => write!(f, "partition: {error}"),
             Self::Missing(label) => write!(f, "no partition named {label}"),
             Self::Layout(label) => write!(f, "partition {label} cannot hold a store"),
@@ -50,6 +56,12 @@ impl fmt::Display for FlashError {
 }
 
 impl core::error::Error for FlashError {}
+
+impl From<driver::ConfigError> for FlashError {
+    fn from(error: driver::ConfigError) -> Self {
+        Self::Driver(error)
+    }
+}
 
 impl From<partitions::Error> for FlashError {
     fn from(error: partitions::Error) -> Self {
@@ -77,7 +89,7 @@ impl Flash {
     /// Finds the data partitions by their labels. Everything runs on core 0,
     /// so a write has no other core to park (Chapter 22).
     pub fn new(flash: FLASH<'static>) -> Result<Self, FlashError> {
-        let mut storage = FlashStorage::new(flash);
+        let mut storage = driver::Flash::new(flash, Config::default())?;
         let mut table = [0; PARTITION_TABLE_MAX_LEN];
         let table = partitions::read_partition_table(&mut storage, &mut table)?;
         let find = |label| {
@@ -103,28 +115,28 @@ impl Flash {
     // ANCHOR_END: flash
 
     pub async fn load_settings(&mut self) -> Result<Loaded, FlashError> {
-        let mut region = self.settings.as_flash_region(&mut self.storage);
-        Ok(store::load_settings(&mut map(&mut region)?).await?)
+        let region = self.settings.as_flash_region(&mut self.storage)?;
+        Ok(store::load_settings(&mut map(region)?).await?)
     }
 
     pub async fn save_settings(
         &mut self,
         settings: &Settings,
     ) -> Result<(), FlashError> {
-        let mut region = self.settings.as_flash_region(&mut self.storage);
-        Ok(store::save_settings(&mut map(&mut region)?, settings).await?)
+        let region = self.settings.as_flash_region(&mut self.storage)?;
+        Ok(store::save_settings(&mut map(region)?, settings).await?)
     }
 
     /// Counts this boot in the settings partition: the log's boot number,
     /// which a power cut does not reset as it resets RTC memory.
     pub async fn count_boot(&mut self) -> Result<u32, FlashError> {
-        let mut region = self.settings.as_flash_region(&mut self.storage);
-        Ok(store::count_boot(&mut map(&mut region)?).await?)
+        let region = self.settings.as_flash_region(&mut self.storage)?;
+        Ok(store::count_boot(&mut map(region)?).await?)
     }
 
     pub async fn append(&mut self, event: &Stamped) -> Result<(), FlashError> {
-        let mut region = self.log.as_flash_region(&mut self.storage);
-        Ok(store::append(&mut queue(&mut region)?, event).await?)
+        let region = self.log.as_flash_region(&mut self.storage)?;
+        Ok(store::append(&mut queue(region)?, event).await?)
     }
 
     // ANCHOR: marker
@@ -132,42 +144,43 @@ impl Flash {
     pub fn marker(&mut self) -> Result<Option<Marker>, FlashError> {
         let mut bytes = [0; Marker::LEN];
         self.marker
-            .as_flash_region(&mut self.storage)
+            .as_flash_region(&mut self.storage)?
             .read(0, &mut bytes)?;
         Ok(Marker::decode(&bytes))
     }
 
-    /// Writes `marker`: esp-storage erases the sector, then programs it.
+    /// Writes `marker`: erases the sector, then programs it.
     pub fn set_marker(&mut self, marker: Marker) -> Result<(), FlashError> {
-        let mut region = self.marker.as_flash_region(&mut self.storage);
+        let mut region = self.marker.as_flash_region(&mut self.storage)?;
+        region.erase(0, SECTOR)?;
         region.write(0, &marker.encode())?;
         Ok(())
     }
 
     /// Erases the marker: an erased sector holds none.
     pub fn clear_marker(&mut self) -> Result<(), FlashError> {
-        let mut region = self.marker.as_flash_region(&mut self.storage);
-        region.write(0, &[0xff; Marker::LEN])?;
+        let mut region = self.marker.as_flash_region(&mut self.storage)?;
+        region.erase(0, SECTOR)?;
         Ok(())
     }
     // ANCHOR_END: marker
 }
 
-fn map<'r, 'a>(
-    region: &'r mut FlashRegion<'a, 'static>,
-) -> Result<MapStorage<u8, Nor<'r, 'a>, NoCache<u8>>, FlashError> {
-    let config = MapConfig::try_new(0..size(region, "settings")?)
+fn map<'a>(
+    region: FlashRegion<'a, 'static>,
+) -> Result<MapStorage<u8, Nor<'a>, NoCache<u8>>, FlashError> {
+    let config = MapConfig::try_new(0..size(&region, "settings")?)
         .map_err(|_| FlashError::Layout("settings"))?;
-    let flash = BlockingAsync::new(region.as_nor_flash()?);
+    let flash = BlockingAsync::new(region);
     Ok(MapStorage::new(flash, config, Cache::new_uncached()))
 }
 
-fn queue<'r, 'a>(
-    region: &'r mut FlashRegion<'a, 'static>,
-) -> Result<QueueStorage<Nor<'r, 'a>, NoCache<()>>, FlashError> {
-    let config = QueueConfig::try_new(0..size(region, "log")?)
+fn queue<'a>(
+    region: FlashRegion<'a, 'static>,
+) -> Result<QueueStorage<Nor<'a>, NoCache<()>>, FlashError> {
+    let config = QueueConfig::try_new(0..size(&region, "log")?)
         .map_err(|_| FlashError::Layout("log"))?;
-    let flash = BlockingAsync::new(region.as_nor_flash()?);
+    let flash = BlockingAsync::new(region);
     Ok(QueueStorage::new(flash, config, Cache::new_uncached()))
 }
 

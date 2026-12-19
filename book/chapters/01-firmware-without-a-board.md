@@ -97,11 +97,11 @@ these:
 
 | Crate | Version | Role in the book |
 | --- | --- | --- |
-| `esp-hal` | 1.2.3 | drivers for every peripheral, `esp_hal::init`, the entry macro |
-| `esp-rtos` | 0.4.0 | a small scheduler and Embassy's time driver (Chapter 5) |
-| `esp-radio` | 1.0.0-beta.1 | Wi-Fi and Bluetooth LE (Chapters 18 to 20) |
-| `esp-bootloader-esp-idf` | 0.6.0 | the descriptor ESP-IDF's bootloader looks for in an image |
-| `esp-println`, `esp-backtrace` | 0.18.0, 0.20.0 | console output, the panic handler, backtraces |
+| `esp-hal` | 1.3.0 | drivers for every peripheral, `esp_hal::init`, the entry macro |
+| `esp-rtos` | 0.5.0 | a small scheduler and Embassy's time driver (Chapter 5) |
+| `esp-radio` | 1.0.0-rc.0 | Wi-Fi and Bluetooth LE (Chapters 18 to 20) |
+| `esp-bootloader-esp-idf` | 0.7.0 | the descriptor ESP-IDF's bootloader looks for in an image |
+| `esp-println`, `esp-backtrace` | 0.19.0, 0.21.0 | console output, the panic handler, backtraces |
 
 Around them sit crates that are not Espressif's: Embassy, the async runtime the book
 uses from Chapter 5 on; `embedded-hal`, the traits that let one sensor driver work on
@@ -139,7 +139,7 @@ PSRAM. Up close they differ where it matters to a compiler.
 | --- | --- | --- |
 | CPU | 2 × Xtensa LX7, up to 240 MHz | 2 × RISC-V (RV32IMAFC), up to 320 MHz |
 | Rust target | `xtensa-esp32s3-none-elf` | `riscv32imafc-unknown-none-elf` |
-| Toolchain | Espressif's fork of Rust (`esp-1.98`), with `-Zbuild-std` | stable Rust |
+| Toolchain | Espressif's fork of Rust (`esp-1.100`), with `-Zbuild-std` | stable Rust |
 | esp-hal support | the full driver set | a growing subset (Appendix D) |
 | esp32sim support | mature | draft, and growing fast |
 
@@ -162,7 +162,7 @@ start-up code that runs before `main` (Chapter 2); how interrupts and atomic
 operations work (Chapter 4); and the size of your images, which you will see at the
 end of this chapter.
 
-### Toolchains: `espup`, `esp-1.98` and stable
+### Toolchains: `espup`, `esp-1.100` and stable
 
 Rust's official releases include RISC-V targets, so the S31 needs nothing but stable
 Rust and one `rustup target add`. They do not include Xtensa. Espressif maintains a
@@ -172,17 +172,18 @@ library exists for the target, so Cargo compiles `core` and `alloc` from source 
 with your program, which is what the flag `-Zbuild-std=core,alloc` asks for.
 
 `espup` names the toolchain it installs `esp`, and replaces it with the newest version
-on every update. The book names a version instead: `esp-1.98`, Espressif's Rust
-1.98.1.0. It matters more than it should. In the trial that set up the book's
-workspace, toolchains `esp-1.98`, `esp-1.99` and `esp-1.100` all compiled and linked
-this chapter's program, but only the image from `esp-1.98` ran. The images from the two
-newer toolchains stopped in their own start-up code, moments after the bootloader
-jumped to them (some 850,000 instructions after power-on, most of them the ROM's and
-the bootloader's), inside the runtime's exception handler, with a stack pointer that
-was already garbage. A real S3 board later failed the same way, so the fault lies in what the
-newer toolchains build from esp-hal 1.2.3's start-up code, not in the emulator: a
-known bug, fixed in esp-hal 1.3.0. The book builds the S3 with `esp-1.98`, and Chapter
-26 tells the whole case.
+on every update. The book names a version instead: `esp-1.100`, Espressif's Rust
+1.100.0.0, because esp-hal 1.3.0 and its companion crates need Rust 1.100. The version
+has mattered more than it should. In the trial that set up the book's workspace, on
+esp-hal 1.2.3, toolchains `esp-1.98`, `esp-1.99` and `esp-1.100` all compiled and
+linked this chapter's program, but only the image from `esp-1.98` ran. The images from
+the two newer toolchains stopped in their own start-up code, moments after the
+bootloader jumped to them (some 850,000 instructions after power-on, most of them the
+ROM's and the bootloader's), inside the runtime's exception handler, with a stack
+pointer that was already garbage. A real S3 board later failed the same way, so the
+fault lay in what the newer toolchains built from esp-hal 1.2.3's start-up code, not in
+the emulator: a known bug, fixed in esp-hal 1.3.0, which is why the book builds the
+S3 with `esp-1.100` and esp-hal 1.3.0 together. Chapter 26 tells the whole case.
 
 ### One workspace, two toolchains
 
@@ -196,7 +197,7 @@ never mix:
 
 ```sh
 tools/fw.py s3  build -p ch01-hello --bin ch01_hello
-#   cargo +esp-1.98 build ... --target xtensa-esp32s3-none-elf --features s3 -Zbuild-std=core,alloc
+#   cargo +esp-1.100 build ... --target xtensa-esp32s3-none-elf --features s3 -Zbuild-std=core,alloc
 tools/fw.py s31 build -p ch01-hello --bin ch01_hello
 #   cargo +stable build ... --target riscv32imafc-unknown-none-elf --features s31
 ```
@@ -297,13 +298,14 @@ met and their fixes. In short, you need:
 
 1. **Stable Rust** with the S31's target:
    `rustup target add riscv32imafc-unknown-none-elf`.
-2. **Espressif's toolchain for the S3**, installed with `espup` as `esp-1.98`, and its
+2. **Espressif's toolchain for the S3**, installed with `espup` as `esp-1.100`, and its
    environment script, which puts the Xtensa linker on your `PATH`:
-   `. ~/export-esp-1.98.sh` in every new shell (or `. ~/export-esp.sh`, espup's
+   `. ~/export-esp-1.100.sh` in every new shell (or `. ~/export-esp.sh`, espup's
    default name, if you installed it without `--export-file`).
 3. **espflash** 4.7.0, which writes flash images (4.5.0 or newer is required for the
    S31).
-4. **esp32sim** at the revision the book pins, built from a clone of its repository.
+4. **esp32sim** at the revision the book pins, built from a clone of its repository
+   next to the book's.
 5. **The mask ROMs**, which a script in esp32sim's repository fetches.
 6. **The book's repository**, with `espflash`, `esp32sim` and the ROMs in its `.tools/`
    folder, where `tools/fw.py` looks for them first.
@@ -325,9 +327,11 @@ the Pocket Synth of the Atech 14-port kit, a small synthesizer with a display, a
 encoder, buttons and LEDs, built with PlatformIO. It is not Rust, and that is the
 point: esp32sim runs whatever a board would run.
 
-From your esp32sim checkout, which Appendix A puts next to the book's repository:
+Change to your esp32sim checkout, which Appendix A puts next to the book's repository,
+and run:
 
 ```sh
+cd ../esp32sim
 FW=web/wasm/fw/public
 ../firmware-without-a-board/.tools/bin/esp32sim --boot rom \
     --rom ../firmware-without-a-board/.tools/roms/esp32s3_rev0_rom.elf \
@@ -357,7 +361,20 @@ firmware logs what it sees as JSON, and the run ends with a report. On the autho
 laptop the five emulated seconds took 1.8 seconds. Afterwards, `synth.png` holds what
 the display showed at the end, the title "POCKET SYNTH" over the note the script
 played, and `synth.wav` holds five seconds of the synthesizer's audio, which the
-firmware sent to the board's amplifier over I²S.
+firmware sent to the board's amplifier over I²S. Both files are in esp32sim's checkout;
+`cd ../firmware-without-a-board` takes you back to the book's, where the rest of the
+chapter runs.
+
+Two things in the output look like errors, and neither is. The ROM's banner, from
+`ESP-ROM:esp32s3-20210327` to `entry 0x403c98b8`, appears twice: the S3's ROM prints
+on two consoles, UART0 and USB-Serial-JTAG, and esp32sim shows both. The two consoles
+come back later in this chapter; with `--console usb` the banner would appear once. And
+the run ends with a register dump, a few lines per core with the program counter, a
+field named `exccause` and the contents of the registers. It looks like a crash
+report, but esp32sim prints it at the end of every run unless you pass `--no-dump`.
+Here the run simply stopped at the five-second mark, wherever the cores happened to
+be, and `exccause=4` names only the last exception they took, an ordinary interrupt.
+Chapter 7 reads such a dump when a program stops where it should not.
 
 Every board's model works this way: it turns what the chip does on its pins into
 something you can look at or listen to, and turns your script into what a person would
@@ -425,12 +442,12 @@ versions for every firmware crate in the book:
 # needs the chip as a feature, which each firmware crate sets through its
 # `s3` and `s31` features.
 [workspace.dependencies]
-esp-hal = { version = "~1.2.3", features = ["unstable"] }
-esp-rtos = { version = "0.4.0", features = ["embassy"] }
-esp-bootloader-esp-idf = "0.6.0"
-esp-println = "0.18.0"
-esp-backtrace = { version = "0.20.0", features = ["panic-handler", "println"] }
-esp-alloc = "0.11.0"
+esp-hal = { version = "~1.3.0", features = ["unstable"] }
+esp-rtos = { version = "0.5.0", features = ["embassy"] }
+esp-bootloader-esp-idf = "0.7.0"
+esp-println = "0.19.0"
+esp-backtrace = { version = "0.21.0", features = ["panic-handler", "println"] }
+esp-alloc = "0.12.0"
 embassy-executor = "0.10.0"
 embassy-time = "0.5.1"
 embassy-sync = "0.8.0"
@@ -459,9 +476,9 @@ embedded-hal-bus = "0.3.0"
 oxivgl = { version = "=0.9.2", default-features = false }
 oxivgl-sys = { version = "=0.2.6", default-features = false }
 # The network (Chapters 18 and 19). esp-radio wraps Espressif's closed Wi-Fi
-# libraries; 1.0.0-beta.2 is yanked, so beta.1 is pinned exactly. embassy-net
+# libraries; it is a release candidate, so 1.0.0-rc.0 is pinned exactly. embassy-net
 # is the TCP/IP stack on smoltcp, with only the protocols the book uses.
-esp-radio = { version = "=1.0.0-beta.1", features = ["wifi"] }
+esp-radio = { version = "=1.0.0-rc.0", features = ["wifi"] }
 embassy-net = { version = "0.9.1", features = [
     "medium-ethernet",
     "proto-ipv4",
@@ -506,13 +523,15 @@ trouble-host = { version = "0.7.0", default-features = false, features = [
     "default-packet-pool",
 ] }
 bt-hci = "0.9.0"
-# Storage (Chapter 21). esp-storage reads and writes the flash chip; 0.11 needs
-# esp-hal 1.3 and Rust 1.100, so the book stays on 0.10. sequential-storage keeps
-# a key-value map and a queue on any NOR flash, through the async traits of
+# Storage (Chapter 21). esp-hal's `flash` driver reads, writes and erases the
+# flash chip.
+# esp-bootloader-esp-idf reads the partition table on top of it (its
+# `unstable-hal` feature), and its `embedded-storage` feature gives each
+# partition embedded-storage's NOR flash traits. sequential-storage keeps a
+# key-value map and a queue on any NOR flash, through the async traits of
 # embedded-storage-async (embassy-embedded-hal's `BlockingAsync` adapts the
 # blocking flash). The SD card: esp-hal's SDMMC host under the `sdio` crate's
 # card, and embedded-sdmmc's FAT on top.
-esp-storage = { version = "0.10.0", features = ["embedded-storage"] }
 embedded-storage = "0.3.1"
 embedded-storage-async = "0.4.1"
 sequential-storage = "=8.0.2"
@@ -655,25 +674,28 @@ have just read, plus a `rust-toolchain.toml` for its single chip.
 ## From source to a running chip
 
 `tools/fw.py s3 run` does three things, and you can see each one, because it prints
-every command before running it.
+every command before running it. fw.py prints them with absolute paths; here they are
+with paths that start at `code/firmware`, so you can run them by hand from there, one
+after the other.
 
 **It builds** the program with the chip's toolchain, target and feature, in release
-mode:
+mode, into the S3's own target directory:
 
 ```sh
-cargo +esp-1.98 build -p ch01-hello --bin ch01_hello --target xtensa-esp32s3-none-elf \
-    --features s3 -Zbuild-std=core,alloc --release
+CARGO_TARGET_DIR=target/esp-1.100 cargo +esp-1.100 build -p ch01-hello --bin ch01_hello \
+    --target xtensa-esp32s3-none-elf --features s3 -Zbuild-std=core,alloc --release
 ```
 
 The result is an ELF file, the same format a desktop Linux program has: code, data and
 symbols, with an address for every section. A chip cannot boot an ELF file.
 
-**It writes a flash image** with espflash:
+**It writes a flash image** with espflash, into a folder of the target directory:
 
 ```sh
+mkdir -p target/esp-1.100/images
 espflash save-image --chip esp32s3 --merge \
-    target/esp-1.98/xtensa-esp32s3-none-elf/release/ch01_hello \
-    target/esp-1.98/images/ch01_hello-s3.bin
+    target/esp-1.100/xtensa-esp32s3-none-elf/release/ch01_hello \
+    target/esp-1.100/images/ch01_hello-s3.bin
 ```
 
 `save-image` converts the ELF into the ESP image format, a header followed by the
@@ -684,7 +706,7 @@ each at the offset where the chip expects it, and pads the rest:
 | --- | --- | --- |
 | `0x0` (S3), `0x2000` (S31) | the second-stage bootloader, which espflash bundles | about 20 KiB |
 | `0x8000` | the partition table: what is where in flash | 3 KiB |
-| `0x10000` | your application, in the partition called `factory` | 87,504 bytes (S3), 45,280 bytes (S31) |
+| `0x10000` | your application, in the partition called `factory` | 93,280 bytes (S3), 53,024 bytes (S31) |
 
 The merged file is 4 MiB, the size of the flash espflash assumes, and it is exactly what
 you would write to a board's flash. espflash prints the application's size as it saves
@@ -693,8 +715,9 @@ the image.
 **It boots the image** in esp32sim:
 
 ```sh
-esp32sim --chip s3 --boot rom --rom .tools/roms/esp32s3_rev0_rom.elf \
-    --flash-image .../images/ch01_hello-s3.bin --elf .../release/ch01_hello \
+../../.tools/bin/esp32sim --chip s3 --boot rom --rom ../../.tools/roms/esp32s3_rev0_rom.elf \
+    --flash-image target/esp-1.100/images/ch01_hello-s3.bin \
+    --elf target/esp-1.100/xtensa-esp32s3-none-elf/release/ch01_hello \
     --console usb --board none --flash-mb 4 \
     --exit-on "ch01_hello: done" --max-seconds 5
 ```
@@ -719,8 +742,8 @@ goes to esp32sim, which is where `--exit-on` and `--max-seconds` came from.
 ### Reading the boot log
 
 Here is the console of the S3 run, everything the chip printed, from the ROM's first
-line to the program's last (emulated, esp32sim at revision `09d66784`, the S3 image
-built with `esp-1.98`):
+line to the program's last (emulated, esp32sim at revision `ab8af48c`, the S3 image
+built with `esp-1.100`):
 
 ```text
 ESP-ROM:esp32s3-20210327
@@ -742,11 +765,11 @@ I (7) boot: ## Label            Usage          Type ST Offset   Length
 I (7) boot:  0 nvs              WiFi data        01 02 00009000 00006000
 I (7) boot:  1 phy_init         RF data          01 01 0000f000 00001000
 I (7) boot:  2 factory          factory app      00 00 00010000 003f0000
-I (7) esp_image: segment 0: paddr=00010020 vaddr=3c000020 size=01b18h (  6936) map
-I (8) esp_image: segment 1: paddr=00011b40 vaddr=3fc89a5c size=0085ch (  2140) load
-I (9) esp_image: segment 2: paddr=000123a4 vaddr=40378000 size=01a5ch (  6748) load
-I (9) esp_image: segment 3: paddr=00013e08 vaddr=00000000 size=0c210h ( 49680) 
-I (13) esp_image: segment 4: paddr=00020020 vaddr=42010020 size=05580h ( 21888) map
+I (7) esp_image: segment 0: paddr=00010020 vaddr=3c000020 size=0192ch (  6444) map
+I (8) esp_image: segment 1: paddr=00011954 vaddr=3fc89a90 size=005c4h (  1476) load
+I (8) esp_image: segment 2: paddr=00011f20 vaddr=40378000 size=01a90h (  6800) load
+I (9) esp_image: segment 3: paddr=000139b8 vaddr=00000000 size=0c660h ( 50784) 
+I (13) esp_image: segment 4: paddr=00020020 vaddr=42010020 size=06c1ch ( 27676) map
 I (15) boot: Loaded app from partition at offset 0x10000
 Hello from the esp32s3!
 step 1 at 500 ms
@@ -782,13 +805,12 @@ through a cache. On the S3, `0x42010020` is where the program's code appears, an
 `0x3c000020` its read-only data, such as the string `"Hello from the {}!"`. The S3
 executes most of your program straight from flash, through that cache.
 
-Segment 3 has the address 0 and no type. It is padding, 49,680 bytes of it. The memory
+Segment 3 has the address 0 and no type. It is padding, 50,784 bytes of it. The memory
 management unit maps flash in pages of 64 KiB, and a mapped segment must start at the
 same offset within a page in flash as in the address space, so espflash fills the gap
-before segment 4 with an unused segment. That padding is most of the difference
-between the S3's application (87,504 bytes) and the S31's (45,280 bytes); the rest is
-that Xtensa code is larger than compressed RISC-V code for the same program. Chapter 2
-returns to the memory map.
+before segment 4 with an unused segment. That padding is why the S3's application
+(93,280 bytes) is so much larger than the S31's (53,024 bytes): without it, the S3's
+would be the smaller of the two. Chapter 2 returns to the memory map.
 
 **Your program** writes the last five lines: its greeting, then three steps, each
 exactly 500 ms after the one before, since the emulator's time is the chip's clock and
@@ -829,7 +851,7 @@ arrives, and the second ends the run:
 
 ```text
 [emu] --exit-on "ch01_hello: done" matched on usb at t=1.506s
-[emu] stop: Halted — core0 361430985 + core1 0 insns in 1.7s wall = 210.6 Minsn/s; emulated 1.506s (361431040 cycles); 103 exceptions, 0 interrupts
+[emu] stop: Halted — core0 361496530 + core1 0 insns in 1.7s wall = 208.0 Minsn/s; emulated 1.506s (361496576 cycles); 85 exceptions, 0 interrupts
 ```
 
 The run stopped because the text appeared, 1.506 seconds after power-on: about 6 ms
@@ -843,18 +865,18 @@ needed no interrupts, because `Delay` spins instead of waiting for one.
 The S31's report ends with lines about the chip's model:
 
 ```text
-esp32s31: 15 unmodelled peripheral registers used as storage: 0x20109c0c=0x64646400 0x2010f804=0x103010b 0x20583e00=0x0 0x20587084=0x0 0x205870ac=0x0 0x205870bc=0x0 0x205870c0=0x0 0x205870dc=0x0 0x205870e0=0x0 0x2058715c=0x8 0x20587180=0x102 0x20587184=0x103 0x20587188=0x105 0x20587190=0x17 0x20710020=0x0
-esp32s31: 3 peripheral registers whose model refused an access (dropped; last value written): 0x20581048x2(last write 0x0) 0x20581064x4(last write 0x0) 0x20587118x1(last write 0x62e)
+esp32s31: 30 unmodelled peripheral registers used as storage: 0x20109c0c=0x64646400 0x2010f804=0x103010b 0x20583e00=0x0 0x20587084=0x0 0x20587098=0x0 0x205870ac=0x0 0x205870b0=0x0 0x205870b4=0x0 0x205870b8=0x0 0x205870bc=0x0 0x205870c0=0x0 0x205870c8=0x0 0x205870dc=0x0 0x205870e0=0x0 0x205870e4=0x0 0x205870f8=0x0 0x2058710c=0x0 0x20587110=0x0 0x20587138=0x0 0x2058714c=0x0 0x2058715c=0x8 0x20587180=0x102 0x20587184=0x103 0x20587188=0x105 0x20587190=0x17 0x205871b4=0x0 0x2070105c=0x0 0x20710030=0x0 0x2071004c=0x0 0x20814004=0x801
+esp32s31: 4 peripheral registers whose model refused an access (dropped; last value written): 0x2010f024x1(last write 0x8) 0x20581048x4(last write 0x400000) 0x20581064x4(last write 0x0) 0x20587118x1(last write 0x62f)
 ```
 
 The first line lists registers that no model covers: esp32sim keeps what the program
 writes to them and reads it back, like memory, so code that only configures them runs
-on. The second lists three registers whose model refused the write: two belong to a
-watchdog that `esp_hal::init` turns off, the third to a clock the program never uses
-(Chapter 7 decodes all three). The program depends on none of them, so the run is
-correct, but the lines are there so that you know. When a program misbehaves in the
-emulator, this report is the first place to look, and Chapter 7 shows how to follow
-such a lead with `--log-periph` and `--debug`.
+on. The second lists four registers whose model refused the write: two belong to a
+watchdog that `esp_hal::init` turns off, the other two to clocks and timers the program
+never uses (Chapter 7 decodes all four). The program depends on none of them, so the run
+is correct, but the lines are there so that you know. When a program misbehaves in the
+emulator, this report is the first place to look, and Chapter 7 shows how to follow such
+a lead with `--log-periph` and `--debug`.
 
 ## The same firmware in a browser
 
@@ -874,7 +896,7 @@ tools/fw.py s3 parts -p ch01-hello --bin ch01_hello
 ```
 
 It writes `bootloader.bin`, `partition-table.bin` and `app.bin` into a folder next to
-the merged image, `code/firmware/target/esp-1.98/images/ch01_hello-s3/` for the S3
+the merged image, `code/firmware/target/esp-1.100/images/ch01_hello-s3/` for the S3
 (`target/stable/` for the S31). Then:
 
 1. Open the page and press *Configure a machine*.
@@ -943,9 +965,9 @@ Appendix I lists the same command for every program of the book, with what each 
 needs on a board. Here is what fw.py does, by hand:
 
 ```sh
-. ~/export-esp-1.98.sh              # or ~/export-esp.sh, espup's default name
+. ~/export-esp-1.100.sh             # or ~/export-esp.sh, espup's default name
 cd code/firmware
-cargo +esp-1.98 build --release -p ch01-hello --bin ch01_hello \
+cargo +esp-1.100 build --release -p ch01-hello --bin ch01_hello \
     --target xtensa-esp32s3-none-elf -Zbuild-std=core,alloc --features s3
 espflash flash --monitor --chip esp32s3 \
     target/xtensa-esp32s3-none-elf/release/ch01_hello
@@ -969,15 +991,16 @@ with the stable toolchain, `--target riscv32imafc-unknown-none-elf`, `--features
 and `--chip esp32s31`, or with `tools/fw.py s31 flash`.
 
 > [!NOTE]
-> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), `ch01_hello`
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), with images
+> built on esp-hal 1.2.3 at the time, `ch01_hello`
 > printed the same five lines as in esp32sim, timestamps included. The boot log showed
 > what the paragraph above predicts: the same sequence and the same segments, chip
 > revision v0.2 as in the emulator, and a reset cause of `USB_UART_CHIP_RESET` from
 > espflash's reset through the chip's USB port. espflash found 8 MB of flash; the
 > bootloader still reported 4MB, the size in the header of the merged image the board
-> was given (Appendix I). The images built with `esp-1.99` and `esp-1.100`
-> printed nothing at all: the RTC watchdog reset the chip every nine seconds, the
-> board's side of the fault esp32sim showed (Chapter 26).
+> was given (Appendix I). The images that `esp-1.99` and `esp-1.100` built from
+> esp-hal 1.2.3 printed nothing at all: the RTC watchdog reset the chip every nine
+> seconds, the board's side of the fault esp32sim showed (Chapter 26).
 
 ## Common pitfalls
 
@@ -986,12 +1009,11 @@ and `--chip esp32s31`, or with `tools/fw.py s31 flash`.
   `tools/fw.py`, or pass `--target` and `--features` yourself.
 - **The Xtensa linker is missing.** A build for the S3 that fails at the linking step
   with "linker `xtensa-esp32s3-elf-gcc` not found" means the shell has not loaded
-  `espup`'s environment. Run `. ~/export-esp-1.98.sh` (or `. ~/export-esp.sh`, if
+  `espup`'s environment. Run `. ~/export-esp-1.100.sh` (or `. ~/export-esp.sh`, if
   espup wrote its default file).
 - **The wrong toolchain for the S3.** `cargo +esp` uses whatever `espup` installed
-  last. An image that faults before `main` in the emulator, inside esp-hal's exception
-  handler, is the symptom of a toolchain newer than `esp-1.98`. On a board, the same
-  image prints nothing after the bootloader and resets every nine seconds.
+  last. With a fork older than `esp-1.100`, Cargo refuses to build, because esp-hal
+  1.3.0 requires Rust 1.100. Name the version, as `tools/fw.py` does.
 - **A run that never ends.** Without `--exit-on` or `--max-seconds`, esp32sim runs your
   firmware's final `loop` forever. Always give a limit.
 - **An empty console.** The program printed on the other console. Try `--console all`
@@ -1007,7 +1029,7 @@ and `--chip esp32s31`, or with `tools/fw.py s31 flash`.
 - The book uses the bare-metal half of esp-rs: esp-hal for drivers, esp-rtos and
   Embassy for concurrency, esp-radio for the radio, all `no_std`. The other half puts
   `std` on top of ESP-IDF.
-- The ESP32-S3 has Xtensa cores and needs Espressif's toolchain (`esp-1.98` in this
+- The ESP32-S3 has Xtensa cores and needs Espressif's toolchain (`esp-1.100` in this
   book) with `-Zbuild-std`; the ESP32-S31 has RISC-V cores and builds with stable
   Rust. One workspace serves both, with the chip as a Cargo feature, and `tools/fw.py`
   picks the toolchain.

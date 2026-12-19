@@ -2,7 +2,7 @@
 //!
 //! | Executor | Tasks |
 //! | --- | --- |
-//! | interrupt, priority 2 (`FROM_CPU_INTR1`) | the board: panel, touch, sensors, speaker, ring |
+//! | interrupt, priority 2 (`FROM_CPU_INTR2`) | the board: panel, touch, sensors, speaker, ring |
 //! | thread mode | LVGL and the view; lab, keeper, network, MQTT, updater, supervisor |
 //!
 //! All of it on core 0, as Chapter 17 ran LVGL: the chapter explains why the
@@ -183,7 +183,7 @@ pub async fn run(spawner: Spawner, build: Build) {
         esp_alloc::heap_allocator!(size: bsp::DRAM_HEAP);
     }
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     println!("lab-monitor: {}", bsp::BOARD);
 
     // Chapter 23: how the last run ended, and whether this one is safe.
@@ -296,7 +296,7 @@ pub async fn run(spawner: Spawner, build: Build) {
         sense: !safe,
     };
     let parts = bsp::board_parts!(peripherals);
-    let lvgl = match bsp::start(parts, peripherals.FROM_CPU_INTR1, board) {
+    let lvgl = match bsp::start(parts, peripherals.FROM_CPU_INTR2, board) {
         Ok(lvgl) => lvgl,
         Err(error) => {
             println!("lvgl: {error:?}");

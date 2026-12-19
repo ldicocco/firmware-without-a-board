@@ -35,12 +35,12 @@ book's chip-independent design meets a device with real bandwidth.
 
 ## What runs where
 
-Trial T3 ran esp-hal 1.2.3's LCD_CAM and SPI drivers against esp32sim at revision
-`09d66784` (`trials/t3-displays`). Every run in this chapter is on that revision.
+Trial T3 ran esp-hal's LCD_CAM and SPI drivers against esp32sim at revision
+`ab8af48c` (`trials/t3-displays`). Every run in this chapter is on that revision.
 
 | Program | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |
-| `ch14_rgb_direct` | `waveshare-lcd4b`: LCD_CAM in DPI mode, from PSRAM | no: no LCD_CAM driver in esp-hal 1.2.3, no RGB panel on the Mosaico |
+| `ch14_rgb_direct` | `waveshare-lcd4b`: LCD_CAM in DPI mode, from PSRAM | no: esp-hal 1.3 has an S31 LCD_CAM driver, but esp32sim does not model the S31's LCD_CAM, and the Mosaico has no RGB panel |
 | `ch14_rgb_panel` | `waveshare-lcd4b`: bounce buffers, double buffering | no, as above |
 | `ch14_amoled` | `waveshare-amoled18-v2`: CO5300, 368 × 448 | `mosaico`: CO5300, 480 × 480 |
 
@@ -617,6 +617,8 @@ not among those types, so the chapter writes one:
 pub struct Circular {
     descriptors: &'static mut [DmaDescriptor],
     in_psram: bool,
+    /// The largest burst every piece's start is aligned to.
+    burst_align: Option<BurstSize>,
 }
 
 impl Circular {
@@ -630,7 +632,9 @@ impl Circular {
         in_psram: bool,
     ) -> Result<Self, Error> {
         let mut used = 0;
+        let mut align = u32::MAX;
         for (descriptor, (buffer, len, eof)) in descriptors.iter_mut().zip(pieces) {
+            align = align.min(buffer.addr().trailing_zeros());
             descriptor.buffer = buffer;
             descriptor.set_size(len);
             descriptor.set_length(len);
@@ -648,6 +652,7 @@ impl Circular {
         Ok(Self {
             descriptors: ring,
             in_psram,
+            burst_align: burst_for(align),
         })
     }
 
@@ -659,6 +664,18 @@ impl Circular {
             .filter(|descriptor| descriptor.flags.suc_eof())
             .map(|descriptor| core::ptr::from_ref(descriptor).addr())
             .filter_map(|address| u32::try_from(address).ok())
+    }
+}
+
+/// The largest burst that an address with `zeros` trailing zero bits is aligned to.
+fn burst_for(zeros: u32) -> Option<BurstSize> {
+    match zeros {
+        6.. => Some(BurstSize::Size64),
+        5 => Some(BurstSize::Size32),
+        4 => Some(BurstSize::Size16),
+        3 => Some(BurstSize::Size8),
+        2 => Some(BurstSize::Size4),
+        _ => None,
     }
 }
 
@@ -674,10 +691,7 @@ unsafe impl DmaTxBuffer for Circular {
         Preparation {
             start: self.descriptors.as_mut_ptr(),
             accesses_psram: self.in_psram,
-            burst_transfer: BurstConfig {
-                external_memory: ExternalBurstConfig::Size64,
-                ..BurstConfig::default()
-            },
+            burst_align: self.burst_align,
             check_owner: Some(false),
             auto_write_back: false,
         }
@@ -705,7 +719,10 @@ memory stays put for the transfer. `prepare` returns the first descriptor and ho
 DMA should treat the memory. `check_owner: Some(false)` tells the DMA not to check the
 descriptors' owner bits, and `auto_write_back: false` not to write them back, so the
 same ring can go round forever without the CPU handing descriptors back to the DMA.
-`accesses_psram` and the 64-byte burst size matter when the pieces are in PSRAM.
+`accesses_psram` says whether the pieces are in PSRAM. `burst_align` is the alignment
+the buffer guarantees, the largest burst that every piece's start is a multiple of,
+which `new` works out from the addresses (`burst_for`). The burst size is not the
+buffer's to choose: it is the driver's DMA configuration, which the next program sets.
 
 ### Scanning straight from PSRAM
 
@@ -824,7 +841,7 @@ impl Direct {
     /// data cache, and the DMA reads PSRAM itself: the frame's cache lines go back
     /// to PSRAM first, or the panel shows what PSRAM held before.
     pub fn start(
-        dpi: Dpi<'static, Blocking>,
+        mut dpi: Dpi<'static, Blocking>,
         descriptors: &'static mut [DmaDescriptor; FRAME_DESCRIPTORS],
         frame: &'static mut [u8],
     ) -> Result<Self, Error> {
@@ -840,6 +857,11 @@ impl Direct {
             (start, len, offset + len == FRAME_BYTES)
         });
         let ring = Circular::new(descriptors, pieces, true)?;
+        // PSRAM gives its best in 64-byte bursts, which every piece holds whole.
+        dpi.apply_dma_config(
+            &DmaConfig::default().with_external_burst(DmaExternalBurst::Size64),
+        )
+        .map_err(|_| Error::Config)?;
         listen_for_eof(frame_sent);
         let running = dpi.send(true, ring).map_err(|(error, _, _)| error)?;
         Ok(Self { _running: running })
@@ -858,6 +880,10 @@ checks that the frame is memory a DMA can read, aligned as it must be, and
 `writeback` pushes the frame's cache lines out to PSRAM. Without it, the panel can show
 what PSRAM held before the CPU drew, in stripes as wide as the lines that had not been
 written back.
+
+Before it starts the transfer, `start` asks the DMA for 64-byte bursts from external
+memory with `apply_dma_config`: PSRAM gives its best in bursts of a cache line, and
+every piece of the ring holds whole bursts.
 
 The interrupt is the second new thing. The DPI driver owns DMA channel 0 but takes no
 interrupt from it, so the program binds its own handler to `DMA_OUT_CH0` and enables
@@ -958,18 +984,19 @@ println!("scanout: {}", direct.frames());
 
 ```text
 ch14_rgb_direct: on the esp32s3
-panel: 35 commands through the expander in 435 ms
-framebuffer: 460800 bytes at 0x3c020000
+panel: 35 commands through the expander in 434 ms
+framebuffer: 460800 bytes at 0x3c030000
 scanout: started, 60.331 Hz expected
 scanout: 60 frames, 60.243 Hz, 16588 to 16608 us apart
 ch14_rgb_direct: done
 ```
 
-The frame came from the first byte of PSRAM, `0x3c02_0000`, as Chapter 8's map said.
-Sixty frames in a second at 60.243 Hz, against 60.331 Hz computed: 0.15 % slow. That
-difference is the emulator's, not the program's. esp32sim spreads each frame's bytes
-over the whole frame period and rounds a fraction of a byte away at each step, so its
-frames run about 24 µs long. A board's frame takes the 16,575 µs the timing says.
+The frame came from the first byte of PSRAM, `0x3c03_0000`: esp-hal maps PSRAM after the
+pages the flash already uses (Chapter 8), three of them in this program. Sixty frames in
+a second at 60.243 Hz, against 60.331 Hz computed: 0.15 % slow. That difference is the
+emulator's, not the program's. esp32sim spreads each frame's bytes over the whole frame
+period and rounds a fraction of a byte away at each step, so its frames run about 24 µs
+long. A board's frame takes the 16,575 µs the timing says.
 
 ![The RGB panel of the Waveshare ESP32-S3-Touch-LCD-4B, 480 × 480, from ch14_rgb_direct: eight vertical color bars over the top two thirds (white, yellow, cyan, green, magenta, red, blue, black), and under them a ramp of 32 grays from black on the left to white on the right.](../images/screens/ch14-rgb-direct-s3.png)
 
@@ -1467,16 +1494,16 @@ ch14_rgb_panel: on the esp32s3
 panel: 35 commands through the expander
 scanout: 2 blocks of 16 lines, 520 us to refill each
 sampler: alarm raised at 28.12 °C (sampled at 3400 ms)
-scanout: 272 frames, 60.244 Hz, 16587 to 16609 us apart
+scanout: 272 frames, 60.245 Hz, 16581 to 16603 us apart
 scanout: 8159 refills, 0 blocks missed, 45 swaps
-display: 45 screens drawn, the longest in 8686 us
+display: 45 screens drawn, the longest in 8578 us
 display: showing 29.86 °C (sampled at 4500 ms), alarm true
 ch14_rgb_panel: done
 ```
 
 Read it from the bottom. 45 screens drawn and 45 swaps: every frame the program drew
 reached the panel whole. 8,159 refills in 272 frames is thirty per frame, one per
-segment, and not one block was missed. Drawing a whole screen took at most 8.7 ms of
+segment, and not one block was missed. Drawing a whole screen took at most 8.6 ms of
 emulated time, half a frame, which leaves room. The alarm went up at 3,400 ms, as in
 Chapters 6 and 11.
 
@@ -1787,7 +1814,7 @@ println!(
 );
 ```
 
-It took 435 ms in `ch14_rgb_direct`'s output: 140 ms of waits the panel asks for, and
+It took 434 ms in `ch14_rgb_direct`'s output: 140 ms of waits the panel asks for, and
 about 3,500 I²C writes at 400 kHz. Slow, and done once at boot. The function gives the
 bus back at the end, because the board's touch controller (Chapter 15) is on it too.
 
@@ -2518,8 +2545,8 @@ On the S3:
 
 ```text
 ch14_amoled: on the esp32s3, a 368 × 448 panel from column 16
-free: 26 frames, 58.199 Hz, 16806 to 17559 us apart, 204800 bytes a frame
-with TE: 26 frames, 29.999 Hz, 33333 to 33334 us apart, 204800 bytes a frame
+free: 26 frames, 58.221 Hz, 16801 to 17550 us apart, 204800 bytes a frame
+with TE: 26 frames, 30.000 Hz, 33333 to 33334 us apart, 204800 bytes a frame
 on a board: 5120 us a frame on four lines at 80 MHz
 ch14_amoled: done
 ```
@@ -2528,7 +2555,7 @@ On the S31:
 
 ```text
 ch14_amoled: on the esp32s31, a 480 × 480 panel from column 0
-free: 26 frames, 46.534 Hz, 21187 to 21815 us apart, 373248 bytes a frame
+free: 26 frames, 46.542 Hz, 21183 to 21812 us apart, 373248 bytes a frame
 with TE: 26 frames, 30.000 Hz, 33333 to 33334 us apart, 373248 bytes a frame
 on a board: 9332 us a frame on four lines at 80 MHz
 ch14_amoled: done
@@ -2779,7 +2806,7 @@ in one place, drivers that take them as values.
 - **Binding the interrupt too early.** Creating the DPI driver disables the DMA
   channel's interrupt; bind the handler afterward.
 - **One-shot DPI in the emulator.** `send(false, …)` never completes in esp32sim
-  `09d66784`; use a descriptor ring and continuous mode.
+  `ab8af48c`; use a descriptor ring and continuous mode.
 - **A refill that is too slow.** Long critical sections elsewhere, or a lower interrupt
   priority than the work around it, and blocks are missed.
 - **The column offset.** A CO5300 picture shifted left by 16 pixels on Waveshare's

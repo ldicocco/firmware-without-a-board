@@ -123,7 +123,7 @@ A few programs need a setting, a second boot or another port:
 
   ```sh
   tools/fw.py s3 image -p ch21-storage --bin ch21_settings
-  espflash write-bin --monitor 0x0 code/firmware/target/esp-1.98/images/ch21_settings-s3.bin
+  espflash write-bin --monitor 0x0 code/firmware/target/esp-1.100/images/ch21_settings-s3.bin
   ```
 
 - **A second boot.** `ch21_settings` shows what survives a reset: it restarts itself
@@ -170,7 +170,7 @@ Four choices make the two runs comparable:
   line.
 - **The network's settings for the board only.** The tool builds the board's copies of
   the networked programs with the `LAB_*` settings in its environment, in a folder of
-  their own (`code/firmware/target/board-esp-1.98/`), and the emulated copies with the
+  their own (`code/firmware/target/board-esp-1.100/`), and the emulated copies with the
   book's defaults.
 
 Its files go to `code/firmware/target/board-runs/<chip>/`, outside git: for each
@@ -212,9 +212,13 @@ speaker, microphone or SD card wiring of the boards the chapters use. The progra
 use the network joined a home router's WPA2 network. No collector, broker or update
 server was running on it.
 
-The runs used esp32sim at the revision the book pins (`09d66784`), the `esp-1.98`
+The runs used esp32sim at `09d66784`, the revision the book pinned then, the `esp-1.98`
 toolchain, espflash 4.7.0 and esp-hal 1.2.3, on 15 and 16 December 2026, with
 `tools/board_run.py` as above, and fw.py's `flash` for the toolchain cases at the end.
+The book has since moved to esp-hal 1.3.0 and the `esp-1.100` toolchain (Appendix A).
+The results below are those of the runs with esp-hal 1.2.3, kept as they were measured;
+apart from the `ch01_hello` build in the toolchain table at the end, the programs have
+not run on the board with esp-hal 1.3.0 yet.
 
 ### An ESP32-S31 board (to come)
 
@@ -236,8 +240,9 @@ chosen at reset and the touch controller polled from the task that owns the bus
 
 ### On the Freenove ESP32-S3 board
 
-The table lists every S3 program the harness emulates, by chapter. "Same" means the
-same lines in the same order; where only numbers differ, the table says which.
+The table lists every S3 program the harness emulates, by chapter, as built for those
+runs with esp-hal 1.2.3 and `esp-1.98`. "Same" means the same lines in the same order;
+where only numbers differ, the table says which.
 
 | Ch. | Program | On the Freenove board |
 |---|---|---|
@@ -252,7 +257,7 @@ same lines in the same order; where only numbers differ, the table says which.
 | 7 | `ch07_log`, `ch07_find_the_bug`, `ch07_bugs_fixed` | same lines, about 125 ms later |
 | 7 | `ch07_defmt` | decoded by espflash, with file and line |
 | 8 | `ch08_static_vs_heap`, `ch08_fragmentation` | identical |
-| 8 | `ch08_psram` | same lines; 730 and 717 µs for 513 and 513 |
+| 8 | `ch08_psram` | same lines; 730 and 717 µs for 512 and 512 |
 | 9 | `ch09_tmp102`, `ch09_env_sensors` | no sensors: a panic, and acknowledge errors |
 | 10 | `ch10_alarm` | no sensor: "sensor lost at 750 ms" |
 | 11 | `ch11_first_screen`, `ch11_draw_cost` | identical, with no panel connected |
@@ -273,7 +278,7 @@ same lines in the same order; where only numbers differ, the table says which.
 | 21 | `ch21_event_log` | 24 s for 3.8; keeps 2,919 events for 3,926 |
 | 21 | `ch21_sd_log` | no card on the book's SD pins |
 | 22 | `ch22_late_frames`, `ch22_split_cores` | a handshake takes 1,206 ms for 313 |
-| 22 | `ch22_shared` | the race loses 4 additions for 31,240 |
+| 22 | `ch22_shared` | the race loses 4 additions for 31,230 |
 | 23 | `ch23_watchdog_recovery` | the same three crashes and safe mode |
 | 23 | `ch23_deep_sleep` | wakes on its timer, awake some 160 ms each time: its budget reads 256 to 284 µA for 18 |
 | 24 | `ch24_thermocouple` | 0.00 °C frames, then fixed (below) |
@@ -292,10 +297,10 @@ image, and UART0 was watched through the bridge at the same time:
 
 | Build | In esp32sim | On the Freenove board |
 |---|---|---|
-| `esp-1.98`, esp-hal 1.2.3 (the book's) | starts | starts |
+| `esp-1.98`, esp-hal 1.2.3 (the book's at the time) | starts | starts |
 | `esp-1.99`, esp-hal 1.2.3 | a fault in start-up, after 83 exceptions | prints nothing; the RTC watchdog resets the chip every 9 s |
 | `esp-1.100`, esp-hal 1.2.3 | a fault in start-up | prints nothing; resets every 9 s |
-| `esp-1.100`, esp-hal 1.3.0 | starts | starts, and prints its three steps |
+| `esp-1.100`, esp-hal 1.3.0 (the book's since) | starts | starts, and prints its three steps |
 
 So the board agrees with esp32sim in all four cases, and Chapter 26 settles the case
 there: the fault lies in esp-hal 1.2.3's start-up code built by the newer compilers,
@@ -319,7 +324,7 @@ The differences come from five places, each one a limit the chapters name:
   `ch22_shared`'s atomics five to seven times. Chapter 22's thread-mode executor then
   missed 39 frames for 19, and its worst lateness was 1.18 s for 0.31 s.
 - **Parallel cores.** esp32sim runs the two cores in turn, 64 instructions each
-  (Chapter 22), which made `ch22_shared`'s unsynchronized counter lose 31,240 of
+  (Chapter 22), which made `ch22_shared`'s unsynchronized counter lose 31,230 of
   200,000 additions. The board's cores lost 4. A race that costs little on silicon in
   one run is still a race.
 - **Flash.** esp32sim erases a sector at once; the board's flash took 14.5 ms. A log

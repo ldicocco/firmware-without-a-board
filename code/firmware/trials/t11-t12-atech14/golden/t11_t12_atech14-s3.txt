@@ -1,5 +1,5 @@
 t11: on the esp32s3
-t11: ring sent in 668 us
+t11: ring sent in 672 us
 t12: count -4 at 1007 ms
 t12: count -8 at 1027 ms
 t12: count -12 at 1047 ms

@@ -87,16 +87,11 @@ fn core1() {
 fn main() -> ! {
     let peripherals = esp_hal::init(esp_hal::Config::default());
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
 
     static STACK: StaticCell<Stack<4096>> = StaticCell::new();
     let stack = STACK.init(Stack::new());
-    esp_rtos::start_second_core(
-        peripherals.CPU_CTRL,
-        peripherals.FROM_CPU_INTR1,
-        stack,
-        core1,
-    );
+    esp_rtos::start_second_core(peripherals.CPU_CTRL, stack, core1);
 
     // ANCHOR: main
     for (round, way) in (1..).zip(Way::ALL) {

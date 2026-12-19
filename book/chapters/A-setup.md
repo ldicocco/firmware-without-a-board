@@ -8,7 +8,8 @@ one.
 
 Everything here was checked on 7 and 8 December 2026 on macOS (Apple silicon) with the
 versions named, as each chapter that needs a piece was written, and the esp32sim steps
-again whenever the book moved to a newer esp32sim, last on 14 December. The steps are
+again whenever the book moved to a newer esp32sim, last on 14 December, and the Rust
+steps again on 16 December, for esp-hal 1.3 and `esp-1.100`. The steps are
 the same on Linux. On Windows, use WSL 2.
 
 ## The pieces and why each is needed
@@ -16,10 +17,10 @@ the same on Linux. On Windows, use WSL 2.
 | Piece | Version | Needed for |
 | --- | --- | --- |
 | Rust (stable) with `riscv32imafc-unknown-none-elf` | 1.100.1 | the ESP32-S31's firmware, the host tools and tests |
-| Espressif's Rust fork `esp-1.98`, installed by espup | 1.98.1.0 | the ESP32-S3's firmware (Xtensa) |
+| Espressif's Rust fork `esp-1.100`, installed by espup | 1.100.0.0 | the ESP32-S3's firmware (Xtensa) |
 | Espressif's Xtensa GCC | from espup | linking the ESP32-S3's firmware |
 | espflash | 4.7.0 (4.5.0 or newer) | flash images for both chips |
-| esp32sim | `main` at `09d66784` | running the firmware |
+| esp32sim | `main` at `ab8af48c` | running the firmware |
 | mask ROMs | esp-rom-elfs 20260528 | booting the emulated chips as silicon boots |
 | Python 3 | 3.11 or newer | `tools/fw.py`, `tools/run_examples.py`, `tools/board_run.py` |
 | Espressif's RISC-V GCC | esp-14.2.0 or newer | compiling LVGL's C for the ESP32-S31 (Chapters 16 and 17) |
@@ -35,6 +36,31 @@ support yet, so Espressif maintains a fork of the compiler. That fork builds `co
 and `alloc` for the chip from source (`-Zbuild-std`), and it links with Espressif's
 GCC.
 
+## Two checkouts, side by side
+
+You work with two repositories: the book's, with the code of every chapter, and
+esp32sim's, which you build the emulator from and which holds its browser page and the
+firmware images of its sample boards. Clone both into the same folder, whichever you
+like:
+
+```sh
+git clone https://github.com/ldicocco/firmware-without-a-board
+git clone https://github.com/mikroverk/esp32sim
+```
+
+```text
+your folder/
+├── firmware-without-a-board/   the book's code; .tools/ gets espflash, esp32sim, the ROMs
+└── esp32sim/                   the emulator's sources, its web page, sample firmware
+```
+
+The book's commands rely on this layout where they reach from one checkout into the
+other: `../firmware-without-a-board/.tools/bin/esp32sim` from esp32sim's checkout,
+`--web-dir ../esp32sim/web` from the book's. Every command runs from the root of the
+book's repository unless the text says otherwise; the few that run from esp32sim's
+checkout, or from a folder of the book's such as `code/host`, say so or start with
+their `cd`.
+
 ## Rust for the ESP32-S31 and the host
 
 Install Rust with `rustup` from <https://rustup.rs>, or update it, and add the S31's
@@ -46,9 +72,9 @@ rustup target add riscv32imafc-unknown-none-elf
 rustc --version          # 1.100.0 or newer
 ```
 
-The firmware workspace declares `rust-version = "1.95"`, the oldest compiler that the
-pinned crates accept. The book was produced with 1.100.0 and, since 9 December 2026,
-1.100.1.
+The firmware workspace declares `rust-version = "1.100"`, the oldest compiler that the
+pinned crates accept: esp-hal 1.3.0 and its companion crates need Rust 1.100. The book
+was produced with 1.100.0 and, since 9 December 2026, 1.100.1.
 
 ## The Xtensa toolchain for the ESP32-S3
 
@@ -56,12 +82,12 @@ espup installs Espressif's Rust fork and its GCC (the book used espup 0.17.1):
 
 ```sh
 cargo install espup --locked
-espup install --name esp-1.98 --toolchain-version 1.98.1.0 \
-    --targets esp32s3 --export-file ~/export-esp-1.98.sh
+espup install --name esp-1.100 --toolchain-version 1.100.0.0 \
+    --targets esp32s3 --export-file ~/export-esp-1.100.sh
 ```
 
-`--name` installs the fork as a rustup toolchain called `esp-1.98`, so that
-`cargo +esp-1.98` selects it. Without `--name`, espup calls every version it installs
+`--name` installs the fork as a rustup toolchain called `esp-1.100`, so that
+`cargo +esp-1.100` selects it. Without `--name`, espup calls every version it installs
 `esp`, replacing the previous one, and a project that says `+esp` builds with
 whichever version you installed last. The book names the version for that reason.
 
@@ -70,8 +96,8 @@ libclang that espup installed beside the fork. Load it in every shell that build
 the ESP32-S3, or from your shell's profile:
 
 ```sh
-. ~/export-esp-1.98.sh
-rustc +esp-1.98 --version    # rustc 1.98.1-nightly (...) (1.98.1.0)
+. ~/export-esp-1.100.sh
+rustc +esp-1.100 --version   # rustc 1.100.0-nightly (...) (1.100.0.0)
 xtensa-esp32s3-elf-gcc --version
 ```
 
@@ -83,19 +109,15 @@ default file later, load `~/export-esp.sh` instead: the book's tools need nothin
 the file but the Xtensa GCC on your `PATH` (and, for LVGL, the libclang), and they do
 not care which file put it there. espup 0.17.1 installs the same GCC,
 esp-15.2.0_20250920, whichever Rust version it installs, and the book's builds used it.
-Wherever the book writes `. ~/export-esp-1.98.sh`, read the name of your own file.
+Wherever the book writes `. ~/export-esp-1.100.sh`, read the name of your own file.
 
 > [!NOTE]
-> **Why 1.98.1.0 and not a newer fork?** With esp-hal 1.2.3, the forks 1.99.0.0 and
-> 1.100.0.0 build and link the book's firmware, but the ESP32-S3 images they produce
-> fault at start-up in esp32sim, before `main` runs. Images built by 1.98.1.0 run. This
-> was found on 7 December 2026, and a real S3 board confirmed it on 16 December: the
-> same images print nothing there and the RTC watchdog resets the chip, so the fault is
-> in the start-up code they build, not in the emulator (Chapter 26). It is a known bug
-> of xtensa-lx-rt 0.23.0, fixed by esp-hal's pull request #6497 in xtensa-lx-rt 0.24.0
-> and esp-hal 1.3.0, with which `esp-1.100` works in both. The book moves to a newer
-> fork together with esp-hal 1.3, when esp32sim's S31 can start esp-hal 1.3's firmware:
-> then the workspace's versions change, and `tools/fw.py` names the new toolchain.
+> **Why `esp-1.100`.** esp-hal 1.3.0 and its companion crates need Rust 1.100, so an
+> older fork cannot build the book's firmware. Keep the fork and esp-hal together: with
+> esp-hal 1.2.3, the forks 1.99.0.0 and 1.100.0.0 built S3 images that faulted at
+> start-up, in esp32sim and on a real board alike, a bug of xtensa-lx-rt 0.23.0 that
+> esp-hal's pull request #6497 fixed in xtensa-lx-rt 0.24.0 and esp-hal 1.3.0
+> (Chapter 26). Older code built with `esp-1.98` is from that time (Appendix C).
 
 ## espflash
 
@@ -109,7 +131,7 @@ espflash --version           # espflash 4.7.0
 ```
 
 If another project needs an older espflash, install this one into the book's folder
-instead, where `tools/fw.py` looks first:
+instead, where `tools/fw.py` looks first (from the root of the book's repository):
 
 ```sh
 cargo install espflash --version 4.7.0 --locked --root .tools
@@ -132,20 +154,20 @@ same way when you need it: `cargo install cargo-bloat --version 0.12.1 --locked`
 esp32sim is not on crates.io. Its releases carry prebuilt binaries for macOS and
 Linux (<https://github.com/mikroverk/esp32sim/releases>), but the book needs fixes that
 came after the latest release, `v0.4.0`, so build it from the revision the book pins
-(Appendix E):
+(Appendix E). From the folder that holds both checkouts:
 
 ```sh
-git clone https://github.com/mikroverk/esp32sim
 cd esp32sim
-git checkout 09d66784
+git checkout ab8af48c
 cargo build --release -p esp32sim
 mkdir -p ../firmware-without-a-board/.tools/bin
 cp target/release/esp32sim ../firmware-without-a-board/.tools/bin/
 ```
 
-Adjust the last two paths to where you cloned the book's repository. Instead of
-copying the binary, you can point the variable `ESP32SIM` at it, or put it on your
-`PATH`.
+Instead of copying the binary, you can point the variable `ESP32SIM` at it, or put it
+on your `PATH`. `tools/fw.py` finds it either way; the few commands that call
+esp32sim directly name it by its path in `.tools/bin`, so with one of these choices,
+put your own path there.
 
 ## The mask ROMs
 
@@ -155,10 +177,12 @@ Espressif publishes them (Apache-2.0), and esp32sim's repository has a script th
 downloads them and checks their hashes:
 
 ```sh
+cd ../esp32sim
 sh tools/fetch-rom-elfs.sh ../firmware-without-a-board/.tools/roms
 ```
 
-Run it from the esp32sim checkout. It fetches the ROMs of every chip esp32sim
+The script runs from the esp32sim checkout, and `cd ../firmware-without-a-board` takes
+you back to the book's afterwards. It fetches the ROMs of every chip esp32sim
 supports; the book uses `esp32s3_rev0_rom.elf` and `esp32s31_rev0_rom.elf`. The
 variable `ESP32SIM_ROM_DIR` can name another folder.
 
@@ -206,12 +230,12 @@ finds SDL2 through `pkg-config`; if another `pkg-config` comes first on your `PA
 
 ## Getting and running the book's code
 
-The book's code is at <https://github.com/ldicocco/firmware-without-a-board>:
+The book's code is at <https://github.com/ldicocco/firmware-without-a-board>, which you
+cloned at the start. From the folder that holds both checkouts:
 
 ```sh
-git clone https://github.com/ldicocco/firmware-without-a-board
 cd firmware-without-a-board
-. ~/export-esp-1.98.sh
+. ~/export-esp-1.100.sh            # or ~/export-esp.sh, espup's default name
 tools/fw.py s3  run -p ch01-hello --bin ch01_hello -- --exit-on "ch01_hello: done" --max-seconds 5
 tools/fw.py s31 run -p ch01-hello --bin ch01_hello -- --exit-on "ch01_hello: done" --max-seconds 5
 ```
@@ -230,10 +254,10 @@ ch01_hello: done
 
 `tools/fw.py` does three things, and prints each command before it runs it:
 
-1. **Build.** For the S3, `cargo +esp-1.98 build --release --target
+1. **Build.** For the S3, `cargo +esp-1.100 build --release --target
    xtensa-esp32s3-none-elf -Zbuild-std=core,alloc --features s3`. For the S31,
    `cargo +stable build --release --target riscv32imafc-unknown-none-elf --features
-   s31`. Each toolchain gets a target directory of its own (`code/firmware/target/esp-1.98`,
+   s31`. Each toolchain gets a target directory of its own (`code/firmware/target/esp-1.100`,
    `code/firmware/target/stable`), because their build artifacts cannot be mixed.
 2. **Image.** `espflash save-image --chip esp32s3|esp32s31 --merge`, into the same
    target directory's `images/`.
@@ -256,7 +280,7 @@ name, runs it in esp32sim and compares its console with its golden file. With
 the firmware workspace, then on the whole host workspace (Chapter 10):
 
 ```sh
-. ~/export-esp-1.98.sh
+. ~/export-esp-1.100.sh                        # or ~/export-esp.sh, espup's default name
 python3 tools/run_examples.py --tests          # everything; add --only ch05 or --chip s31
 cd code/host && cargo +stable test             # the harness and the emulated tests only
 ```
@@ -282,19 +306,19 @@ the plain carrier board. Appendix E lists its other limits.
 
 | Symptom | Cause and fix |
 | --- | --- |
-| `error: toolchain 'esp-1.98' is not installed` | espup installed the fork under another name: run the espup command above with `--name esp-1.98` |
-| `linker 'xtensa-esp32s3-elf-gcc' not found` | the export file is not loaded in this shell: `. ~/export-esp-1.98.sh` |
+| `error: toolchain 'esp-1.100' is not installed` | espup installed the fork under another name: run the espup command above with `--name esp-1.100` |
+| `linker 'xtensa-esp32s3-elf-gcc' not found` | the export file is not loaded in this shell: `. ~/export-esp-1.100.sh` |
 | `can't find crate for 'core'` on the S31 | the target is missing: `rustup target add riscv32imafc-unknown-none-elf` |
 | espflash rejects `--chip esp32s31` | espflash older than 4.5.0; check which one runs with `espflash --version` |
 | `fw.py: no mask ROMs` | fetch them into `.tools/roms` or set `ESP32SIM_ROM_DIR` |
-| the S3 app prints nothing; the run stops moments after the bootloader's jump, some 850,000 instructions after power-on, with `stop: Simcall`, `last bus fault` and `exccause=29`, a store fault in the runtime's exception handler | the firmware was built by a newer fork than 1.98.1.0 (see the note above; Chapter 26 shows the run) |
+| `rustc 1.98.1-nightly is not supported by the following packages`, followed by lines such as `esp-hal@1.3.0 requires rustc 1.100.0` | the build used a fork older than 1.100.0.0: install `esp-1.100` as above, and build with `cargo +esp-1.100` or through `tools/fw.py` |
 | every line printed twice on the S3 | `--console all` shows both UART0 and USB-Serial-JTAG, and the emulated S3's lines appear on both; `fw.py` uses `--console usb` |
 | a run never ends | give esp32sim `--max-seconds N` or `--exit-on TEXT`; without them it runs until you stop it |
 | `failed to find tool "riscv32-unknown-elf-gcc"` | Espressif's RISC-V GCC is missing, or the build did not go through `tools/fw.py`, which names it in `CC_riscv32imafc_unknown_none_elf` |
 | `undefined reference to 'lv_init'` | LVGL's archive was written by the system's `ar`; build through `tools/fw.py`, which sets `AR_<target>` |
 | `ModuleNotFoundError: No module named 'png'` while building oxivgl | `python3 -m pip install pypng lz4` |
-| `Package sdl2 was not found` in `code/desktop` | install SDL2, or set `PKG_CONFIG_PATH` (see above) |
-| `No such file or directory: ~/export-esp-1.98.sh` | espup wrote its default file: `. ~/export-esp.sh` (see "Which export file" above) |
+| `Package sdl2 was not found` or `'SDL2/SDL.h' file not found` in `code/desktop` | install SDL2, or set `PKG_CONFIG_PATH` (see above) |
+| `No such file or directory: ~/export-esp-1.100.sh` | espup wrote its default file: `. ~/export-esp.sh` (see "Which export file" above) |
 | `ModuleNotFoundError: No module named 'tomllib'` | `run_examples.py` needs Python 3.11 or newer |
 | `no mask ROMs in ... or ESP32SIM_ROM_DIR` from a host test | the harness looks where fw.py does: fetch the ROMs into `.tools/roms` or set `ESP32SIM_ROM_DIR` |
 
@@ -315,7 +339,7 @@ tools/fw.py s3 flash -p ch01-hello --bin ch01_hello -- --port /dev/ttyACM0
 `--` go to espflash. Without fw.py, the same for a program already built:
 
 ```sh
-espflash flash --monitor --chip esp32s3 code/firmware/target/esp-1.98/xtensa-esp32s3-none-elf/release/ch01_hello
+espflash flash --monitor --chip esp32s3 code/firmware/target/esp-1.100/xtensa-esp32s3-none-elf/release/ch01_hello
 ```
 
 If espflash cannot reset the board into download mode, hold its BOOT button, press and

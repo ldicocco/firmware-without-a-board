@@ -6,8 +6,8 @@ log: boot 1 at 0.75 s: network lost
 log: boot 1 at 1.00 s: network back
 log: boot 2 at 0.00 s: boot (Software)
 log: 6 events, 0 unreadable
-log: 8000 more events in 3294 ms
+log: 8000 more events in 8268 ms
 log: 3926 events kept
-log: oldest boot 2 at 1.69 s: network lost
-log: newest boot 2 at 3.29 s: network back
+log: oldest boot 2 at 4.25 s: network lost
+log: newest boot 2 at 8.26 s: network back
 log: done

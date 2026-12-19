@@ -11,14 +11,14 @@ panicked at ch23-robust/src/bin/ch23_watchdog_recovery.rs:63:29:
 the network task found no reading to send
 [0m
 Backtrace:
-0x4201cbf9
-0x4201d631
-0x4201d617
-0x42019d3f
-0x42019ab9
-0x42019911
-0x4201b845
-0x403787c2
+0x4201c845
+0x4201d4b5
+0x4201d49b
+0x420193cb
+0x4201914a
+0x42019009
+0x4201b941
+0x4037877a
 panic: written down; restarting
 recovery: boot 4 after a Software reset: the network task panicked 1506 ms into boot 3
 recovery: 3 crashes in a row: safe mode, sensors off, waiting for an update

@@ -17,7 +17,8 @@ name = "ch14_rgb_direct"
 path = "src/bin/ch14_rgb_direct.rs"
 test = false
 bench = false
-# LCD_CAM: esp-hal 1.2.3 has no RGB driver for the S31.
+# LCD_CAM: esp-hal 1.3 has an RGB driver for the S31, but esp32sim's S31 has no
+# LCD_CAM model.
 required-features = ["s3"]
 
 [[bin]]

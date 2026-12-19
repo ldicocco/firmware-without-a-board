@@ -1,17 +1,17 @@
 ch15_gestures: on the esp32s3
 touch: GT911 (firmware 0x1060), 480 × 480, polled every 15 ms
 ready: Climate
-gesture: swipe left from (348, 240) to (120, 240)
-pages: page 2 of 3: Bench supply
 gesture: swipe left from (360, 240) to (120, 240)
+pages: page 2 of 3: Bench supply
+gesture: swipe left from (348, 240) to (120, 240)
 pages: page 3 of 3: Alarms
 gesture: swipe left from (360, 240) to (120, 240)
 pages: page stays: no more pages that way
-gesture: swipe right from (132, 240) to (360, 240)
+gesture: swipe right from (120, 240) to (360, 240)
 pages: page 2 of 3: Bench supply
 gesture: long press at (240, 330)
 pages: pages locked
-gesture: swipe left from (360, 240) to (120, 240)
+gesture: swipe left from (348, 240) to (120, 240)
 pages: page stays: locked
 gesture: long press at (240, 330)
 pages: pages unlocked

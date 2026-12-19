@@ -1,16 +1,16 @@
 ch02_memory_map on the esp32s3
 ESP_APP_DESC               0x3c000020  flash, mapped for data (DROM)
-CALIBRATION                0x3c000ee4  flash, mapped for data (DROM)
-a string literal           0x3c000f21  flash, mapped for data (DROM)
-SAMPLE_PERIOD_MS           0x3fc89ea4  SRAM, data bus (DRAM)
-SAMPLES_TAKEN              0x3fc8a310  SRAM, data bus (DRAM)
-fn average                 0x420107b8  flash, mapped for code (IROM)
-fn scale (#[ram])          0x40378b5c  SRAM, instruction bus (IRAM)
+CALIBRATION                0x3c000e4e  flash, mapped for data (DROM)
+a string literal           0x3c000e8b  flash, mapped for data (DROM)
+SAMPLE_PERIOD_MS           0x3fc89e78  SRAM, data bus (DRAM)
+SAMPLES_TAKEN              0x3fc8a0a0  SRAM, data bus (DRAM)
+fn average                 0x420108c0  flash, mapped for code (IROM)
+fn scale (#[ram])          0x40378eac  SRAM, instruction bus (IRAM)
 a local in main            0x3fcdb62c  SRAM, data bus (DRAM)
-a local one call deeper    0x3fcdb5d0  SRAM, data bus (DRAM)
-.data starts at 0x3fc89a78
-.bss  0x3fc8a310..0x3fc8a371 (97 bytes)
-stack 0x3fcdb700 down to 0x3fc8a374 (324 KiB)
+a local one call deeper    0x3fcdb5b0  SRAM, data bus (DRAM)
+.data starts at 0x3fc89aac
+.bss  0x3fc8a0a0..0x3fc8a415 (885 bytes)
+stack 0x3fcdb700 down to 0x3fc8a418 (324 KiB)
 main's local is 212 bytes below the top of the stack
 SAMPLE_PERIOD_MS = 250, SAMPLES_TAKEN = 0
 average 1018 -> scaled 1030

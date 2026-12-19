@@ -39,7 +39,7 @@ async fn main(spawner: Spawner) {
     esp_alloc::heap_allocator!(size: 32 * 1024);
 
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     println!("t1: Embassy on the {}", esp_hal::chip!());
 
     let tickers = [

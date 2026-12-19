@@ -39,7 +39,7 @@ fn settings_survive_the_power_going_off() -> Result<(), SimError> {
 
 // ANCHOR: cut_during_save
 /// The power goes off at moments around the save, 4 microseconds apart, from the
-/// reset that follows it back to before it began (a save takes 20 to 30 us in
+/// reset that follows it back to before it began (a save takes about 90 us in
 /// esp32sim). Each time, the next boot finds the settings from before the save
 /// or from after it, and nothing to repair.
 #[test]
@@ -52,7 +52,7 @@ fn a_power_cut_during_a_save_keeps_the_old_settings_or_the_new() -> Result<(), S
             sim.run_until_console("settings: resetting", Duration::from_secs(5))?;
 
         let (mut old, mut new) = (0, 0);
-        for step in 0..18 {
+        for step in 0..45 {
             let cut = reset - Duration::from_micros(4 * step);
             let mut sim = Sim::boot(&firmware, Board::None)?;
             sim.run_for(cut)?;

@@ -50,10 +50,12 @@ ch09-tmp102 = { path = "../ch09-tmp102" }
 embedded-aht20 = { workspace = true }
 edrv-bme280 = { workspace = true }
 ina226 = { workspace = true }
-bq27220-async = { workspace = true }
+# The Mosaico's fuel gauge: its program runs on the S31 only, whose feature
+# turns the crate on.
+bq27220-async = { workspace = true, optional = true }
 # ANCHOR_END: driver_deps
-# Square roots without the standard library.
-libm = { workspace = true }
+# Square roots without the standard library, for the Mosaico's program too.
+libm = { workspace = true, optional = true }
 
 # The chip: exactly one.
 [features]
@@ -70,4 +72,6 @@ s31 = [
     "esp-bootloader-esp-idf/esp32s31",
     "esp-println/esp32s31",
     "esp-backtrace/esp32s31",
+    "dep:bq27220-async",
+    "dep:libm",
 ]
