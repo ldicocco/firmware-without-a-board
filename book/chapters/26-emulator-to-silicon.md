@@ -1045,7 +1045,7 @@ fn main() -> ! {
 ```
 
 Run on the emulated S3 on 16 December (`tools/fw.py s3 run -p ch26-silicon --bin
-ch26_version`, esp32sim at revision `09d66784`), the program's lines are:
+ch26_version`), the program's lines are:
 
 ```text
 ch26_version: ch26-silicon 1.4.0 on the esp32s3
@@ -1079,7 +1079,7 @@ prints `e1859c0bfedf99f6…`, the same prefix. So keep every ELF you ship, named
 indexed by its SHA-256, and a device's report leads you to the file that
 `espflash monitor --elf` needs. The golden files of `ch26_version` contain only the
 lines that do not change between builds: the commit, the date and the digest are left
-out, and the lines they keep are the same at `09d66784`, the revision the book pins.
+out, and the lines they keep are the same at `ab8af48c`, the revision the book pins.
 On the Freenove board of Appendix I, the image esp32sim booted printed the same lines,
 digest included: the descriptor is part of the image, not of the chip.
 
@@ -1281,7 +1281,7 @@ The cleanest example of the method is a case that stayed open until a board came
 Trial T1, `ch01_hello` built with `esp-1.98` ran in esp32sim, while the same source
 built with `esp-1.99` or `esp-1.100` stopped during start-up. Built again with
 `esp-1.99` (rustc 1.99.0.0) for this chapter and booted the same way, the run ends here
-(emulated, esp32sim `09d66784`; the ROM's and bootloader's lines are as in Chapter 1,
+(emulated, esp32sim `ab8af48c`; the ROM's and bootloader's lines are as in Chapter 1,
 and the application prints nothing):
 
 ```text

@@ -35,7 +35,7 @@ that, is the subject of "Why the S31 cannot follow yet", near the end.
 
 ## What runs where
 
-Trial T10 ran esp-hal's ADC and I²S drivers against esp32sim at revision `09d66784`
+Trial T10 ran esp-hal's ADC and I²S drivers against esp32sim at revision `ab8af48c`
 (`trials/t10-audio-adc`). esp-hal 1.3.0 has an I²S driver for the S31 too, which the
 trial does not use yet:
 
@@ -254,7 +254,7 @@ tools/fw.py s3 run -p ch13-adc-i2s --bin ch13_adc_logger -- --board atech14 \
 {{#include ../../code/firmware/ch13-adc-i2s/golden/ch13_adc_logger-s3.txt}}
 ```
 
-(Emulated, esp32sim at revision `09d66784`, as every run in this chapter.) Read it from
+(Emulated, esp32sim at revision `ab8af48c`, as every run in this chapter.) Read it from
 the top. The supply shows 12.00 V: the calibrated reading of the pin's 2 V is 2000 mV,
 and the divider multiplies it by six. At 1006 ms the raw maximum
 shows the 15 V spike, and the filtered value does not move. At 2006 ms the raw minimum

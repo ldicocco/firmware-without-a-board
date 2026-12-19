@@ -1,6 +1,6 @@
 // harness: emulate chips=s31 exit-on="t10: done" max-seconds=2 args="--board mosaico"
 //! Trial T10, the S31's ADC: esp-hal has a one-shot driver for it, esp32sim at
-//! `09d66784` has no model: its registers keep what is written, and a conversion never
+//! `ab8af48c` has no model: its registers keep what is written, and a conversion never
 //! completes. A blocking read would spin forever, so the trial reads through the async
 //! driver, with a timeout.
 

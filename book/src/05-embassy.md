@@ -412,7 +412,7 @@ the right rate, and for a while one did not.
 > what remained, which again fired at half of it. Only the interrupt count gave it
 > away, 329 in three seconds of this program on the S3 against 95 on the S31. Chapter 7
 > shows how such a count points to a limit, and Chapter 26 how the report went
-> upstream. The fix is in the revision the book pins, `09d66784`, and the chips now
+> upstream. The fix came with revision `09d66784`, and the chips now
 > take 95 and 97.
 
 > [!NOTE]
@@ -663,7 +663,7 @@ tools/fw.py s3 run -p ch05-embassy --bin ch05_tasks -- --board atech14 \
 ```
 
 For the S31, replace `s3` with `s31` and `atech14` with `mosaico`. Here is what the S3
-printed (emulated, esp32sim at revision `09d66784`, the S3 image built with
+printed (emulated, esp32sim at revision `ab8af48c`, the S3 image built with
 `esp-1.100`, as every run in this chapter):
 
 ```text

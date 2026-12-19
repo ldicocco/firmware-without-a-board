@@ -288,7 +288,7 @@ these versions:
 | esp-radio | 1.0.0-rc.0 |
 | oxivgl | 0.9.2, with oxivgl-sys 0.2.6 (LVGL 9.5.0) |
 | espflash | 4.7.0 |
-| esp32sim | `main` at revision `09d66784` (13 December 2026) |
+| esp32sim | `main` at revision `ab8af48c` (19 December 2026) |
 | Rust for the S3 | Espressif's fork `esp-1.100` (1.100.0.0), installed by espup |
 | Rust for the S31 and the host | stable 1.100.1; nightly only for `code/desktop` |
 

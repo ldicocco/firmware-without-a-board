@@ -942,7 +942,7 @@ canvas: 14 transactions, 30811 bytes, 6162 us of data at 40 MHz
 ch11_draw_cost: done
 ```
 
-(Emulated, esp32sim at revision `09d66784`, as every run in this chapter.) The last
+(Emulated, esp32sim at revision `ab8af48c`, as every run in this chapter.) The last
 column is the bytes' time on a 40 MHz wire, which the emulator leaves out. The clear,
 153,611 bytes in 44 transactions, is the 31 ms the introduction promised.
 

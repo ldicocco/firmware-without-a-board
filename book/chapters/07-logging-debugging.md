@@ -26,7 +26,7 @@ one: the report that got esp-hal firmware running on esp32sim in the first place
 - what the emulator cannot show you, how to tell when you have reached its limits, and
   how to report an emulator bug so that it gets fixed
 
-Every run in this chapter is emulated: esp32sim at revision `09d66784`, on its default
+Every run in this chapter is emulated: esp32sim at revision `ab8af48c`, on its default
 board for `fw.py` (`--board none`), with the S3 image built with `esp-1.100`.
 
 ## Three bugs in one run
@@ -855,7 +855,7 @@ helped: `Wdt::disable` is inlined and has no symbol of its own.)
 > to the end-of-run report, not to `--log-periph`. The same report has a second line,
 > "30 unmodelled peripheral registers used as storage", for registers that esp32sim
 > lets the program write and read back without modeling them. `--regstat`, which counts
-> accesses per register, works only on the S3 at `09d66784`; the S31 refuses it.
+> accesses per register, works only on the S3 at `ab8af48c`; the S31 refuses it.
 
 ## Emulated time and wall time
 
@@ -1026,7 +1026,7 @@ that week with a reading from a board, in
 within a day, checked every register fact against ESP-IDF's headers, and both pull
 requests were merged on 24 and 25 October, in time for release `v0.4.0`. Item 5 took
 longer: the fix that landed, [#373](https://github.com/mikroverk/esp32sim/pull/373),
-came from another user who had met the same fault, and `09d66784` contains it.
+came from another user who had met the same fault, and `ab8af48c` contains it.
 
 What made it work is easy to copy:
 

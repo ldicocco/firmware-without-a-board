@@ -36,7 +36,7 @@ book's chip-independent design meets a device with real bandwidth.
 ## What runs where
 
 Trial T3 ran esp-hal's LCD_CAM and SPI drivers against esp32sim at revision
-`09d66784` (`trials/t3-displays`). Every run in this chapter is on that revision.
+`ab8af48c` (`trials/t3-displays`). Every run in this chapter is on that revision.
 
 | Program | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |
@@ -944,7 +944,7 @@ in one place, drivers that take them as values.
 - **Binding the interrupt too early.** Creating the DPI driver disables the DMA
   channel's interrupt; bind the handler afterward.
 - **One-shot DPI in the emulator.** `send(false, …)` never completes in esp32sim
-  `09d66784`; use a descriptor ring and continuous mode.
+  `ab8af48c`; use a descriptor ring and continuous mode.
 - **A refill that is too slow.** Long critical sections elsewhere, or a lower interrupt
   priority than the work around it, and blocks are missed.
 - **The column offset.** A CO5300 picture shifted left by 16 pixels on Waveshare's

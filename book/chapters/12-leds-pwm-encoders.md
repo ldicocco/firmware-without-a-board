@@ -36,7 +36,7 @@ the waveform of the RMT it cannot use.
 ## What runs where
 
 Four peripherals, two chips, and two questions for each: does esp-hal 1.3.0 have a
-driver, and does esp32sim at revision `09d66784` model it?
+driver, and does esp32sim at revision `ab8af48c` model it?
 
 | Peripheral | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |
@@ -933,7 +933,7 @@ motor: AlarmCleared played in 280 ms
 ch12_haptics: done
 ```
 
-(Emulated, esp32sim at revision `09d66784`, as every run in this chapter.) The script
+(Emulated, esp32sim at revision `ab8af48c`, as every run in this chapter.) The script
 presses the AI button at 1 s, and the heater raises the alarm at 3.4 s and clears it at
 6.3 s. The `pixels` lines say 3 or 4 µs for 264 bytes, which on a wire take 660 µs: the
 emulator's SPI, as in Chapter 11, completes transfers without wire time. The Mosaico's

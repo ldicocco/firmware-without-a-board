@@ -81,7 +81,7 @@ Run it on the S3:
 tools/fw.py s3 run -p ch08-memory --bin ch08_static_vs_heap -- --max-seconds 5
 ```
 
-The first lines (emulated, esp32sim at revision `09d66784`, the S3 image built with
+The first lines (emulated, esp32sim at revision `ab8af48c`, the S3 image built with
 `esp-1.100`, as every run in this chapter):
 
 ```text
@@ -177,7 +177,7 @@ future is static, but a deep chain of plain function calls inside a task, or a l
 local in one of them, still uses the main stack.
 
 > [!NOTE]
-> **Emulator:** As Chapter 2 explained, esp32sim at `09d66784` models neither chip's
+> **Emulator:** As Chapter 2 explained, esp32sim at `ab8af48c` models neither chip's
 > stack guard. A stack that overflows into `.bss` in the emulator corrupts statics
 > silently, and task pools are statics. If a task's state changes for no reason, think
 > of the stack before you think of the task.

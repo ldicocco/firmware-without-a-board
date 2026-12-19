@@ -205,7 +205,7 @@ tools/fw.py s3 run -p ch02-no-std --bin ch02_panic -- --max-seconds 1
 ```
 
 After the two good means, the panic handler prints this (emulated, esp32sim at revision
-`09d66784`, the S3 image built with `esp-1.100`, as every run in this chapter):
+`ab8af48c`, the S3 image built with `esp-1.100`, as every run in this chapter):
 
 ```text
 {{#include ../../code/firmware/ch02-no-std/golden/ch02_panic-s3.txt:5:7}}
@@ -761,7 +761,7 @@ down to `_stack_end`, the end of `.bss`. Its size follows from everything else:
   stack guard, instead of letting the stack silently overwrite your statics.
 
 > [!NOTE]
-> **Emulator:** esp32sim at `09d66784` does not model the data watchpoint that the
+> **Emulator:** esp32sim at `ab8af48c` does not model the data watchpoint that the
 > stack guard relies on: on the S3 it keeps the debug registers' values without
 > comparing them to addresses, and the S31's trigger registers are not modeled either.
 > In the emulator, a stack overflow therefore runs on through `.bss` and `.data` until

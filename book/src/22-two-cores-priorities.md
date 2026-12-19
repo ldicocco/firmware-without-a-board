@@ -34,7 +34,7 @@ chapter also says what it can tell you about two cores and what it cannot.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `09d66784`, on the bare
+Every run in this chapter is emulated, in esp32sim at revision `ab8af48c`, on the bare
 module (`--board none`).
 
 | Program | ESP32-S3 | ESP32-S31 | What it shows |

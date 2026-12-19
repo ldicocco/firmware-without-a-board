@@ -41,7 +41,7 @@ chapter says where.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `09d66784`, on the bare
+Every run in this chapter is emulated, in esp32sim at revision `ab8af48c`, on the bare
 module (`--board none`): the network is the emulator's, not a board's, so no board
 model is needed.
 
@@ -1682,7 +1682,7 @@ in the NAT when the air was cut at the moment it was sent ("Data in flight" amon
 pitfalls). None of them shows on a desk where the router never restarts.
 
 > [!NOTE]
-> **Emulator:** at `09d66784`, a station whose access point leaves the air is never
+> **Emulator:** at `ab8af48c`, a station whose access point leaves the air is never
 > told. A real station's driver notices the missing beacons within a few seconds and
 > reports `BeaconTimeout` (reason 200), and an access point that comes back answers a
 > stranger's data with a deauthentication (reason 7), which the station reports too.

@@ -10,10 +10,10 @@ the emulator models for each. It ends with the rest of the ESP32 family.
 
 Everything here was checked on 16 December 2026 against esp-hal 1.3.0 (its `README.md`
 and the generated chip metadata of `esp-metadata-generated` 0.7.0), the linker scripts
-of esp-bootloader-esp-idf 0.7.0, which owns the memory layout, and esp32sim's `main` at
-`09d66784` (its `README.md` and `docs/`), with what the chapters and the board runs of
-15 and 16 December found. Both projects move quickly, the S31 most of all, so treat
-the support columns as a snapshot.
+of esp-bootloader-esp-idf 0.7.0, which owns the memory layout, and on 19 December
+against esp32sim's `main` at `ab8af48c` (its `README.md` and `docs/`), with what the
+chapters and the board runs of 15 and 16 December found. Both projects move quickly,
+the S31 most of all, so treat the support columns as a snapshot.
 
 ## At a glance
 
@@ -276,13 +276,14 @@ pins, wired as on the real board. The book uses these.
 | `custom` with `--device` | a bare module | only the parts you wire on it (Appendix E) | 6, 9, 10, 11, 15 |
 | `waveshare-lcd4b` | Waveshare ESP32-S3-Touch-LCD-4B | ST7701S 480×480 on LCD_CAM RGB, its init through a TCA9554 expander, GT911 touch, ES8311 | 14–17, 24, 25 |
 | `waveshare-amoled18-v2` | Waveshare ESP32-S3-Touch-AMOLED-1.8 V2 | CO5300 368×448 over QSPI with TE on GPIO 13, CST820 touch, QMI8658 IMU | 14, 15, 17 |
-| `waveshare-amoled175` | Waveshare ESP32-S3-Touch-AMOLED-1.75 | CO5300 466×466 round over QSPI, CST9217 touch with two contacts (INT GPIO 11, reset GPIO 40), QMI8658 IMU | 15 |
+| `waveshare-amoled175` | Waveshare ESP32-S3-Touch-AMOLED-1.75 | CO5300 466×466 round over QSPI, CST9217 touch with two contacts (INT GPIO 11, reset GPIO 40), QMI8658 IMU, AXP2101 power manager (battery, USB power and its key, from a script's `power`) | 15 |
 | `socket:PATH`, `tcp:HOST:PORT` | yours, in another process | whatever the peer implements | 24 |
 | none: `lab-board` through the library | the Lab Monitor: `waveshare-lcd4b` with a sensor board | the carrier plus AHT20, BMP280, INA226 (0x41), TCS34725, AMG8833 (0x68) on its I²C bus; with the product's extras, an MPU-6500 (0x69) and a 12-LED WS2812 ring on GPIO 15, driven by the RMT | 24, 25 |
 | `none` with `lab-board`'s `ThermocoupleBoard` | a bare module with a thermocouple | a MAX31855 on SPI2 (SCLK 12, MISO 13, CS 10) | 24 |
 
 esp32sim also models `waveshare-cam` (ESP32-S3-CAM with an OV5640) and `stopwatch`
-(M5Stack StopWatch, a CO5300 468×466). The book does not use them. `waveshare-cam`,
+(M5Stack StopWatch, a CO5300 468×466) and `cardputer-adv` (M5Stack Cardputer ADV, a
+keyboard, an ST7789V2 and a BMI270). The book does not use them. `waveshare-cam`,
 `waveshare-lcd4b`, `waveshare-amoled18-v2` and `waveshare-amoled175` need `--flash-mb 16
 --psram-mb 8`, and `stopwatch` sets them itself; the S3's defaults are 8 MiB of flash
 and 2 MiB of PSRAM.
@@ -309,13 +310,14 @@ book's LVGL chapters on the S31.
 
 ## The rest of the family
 
-esp32sim runs four more Espressif chips. The book does not use them, but most of what
-it teaches carries over, since esp-hal supports all four.
+esp32sim runs five more Espressif chips. The book does not use them, but most of what
+it teaches carries over, since esp-hal supports all five.
 
 | Chip | CPU | esp32sim status and boards | esp-hal target |
 | --- | --- | --- | --- |
-| ESP32 (classic) | 2 × Xtensa LX6 | early: LilyGO TTGO T-Display, ESP32-2432S028 "Cheap Yellow Display", AI-Thinker ESP32-CAM (raw capture), Ulanzi TC001 | `xtensa-esp32-none-elf` (revisions from v3.0) |
+| ESP32 (classic) | 2 × Xtensa LX6 | early: Espressif ESP32-WROOM-32 (the bare module), LilyGO TTGO T-Display, ESP32-2432S028 "Cheap Yellow Display", AI-Thinker ESP32-CAM (raw capture), Ulanzi TC001 | `xtensa-esp32-none-elf` (revisions from v3.0) |
 | ESP32-C3 | RISC-V RV32IMC | draft: console only | `riscv32imc-unknown-none-elf` |
+| ESP32-C5 | RISC-V RV32IMAC (CLIC) | early: Waveshare ESP32-C5-MINI-KIT, its WS2812 and BOOT button | `riscv32imac-unknown-none-elf` |
 | ESP32-C6 | RISC-V RV32IMAC | draft: Waveshare ESP32-C6-LCD-1.47 with the 802.15.4 radio, Seeed XIAO ESP32-C6 | `riscv32imac-unknown-none-elf` |
 | ESP32-P4 | 2 × RISC-V RV32IMAFC | draft: Waveshare ESP32-P4-WIFI6-Touch-LCD-3.5, with Wi-Fi through an emulated C6 co-processor | `riscv32imafc-unknown-none-elf` (revisions from v3.0) |
 

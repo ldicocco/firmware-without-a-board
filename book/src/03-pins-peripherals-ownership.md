@@ -654,7 +654,7 @@ it would from the real one. Add `--vcd ch03.vcd` or `--buslog ch03.txt` to see t
 pins.
 
 The program's console on the S3, from the golden file the book's examples runner
-checks every run against (emulated, esp32sim at revision `09d66784`, the S3 image
+checks every run against (emulated, esp32sim at revision `ab8af48c`, the S3 image
 built with `esp-1.100`):
 
 ```text

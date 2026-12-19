@@ -20,7 +20,7 @@ the same on Linux. On Windows, use WSL 2.
 | Espressif's Rust fork `esp-1.100`, installed by espup | 1.100.0.0 | the ESP32-S3's firmware (Xtensa) |
 | Espressif's Xtensa GCC | from espup | linking the ESP32-S3's firmware |
 | espflash | 4.7.0 (4.5.0 or newer) | flash images for both chips |
-| esp32sim | `main` at `09d66784` | running the firmware |
+| esp32sim | `main` at `ab8af48c` | running the firmware |
 | mask ROMs | esp-rom-elfs 20260528 | booting the emulated chips as silicon boots |
 | Python 3 | 3.11 or newer | `tools/fw.py`, `tools/run_examples.py`, `tools/board_run.py` |
 | Espressif's RISC-V GCC | esp-14.2.0 or newer | compiling LVGL's C for the ESP32-S31 (Chapters 16 and 17) |
@@ -158,7 +158,7 @@ came after the latest release, `v0.4.0`, so build it from the revision the book 
 
 ```sh
 cd esp32sim
-git checkout 09d66784
+git checkout ab8af48c
 cargo build --release -p esp32sim
 mkdir -p ../firmware-without-a-board/.tools/bin
 cp target/release/esp32sim ../firmware-without-a-board/.tools/bin/

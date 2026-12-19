@@ -40,7 +40,7 @@ LVGL's one task talks to the rest of the firmware.
 
 ## What runs where
 
-Every run on a chip in this chapter is emulated, in esp32sim at revision `09d66784`, on
+Every run on a chip in this chapter is emulated, in esp32sim at revision `ab8af48c`, on
 the board the table names.
 
 | Program | ESP32-S3 | ESP32-S31 | Computer |

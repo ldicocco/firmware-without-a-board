@@ -16,7 +16,7 @@ embassy-executor 0.10.0, embassy-time 0.5.2 (the version the firmware's `Cargo.l
 resolves `0.5.1` to), embassy-sync 0.8.0, embassy-futures 0.1.2, embassy-embedded-hal
 0.6.0 and static_cell 2.1.1; then oxivgl 0.9.2, esp-radio 1.0.0-rc.0, embassy-net
 0.9.1, edge-dhcp 0.8.1, the protocol and storage crates of Chapters 19 to 21,
-esp32sim's library at `09d66784`, and the book's own `sim-harness` and `lab-board`.
+esp32sim's library at `ab8af48c`, and the book's own `sim-harness` and `lab-board`.
 The code fences are fragments, marked `rust,ignore`: they show the shape of a call, not
 a program that compiles on its own. The chapters' programs are the compiled versions.
 
@@ -743,7 +743,7 @@ let running = dpi.send(true, ring).map_err(|(error, _, _)| error)?; // continuou
 | `Config::default().with_frequency(rate)` | DPI `Config` | the pixel clock; esp-hal doubles it internally for the divider-of-2 erratum |
 | `FrameTiming { horizontal_blank_front_porch, .. }` | struct | its "front porch" is sync plus back porch in datasheet terms |
 | `Format { enable_2byte_mode: true, .. }` | struct | one 16-bit pixel on sixteen lines |
-| `dpi.send(next_frame_en, buf)` | `Result<DpiTransfer, (DmaError, Dpi, Buf)>` | `true` with a descriptor ring; `false` never completes in esp32sim `09d66784` |
+| `dpi.send(next_frame_en, buf)` | `Result<DpiTransfer, (DmaError, Dpi, Buf)>` | `true` with a descriptor ring; `false` never completes in esp32sim `ab8af48c` |
 | `unsafe impl DmaTxBuffer` | `prepare() -> Preparation` | `start`, `accesses_psram`, `burst_align`, `check_owner`, `auto_write_back` |
 | `dpi.apply_dma_config(&DmaConfig::default().with_external_burst(DmaExternalBurst::Size64))` | `Result<(), DmaConfigError>` | `esp_hal::lcd_cam`; the PSRAM burst, set on the driver |
 | `DmaAlignedMut::new(slice)?.writeback()` | `esp_hal::dma::aligned` | checks a PSRAM buffer for DMA and writes its cache lines back |
