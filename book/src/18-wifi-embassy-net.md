@@ -53,8 +53,8 @@ needed.
 
 Both chips run the same code. esp-radio wraps the same closed Wi-Fi libraries on both,
 and esp32sim's models of the two Wi-Fi MACs are close enough that nothing in the
-programs depends on the chip. Trial T5 (the plan's Appendix B) confirmed the S3, where
-esp-radio had not been tried in esp32sim before.
+programs depends on the chip. Trial T5 (`code/firmware/trials/t5-wifi`) confirmed the
+S3, where esp-radio had not been tried in esp32sim before.
 
 Three crates hold the code:
 

@@ -471,7 +471,7 @@ loses the adapter, and while a debugger is attached to a RISC-V chip, esp-hal's
 ## A checklist per chapter
 
 Each chapter ended with what to try on a board, and each "Emulator:" note said what
-the emulator left out. Here they are together, with the checks that the plan's trials
+the emulator left out. Here they are together, with the checks that the book's trials
 left for silicon. Use it as a release checklist for your own firmware: every item
 says what to check and why the emulator could not. Where the S31 differs, the item
 says so. Each chapter's **Run on a board:** note, and Appendix I in full, say which of
@@ -1178,7 +1178,7 @@ name them before you start:
    interleaving hides.
 2. **A library**: esp-hal, esp-rtos, esp-radio, a driver crate. The book found several
    such bugs with the emulator's help, from embassy-net's `flush` to esp-rom-sys's
-   `strnlen` (Section 14 of the plan lists them).
+   `strnlen`.
 3. **The toolchain**, which can emit code that is wrong, or right in a way the emulator
    does not execute.
 4. **The emulator**, whose model of a peripheral or an instruction may differ from the
@@ -1213,7 +1213,7 @@ silicon, or the emulator's own statement of what it models.
 
 ### The book's own cases
 
-The book's plan keeps a list of every gap it found, and they fall into four kinds,
+The gaps the book found on its way fall into four kinds,
 each settled a different way:
 
 | Kind | Examples from the book | What settles it |
@@ -1354,19 +1354,18 @@ of esp-hal 1.3.0. esp-hal 1.2.3 keeps 0.23.0, and no 1.2 release carries the fix
 there was nothing new to report: the book's case is a known bug, already fixed
 upstream.
 
-Notice how the work was shared. The emulator found the fault, showed the instruction
-and the handler that faulted, narrowed it to two versions, and did so the same way
-every time; the board only had to answer yes or no, four times; and a search of the
-tracker found the cause. The book kept `esp-1.98` with esp-hal 1.2.3 (decision 12 of
-the plan) until it could move to esp-hal 1.3 on both chips, because a newer toolchain
-meant esp-hal 1.3 as well. That move waited for esp32sim's S31: esp-hal 1.3's
-inter-processor calls use each RISC-V core's machine software interrupt, so its
-start-up on the S31 writes the CLINT's MSIP register at `0x1000_0000`, and esp32sim's
-S31 did not map the CLINT. The book reported it as esp32sim's issue #504, and its pull
-request #505 models the CLINT and the software interrupt raised through it. With #505
-merged, and #506, which lets the S3's RMT report its read address, the book moved to
-esp-hal 1.3.0 and `esp-1.100` on both chips, and `esp-1.98`
-is no longer needed (Appendix A).
+Notice how the work was shared. The emulator found the fault, showed the instruction and
+the handler that faulted, narrowed it to two versions, and did so the same way every
+time; the board only had to answer yes or no, four times; and a search of the tracker
+found the cause. The book kept `esp-1.98` with esp-hal 1.2.3 until it could move to
+esp-hal 1.3 on both chips, because a newer toolchain meant esp-hal 1.3 as well. That
+move waited for esp32sim's S31: esp-hal 1.3's inter-processor calls use each RISC-V
+core's machine software interrupt, so its start-up on the S31 writes the CLINT's MSIP
+register at `0x1000_0000`, and esp32sim's S31 did not map the CLINT. The book reported
+it as esp32sim's issue #504, and its pull request #505 models the CLINT and the software
+interrupt raised through it. With #505 merged, and #506, which lets the S3's RMT report
+its read address, the book moved to esp-hal 1.3.0 and `esp-1.100` on both chips, and
+`esp-1.98` is no longer needed (Appendix A).
 
 ### Writing the report
 
@@ -1529,7 +1528,7 @@ ready for the wall of a real lab.
 4. **A report of your own.** Pick another entry of the table of the book's cases, for
    example the S3's RTC watchdog at half time, and write its report in the shape above,
    with the smallest program that shows it. Do not file it; compare it with Chapter 23's
-   Emulator note and the plan's entry.
+   Emulator note.
    *Hint:* esp-hal's `rtc_cntl` module and ESP-IDF's `rtc_wdt` code show the
    multiplier; Trial T8's numbers give the reproduction.
 

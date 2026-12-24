@@ -46,7 +46,7 @@ Every run in this chapter is emulated, in esp32sim 0.5.0, on the bare module
 Everything in this chapter works the same on both chips. The S3's two cores are Xtensa
 LX7s and the S31's are RISC-V, but esp-hal and esp-rtos give them the same API, and
 esp32sim runs two cores on both. Trial T9 checked that before this chapter was written
-(the plan's Appendix B).
+(`code/firmware/trials/t9-cores`).
 
 Two crates hold the code:
 

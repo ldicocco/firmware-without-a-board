@@ -63,8 +63,8 @@ both depend on it. `ch24-board-models` holds the three programs. On the host,
 chapter, `SimBuilder::board_model`, and `SharedDevice` became an I²C device itself;
 both come up below.
 
-Trial T14 (the plan's Appendix B) checked the approach on both chips before the
-chapter was written. It found the library route open on both, and two limits that
+Trial T14 (`code/firmware/trials/t14-boards`) checked the approach on both chips before
+the chapter was written. It found the library route open on both, and two limits that
 shaped the socket board's example; esp32sim has since lifted one of them on the S3.
 Its numbers are quoted where they matter.
 
@@ -1052,15 +1052,14 @@ when the emulator changes. esp32sim's `docs/adding.md` has the recipes:
   no existing board changes. The S31's UART calls need only the first: `uart_tx` and
   `uart_rx` exist.
 
-A pull request is easier to take with evidence: a test in the emulator's own suite,
-the run of an unchanged program (an Arduino library, an esp-hal example) against the
-model, and a check that nothing else got slower or different, since every board and
-every firmware shares the bus. For a larger change, esp32sim's `CONTRIBUTING.md` asks
-for an issue first. For the gaps the book finds, its rule (the plan's decision 14) is
-an issue or a pull request on esp32sim, and a fallback in the chapter until the change
-is merged. The S3's `REG_UPDATE` above went
-that way, from T14's finding to #478 and a serial line in the rig; the S31's UART1 is
-still on the list.
+A pull request is easier to take with evidence: a test in the emulator's own suite, the
+run of an unchanged program (an Arduino library, an esp-hal example) against the model,
+and a check that nothing else got slower or different, since every board and every
+firmware shares the bus. For a larger change, esp32sim's `CONTRIBUTING.md` asks for an
+issue first. For the gaps the book finds, its rule is an issue or a pull request on
+esp32sim, and a fallback in the chapter until the change is merged. The S3's
+`REG_UPDATE` above went that way, from T14's finding to #478 and a serial line in the
+rig; the S31's UART1 is still on the list.
 
 ## Putting it together: the Lab Monitor's board
 

@@ -6,10 +6,10 @@ has costs: a C library in your build, a C compiler for each chip, and a heap. Th
 appendix sets out the two alternatives a Rust programmer is most likely to weigh,
 embedded-graphics on its own and Slint, next to LVGL, and says when each fits.
 
-The book's plan kept a second job for this appendix: if LVGL could not be made to run
-from Rust on the ESP32-S31, it would have become a chapter on a Rust-native UI for that
-chip. Trial T4 found that oxivgl runs on both chips with the same glue (Chapter 16), so
-the appendix stays a comparison.
+This appendix once had a second job in reserve: if LVGL could not be made to run from
+Rust on the ESP32-S31, it would have become a chapter on a Rust-native UI for that chip.
+Trial T4 found that oxivgl runs on both chips with the same glue (Chapter 16), so the
+appendix stays a comparison.
 
 ## What a UI stack does for you
 

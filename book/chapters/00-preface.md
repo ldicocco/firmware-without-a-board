@@ -219,10 +219,10 @@ lines a run must print in order, which the book's tools compare with every run. 
 output in the text was not only real once: it is checked again each time the book's
 checks run, as they did before every change to the code.
 
-The book's plan, `planning/book-plan.md` in the repository, records its decisions and
-the trials that checked each chapter's ground before it was written. Some chapters
-cite it ("the plan's Appendix B"); you do not need it to follow the book, but it is
-there if you want the full record of what was tried.
+Before the chapters were written, a series of experiments, the **trials**, checked the
+ground they stand on. Some chapters cite one by its number ("Trial T5"). You do not
+need the trials to follow the book, but most of their programs are in
+`code/firmware/trials/` in the repository if you want to run them.
 
 ## The code and how to run it
 

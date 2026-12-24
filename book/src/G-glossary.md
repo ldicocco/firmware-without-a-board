@@ -876,8 +876,8 @@ rotation. (Chapter 15)
 
 **Trial.** One of the experiments, T1 to T14, that checked a chapter's ground on both
 chips in esp32sim before the chapter was written, such as Trial T8 for watchdogs and
-sleep. A chapter names the trial a limit comes from; the plan's Appendix B records
-them all. (Preface)
+sleep. A chapter names the trial a limit comes from; most of the programs are
+in `code/firmware/trials/`. (Preface)
 
 **Typestate.** Encoding a peripheral's state in its type, so using it in the wrong
 state is a compile error rather than a runtime bug. (Chapter 3)

@@ -47,8 +47,8 @@ Every run in this chapter is emulated, in esp32sim 0.5.0, on the bare module
 | `ch19_mqtt_telemetry` | yes | yes | MQTT 5 telemetry, commands, reconnecting |
 | `ch19_config_page` | yes | yes | picoserve: a page, a form, an API, a WebSocket |
 
-Both chips run the same code. TLS on the emulated S3 is new here: Trial T5 (the plan's
-Appendix B) confirmed Wi-Fi, DHCP and TCP on it, and this chapter's handshake confirms
+Both chips run the same code. TLS on the emulated S3 is new here: Trial T5
+(Chapter 18) confirmed Wi-Fi, DHCP and TCP on it, and this chapter's handshake confirms
 the rest. One line of `ch19_config_page` exists for the emulated S31 alone: its eFuse
 holds no MAC address, and a server needs one, as the section on the page explains.
 

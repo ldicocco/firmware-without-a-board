@@ -1,4 +1,4 @@
-//! Trial T14 (plan, Appendix B): boards of the book's own. `t14_scan` on
+//! Trial T14: boards of the book's own. `t14_scan` on
 //! `lab-board`, the carriers with the sensor board added, on both chips; and
 //! `t14_socket` on esp32sim's socket board through the library, with
 //! `lab-heater` as the peer, on both chips, though esp32sim's command line
@@ -73,7 +73,7 @@ fn socket_run(chip: Chip) -> Result<(Vec<String>, Rig), Box<dyn Error>> {
 
 /// The socket board on both chips, through the library: the peer's drives
 /// reach either chip, the chip's outputs reach the peer from the S3 only, and
-/// esp-hal's UART driver starts on the S3 only (plan, Section 14), since
+/// esp-hal's UART driver starts on the S3 only, since
 /// esp32sim's `dbd421ae`. When a later esp32sim closes a gap, this test fails
 /// and says which.
 #[test]

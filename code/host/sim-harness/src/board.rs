@@ -31,7 +31,7 @@ pub enum Board {
     Mosaico,
     /// esp32sim's `custom` board with these devices, each in `--device` syntax, such as
     /// `0:0x48:tmp102` (I²C bus 0, address 0x48). The CLI offers it on the S3; on the
-    /// S31 it is built through the library only (plan, trial T2).
+    /// S31 it is built through the library only (Trial T2).
     Custom(Vec<String>),
 }
 

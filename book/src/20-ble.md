@@ -46,8 +46,8 @@ says what to check with a real radio.
 | `ch20-ble-logic`'s tests | — | — | yes | the same server, played by a test as a phone would |
 
 Nothing in this chapter runs in esp32sim 0.5.0. Trial T6 found why before the chapter
-was written (the plan's Appendix B). esp32sim's Bluetooth model, `--ble`, replaces
-ESP-IDF's interface to the controller (`esp_bt_controller_init`,
+was written (`code/firmware/trials/t6-ble`). esp32sim's Bluetooth model, `--ble`,
+replaces ESP-IDF's interface to the controller (`esp_bt_controller_init`,
 `esp_vhci_host_send_packet` and their neighbors) and FreeRTOS's task creation by symbol.
 esp-radio links the same closed controller but starts it through its own functions, so
 the model finds nothing to replace and refuses to start:

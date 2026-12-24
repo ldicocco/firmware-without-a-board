@@ -1,5 +1,5 @@
 # The host workspace: esp32sim as a library, the book's boards, and the emulated tests of
-# the firmware in ../firmware (plan, Section 12). It builds with stable Rust for the
+# the firmware in ../firmware. It builds with stable Rust for the
 # computer it runs on; the firmware has its own workspace, since it builds for the chips.
 [workspace]
 resolver = "3"

@@ -18,8 +18,8 @@ code too: "esp-hal 1.2 to 1.3" below lists what changed between the two.
 The version facts here come from the changelogs and migration guides inside the crates'
 published sources (esp-rtos, esp-radio, esp-alloc, esp-println, esp-backtrace,
 esp-bootloader-esp-idf, embassy-executor, embassy-time, embassy-sync and embedded-hal),
-and from the book's plan. esp-hal's own changelog and migration guides are not in the
-published crate; they live in its repository (`esp-hal/CHANGELOG.md` and
+and from the book's own trials. esp-hal's own changelog and migration guides are not in
+the published crate; they live in its repository (`esp-hal/CHANGELOG.md` and
 `esp-hal/MIGRATING-*.md`), where the guides from 0.20 to 1.2 were read for this
 appendix; the changes of 1.3 were read from the published 1.3.0 sources and the book's
 own move to that release. Since 1.0, the repository's `main` keeps only the 1.x guides;
@@ -177,8 +177,7 @@ The radio crate changed more than any other on the way to the book's version, be
 its authors reshaped it into a stable API: no global init, a controller per radio,
 interfaces as singletons, async methods only, and configuration types that cannot hold
 an invalid SSID or password. The book pins `=1.0.0-rc.0`, the release that requires
-esp-hal ~1.3.0; before that it pinned `=1.0.0-beta.1`, because beta.2 was yanked (plan,
-Section 6).
+esp-hal ~1.3.0; before that it pinned `=1.0.0-beta.1`, because beta.2 was yanked.
 
 | Old | New | Since |
 | --- | --- | --- |
@@ -304,7 +303,7 @@ operating system would otherwise hide (boot, memory, interrupts, scheduling), Em
 model fits bare metal, and one Cargo build replaces a C framework. ESP-IDF remains a
 good choice for teams that already use it, and esp32sim runs ESP-IDF firmware too: its
 `mosaico-demo`, for example, is an ESP-IDF v6.1 program in C that runs LVGL on the
-emulated S31 (plan, Section 8.3).
+emulated S31.
 
 ## espflash 2 and 3 to 4
 
@@ -314,7 +313,7 @@ three ways that cause trouble:
 | Older instructions | espflash 4.7.0 | Note |
 | --- | --- | --- |
 | an image without an app descriptor | `esp_app_desc!()` in the firmware, or `--ignore-app-descriptor` | espflash 4 checks for the descriptor when it flashes or saves an image |
-| `--chip` values without `esp32s31` | `--chip esp32s31` | needs espflash 4.5.0 or newer (plan, Section 5.2) |
+| `--chip` values without `esp32s31` | `--chip esp32s31` | needs espflash 4.5.0 or newer |
 | `--format direct-boot` | `--format esp-idf`, the default and the only format in 4.7.0 | direct boot was removed in espflash 3.0; older scripts that name it fail |
 
 Older tutorials often run the flasher through Cargo, as `cargo espflash flash --monitor`
@@ -327,7 +326,7 @@ board, `fw.py flash` calls `espflash flash --monitor` with the same partition ta
 
 Check which espflash runs before you trust an error message. The machine the book was
 produced on had espflash 4.1.0 installed globally, which does not know the S31; the book
-installs 4.7.0 into `.tools/`, where `fw.py` looks first (plan, Appendix B).
+installs 4.7.0 into `.tools/`, where `fw.py` looks first.
 
 ## Toolchains: `esp`, espup and stable RISC-V
 
@@ -339,7 +338,7 @@ two machines, or on one machine a month apart.
 
 | Older instructions | The book | Why |
 | --- | --- | --- |
-| `espup install` and `+esp` | `espup install --name esp-1.100 --toolchain-version 1.100.0.0` and `+esp-1.100` | a named, pinned version (plan, decision 12) |
+| `espup install` and `+esp` | `espup install --name esp-1.100 --toolchain-version 1.100.0.0` and `+esp-1.100` | a named, pinned version |
 | `. ~/export-esp.sh` | `--export-file ~/export-esp-1.100.sh`, then `. ~/export-esp-1.100.sh` | one export file per toolchain |
 | `rust-toolchain.toml` in the project | none; `tools/fw.py` chooses `+esp-1.100` or `+stable` per chip | one workspace builds both chips |
 | the book's earlier `+esp-1.98` (1.98.1.0) | `+esp-1.100` | esp-hal 1.3.0 and the crates released with it need Rust 1.100 |
@@ -358,14 +357,14 @@ LVGL is a C library, so Rust reaches it through bindings, and the bindings you f
 online belong to two families.
 
 **The `lvgl` crate** (0.6.2 at the time of writing) binds LVGL 8 and is not maintained
-at the pace of LVGL itself (plan, Section 8.2). LVGL 9 reworked the display and input
+at the pace of LVGL itself. LVGL 9 reworked the display and input
 driver API and renamed many functions, so LVGL 8 code, in C or through this crate, does
 not port line by line to LVGL 9.
 
 **oxivgl** binds LVGL 9, has an esp-hal flush pipeline and an SDL2 backend for the
 desktop, and is what Chapters 16 and 17 use. It is pre-1.0 and says it is not
 API-stable, so code written for one release may not compile with the next. The book pins
-it exactly, `=0.9.2` (plan, Section 6), and the author's earlier S3 project pins
+it exactly, `=0.9.2`, and the author's earlier S3 project pins
 `=0.7.0` with LVGL 9.5. When you read oxivgl code, look at its `Cargo.toml` first: a
 requirement such as `oxivgl = "0.7"` lets Cargo pick any 0.7.x release, and a crate
 that is not API-stable may break its users even there; `=0.7.0` does not move. Code

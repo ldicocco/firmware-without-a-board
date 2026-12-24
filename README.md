@@ -19,9 +19,9 @@ the programs' output again whenever the code changes. Every S3 program that runs
 emulator has also run on a real board, a Freenove ESP32-S3 camera board, and its
 console has been compared with the emulator's (Appendix I): first with the book's
 previous esp-hal release, then, all but the deep-sleep program, with the current stack.
-An ESP32-S31 board is to follow. The plan, with every decision and the trials behind
-each chapter, is in [`planning/book-plan.md`](planning/book-plan.md); the conventions
-are in [`tools/AUTHORING.md`](tools/AUTHORING.md).
+An ESP32-S31 board is to follow. The trials that checked each chapter's ground are in
+[`code/firmware/trials/`](code/firmware/trials/), and the conventions the book is
+written with are in [`tools/AUTHORING.md`](tools/AUTHORING.md).
 
 - **Read the whole book:** [`book/Firmware-Without-a-Board.pdf`](book/Firmware-Without-a-Board.pdf) (generated)
 - **Read chapter by chapter:** every chapter as Markdown, code included, in [`book/chapters/`](book/chapters/) (generated)

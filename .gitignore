@@ -6,3 +6,5 @@ target/
 __pycache__/
 # The book build: intermediate files and chapter previews
 book/.build/
+# The author's plan, kept outside the repository
+/planning/

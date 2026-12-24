@@ -2,17 +2,16 @@
 
 The conventions this book is written with, adapted from *Bevy Beyond Games*
 (<https://github.com/ldicocco/bevy-beyond-games>, `tools/AUTHORING.md`). Follow them
-when you write, sketch, fix or update a chapter. The plan (`planning/book-plan.md`)
-defines the scope of every chapter (topics, boards, examples, chip status) and holds the
-decisions; when a chapter and the plan disagree, the plan wins until it is changed.
+when you write, sketch, fix or update a chapter. The author's plan, kept outside the
+repository, defines the scope of every chapter (topics, boards, examples, chip status)
+and holds the decisions.
 
 ## 1. The reader and the tone
 
 - The reader knows Rust at an intermediate level (ownership, traits, generics,
   `Result`, closures, iterators; has seen `async` with tokio) and has done a little
   embedded work: a blinky, a button, a serial print, maybe one sensor. They have not
-  met interrupts, DMA, linker scripts, executors or datasheet register maps. Plan,
-  Section 3.
+  met interrupts, DMA, linker scripts, executors or datasheet register maps.
 - Teach from first principles. Answer **why** before **how**: what problem the
   feature solves, the mental model, and what happens underneath at the level that
   helps (for example "the executor sleeps until an interrupt wakes a task").
@@ -20,7 +19,7 @@ decisions; when a chapter and the plan disagree, the plan wins until it is chang
   heap, actors and message queues, a desktop program's `main`.
 - Introduce a concept with a minimal snippet, then build up. Explain every non-obvious
   line you include.
-- **No game examples.** The running example is the Lab Monitor (plan, Section 10);
+- **No game examples.** The running example is the Lab Monitor;
   other examples come from instruments, sensors and workshop equipment.
 - Voice: clear, friendly, precise, second person, American spelling. No hype, no
   filler, no emojis, no HTML.
@@ -31,7 +30,7 @@ The crates move fast, and much of what is online describes older esp-hal release
 
 1. **Check every API name and signature against the pinned source** in
    `~/.cargo/registry/src/*/` (esp-hal 1.3.0, esp-rtos 0.5.0, the Embassy crates and
-   the others of the plan's Section 6), and every emulator flag against the esp32sim
+   the others the workspaces pin), and every emulator flag against the esp32sim
    release the book pins, 0.5.0 (`docs/cli.md`, `esp32sim --help`).
 2. **Every Rust snippet that claims to compile comes from a file that compiles**, by
    `{{#include ../../code/firmware/<crate>/src/<file>:anchor}}`. Anything else
@@ -39,11 +38,11 @@ The crates move fast, and much of what is online describes older esp-hal release
 3. **Every output shown comes from a real run.** Say which: an emulated run names the
    chip, board and esp32sim version once per chapter; a board run names the board.
 4. If something does not work in the emulator or on a chip, say so plainly, explain
-   the limit, and point to the plan's trial or to the upstream issue.
+   the limit, and point to the trial or to the upstream issue.
 
 ## 3. The two chips
 
-Every chapter states what runs where (plan, Section 5.3). The ESP32-S3 is the main
+Every chapter states what runs where. The ESP32-S3 is the main
 target; the ESP32-S31 follows wherever esp-hal and esp32sim allow. Programs are written
 once for both, with the chip as a Cargo feature (`s3`, `s31`), and differences are
 kept in board-support code, not scattered `cfg`s.
@@ -91,8 +90,7 @@ tools/build_book.py                 check the sources; chapters, README contents
   `src/bin/chNN_<name>.rs`, and their chip-independent logic in
   `code/firmware/chNN-<slug>-logic/`, tested on the host.
 - Run a program: `tools/fw.py s3|s31 run -p chNN-<slug> --bin chNN_<name> -- <esp32sim
-  flags>`. The S3 builds with `cargo +esp-1.100`, the S31 with `cargo +stable` (plan,
-  decision 12, Appendix B of the plan).
+  flags>`. The S3 builds with `cargo +esp-1.100`, the S31 with `cargo +stable`.
 - Code is formatted with `max_width = 88` so lines fit a printed page, and passes
   Clippy with `-D warnings`.
 - Idiomatic Rust throughout: standard traits (`From` for `?`, `Display` and
@@ -150,8 +148,8 @@ Until a chapter is written, its file in `book/src/` is a sketch, and says so on 
 first lines. A sketch has:
 
 1. **A chapter card**, a NOTE callout: "**Sketch, <date>.**", the part and position,
-   the chapters it builds on, chips (S3/S31 status), boards, crates, the trials it
-   waits for, and the plan sections it follows.
+   the chapters it builds on, chips (S3/S31 status), boards, crates, and the trials
+   it waits for.
 2. **An opening** of two to four paragraphs of draft prose, in the book's voice.
 3. **"In this chapter you will learn:"** with 4–7 bullets.
 4. **Sections** (`##`) in the order the chapter will have them, each either draft
@@ -165,6 +163,6 @@ first lines. A sketch has:
    risks. Planning, not book text.
 
 No code in a sketch claims to compile; rare short fragments use `rust,ignore` and say
-they are illustrative. API names only when the plan names them or they were checked;
+they are illustrative. API names only when they were checked;
 otherwise in words or marked "(check)". Pipe tables with at most five columns. About
 120–200 lines of Markdown.

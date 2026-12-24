@@ -24,7 +24,7 @@ impl Chip {
         }
     }
 
-    /// The toolchain that builds the chip's firmware (plan, decision 12). It also names
+    /// The toolchain that builds the chip's firmware. It also names
     /// the firmware's target directory, `code/firmware/target/<toolchain>`.
     pub const fn toolchain(self) -> &'static str {
         match self {

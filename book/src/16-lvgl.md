@@ -50,7 +50,7 @@ table names.
 | `ch16_widgets` | `waveshare-lcd4b` | `mosaico` | `ch16-desktop`, in an SDL2 window |
 
 LVGL runs on both chips, through the same binding, with the same UI code: that trial,
-T4 in the plan's Appendix B, shaped this chapter. Three crates hold the code:
+T4 (`code/firmware/trials/t4-lvgl`), shaped this chapter. Three crates hold the code:
 
 - `ch16-lab-ui` is the Lab Monitor's first LVGL panel, with no chip in it: the panel,
   the messages between the sensor task and the UI task, and the sensor that the panel's

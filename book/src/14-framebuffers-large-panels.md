@@ -242,10 +242,9 @@ This chapter does too, for a reason the emulator gave:
 > [!NOTE]
 > **Emulator:** in one-shot mode (`send(false, …)`), esp32sim's LCD_CAM never clears
 > LCD_START at the frame's end, so `DpiTransfer::is_done` never turns true and a
-> frame-by-frame loop waits forever after the first frame (found in Trial T3; the plan's
-> Section 14 lists it among the emulator's gaps). Continuous mode on a descriptor ring
-> works, and is what a real RGB panel wants anyway: the panel expects its clock without
-> a gap between frames.
+> frame-by-frame loop waits forever after the first frame (found in Trial T3).
+> Continuous mode on a descriptor ring works, and is what a real RGB panel wants anyway:
+> the panel expects its clock without a gap between frames.
 
 ### A ring of descriptors
 

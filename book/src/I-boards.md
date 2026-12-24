@@ -40,7 +40,7 @@ ports, and what to do when espflash cannot reach the board.
 
 Each crate is a folder of `code/firmware/`, and each program a file in its `src/bin/`.
 A `harness:` comment on one of the first lines of every program says how the book runs
-it in esp32sim. The trials of the plan live in `code/firmware/trials/` and flash the
+it in esp32sim. The book's trials live in `code/firmware/trials/` and flash the
 same way, for example `-p t1-embassy --bin t1_embassy`.
 
 ### What each program needs
