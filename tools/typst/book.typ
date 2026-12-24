@@ -240,7 +240,7 @@
 // The title page.
 #let title-page(
   kicker: "Embedded Rust in an emulator",
-  left: [esp-hal 1.2 · Embassy · esp32sim · Rust 2024 edition],
+  left: [esp-hal 1.3 · Embassy · esp32sim · Rust 2024 edition],
   right: [],
 ) = {
   set page(header: none, footer: none, numbering: none)
