@@ -37,7 +37,7 @@ fn the_sensors_answer_on_the_lab_board() -> Result<(), Box<dyn Error>> {
             assert!(lines.iter().any(|l| l == id), "{chip}: {id}");
         }
         assert!(sim.report().contains("ina226 at 0x41 addressed 203 times"));
-        golden::check(&golden_file("t14_scan_lab", chip), &sim.program_lines())?;
+        golden::check(&golden_file("t14_scan_lab", chip), &lines)?;
     }
     Ok(())
 }

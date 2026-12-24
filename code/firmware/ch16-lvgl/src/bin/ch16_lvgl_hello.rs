@@ -23,7 +23,7 @@ use esp_println::println;
 use oxivgl::enums::EventCode;
 use oxivgl::event::Event;
 use oxivgl::fonts::MONTSERRAT_28;
-use oxivgl::style::{Selector, Style, StyleBuilder};
+use oxivgl::style::{Selector, Style};
 use oxivgl::view::{NavAction, RenderConfig, View};
 use oxivgl::widgets::{Align, Button, Child, Label, Obj, WidgetError};
 
@@ -51,14 +51,14 @@ struct Widgets {
     _caption: Child<Label<'static>>,
     count: Label<'static>,
     _title: Label<'static>,
-    _large: Style,
 }
 
 impl View for Hello {
     fn create(&mut self, screen: &Obj<'static>) -> Result<(), WidgetError> {
-        let mut large = StyleBuilder::new();
-        large.text_font(MONTSERRAT_28);
-        let large = large.build();
+        // The title keeps its style alive: `add_style` stores a counted handle.
+        let large = Style::new(|s| {
+            s.text_font(MONTSERRAT_28);
+        });
 
         let title = Label::new(screen)?;
         title
@@ -81,7 +81,6 @@ impl View for Hello {
             _caption: Child::new(caption),
             count,
             _title: title,
-            _large: large,
         });
         Ok(())
     }

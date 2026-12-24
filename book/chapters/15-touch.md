@@ -35,8 +35,7 @@ console output can be a golden file.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `ab8af48c`, on the board
-the table names.
+Every run in this chapter is emulated, in esp32sim 0.5.0, on the board the table names.
 
 | Program | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |
@@ -45,11 +44,13 @@ the table names.
 | `ch15_two_fingers` | `waveshare-amoled175`: CST9217 with an interrupt line, two fingers from a script | no: esp32sim gives the Mosaico's CST9220 one finger |
 | `ch15_multitouch` | `custom` with an FT5x06, three fingers from a script | no: the `custom` board is the S3's in the CLI |
 
-Touch is the first part of Part III that runs on both chips without a gap: the drivers
-need only an I²C bus and a GPIO input, which esp-hal 1.3.0 has on the S31, and the
-panels are Chapter 14's. The code is in `ch15-touch-logic`, which holds the drivers, the
-trait, the transform, the gesture recognizer and what the programs draw, all tested on
-the host, and in `ch15-touch`, which holds the boards' wiring and the four programs.
+Touch itself has no gap between the chips: the drivers need only an I²C bus and a GPIO
+input, which esp-hal 1.3.0 has on the S31, and the panels are Chapter 14's. Only the two
+programs with several fingers stay on the S3, because only S3 boards in esp32sim take a
+second finger. The code is in `ch15-touch-logic`, which holds the drivers, the trait,
+the transform, the gesture recognizer and what the programs draw, all tested on the
+host, and in `ch15-touch`, which holds the boards' wiring, the sampler and the four
+programs.
 
 ## How a touch controller talks
 
@@ -521,7 +522,7 @@ fn decode(
     &[event_x, x_low, id_y, y_low, _weight, _area]: &[u8; RECORD_BYTES],
 ) -> Option<TouchPoint> {
     let event = event_x >> 6;
-    (event != LIFT_UP && event != NO_EVENT).then(|| TouchPoint {
+    (!matches!(event, LIFT_UP | NO_EVENT)).then(|| TouchPoint {
         id: id_y >> 4,
         x: u16::from(event_x & 0x0f) << 8 | u16::from(x_low),
         y: u16::from(id_y & 0x0f) << 8 | u16::from(y_low),
@@ -550,11 +551,11 @@ the records whose event is a finger.
 > its press was read is kept, and reported once as down, at its last position, then as
 > up. On the Mosaico and the 1.75-inch board, the interrupt line falls again every
 > millisecond until the release has been read, so a driver that reads once per falling
-> edge gets both reports. (Before revision `f788546f`, the CST9220's model kept no such
-> tap: one that lifted between two reads was never seen.) The FT5x06 model holds five
-> slots, and since revision `dbd421ae` the `custom` board passes it the script's
-> touches, contacts 0 to 4, and the page's. Its identity reads 0x55 (FT5x06) from
-> FocalTech (0x11).
+> edge gets both reports. (Until pull request #458, merged on 8 December 2026, the
+> CST9220's model kept no such tap: one that lifted between two reads was never seen.)
+> The FT5x06 model holds five slots, and the `custom` board passes it the script's
+> touches, contacts 0 to 4, and the page's pointer as contact 0. Its identity reads 0x55
+> (FT5x06) from FocalTech (0x11).
 
 ### Testing the drivers on a mock bus
 
@@ -775,18 +776,18 @@ impl<C: TouchController> Sampler<C> {
 ```
 
 With an interrupt line, the sampler sleeps on it while no finger is down. When one
-lands, the controller pulls the line low, `wait_for_low` returns (Chapter 5's async GPIO:
-the task sleeps, and the GPIO interrupt wakes it), and the sampler reads. While the
-finger stays down, the sampler reads every 15 ms on a timer, because the line stays low
-and has nothing more to say. When a read finds no finger, the sampler goes back to the
-line.
+lands, the controller pulls the line low, `wait_for_low` returns (Chapter 5's async
+GPIO: the task sleeps, and the GPIO interrupt wakes it), and the sampler reads. While
+the finger stays down, the sampler reads every 15 ms on a timer, because the line stays
+low and has nothing more to say. When a read finds no finger, the sampler goes back to
+the line.
 
 The `wait_for_high` before `wait_for_low` handles a detail of the Mosaico's controller.
 Its line is low while a finger is down and for a millisecond after it lifts, so that the
 host is sure to read the release. If the sampler waited for "low" right after reading
 the release, it would find the line still low and read again, for a millisecond's worth
-of pointless reads. Waiting for "high" first skips that. On the AMOLED board, whose line
-rises as soon as the finger lifts, `wait_for_high` returns at once.
+of pointless reads. Waiting for "high" first skips that. On the 1.8-inch AMOLED board,
+whose line rises as soon as the finger lifts, `wait_for_high` returns at once.
 
 The waiting and the reading are two methods for a reason. A program that wants to stop
 after a while without touches puts a timeout on the wait, as the next sections do with
@@ -920,16 +921,17 @@ board.
 ### Sharing the bus
 
 On the 4-inch board, the GT911 shares I2C0 with the TCA9554 expander that woke the RGB
-panel in Chapter 14 (and, on the real board, with the audio codec). Two tasks that both
+panel in Chapter 14, and with the board's audio codecs. Two tasks that both
 use one bus need an arbiter, and Chapter 6 showed the usual one: a mutex around the bus,
 with `embassy-embedded-hal`'s `I2cDevice` taking it for each transaction. It works, but
 it costs a lock per transaction, and a task that holds the lock across an `.await` that
 waits for something else blocks every other device on the bus.
 
-This board needs no arbiter, because its two users never overlap. The expander is used
-once, at start-up, to send the panel its init sequence; after that, only the touch
-controller talks on the bus. So the board's `start` hands the bus over: `panel_on`
-gives it back when the panel is awake, and `Gt911::new` takes it.
+This chapter's programs need no arbiter, because their two users of the bus never
+overlap. The expander is used once, at start-up, to send the panel its init sequence;
+after that, only the touch controller talks on the bus. So the board's `start` hands
+the bus over: `panel_on` gives it back when the panel is awake, and `Gt911::new` takes
+it.
 
 ```rust
 /// Wakes the panel through the expander, starts the scanout, and hands the I²C
@@ -1123,11 +1125,13 @@ A quarter turn clockwise puts the picture's top edge down the panel's right side
 the panel's top-right corner is the picture's top-left, (0, 0). Four corners and four
 rotations pin the whole transform: any swapped flag moves at least one corner.
 
-The chapter's boards need no turn. Their controllers report in the panel's pixels, so
-each board's transform is `Transform::new` from the controller's resolution to the
-panel's size, which here is a check more than a change: if a GT911's configuration
-said 800 × 480 on a 480 × 480 panel, the scale would fix it. Exercise 1 turns the
-gesture pages a quarter.
+The chapter's boards need no turn but one: the 1.75-inch AMOLED board's sensor sits half
+a turn from its panel, which the two-finger program below undoes with
+`Rotation::Deg180`. The other controllers report in the panel's pixels, so each of those
+boards' transforms is `Transform::new` from the controller's resolution to the panel's
+size, which here is a check more than a change: if a GT911's configuration said
+800 × 480 on a 480 × 480 panel, the scale would fix it. Exercise 1 turns the gesture
+pages a quarter.
 
 ### Round panels
 
@@ -1409,15 +1413,15 @@ The decision at the lift:
 /// other. Anything else is a drag, which is no gesture.
 fn swipe(&self, from: Point, to: Point, duration_ms: u64) -> Option<Gesture> {
     let delta = to - from;
-    let (along, across) = (delta.x.unsigned_abs(), delta.y.unsigned_abs());
-    let (major, minor) = (along.max(across), along.min(across));
+    let (horizontal, vertical) = (delta.x.unsigned_abs(), delta.y.unsigned_abs());
+    let (major, minor) = (horizontal.max(vertical), horizontal.min(vertical));
     if major < self.thresholds.swipe_distance
         || duration_ms > self.thresholds.swipe_ms
         || major < 2 * minor
     {
         return None;
     }
-    let direction = match (along > across, delta.x < 0, delta.y < 0) {
+    let direction = match (horizontal > vertical, delta.x < 0, delta.y < 0) {
         (true, true, _) => Direction::Left,
         (true, false, _) => Direction::Right,
         (false, _, true) => Direction::Up,
@@ -1433,9 +1437,9 @@ fn swipe(&self, from: Point, to: Point, duration_ms: u64) -> Option<Gesture> {
 
 "At least twice as far along one axis as along the other" keeps diagonal strokes out:
 a stroke up to about 26° from an axis counts, one at 30° does not. A stroke that fails
-any test is a drag: the recognizer reports nothing, which is the
-right answer for a recognizer of discrete gestures. Dragging a slider is a different
-job, done with the raw points, and in Chapter 16 by LVGL.
+any test is a drag: the recognizer reports nothing, which is the right answer for a
+recognizer of discrete gestures. Dragging a slider is a different job, done with the
+raw points, and in Chapter 16 by LVGL.
 
 ### Testing the recognizer
 
@@ -1445,15 +1449,12 @@ The tests build whole contacts from points and a sampling period:
 /// Samples every `step_ms` along `points`, from time `start_ms`, then one with
 /// no finger: a whole contact, as a touch task would see it.
 fn contact(start_ms: u64, step_ms: u64, points: &[Point]) -> Vec<Sample> {
-    let down = (0..).zip(points).map(|(index, &point)| Sample {
-        at_ms: start_ms + index * step_ms,
-        point: Some(point),
-    });
-    let lifted = Sample {
-        at_ms: start_ms + points.len() as u64 * step_ms,
-        point: None,
-    };
-    down.chain([lifted]).collect()
+    let times = (0..).map(|index| start_ms + index * step_ms);
+    let places = points.iter().map(|&point| Some(point)).chain([None]);
+    times
+        .zip(places)
+        .map(|(at_ms, point)| Sample { at_ms, point })
+        .collect()
 }
 
 /// Every gesture the samples complete, in order.
@@ -1566,11 +1567,12 @@ proptest! {
         step_ms in 5_u64..20,
     ) {
         // The finger lands at `origin` and trembles around it.
-        let points: Vec<Point> =
-            std::iter::once(origin).chain(tremor.iter().map(|&t| origin + t)).collect();
-        prop_assume!(points.len() as u64 * step_ms < 600);
-        let found = gestures(&contact(0, step_ms, &points));
-        prop_assert_eq!(found, vec![Gesture::Tap(origin)]);
+        let trembles = tremor.iter().map(|&t| origin + t);
+        let points: Vec<Point> = std::iter::once(origin).chain(trembles).collect();
+        let samples = contact(0, step_ms, &points);
+        // Short: the finger lifts before a long press could fire.
+        prop_assume!(samples.last().is_some_and(|lift| lift.at_ms < 600));
+        prop_assert_eq!(gestures(&samples), vec![Gesture::Tap(origin)]);
     }
 
     #[test]
@@ -1591,7 +1593,8 @@ proptest! {
             *point += t;
         }
         let last = points[points.len() - 1];
-        prop_assume!((last - from).x.unsigned_abs().max((last - from).y.unsigned_abs()) >= 80);
+        let travel = last - from;
+        prop_assume!(travel.x.unsigned_abs().max(travel.y.unsigned_abs()) >= 80);
         let found = gestures(&contact(0, 15, &points));
         prop_assert_eq!(found, vec![Gesture::Swipe { direction, from, to: last }]);
     }
@@ -1614,9 +1617,8 @@ what it means to.
 
 The third property is the most useful of the three, because it states something about
 the design rather than a case: no path through the `match` produces two gestures
-between a landing and a lift. If a later change made a
-long press followed by a swipe report both, this property would find a contact that
-shows it.
+between a landing and a lift. If a later change made a long press followed by a swipe
+report both, this property would find a contact that shows it.
 
 ## The touch trace
 
@@ -1853,10 +1855,11 @@ impl Drawable for Region<'_, '_> {
 ```
 
 `fill_contiguous` takes the area's pixels row by row, which is the order
-`Rectangle::points` produces them in, and the framebuffer target in `flush` writes them
-into the strip without a per-pixel bounds check. A segment's area is a few hundred to a
-few thousand pixels, so the copy costs little; the gain is that every pixel of every area
-sent is right.
+`Rectangle::points` produces them in. A target that writes a window in one run, as many
+display drivers do, can take them as they come; `Framebuffer` does not override it, so
+in `flush` each pixel still goes through its `draw_iter`, one bounds check each. A
+segment's area is a few hundred to a few thousand pixels, so the copy costs little; the
+gain is that every pixel of every area sent is right.
 
 ### Putting it together: `ch15_touch_trace`
 
@@ -1997,7 +2000,8 @@ async fn touch_task(
 
 An Embassy task cannot be generic, so it takes `board::Touch`, a type alias that each
 board module defines: `Sampler<Gt911<I2c<'static, Async>>>` on the 4-inch board,
-`Sampler<Cst9220<...>>` on the Mosaico. The task's code is the same for both.
+`Sampler<Cst92xx<I2c<'static, Async>>>` on the Mosaico. The task's code is the same for
+both.
 
 What the user interface changes is three of the Lab Monitor's pages, in the logic crate
 so that tests can check them:
@@ -2231,8 +2235,8 @@ on I2C0, with its interrupt line on GPIO 11 and its reset on GPIO 40. esp32sim m
 the board as `waveshare-amoled175`, and its CST9217 takes two contacts from a script.
 The board's `start` releases the controller from reset, starts the shared CST92xx
 driver, and points its reports at the panel. The sensor sits half a turn from the
-panel, so the transform is Chapter 14's `Rotation::Deg180`; a sensor at (0, 0) is the
-panel's bottom-right corner:
+panel, so the transform is `Transform::rotated` with `Rotation::Deg180`; a sensor at
+(0, 0) is the panel's bottom-right corner:
 
 ```rust
 /// Releases the CST9217 from reset, starts it, and points its reports at the
@@ -2334,22 +2338,22 @@ harness's `Board::WaveshareAmoled175` passes them itself; on the command line, g
 them as above.
 
 > [!NOTE]
-> **Emulator:** the second finger is the script's fifth field: `touch <x> <y> 1 1` puts
-> contact 1 down or moves it, and `touch <x> <y> 0 1` lifts it. Without the field the
-> line drives contact 0, so the one-finger scripts are unchanged. With `--web` on this
-> board, the page takes two pointers on a touch screen, and with a mouse, Alt-drag
-> adds contact 1 opposite the pointer through the panel's center, for a pinch. At
-> revision `ab8af48c` one other board takes more: `custom`, for an FT5x06 on its bus,
-> as the next program shows. Every other board takes contact 0 only, the Mosaico's
-> CST9220 included, which is why the program does not run on the S31.
+> **Emulator:** the second finger is a number after a `touch` line's 1 or 0:
+> `touch <x> <y> 1 1` puts contact 1 down or moves it, and `touch <x> <y> 0 1` lifts it.
+> Without the number the line drives contact 0, so the one-finger scripts are unchanged.
+> With `--web` on this board, the page takes two pointers on a touch screen, and with a
+> mouse, Alt-drag adds contact 1 opposite the pointer through the panel's center, for a
+> pinch. One other board takes more than one finger from a script: `custom`, for an
+> FT5x06 on its bus, as the next program shows. Every other board takes contact 0 only,
+> the Mosaico's CST9220 included, which is why the program does not run on the S31.
 
 ### Three fingers: `ch15_multitouch`
 
-No board in esp32sim has an FT5x06 built in, but the `custom` board carries one where
-`--device` puts it, and passes the script's contacts on to it. The fourth program
-polls an FT5x06 at 0x38 for three seconds with the same loop. Its script lands three
-fingers in a row across the top of a 320 × 480 panel and slides them down together,
-each its own distance, and the generator of the next section writes it:
+No S3 or S31 board in esp32sim has an FT5x06 built in, but the `custom` board carries
+one where `--device` puts it, and passes the script's contacts on to it. The fourth
+program polls an FT5x06 at 0x38 for three seconds with the same loop. Its script lands
+three fingers in a row across the top of a 320 × 480 panel and slides them down
+together, each its own distance, and the generator of the next section writes it:
 
 ```rust
 /// Three fingers land in a row across the top of a 320 × 480 panel and slide
@@ -2443,10 +2447,10 @@ fn three_fingers_on_the_ft5x06_keep_their_numbers() -> Result<(), SimError> {
 
 esp32sim's scripts (Appendix E) have one touch action: `<seconds> touch <x> <y> 1`
 puts a finger at (x, y), or moves it there if it is already down, and `touch <x> <y> 0`
-lifts it. An optional fifth field numbers the contact, for a controller that reports
-more than one; without it the line drives contact 0. A swipe is a run of `touch ... 1`
-lines at new positions a few milliseconds apart, then a release. Writing those by hand
-is tedious and error-prone, so the harness has a small generator:
+lifts it. An optional number after the 1 or 0 picks the contact, for a controller that
+reports more than one; without it the line drives contact 0. A swipe is a run of
+`touch ... 1` lines at new positions a few milliseconds apart, then a release. Writing
+those by hand is tedious and error-prone, so the harness has a small generator:
 
 ```rust
 /// A script of touches, in esp32sim's `--script` format: `<seconds> touch <x> <y>
@@ -2614,8 +2618,8 @@ fn gestures_script() -> TouchScript {
 ```
 
 `stroke` drives contact 0. `stroke_with` takes a `Contact` first, and the generator
-writes the number only when it is not 0, so the two fingers' strokes share a start
-time and run side by side, their lines interleaved by time:
+writes its number only when it is not 0, so one-finger scripts keep the plain form. Two
+strokes given the same start time run side by side, their lines interleaved by time:
 
 ```rust
 /// Two fingers land on either side of the round panel's center and spread apart,
@@ -2632,12 +2636,12 @@ fn two_fingers_script() -> TouchScript {
 ```
 
 The command line needs files, and `tools/run_examples.py` runs the programs from their
-harness lines, so the scripts are also saved as `code/firmware/ch15-touch/scripts/`
+harness lines, so the scripts are also saved in `code/firmware/ch15-touch/scripts/`:
 `trace-s3.txt`, `trace-s31.txt`, `gestures.txt`, `two-fingers.txt` and
-`three-fingers.txt`. A test compares the files with what
-the generator writes, and `SIM_BLESS=1` rewrites them, the same mechanism as the golden
-files. A change to a gesture in the test that is not saved to the files fails the
-test, so the two cannot drift apart. The beginning of `gestures.txt`:
+`three-fingers.txt`. A test compares the files with what the generator writes, and
+`SIM_BLESS=1` rewrites them, the same mechanism as the golden files. A change to a
+gesture in the test that is not saved to the files fails the test, so the two cannot
+drift apart. The beginning of `gestures.txt`:
 
 ```text
 # Chapter 15's gestures script, written by
@@ -2713,8 +2717,9 @@ fn the_pad_draws_the_annotation_on_both_chips() -> Result<(), SimError> {
 
 Each test also checks that the program was ready well before the script's first touch.
 A script runs on emulated time from power-on, not from the program's readiness, so a
-board that starts more slowly in a later revision would lose the first gesture. The
-assertion turns that into a clear failure instead of a puzzling golden mismatch.
+board that starts more slowly in a later version of esp32sim would lose the first
+gesture. The assertion turns that into a clear failure instead of a puzzling golden
+mismatch.
 
 The gestures' test checks the page dots and the ring, with the positions from
 `PagesView` itself:
@@ -2793,11 +2798,10 @@ fn two_fingers_from_a_script_keep_their_numbers() -> Result<(), SimError> {
         "fingers: none",
         "stroke 1:",
     ];
-    let starts = |line: &String, start: &str| line.starts_with(start);
     let mut rest = lines.iter();
     for start in wanted {
         assert!(
-            rest.any(|line| starts(line, start)),
+            rest.any(|line| line.starts_with(start)),
             "{start:?} in {lines:#?}"
         );
     }
@@ -2810,7 +2814,7 @@ fn two_fingers_from_a_script_keep_their_numbers() -> Result<(), SimError> {
 ```
 
 `cargo test -p firmware-tests --test ch15_touch` runs the five tests, both chips each
-where the program runs on both, in about 30 seconds.
+where the program runs on both, in well under a minute.
 
 ## The Lab Monitor
 
@@ -2922,7 +2926,8 @@ touch controller on I2C0 in Chapter 25, the bus moves behind a mutex, with an
    value from 0 to 100, as a set-point knob for the Lab Monitor's alarm, and print it
    as it changes.
    *Hint:* `Round::polar` gives the angle; follow the difference between successive
-   angles, not the angle itself, so that crossing 12 o'clock does not jump from 359 to 0.
+   angles, not the angle itself, so that crossing 12 o'clock does not jump from 359
+   to 0.
 
 3. **Double taps.** Add `Gesture::DoubleTap` for two taps within 300 ms and 20 pixels of
    each other. What happens to the first tap: is it reported at once, or held back until

@@ -74,7 +74,7 @@ async fn main(_spawner: Spawner) {
     command(0x2a, &[0, 0, end[0], end[1]]);
     command(0x2b, &[0, 0, end[0], end[1]]);
 
-    // A full frame, 480 lines of a colour each, in DMA transfers of 16 lines: the
+    // A full frame, 480 lines in red and blue bands, in DMA transfers of 16 lines: the
     // buffer moves into each transfer and comes back when it is done.
     let start = Instant::now();
     let mut tx = esp_hal::dma_tx_buffer!(480 * 2 * 16).expect("a DMA buffer");

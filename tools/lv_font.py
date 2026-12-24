@@ -16,12 +16,26 @@ with LVGL's headers and Rust declares as an `extern` static.
 """
 
 import argparse
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from fontTools.ttLib import TTFont
 from PIL import Image, ImageDraw, ImageFont
 
 BPP = 4
+
+
+@dataclass
+class Glyph:
+    """One character in LVGL's terms: its advance (1/16 px), its box, the box's offsets
+    from the pen on the baseline (y upwards), and its 4-bit pixels, row by row."""
+
+    adv_w: int
+    box_w: int = 0
+    box_h: int = 0
+    ofs_x: int = 0
+    ofs_y: int = 0
+    px: list[int] = field(default_factory=list)
 
 
 def advances(ttf: Path, size: int, chars: list[str]) -> list[int]:
@@ -32,37 +46,37 @@ def advances(ttf: Path, size: int, chars: list[str]) -> list[int]:
     return [round(hmtx[cmap[ord(c)]][0] * scale * 16) for c in chars]
 
 
-def rasterize(font: ImageFont.FreeTypeFont, char: str, advance: int) -> dict:
+def rasterize(font: ImageFont.FreeTypeFont, char: str, advance: int) -> Glyph:
     """The glyph's 4-bit coverage, its box and its offsets from the pen on the baseline."""
     left, top, right, bottom = font.getbbox(char, anchor="ls")
     width, height = right - left, bottom - top
     if width <= 0 or height <= 0:
-        return {"adv_w": advance, "box_w": 0, "box_h": 0, "ofs_x": 0, "ofs_y": 0, "px": []}
+        return Glyph(advance)
     image = Image.new("L", (width, height), 0)
     ImageDraw.Draw(image).text((-left, -top), char, font=font, fill=255, anchor="ls")
     # Pillow's box is the outline's; drop rows and columns no pixel reached.
     ink = image.getbbox()
     if ink is None:
-        return {"adv_w": advance, "box_w": 0, "box_h": 0, "ofs_x": 0, "ofs_y": 0, "px": []}
+        return Glyph(advance)
     x0, y0, x1, y1 = ink
-    image = image.crop(ink)
-    levels = [(v * 15 + 127) // 255 for v in image.tobytes()]
-    return {
-        "adv_w": advance,
-        "box_w": x1 - x0,
-        "box_h": y1 - y0,
-        "ofs_x": left + x0,
+    levels = [(v * 15 + 127) // 255 for v in image.crop(ink).tobytes()]
+    return Glyph(
+        adv_w=advance,
+        box_w=x1 - x0,
+        box_h=y1 - y0,
+        ofs_x=left + x0,
         # LVGL measures the box's bottom from the baseline, upwards.
-        "ofs_y": -(top + y1),
-        "px": levels,
-    }
+        ofs_y=-(top + y1),
+        px=levels,
+    )
 
 
 def pack(levels: list[int]) -> list[int]:
     """Two pixels a byte, the first in the high half, rows not padded: LVGL's A4."""
     if len(levels) % 2:
-        levels = levels + [0]
-    return [(levels[i] << 4) | levels[i + 1] for i in range(0, len(levels), 2)]
+        levels = [*levels, 0]
+    pairs = zip(levels[::2], levels[1::2])
+    return [(high << 4) | low for high, low in pairs]
 
 
 def hex_rows(data: list[int], indent: str = "    ") -> str:
@@ -89,17 +103,17 @@ def main() -> None:
     chars = sorted(set(args.chars), key=ord)
     glyphs = [rasterize(font, c, a) for c, a in zip(chars, advances(args.ttf, args.size, chars))]
     # As lv_font_conv does: the line holds the converted glyphs, no more.
-    ascent = max(g["ofs_y"] + g["box_h"] for g in glyphs)
-    descent = max(0, -min(g["ofs_y"] for g in glyphs))
+    ascent = max(g.ofs_y + g.box_h for g in glyphs)
+    descent = max(0, -min(g.ofs_y for g in glyphs))
 
     bitmap, dscs, index = [], [], 0
     for char, glyph in zip(chars, glyphs):
-        data = pack(glyph["px"])
+        data = pack(glyph.px)
         bitmap.append(f'    /* U+{ord(char):04X} "{c_char(char)}" */\n' + hex_rows(data))
         dscs.append(
-            f"    {{.bitmap_index = {index}, .adv_w = {glyph['adv_w']}, "
-            f".box_w = {glyph['box_w']}, .box_h = {glyph['box_h']}, "
-            f".ofs_x = {glyph['ofs_x']}, .ofs_y = {glyph['ofs_y']}}},"
+            f"    {{.bitmap_index = {index}, .adv_w = {glyph.adv_w}, "
+            f".box_w = {glyph.box_w}, .box_h = {glyph.box_h}, "
+            f".ofs_x = {glyph.ofs_x}, .ofs_y = {glyph.ofs_y}}},"
         )
         index += len(data)
 

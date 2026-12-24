@@ -40,8 +40,8 @@ emulated panel, and a test compares the two frames pixel by pixel.
 
 ## What runs where
 
-Every run on a chip in this chapter is emulated, in esp32sim at revision `ab8af48c`, on
-the board the table names.
+Every run on a chip in this chapter is emulated, in esp32sim 0.5.0, on the board the
+table names.
 
 | Program | ESP32-S3 | ESP32-S31 | Computer |
 | --- | --- | --- | --- |
@@ -206,7 +206,7 @@ fixed sizes, the content's size, or fractions of the free space:
 {{#include ../../code/firmware/ch17-lab-ui/src/dashboard/overview.rs:grid}}
 ```
 
-LVGL keeps pointers to the arrays of column and row sizes, it does not copy them, so
+LVGL keeps pointers to the arrays of column and row sizes and does not copy them, so
 they must outlive the page. A `static` does. A local array would be gone when `new`
 returns, and the grid would read whatever the stack holds next.
 
@@ -273,13 +273,12 @@ python3 tools/lv_font.py --ttf Montserrat-Medium.ttf --size 72 \
 
 The font file is the Montserrat that LVGL ships for its own built-in fonts, which the
 first line downloads from LVGL 9.5.0's repository, under the SIL Open Font License,
-whose text sits beside the C file. The script rewrites the committed C file with the
-same glyphs; only its header comment, which names the font's source, comes out
-shorter. Fifteen characters at 72
-pixels and four bits a pixel come to 11,590 bytes of glyphs in flash. Converted at 14
-pixels, the script's boxes and advances match those of LVGL's own `montserrat_14`,
-which `lv_font_conv` made; the pixels differ by a level of gray here and there,
-because the two rasterizers hint differently.
+whose text sits beside the C file. The script writes the committed C file again glyph
+for glyph; the committed copy only adds the font's source and license to the header
+comment. Fifteen characters at 72 pixels and four bits a pixel come to 11,590 bytes of
+glyphs in flash. Converted at 14 pixels, the script's boxes and advances match those of
+LVGL's own `montserrat_14`, which `lv_font_conv` made; the pixels differ by a level of
+gray here and there, because the two rasterizers hint differently.
 
 The C file needs LVGL's headers and the book's `lv_conf.h`, which is what LVGL itself
 is built with. `oxivgl-sys` says where it unpacked LVGL through its `links` key, and

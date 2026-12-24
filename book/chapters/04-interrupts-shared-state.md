@@ -138,8 +138,8 @@ which lines each core took and which sources were connected to them.
 > **S31:** esp-hal 1.3.0 drives the S31's CLIC with its own code, selected for the chip
 > at build time (`interrupt/riscv/clic.rs`), and esp32sim models the S31's matrix and
 > CLIC for the sources it implements. The S31's GPIO interrupts work in esp32sim since
-> pull request #396, which the release v0.4.0 does not include; the book pins a revision
-> of esp32sim's `main` that does (Appendix E).
+> its pull request #396, which release 0.5.0, the one the book pins, is the first to
+> include (Appendix E).
 
 ### Which core
 
@@ -191,12 +191,12 @@ peripheral, and each pin's driver decides what its pin reports:
   fired, and `input.clear_interrupt()` clears its status bit. `input.unlisten()` stops
   listening.
 
-Since the handler serves every pin, it must ask each pin it cares about whether it fired.
-And esp-hal's documentation for `set_interrupt_handler` is explicit that with your own
-handler, it clears nothing for you: either you clear the pin's status bit, and the pin
-keeps reporting, or you `unlisten`, and the pin reports once. A level interrupt
-(`LowLevel`, `HighLevel`) stays raised as long as the level lasts, so for those, clearing
-is not enough and you `unlisten` until the level has changed.
+Since the handler serves every pin, it must ask each pin it cares about whether it
+fired. And esp-hal's documentation for `set_interrupt_handler` is explicit that with
+your own handler, it clears nothing for you: either you clear the pin's status bit, and
+the pin keeps reporting, or you `unlisten`, and the pin reports once. A level interrupt
+(`LowLevel`, `HighLevel`) stays raised as long as the level lasts, so for those,
+clearing is not enough and you `unlisten` until the level has changed.
 
 The handler needs the pin's `Input` to do any of that. The `Input` was created in
 `main`. How does a function with no arguments get hold of it?
@@ -204,10 +204,11 @@ The handler needs the pin's `Input` to do any of that. The `Input` was created i
 > [!NOTE]
 > **Changed in esp-hal 1.x:** Older examples define a handler as a function named after
 > the interrupt source (`#[interrupt] fn GPIO()`), enable the source by hand, and create
-> timers with a reference to the clocks. In esp-hal 1.x you write a `#[handler]` and give
-> it to the driver's `set_interrupt_handler`, which binds it and enables the source. The
-> GPIO interrupt API (`Io`, `listen`, `Event`), `#[handler]` and `wait_for_interrupt` are
-> all behind esp-hal's `unstable` feature, which every crate in the book turns on.
+> timers with a reference to the clocks. In esp-hal 1.x you write a `#[handler]` and
+> give it to the driver's `set_interrupt_handler`, which binds it and enables the
+> source. The GPIO interrupt API (`Io`, `listen`, `Event`), `#[handler]` and
+> `wait_for_interrupt` are all behind esp-hal's `unstable` feature, which every crate in
+> the book turns on.
 
 ## Sharing state with a handler
 
@@ -248,22 +249,22 @@ static BUTTON: Mutex<RefCell<Option<Input<'static>>>> = Mutex::new(RefCell::new(
 
 `critical_section::with` runs a closure inside a critical section and passes it a token,
 `cs`, of type `CriticalSection`. The token is the proof. `Mutex::borrow(cs)` returns a
-reference to the contents only when given one, and `borrow_ref_mut(cs)` does the same and
-borrows the `RefCell` mutably in one call. The token cannot outlive the closure, so the
-borrow cannot either, and the compiler makes sure that you only touch the shared data
-while the critical section lasts.
+reference to the contents only when given one, and `borrow_ref_mut(cs)` does the same
+and borrows the `RefCell` mutably in one call. The token cannot outlive the closure, so
+the borrow cannot either, and the compiler makes sure that you only touch the shared
+data while the critical section lasts.
 
 What "no interrupt can run" means is up to an implementation that the `critical-section`
 crate leaves to the platform, and esp-hal provides it (its `impl-critical-section`
 setting, on by default). On both chips it does two things. It masks interrupts on the
 current core: on the S3 it raises the core's interrupt level to 5 (the `rsil`
-instruction), which masks every level esp-hal uses; on the S31 it raises the CLIC's
-threshold (`mintthresh`) to its maximum and clears the global interrupt-enable bit in
-`mstatus`, the first a workaround for a bug of the chip's compressed push and pop
-instructions, which esp-hal applies on the S31. Then, because the chips have two cores and masking
-interrupts on one core does nothing to the other, it takes a spinlock shared by both
-cores, with an atomic compare-and-exchange. When the closure ends, it releases the lock
-and restores the interrupt state it found, so critical sections can nest.
+instruction), which masks every level esp-hal uses; on the S31 it clears the global
+interrupt-enable bit in `mstatus` and also raises the CLIC's threshold (`mintthresh`) to
+its maximum, because a bug in the chip's compressed push and pop instructions lets an
+interrupt through the enable bit alone. Then, because the chips have two cores and
+masking interrupts on one core does nothing to the other, it takes a spinlock shared by
+both cores, with an atomic compare-and-exchange. When the closure ends, it releases the
+lock and restores the interrupt state it found, so critical sections can nest.
 
 This is a real lock with a real cost: while any critical section is open, every
 interrupt on that core waits, whatever its priority. Keep them short.
@@ -436,10 +437,10 @@ and the core may move other reads and writes across it.
   whose value is the whole message, which is the case for both counters in this
   program: the main code wants to know how many edges there were, not anything else
   that happened before them.
-- **`Release` and `Acquire`** are for an atomic that *publishes* other data. If a handler
-  writes a sample to one place and then sets a "sample ready" flag, it sets the flag
-  with `Release`, and the main code reads the flag with `Acquire`. Seeing the flag set
-  then guarantees seeing the sample too.
+- **`Release` and `Acquire`** are for an atomic that *publishes* other data. If a
+  handler writes a sample to one place and then sets a "sample ready" flag, it sets the
+  flag with `Release`, and the main code reads the flag with `Acquire`. Seeing the flag
+  set then guarantees seeing the sample too.
 
 Write the ordering your logic needs, not the one that happens to work: the code then
 says what it means, and it stays correct when a second core joins in (Chapter 22).
@@ -522,8 +523,8 @@ handler records that a period ended; the main code does the reporting.
 > fired twice as often as it should: a 500 ms period came out as 250 ms, as the first
 > version of this program showed. The SYSTIMER was right on both chips, which is why
 > the program uses one of its alarms. The book reported the gap upstream with the
-> register's description and a short program, and the fix (#480) is in the revision
-> the book pins: in the emulator, as on a board, either kind keeps time.
+> register's description and a short program, and the fix (#480) is in release 0.5.0,
+> which the book pins: in the emulator, as on a board, either kind keeps time.
 
 ## Sleeping between interrupts
 
@@ -560,13 +561,13 @@ then reads the edge counter and prints the total and the increase since the last
 
 There is a hole in this loop, and it is worth seeing exactly where. Suppose the timer's
 interrupt arrives after `TICKS.load` has returned the old value, but before the core has
-executed `wfi`. The handler runs, increments `TICKS`, and returns, and then the core goes
-to sleep, with the news it was waiting for already in memory. It sleeps until the next
-interrupt: the next edge, or the next tick half a second later. The report comes late.
-This is the *lost wake-up* problem, and the window is only a few instructions wide, which
-makes it rare and therefore hard to find. Because `TICKS` counts periods instead of being
-a yes-or-no flag, no report is ever lost, only delayed; a `bool` flag could merge two
-ticks into one.
+executed `wfi`. The handler runs, increments `TICKS`, and returns, and then the core
+goes to sleep, with the news it was waiting for already in memory. It sleeps until the
+next interrupt: the next edge, or the next tick half a second later. The report comes
+late. This is the *lost wake-up* problem, and the window is only a few instructions
+wide, which makes it rare and therefore hard to find. Because `TICKS` counts periods
+instead of being a yes-or-no flag, no report is ever lost, only delayed; a `bool` flag
+could merge two ticks into one.
 
 Closing the window by hand means masking interrupts around the check and then sleeping
 in a way that unmasks them in the same instant, which each architecture does
@@ -630,7 +631,7 @@ tools/fw.py s3 run -p ch04-interrupts --bin ch04_edge_counter -- \
 
 The script's path is relative to the directory you run the command from, which is the
 repository's root here and in the harness line at the top of the program. Here is what
-the S3 printed (emulated, esp32sim at revision `ab8af48c`, the S3 image built with
+the S3 printed (emulated, esp32sim 0.5.0, the S3 image built with
 `esp-1.100`, as every run in this chapter):
 
 ```text
@@ -656,21 +657,21 @@ ticks and seven edges, and nothing else. Between them the core executed nothing.
 emulator confirms it in its end-of-run report:
 
 ```text
-[emu] stop: Halted — core0 1499368 + core1 0 insns in 0.0s wall = 51.7 Minsn/s; emulated 3.006s (721486010 cycles); 85 exceptions, 13 interrupts
+[emu] stop: Halted — core0 1499902 + core1 0 insns in 0.0s wall = 50.8 Minsn/s; emulated 3.006s (721486008 cycles); 85 exceptions, 13 interrupts
 [irq] per core, cpu-int: count (peripheral sources mapped to it)
   core0 int1          6  sources [57,79]
   core0 int19         7  sources [16]
 ```
 
 Compare the first line with Chapter 1's `ch01_hello`, which spun in `Delay` for
-1.5 seconds and executed 361 million instructions on the S3. This program covered
-twice the time with 1.5 million, the ROM, the bootloader and every `println!` included,
-and the emulator ran its three seconds in about 0.03 s of wall time (the line rounds it
-to 0.0 s), because it skips ahead while the core waits for an interrupt. The next
-lines are the interrupt matrix and esp-hal's priorities at work: line 1 of core 0,
-esp-hal's line for priority 1, was taken six times, for source 57, the SYSTIMER's
-first alarm (source 79, `FROM_CPU_INTR0`, is on the same line for requests from the
-other core, and never came); line 19, its line for priority 2, seven times, for source 16, GPIO.
+1.5 seconds and executed 361 million instructions on the S3. This program covered twice
+the time with 1.5 million, the ROM, the bootloader and every `println!` included, and
+the emulator ran its three seconds in about 0.03 s of wall time (the line rounds it to
+0.0 s), because it skips ahead while the core waits for an interrupt. The next lines are
+the interrupt matrix and esp-hal's priorities at work: line 1 of core 0, esp-hal's line
+for priority 1, was taken six times, for source 57, the SYSTIMER's first alarm (source
+79, `FROM_CPU_INTR0`, is on the same line for requests from the other core, and never
+came); line 19, its line for priority 2, seven times, for source 16, GPIO.
 
 The S31's report has the same shape: 13 interrupts, the alarm's source 33 on one line
 and GPIO's source 61 on another, the lines esp-hal uses for priorities 1 and 2. (The
@@ -791,8 +792,8 @@ program.
 - Numbers and flags go in atomics. The S31 adds with one `amoadd.w`; the S3 loops on a
   conditional store, `s32c1i`. Both have 8- to 32-bit atomics with compare-and-swap,
   and neither has 64-bit ones.
-- `PeriodicTimer` and `OneShotTimer` drive a timer group's timer or a SYSTIMER alarm, with
-  `start`, `listen`, `set_interrupt_handler` and `clear_interrupt`.
+- `PeriodicTimer` and `OneShotTimer` drive a timer group's timer or a SYSTIMER alarm,
+  with `start`, `listen`, `set_interrupt_handler` and `clear_interrupt`.
 - `wait_for_interrupt` sleeps until the next interrupt; checking a flag and then
   sleeping can lose a wake-up. That, and the problems listed above, are what Chapter 5's
   executor solves.

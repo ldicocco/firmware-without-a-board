@@ -1,8 +1,8 @@
 //! The Waveshare ESP32-S3-Touch-AMOLED-1.75's touch: a CST9217 on I2C0 (SCL 14,
 //! SDA 15), with its reset on GPIO 40 and its interrupt line on GPIO 11, low while
-//! a finger is down. It is the one controller of the book's boards that reports two
-//! fingers from a script. Its sensor sits half a turn from the 466 × 466 panel, so
-//! the transform turns its points back.
+//! a finger is down. Of esp32sim's preset boards, it is the only one whose
+//! controller takes a second finger from a script. Its sensor sits half a turn from
+//! the 466 × 466 panel, so the transform turns its points back.
 
 use ch15_touch_logic::{Cst92xx, Rotation, Round, TouchController, Transform};
 use embassy_time::Timer;

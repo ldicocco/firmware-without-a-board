@@ -50,7 +50,6 @@ The ESP32-S3's builds need the Xtensa GCC on PATH (`. ~/export-esp-1.100.sh`, or
 from __future__ import annotations
 
 import argparse
-import os
 import re
 import shlex
 import shutil
@@ -59,6 +58,7 @@ import sys
 import tempfile
 import time
 import tomllib
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -85,6 +85,11 @@ class Program:
     @property
     def chips(self) -> list[str]:
         return self.opts.get("chips", "s3,s31").split(",")
+
+    @property
+    def features(self) -> list[str]:
+        """The crate features the harness line builds with, beside the chip's."""
+        return [f for f in self.opts.get("features", "").split(",") if f]
 
     def golden(self, chip: str) -> Path:
         return self.crate / "golden" / f"{self.name}-{chip}.txt"
@@ -123,25 +128,19 @@ def discover() -> list[Program]:
 
 
 def build(p: Program, chip: str) -> tuple[Path | None, str]:
-    c = fw.CHIPS[chip]
-    features = ",".join([chip, *filter(None, p.opts.get("features", "").split(","))])
-    cmd = ["cargo", f"+{c['toolchain']}", "build", "-q", "--release", "-p", p.package,
-           "--bin", p.name, "--target", c["target"], "--features", features, *c["extra"]]
-    env = dict(os.environ, CARGO_TARGET_DIR=str(fw.target_dir(chip)), **fw.c_env(chip))
-    res = subprocess.run(cmd, cwd=BOOK.firmware, env=env, capture_output=True, text=True)
+    cmd = fw.cargo_build(chip, p.package, p.name, p.features, quiet=True)
+    res = subprocess.run(cmd, cwd=BOOK.firmware, env=fw.build_env(chip),
+                         capture_output=True, text=True)
     if res.returncode != 0:
         return None, "build failed: " + res.stderr.strip()[-300:]
-    return fw.target_dir(chip) / c["target"] / "release" / p.name, ""
+    return fw.elf_path(chip, p.name), ""
 
 
 def image(chip: str, elf: Path, crate: str) -> tuple[Path | None, str]:
-    out = fw.target_dir(chip) / "images" / f"{elf.name}-{chip}.bin"
+    out = fw.image_path(chip, elf.name)
     out.parent.mkdir(parents=True, exist_ok=True)
-    espflash = fw.tool(fw.TOOLS / "bin" / "espflash", "ESPFLASH", "espflash")
-    res = subprocess.run([espflash, "save-image", "--chip", fw.CHIPS[chip]["espflash_chip"],
-                          "--merge", *fw.partition_table(crate), *fw.flash_size(crate),
-                          str(elf), str(out)],
-                         capture_output=True, text=True)
+    res = subprocess.run(fw.save_image(chip, elf, crate, out), capture_output=True,
+                         text=True)
     if res.returncode != 0:
         return None, "image failed: " + (res.stdout + res.stderr).strip()[-300:]
     return out, ""
@@ -194,14 +193,36 @@ def program_lines(console: str) -> list[str]:
 
 def contains_in_order(lines: list[str], wanted: list[str]) -> str | None:
     """None if every wanted line appears in `lines` in order, else the first missing one."""
-    it = iter(lines)
+    rest = iter(lines)
     for w in wanted:
-        if not any(ln == w for ln in it):
+        if w not in rest:  # consumes `rest` up to the match
             return w
     return None
 
 
-def emulate(p: Program, chip: str, flash: Path, elf: Path, screens: bool, bless: bool) -> tuple[bool, str]:
+def run_once(cmd: list[str]) -> tuple[bool, list[str]]:
+    """One run of esp32sim: the program's console lines, or why it failed."""
+    try:
+        res = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,
+                             errors="replace", timeout=600)
+    except subprocess.TimeoutExpired:
+        return False, ["timed out (600 s of wall time)"]
+    # With --exit-on, esp32sim may stop before the last line's newline arrives, so the
+    # two streams are joined on a line break of their own.
+    lines = program_lines(res.stdout + "\n" + res.stderr)
+    if res.returncode != 0:
+        return False, [f"esp32sim exit {res.returncode}: " + " | ".join(lines[-3:])]
+    return True, lines
+
+
+# One run of esp32sim, given its command line: whether it passed, and its program lines.
+Runner = Callable[[list[str]], tuple[bool, list[str]]]
+
+
+def emulate(p: Program, chip: str, flash: Path, elf: Path, screens: bool, bless: bool,
+            run: Runner = run_once) -> tuple[bool, str]:
+    """Runs the program in esp32sim as its harness line says, through `run` (a run of
+    its own, with a peer board when the line names one) and checks its golden file."""
     args = shlex.split(p.opts.get("args", "")) + shlex.split(p.opts.get(f"args-{chip}", ""))
     if p.opts.get("peer"):
         with tempfile.TemporaryDirectory(prefix="peer-") as folder:
@@ -211,21 +232,18 @@ def emulate(p: Program, chip: str, flash: Path, elf: Path, screens: bool, bless:
                 return False, err
             try:
                 return run_emulator(p, chip, flash, elf, screens, bless,
-                                    args + ["--board", f"socket:{socket}"])
+                                    args + ["--board", f"socket:{socket}"], run)
             finally:
                 try:
                     peer.wait(timeout=10)
                 except subprocess.TimeoutExpired:
                     peer.kill()
-    return run_emulator(p, chip, flash, elf, screens, bless, args)
+    return run_emulator(p, chip, flash, elf, screens, bless, args, run)
 
 
 def run_emulator(p: Program, chip: str, flash: Path, elf: Path, screens: bool, bless: bool,
-                 args: list[str]) -> tuple[bool, str]:
-    esp32sim = fw.tool(fw.TOOLS / "bin" / "esp32sim", "ESP32SIM", "esp32sim")
-    rom = fw.rom_dir() / fw.CHIPS[chip]["rom"]
-    cmd = [esp32sim, "--chip", chip, "--boot", "rom", "--rom", str(rom),
-           "--flash-image", str(flash), "--elf", str(elf), "--console", "usb", "--no-dump",
+                 args: list[str], run: Runner) -> tuple[bool, str]:
+    cmd = [*fw.esp32sim_boot(chip, flash, elf), "--no-dump",
            "--max-seconds", p.opts.get("max-seconds", "10"), *fw.board_defaults(args)]
     if p.opts.get("exit-on"):
         cmd += ["--exit-on", p.opts["exit-on"]]
@@ -243,12 +261,12 @@ def run_emulator(p: Program, chip: str, flash: Path, elf: Path, screens: bool, b
             kept += fw.fresh_program(chip, flash, kept)
             lines = []
             for _ in range(2):
-                ok, more = run_once(cmd + kept + args)
+                ok, more = run(cmd + kept + args)
                 if not ok:
                     return False, more[0]
                 lines += more
     else:
-        ok, lines = run_once(cmd + args)
+        ok, lines = run(cmd + args)
         if not ok:
             return False, lines[0]
     golden = p.golden(chip)
@@ -262,21 +280,6 @@ def run_emulator(p: Program, chip: str, flash: Path, elf: Path, screens: bool, b
             return False, f"golden {golden.name}: missing or out of order: {missing!r}"
         return True, f"matches {golden.name}"
     return True, " | ".join(lines[-2:])
-
-
-def run_once(cmd: list[str]) -> tuple[bool, list[str]]:
-    """One run of esp32sim: the program's console lines, or why it failed."""
-    try:
-        res = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,
-                             errors="replace", timeout=600)
-    except subprocess.TimeoutExpired:
-        return False, ["timed out (600 s of wall time)"]
-    # With --exit-on, esp32sim may stop before the last line's newline arrives, so the
-    # two streams are joined on a line break of their own.
-    lines = program_lines(res.stdout + "\n" + res.stderr)
-    if res.returncode != 0:
-        return False, [f"esp32sim exit {res.returncode}: " + " | ".join(lines[-3:])]
-    return True, lines
 
 
 def check(p: Program, chip: str, screens: bool, bless: bool) -> tuple[bool, str]:
@@ -352,12 +355,12 @@ def main() -> int:
         for chip in p.chips:
             if a.chip and chip != a.chip:
                 continue
-            t0 = time.time()
+            t0 = time.monotonic()
             ok, info = check(p, chip, a.screens, a.bless)
             failed += not ok
             passed += ok
             print(f"{'PASS' if ok else 'FAIL'}  {p.mode:<10} {chip:<3} {p.package}/{p.name:<28} "
-                  f"{time.time() - t0:6.1f}s  {info[:140]}", flush=True)
+                  f"{time.monotonic() - t0:6.1f}s  {info[:140]}", flush=True)
     if a.tests:
         for package, ok, info in host_tests(a.only):
             failed += not ok

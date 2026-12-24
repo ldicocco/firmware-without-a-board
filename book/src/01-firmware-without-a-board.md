@@ -304,8 +304,9 @@ met and their fixes. In short, you need:
    default name, if you installed it without `--export-file`).
 3. **espflash** 4.7.0, which writes flash images (4.5.0 or newer is required for the
    S31).
-4. **esp32sim** at the revision the book pins, built from a clone of its repository
-   next to the book's.
+4. **esp32sim** 0.5.0, the release the book pins, from its prebuilt binary (or built
+   from source), and a clone of its repository next to the book's, with its browser
+   page and sample firmware.
 5. **The mask ROMs**, which a script in esp32sim's repository fetches.
 6. **The book's repository**, with `espflash`, `esp32sim` and the ROMs in its `.tools/`
    folder, where `tools/fw.py` looks for them first.
@@ -358,8 +359,8 @@ application. The script plays the part of a user, at emulated times:
 Each line acts on the board at an emulated time: a button pressed for 150 ms, the
 encoder turned two detents clockwise, a line of text sent into the serial console. The
 firmware logs what it sees as JSON, and the run ends with a report. On the author's
-laptop the five emulated seconds took 1.8 seconds. Afterwards, `synth.png` holds what
-the display showed at the end, the title "POCKET SYNTH" over the note the script
+laptop the five emulated seconds took under two seconds. Afterwards, `synth.png` holds
+what the display showed at the end, the title "POCKET SYNTH" over the note the script
 played, and `synth.wav` holds five seconds of the synthesizer's audio, which the
 firmware sent to the board's amplifier over I²S. Both files are in esp32sim's checkout;
 `cd ../firmware-without-a-board` takes you back to the book's, where the rest of the
@@ -521,7 +522,7 @@ each at the offset where the chip expects it, and pads the rest:
 | --- | --- | --- |
 | `0x0` (S3), `0x2000` (S31) | the second-stage bootloader, which espflash bundles | about 20 KiB |
 | `0x8000` | the partition table: what is where in flash | 3 KiB |
-| `0x10000` | your application, in the partition called `factory` | 93,280 bytes (S3), 53,024 bytes (S31) |
+| `0x10000` | your application, in the partition called `factory` | 93,264 bytes (S3), 53,024 bytes (S31) |
 
 The merged file is 4 MiB, the size of the flash espflash assumes, and it is exactly what
 you would write to a board's flash. espflash prints the application's size as it saves
@@ -557,8 +558,8 @@ goes to esp32sim, which is where `--exit-on` and `--max-seconds` came from.
 ### Reading the boot log
 
 Here is the console of the S3 run, everything the chip printed, from the ROM's first
-line to the program's last (emulated, esp32sim at revision `ab8af48c`, the S3 image
-built with `esp-1.100`):
+line to the program's last (emulated, esp32sim 0.5.0, the S3 image built with
+`esp-1.100`):
 
 ```text
 ESP-ROM:esp32s3-20210327
@@ -584,7 +585,7 @@ I (7) esp_image: segment 0: paddr=00010020 vaddr=3c000020 size=0192ch (  6444) m
 I (8) esp_image: segment 1: paddr=00011954 vaddr=3fc89a90 size=005c4h (  1476) load
 I (8) esp_image: segment 2: paddr=00011f20 vaddr=40378000 size=01a90h (  6800) load
 I (9) esp_image: segment 3: paddr=000139b8 vaddr=00000000 size=0c660h ( 50784) 
-I (13) esp_image: segment 4: paddr=00020020 vaddr=42010020 size=06c1ch ( 27676) map
+I (13) esp_image: segment 4: paddr=00020020 vaddr=42010020 size=06c0ch ( 27660) map
 I (15) boot: Loaded app from partition at offset 0x10000
 Hello from the esp32s3!
 step 1 at 500 ms
@@ -624,7 +625,7 @@ Segment 3 has the address 0 and no type. It is padding, 50,784 bytes of it. The 
 management unit maps flash in pages of 64 KiB, and a mapped segment must start at the
 same offset within a page in flash as in the address space, so espflash fills the gap
 before segment 4 with an unused segment. That padding is why the S3's application
-(93,280 bytes) is so much larger than the S31's (53,024 bytes): without it, the S3's
+(93,264 bytes) is so much larger than the S31's (53,024 bytes): without it, the S3's
 would be the smaller of the two. Chapter 2 returns to the memory map.
 
 **Your program** writes the last five lines: its greeting, then three steps, each
@@ -651,11 +652,12 @@ in its default mode, `auto`, it looks at the USB port: if a computer has sent th
 packets a USB host sends every millisecond, it prints there, and otherwise it prints
 on UART0.
 
-esp32sim shows you whichever consoles you ask for with `--console`. On the emulated
-S31, esp-println sees a USB host, and your program's lines appear only on the USB
-console. On the emulated S3 they appear on both. That is why `fw.py` passes
-`--console usb`: it shows everything on both chips, once. With `--console all` you
-would see the S3's lines twice, interleaved.
+esp32sim shows you whichever consoles you ask for with `--console`. On both emulated
+chips, esp-println sees a USB host, as on a board plugged into a computer by its USB
+port, and your program's lines appear only on the USB console. That is why `fw.py`
+passes `--console usb`: it shows everything once, the ROM's and the bootloader's lines
+and then the program's. With `--console all` you would see the ROM's and the
+bootloader's lines twice, interleaved.
 
 ### What the emulator reports
 
@@ -719,17 +721,18 @@ the merged image, `code/firmware/target/esp-1.100/images/ch01_hello-s3/` for the
    4 MB.
 3. Leave *ROM ELF* empty, so the page uses its own copy of the chip's ROM, and choose
    the three files.
-4. Boot. On the S3 the program's lines appear on the UART0 tab the page opens with; on
-   the S31, switch to the USB tab, for the reason the previous section gave.
+4. Boot. The page opens with its UART0 tab, which shows the ROM and the bootloader;
+   switch to the USB tab for the program's lines, on both chips, for the reason the
+   previous section gave.
 
 The page runs in real time rather than as fast as it can, so the three steps come
 half a second apart on your screen too.
 
 > [!NOTE]
 > **Emulator:** The book's checks ran the three files through the page's own
-> WebAssembly module under Node.js (esp32sim's `tools/wasm-test.mjs`, at the book's
-> pinned revision), on both chips, to the line `ch01_hello: done`. The public page is
-> rebuilt from esp32sim's `main` on every change, so it may be newer than the revision
+> WebAssembly module under Node.js (esp32sim's `tools/wasm-test.mjs`, at the release
+> the book pins), on both chips, to the line `ch01_hello: done`. The public page is
+> rebuilt from esp32sim's `main` on every change, so it may be newer than the release
 > the book pins; if something differs, the command line is the reference.
 
 ## Putting it together: `ch01_hello` on two chips
@@ -802,15 +805,15 @@ with the stable toolchain, `--target riscv32imafc-unknown-none-elf`, `--features
 and `--chip esp32s31`, or with `tools/fw.py s31 flash`.
 
 > [!NOTE]
-> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), with images
-> built on esp-hal 1.2.3 at the time, `ch01_hello`
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), `ch01_hello`
 > printed the same five lines as in esp32sim, timestamps included. The boot log showed
-> what the paragraph above predicts: the same sequence and the same segments, chip
-> revision v0.2 as in the emulator, and a reset cause of `USB_UART_CHIP_RESET` from
-> espflash's reset through the chip's USB port. espflash found 8 MB of flash; the
-> bootloader still reported 4MB, the size in the header of the merged image the board
-> was given (Appendix I). The images that `esp-1.99` and `esp-1.100` built from
-> esp-hal 1.2.3 printed nothing at all: the RTC watchdog reset the chip every nine
+> what the paragraph above predicts: the same sequence, the same segments at the same
+> addresses and sizes as in this chapter's emulated boot, chip revision v0.2 as in the
+> emulator, and a reset cause of `USB_UART_CHIP_RESET` from espflash's reset through the
+> chip's USB port. espflash found 8 MB of flash; the bootloader still reported 4MB, the
+> size in the header of the merged image the board was given (Appendix I). In earlier
+> runs, on 15 and 16 December 2026, the images that `esp-1.99` and `esp-1.100` built
+> from esp-hal 1.2.3 printed nothing at all: the RTC watchdog reset the chip every nine
 > seconds, the board's side of the fault esp32sim showed (Chapter 26).
 
 ## Common pitfalls

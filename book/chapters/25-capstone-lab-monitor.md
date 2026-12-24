@@ -41,11 +41,11 @@ firmware.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `ab8af48c`, on the
-lab board of Chapter 24: `waveshare-lcd4b` for the ESP32-S3, `mosaico` for the
-ESP32-S31, each with the sensor board on its I²C bus. The one exception is the run on
-the plain carriers near the end, which shows the product without its sensor board. The
-"Run on a board" note at the end adds what a real S3 board showed.
+Every run in this chapter is emulated, in esp32sim 0.5.0, on the lab board of Chapter
+24: `waveshare-lcd4b` for the ESP32-S3, `mosaico` for the ESP32-S31, each with the
+sensor board on its I²C bus. The one exception is the run on the plain carriers near the
+end, which shows the product without its sensor board. The "Run on a board" note at the
+end adds what a real S3 board showed.
 
 | Program | ESP32-S3 | ESP32-S31 | What it is |
 | --- | --- | --- | --- |
@@ -422,10 +422,9 @@ core-1 stack went.
 
 One core is enough. The Lab Monitor samples once a second and redraws a few labels
 at a time; its heaviest work, a full redraw of the 480 × 480 panel, takes about 25 ms
-of the S3's emulated time. The S31's hang is one of the gaps the chapter leaves for
-upstream (Section 14 of the book's plan), and an ESP-Mosaico would tell whether
-esp32sim or esp-rtos is at fault (Chapter 26). On the S3, the second core waits for
-RAM, not for a fix (Exercise 5).
+of the S3's emulated time. The S31's hang is a question this chapter leaves open: an
+ESP-Mosaico would tell whether esp32sim or esp-rtos is at fault (Chapter 26). On the
+S3, the second core waits for RAM, not for a fix (Exercise 5).
 
 ### The supervisor's start
 
@@ -500,11 +499,11 @@ one synchronous loop that held the core for 598 ms. Now it yields after each sec
 | --- | --- | --- |
 | Heap in RAM the bootloader used | 64 KiB | 64 KiB |
 | Heap in main RAM | none | 16 KiB |
-| Main stack (what main RAM leaves) | 26.7 KiB (36.0 without the configuration page) | 141.9 KiB (151.2 without it) |
+| Main stack (what main RAM leaves) | 26.3 KiB (35.6 without the configuration page) | 141.9 KiB (151.2 without it) |
 | LVGL's pool (static) | 64 KiB | 64 KiB |
 | Framebuffer | 450 KiB in PSRAM | none (the CO5300 keeps the picture) |
 | LVGL's draw buffers (static) | 2 × 37.5 KiB (2 × 18.75 KiB with BLE) | 2 × 37.5 KiB |
-| Application image | 1.37 MiB | 1.41 MiB |
+| Application image | 1.38 MiB | 1.42 MiB |
 
 The heap is set by the board, because the two chips need it in different places:
 
@@ -542,18 +541,19 @@ over Wi-Fi's state.
 
 Moving the S3's whole heap into the RAM the bootloader leaves gave the stack the 16 KiB
 the heap had held. Before the move, a start-up with Wi-Fi, MQTT and LVGL left at least
-32.5 KiB of the 80 KiB heap free, so it used at most 47.5 KiB. The heap takes the
-64 KiB of that RAM that esp-bootloader-esp-idf leaves (it keeps the top 8 KiB for the
-second core's start-up), about 16.5 KiB more than it needs, which is room enough. On the S31 nothing changed: its main RAM is larger, and
-leaves 141.9 KiB of stack, the configuration page included.
+32.5 KiB of the 80 KiB heap free, so it used at most 47.5 KiB. The heap takes the 64 KiB
+of that RAM that esp-bootloader-esp-idf leaves (it keeps the top 8 KiB for the second
+core's start-up), about 16.5 KiB more than it needs, which is room enough. On the S31
+nothing changed: its main RAM is larger, and leaves 141.9 KiB of stack, the
+configuration page included.
 
 The Bluetooth LE build needs about 38 KiB more of the same RAM, for esp-radio's
 controller, its coexistence with Wi-Fi and Chapter 20's host, and at first it did not
 link ("cannot move location counter backwards"). Its `ble` feature turns on
 `bsp-lcd4b`'s, which halves LVGL's two draw buffers to 20 rows each, 37.5 KiB in all;
-that left the build 35.3 KiB of stack, a little less than the product's 36.0 KiB. The
+that left the build 34.9 KiB of stack, a little less than the product's 35.6 KiB. The
 configuration page, later in the chapter, takes about 9.3 KiB from each, which leaves
-26.0 KiB and 26.7 KiB. Whether the Bluetooth LE build's heap is enough with both radios
+25.6 KiB and 26.3 KiB. Whether the Bluetooth LE build's heap is enough with both radios
 running is for a board to show, since the emulator cannot start the controller.
 
 > [!NOTE]
@@ -574,7 +574,7 @@ for the update marker:
 
 ```text
 # The Lab Monitor's flash (Chapter 25), for the 16 MiB both boards have: two
-# application slots of 3 MiB, since LVGL, Wi-Fi and the rest take about 1.5 MiB
+# application slots of 3 MiB, since LVGL, Wi-Fi and the rest take about 1.4 MiB
 # (Chapter 23's 1.875 MiB slots leave too little room to grow); Chapter 21's
 # settings and log; and one sector for the update marker, which the updater
 # writes before it selects a slot. The last 9.9 MiB are free.
@@ -590,7 +590,7 @@ marker,     data, undefined, 0x620000,  0x1000
 ```
 
 espflash 4.7.0 writes merged images for a 4 MiB flash unless told otherwise, and this
-table ends at 6.1 MiB. `tools/fw.py` now reads the crate's `partitions.csv` and passes
+table ends at 6.1 MiB. `tools/fw.py` reads the crate's `partitions.csv` and passes
 `--flash-size` with the next power of two at or above its end, here 8 MiB; Chapter 23's
 table fits in 4 MiB, so its images are unchanged. `run_examples.py` does the same.
 
@@ -1358,9 +1358,9 @@ page's statics take, and so how much stack each build would have without them:
 
 | | Before the page | With the page |
 | --- | --- | --- |
-| S3 main stack | 36.0 KiB (36,856 bytes) | 26.7 KiB (27,320 bytes) |
-| S3 main stack, Bluetooth LE build | 35.3 KiB | 26.0 KiB (26,640 bytes) |
-| S31 main stack | 151.2 KiB | 141.9 KiB (145,304 bytes) |
+| S3 main stack | 35.6 KiB (36,424 bytes) | 26.3 KiB (26,888 bytes) |
+| S3 main stack, Bluetooth LE build | 34.9 KiB | 25.6 KiB (26,192 bytes) |
+| S31 main stack | 151.2 KiB | 141.9 KiB (145,336 bytes) |
 | Heap free before the tasks (S3, S31) | 65,536, 81,920 bytes | unchanged |
 
 Of the 9,536 bytes on the S3, the two server tasks take 8,672 (`page::web::POOL`,
@@ -1369,17 +1369,17 @@ Of the 9,536 bytes on the S3, the two server tasks take 8,672 (`page::web::POOL`
 Chapter 19's three tasks with 4 KiB of buffers each would have taken about 20 KiB, and
 left a stack of about 16 KiB.
 
-How much stack is enough, the build cannot say: only a run can. Painting the main
-stack with a pattern at start-up and finding the deepest word that changed, which is
-Exercise 4, gave the answer on the lab board. Through the start-up, this section's
-test and the day in the lab, alarms included, the S3's main stack reached 21,096 bytes
-below its top, of 27,320, so 6,160 bytes (6.0 KiB) were never touched. That fits with the overflow earlier in the
-chapter, where 19 KiB was not enough on the lab board. It is room enough in the
-emulator. On a board, where esp-hal's stack guard works and
-LVGL's draws may go deeper with other data, it needs measuring again (Chapter 26 says
-how). If the stack ever needs more, the next step is the buffers in the S3's 8 MiB
-of PSRAM; it is not free, because the board's task adds PSRAM to the heap only once
-it starts, after the page's tasks, and TCP's buffers in PSRAM go through the cache.
+How much stack is enough, the build cannot say: only a run can. Painting the main stack
+with a pattern at start-up and finding the deepest word that changed, which is Exercise
+4, gave the answer on the lab board. Through the start-up, this section's test and the
+day in the lab, alarms included, the S3's main stack reached 21,208 bytes below its top,
+of 26,888, so 5,616 bytes (5.5 KiB) were never touched. That fits with the overflow
+earlier in the chapter, where 19 KiB was not enough on the lab board. It is room enough
+in the emulator. On a board, where esp-hal's stack guard works and LVGL's draws may go
+deeper with other data, it needs measuring again (Chapter 26 says how). If the stack
+ever needs more, the next step is the buffers in the S3's 8 MiB of PSRAM; it is not
+free, because the board's task adds PSRAM to the heap only once it starts, after the
+page's tasks, and TCP's buffers in PSRAM go through the cache.
 
 The S31 has five times the S3's stack, and runs the same page with the same numbers.
 
@@ -1467,9 +1467,9 @@ fn the_page_changes_the_settings_on_both_chips() -> Result<(), Box<dyn Error>> {
 }
 ```
 
-It needs the lab's network as well as its air, to dial the device with `Lan::dial`,
-so the lab board's helpers now build the two apart. The page and the form go first,
-together, on the two tasks; then the settings and a viewer, together again. The
+It needs the lab's network as well as its air, to dial the device with `Lan::dial`, so
+the test builds the two apart, with `lab_lan` and `lab_air`. The page and the form go
+first, together, on the two tasks; then the settings and a viewer, together again. The
 viewer is Chapter 19's, cut down: it asks for the upgrade, reads the response's head,
 and keeps the text of every frame. The S3's run ends, in its golden file
 (`ch25_lab_monitor_page-s3.txt`):
@@ -1652,7 +1652,7 @@ status: blue: offline
 link: online at 10.0.2.15 after 1200 ms
 supervisor: watching 2 tasks
 bench: level (0.0°)
-time: set at 2202 ms
+time: set at 2201 ms
 ota: no update: the server answered 404
 mqtt: connected to localhost at 2206 ms
 mqtt: subscribed to lab/bench-3/set/+
@@ -1918,11 +1918,11 @@ On the S3, the first phase:
 ```text
 ota: lab-monitor 1.0.0 in Ota0: a confirmed image
 ...
-ota: downloading 1432848 bytes into Ota1
+ota: downloading 1444752 bytes into Ota1
 mqtt: connected to localhost at 2206 ms
 ota: lab-monitor 1.1.0 is newer: taking it
 mqtt: subscribed to lab/bench-3/set/+
-ota: 1.1.0 written to Ota1, 1432848 bytes in 2949 ms, read back
+ota: 1.1.0 written to Ota1, 1444752 bytes in 2830 ms, read back
 ota: Ota1 selected; restarting
 lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 12 status LEDs on GPIO 15, tilt (mpu6500 at 0x69), Bluetooth LE
 start: 2 after a Software reset: the firmware restarted itself
@@ -1943,7 +1943,7 @@ again, since a power-on clears the crash record):
 ```text
 ota: lab-monitor 1.1.1 is newer: taking it
 mqtt: subscribed to lab/bench-3/set/+
-ota: 1.1.1 written to Ota0, 1432912 bytes in 2949 ms, read back
+ota: 1.1.1 written to Ota0, 1444864 bytes in 2830 ms, read back
 ota: Ota0 selected; restarting
 lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 12 status LEDs on GPIO 15, tilt (mpu6500 at 0x69), Bluetooth LE
 start: 2 after a Software reset: the firmware restarted itself
@@ -1954,7 +1954,7 @@ index out of bounds: the len is 3 but the index is 3
 ...
 panic: written down; restarting
 lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 12 status LEDs on GPIO 15, tilt (mpu6500 at 0x69), Bluetooth LE
-start: 3 after a Software reset: a panic 38 ms into boot 2
+start: 3 after a Software reset: a panic 39 ms into boot 2
 ota: lab-monitor 1.1.1 in Ota0: an image on trial did not confirm itself: rolling back
 lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 12 status LEDs on GPIO 15, tilt (mpu6500 at 0x69), Bluetooth LE
 start: 4 after a Software reset: the firmware restarted itself
@@ -1964,9 +1964,9 @@ ota: 1.1.1 failed its trial; it will not be taken again
 ota: no update: 1.1.1 was installed before and rolled back
 ```
 
-The 1.1.0 image is 1,432,848 bytes on the S3 and 1,477,296 on the S31, in 3 MiB slots;
-the download and its check take 3.0 s and 2.6 s of emulated time. The broken image
-panics 38 ms into its first boot, before it could claim itself, so the next boot finds
+The 1.1.0 image is 1,444,752 bytes on the S3 and 1,486,064 on the S31, in 3 MiB slots;
+the download and its check take 2.8 s and 2.3 s of emulated time. The broken image
+panics 39 ms into its first boot, before it could claim itself, so the next boot finds
 a trial that did not end, rolls back, and remembers the version it refused.
 
 The status ring would show cyan while an update is on trial, but only between the
@@ -2042,19 +2042,19 @@ impl Moment {
 One run finds when the line about the read-back reaches the console and when the device
 restarts. The line is printed before the marker is written, but the program goes on
 while the console's bytes make their way out, so the two can reach the harness in either
-order: in the runs below the line arrives 9 µs before the marker lands on the S3 and
-92 µs after it on the S31. A line that comes after
-the marker is why the first version of the test, which started its search at the line,
-found the marker already there, so the search now starts 10 ms earlier, and the test checks that a cut
-there finds nothing written. Between the two, a bisection finds the first microsecond at
-which the marker has landed, and the first at which the state has, each probe a run
-from power-on that the harness cuts with `power_off`. A bisection needs an answer that
-changes once, and the window does not give one: the state's write erases the entry
-before it programs it, and the blank entry reads as `Marked` again. So the test steps
-back from the state 8 µs at a time until a cut lands inside the window, and bisects
-from there for where the sequence number opens it and where the erase closes it. Then
-it cuts at each of those four moments, one microsecond before each, and through the
-window, boots from what each cut left, and checks the first line about the slots:
+order: in the runs below the line arrives 96 µs after the marker lands on the S3 and
+16 µs before it on the S31. A line that comes after the marker is why the first version
+of the test, which started its search at the line, found the marker already there, so
+the search now starts 10 ms earlier, and the test checks that a cut there finds nothing
+written. Between the two, a bisection finds the first microsecond at which the marker
+has landed, and the first at which the state has, each probe a run from power-on that
+the harness cuts with `power_off`. A bisection needs an answer that changes once, and
+the window does not give one: the state's write erases the entry before it programs it,
+and the blank entry reads as `Marked` again. So the test steps back from the state 8 µs
+at a time until a cut lands inside the window, and bisects from there for where the
+sequence number opens it and where the erase closes it. Then it cuts at each of those
+four moments, one microsecond before each, and through the window, boots from what each
+cut left, and checks the first line about the slots:
 
 ```rust
 #[test]
@@ -2069,8 +2069,8 @@ fn a_power_cut_around_the_activation_starts_the_old_version_or_the_new_on_trial(
         let (quiet, _) = serving(&app_image(&firmware));
 
         // One run finds the activation: around the line that says the image
-        // was read back, which reaches the console after the marker is
-        // written, and before the restart.
+        // was read back, which reaches the console just before or just after
+        // the marker is written, and before the restart.
         let mut sim = boot(&firmware, &air, None)?;
         let read_back = sim.run_until_console("read back", seconds(60))?;
         let restart = sim.run_until_console("selected; restarting", seconds(5))?;
@@ -2150,33 +2150,32 @@ fn a_power_cut_around_the_activation_starts_the_old_version_or_the_new_on_trial(
 On the S3 it prints what it found and where it cut:
 
 ```text
-s3: read back 4.150340508s, writes land at [4.150349162s, 4.150620645s, 4.150681904s, 4.150712904s], restart 4.150886641s
-s3: cut at 4.140340508s: Before
-s3: cut at 4.150340508s: Before
-s3: cut at 4.150348162s: Before
-s3: cut at 4.150349162s: Marked
-s3: cut at 4.150619645s: Marked
-s3: cut at 4.150620645s: Window
-s3: cut at 4.150635959s: Window
-s3: cut at 4.150651273s: Window
-s3: cut at 4.150666587s: Window
-s3: cut at 4.150680904s: Window
-s3: cut at 4.150681904s: Marked
-s3: cut at 4.150711904s: Marked
-s3: cut at 4.150712904s: Activated
-s3: cut at 4.150886641s: Activated
+s3: read back 4.031010262s, writes land at [4.030913995s, 4.031228003s, 4.031288885s, 4.031319885s], restart 4.031556395s
+s3: cut at 4.021010262s: Before
+s3: cut at 4.030912995s: Before
+s3: cut at 4.030913995s: Marked
+s3: cut at 4.031010262s: Marked
+s3: cut at 4.031227003s: Marked
+s3: cut at 4.031228003s: Window
+s3: cut at 4.031243223s: Window
+s3: cut at 4.031258443s: Window
+s3: cut at 4.031273663s: Window
+s3: cut at 4.031287885s: Window
+s3: cut at 4.031288885s: Marked
+s3: cut at 4.031318885s: Marked
+s3: cut at 4.031319885s: Activated
+s3: cut at 4.031556395s: Activated
 ```
 
-The marker lands 9 µs after the read-back line reaches the console, the new sequence
-number 271 µs after the marker, the erase before the state's write 61 µs after that,
-and the state `New` 31 µs after the erase; the restart follows 174 µs later. On the
-S31 the marker, the sequence number, the erase and the state land at 3.557899 s,
-3.558131 s, 3.558184 s and 3.558210 s: a window of 53 µs. Every one of the fourteen
-cuts on each chip booted as
-`next_boot` says: the old version, confirmed, after a cut that found the old slot
-selected, and 1.1.0 on trial, then confirmed, after a cut that found the new one
-selected. Without the marker, the cuts inside the window would have started 1.1.0 as a
-settled image, which `lab-core`'s host test shows on its model of the flash.
+The marker lands 96 µs before the read-back line reaches the console, the new sequence
+number 314 µs after the marker, the erase before the state's write 61 µs after that, and
+the state `New` 31 µs after the erase; the restart follows 237 µs later. On the S31 the
+marker, the sequence number, the erase and the state land at 3.341533 s, 3.341766 s,
+3.341819 s and 3.341844 s: a window of 53 µs. Every one of the fourteen cuts on each
+chip booted as `next_boot` says: the old version, confirmed, after a cut that found the
+old slot selected, and 1.1.0 on trial, then confirmed, after a cut that found the new
+one selected. Without the marker, the cuts inside the window would have started 1.1.0 as
+a settled image, which `lab-core`'s host test shows on its model of the flash.
 
 Two cuts after the sequence number read as `Marked`: the one at the erase, and the one
 a microsecond before the state lands. Each write rewrites its entry's sector, erasing it
@@ -2188,10 +2187,10 @@ comes again from the server. A blank entry is the bootloader's case, not the mar
 and it is safe because ESP-IDF's format keeps two entries for exactly this.
 
 The whole test takes about 40 minutes, nearly all of it in the search's runs from
-power-on, and most of them on the S31: esp32sim is slow to emulate esp-hal's flash driver
-there, since each time the driver turns the cache off or on, the emulator marks every
-page of the PSRAM as possibly changed code. It is the slowest test in the book, and the
-one that says the most about a product that will be updated in the field.
+power-on, and most of them on the S31: esp32sim is slow to emulate esp-hal's flash
+driver there, since each time the driver turns the cache off or on, the emulator marks
+every page of the PSRAM as possibly changed code. It is the slowest test in the book,
+and the one that says the most about a product that will be updated in the field.
 
 ## The watchdog, the crash record and safe mode
 
@@ -2239,9 +2238,9 @@ pub fn fault_point(task: Task) -> Option<Fault> {
 
 ```text
 faults: the sensors task goes wrong: Hang
-supervisor: the sensors task has been silent for 1138 ms (its limit is 1000 ms); the watchdog is no longer fed
+supervisor: the sensors task has been silent for 1139 ms (its limit is 1000 ms); the watchdog is no longer fed
 lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 12 status LEDs on GPIO 15, tilt (mpu6500 at 0x69), Bluetooth LE
-start: 2 after a Watchdog reset: the sensors task stopped reporting 8950 ms into boot 1
+start: 2 after a Watchdog reset: the sensors task stopped reporting 8951 ms into boot 1
 ...
 faults: the display task goes wrong: Spin
 lab-monitor: waveshare-lcd4b on the esp32s3: square panel, alarm tone (es8311), 12 status LEDs on GPIO 15, tilt (mpu6500 at 0x69), Bluetooth LE
@@ -2269,31 +2268,30 @@ supervisor: watching 1 task
 
 Chapter 23's `Task` calls the lab task `Sensors`, so the lines name it the sensors
 task. The hang is the supervisor's case: the lab task falls silent, the supervisor
-notices after 1,138 ms against a limit of 1 s and stops feeding the watchdog. The spin
+notices after 1,139 ms against a limit of 1 s and stops feeding the watchdog. The spin
 leaves no supervisor line, because the display spins on the thread-mode executor,
 where the supervisor runs too; nothing feeds the watchdog, it resets the chip, and the
 breadcrumb names the last task to start a step. The panic is written down by the panic
 handler itself.
 
 The breadcrumb needed one change to Chapter 23's `kept` module. It survives a reset,
-and in the update test the broken 1.1.1, which panics 38 ms into its first boot before
+and in the update test the broken 1.1.1, which panics 39 ms into its first boot before
 any task has started a step, was first reported as "the display task panicked": the
 breadcrumb was the previous boot's. `kept::clear_step` now forgets it once the boot
 has read the record, so a crash before the tasks start blames none, as the update's
-run shows ("a panic 38 ms into boot 2").
+run shows ("a panic 39 ms into boot 2").
 
 Each restart writes down why, the next boot prints it, and the third crash in a row
 starts safe mode: the sensors off, the ring magenta, the network and the updater on,
 waiting for a version that works.
 
 > [!NOTE]
-> **S31:** the faults program is built for the S3 only. In esp32sim at the book's
-> revision the S31's RTC watchdog does not count and a reset clears its LP memory
-> (Trial T8), so the hang would last forever and the crash record would not survive.
-> The supervisor and the crash record are the same code on both chips, and the S31's
-> product runs them; only this test cannot. The S31's update run shows the same loss:
-> after each reset it prints "start: 1 after a Software reset: an unknown reset", with
-> no count and no record.
+> **S31:** the faults program is built for the S3 only. In esp32sim 0.5.0 the S31's
+> RTC watchdog does not count and a reset clears its LP memory (Trial T8), so the hang
+> would last forever and the crash record would not survive. The supervisor and the
+> crash record are the same code on both chips, and the S31's product runs them; only
+> this test cannot. The S31's update run shows the same loss: after each reset it prints
+> "start: 1 after a Software reset: an unknown reset", with no count and no record.
 
 ## Testing the product
 
@@ -2348,18 +2346,18 @@ supervisor: watching 2 tasks
 ```
 
 The build-only programs are built for their chips, `lab_monitor_ble` with the `ble`
-feature: `run_examples.py`'s `build-only` directive now takes `features=`, which it
+feature: `run_examples.py`'s `build-only` directive takes `features=`, which it
 adds to the chip's.
 
 > [!NOTE]
 > **Emulator:** a board of your own is called at every tick of the emulated chip's
-> clock, when it says it uses GPIO edges, as `lab-board` must for its sensors' clock.
-> In the host workspace's dev profile, `lab-board` and `sim-harness` (into which the
+> clock, when it says it uses GPIO edges, as `lab-board` must for its sensors' clock. In
+> the host workspace's dev profile, `lab-board` and `sim-harness` (into which the
 > emulator's main loop is compiled, since it is generic over the chip) were built
 > without optimization, and the product on the lab board took 8.4 s of wall time per
 > emulated second, thirteen times as long as on the plain board. `code/host/Cargo.toml`
-> now builds both with `opt-level = 3`, and `ch25_lab_monitor`, all three tests on both
-> chips, takes about 32 s.
+> therefore builds both with `opt-level = 3`, and `ch25_lab_monitor`, all three tests on
+> both chips, takes about 32 s.
 
 ## Running it in the browser
 
@@ -2389,14 +2387,14 @@ form, since this partition table ends at 6.1 MiB.
 | Updates with the marker | emulated | emulated | 23, this chapter |
 | Cores | one, for RAM | one, because two hung in esp32sim | 22, this chapter |
 | Heap | 64 KiB in the bootloader's RAM | 64 + 16 KiB | 8, this chapter |
-| Main stack | 26.7 KiB, what main RAM leaves with the page (6.0 KiB never touched) | 141.9 KiB | 8, this chapter |
+| Main stack | 26.3 KiB, what main RAM leaves with the page (5.5 KiB never touched) | 141.9 KiB | 8, this chapter |
 | Sleep | not used; deep sleep emulated, light sleep board only (T8) | not used; esp-hal 1.3's driver not yet tried | 23 |
 
 What the S3 build adds, beyond the S31's: the chime through the ES8311 with its I²C
 bring-up, captured by `Sim::audio`; the LED ring on the RMT, read by `Sim::leds`; the
 tilt sensor on the dashboard; and the Bluetooth LE build. Both builds serve the
 configuration page beside MQTT. On the S3 it costs about 9.3 KiB of a main stack that
-has 26.7 KiB left, and fits only with two server tasks and smaller buffers than
+has 26.3 KiB left, and fits only with two server tasks and smaller buffers than
 Chapter 19's; on the S31, whose stack is five times larger, it is the same code. What
 remains impossible on the S3, at the book's versions:
 
@@ -2450,25 +2448,40 @@ tried and confirmed or rolled back.
 > [!NOTE]
 > **On a board:** the Waveshare ESP32-S3-Touch-LCD-4B and the ESP-Mosaico are real
 > boards; the sensor board is a set of breakouts wired to each board's I²C bus at the
-> addresses `lab-board` uses, the MPU-6500 with its AD0 pin high, and the WS2812 ring
-> on GPIO 15 with its own 5 V supply and a level shifter. Check that GPIO 15 is free on
+> addresses `lab-board` uses, the MPU-6500 with its AD0 pin high, and the WS2812 ring on
+> GPIO 15 with its own 5 V supply and a level shifter. Check that GPIO 15 is free on
 > your revision of the Waveshare board, and that the ES8311's register values give a
-> sound you can hear: the emulator does not model them. On the Mosaico, a product
-> would add sound through esp-hal's I²S driver for the S31, once it has been tried
-> (Chapter 13's chimes need no change) and a pulse on the vibration motor, a plain GPIO, for an alarm (Chapter
-> 12's motor code). Open the configuration page from a browser on the lab's network
-> and check that the browser's request fits picoserve's 1 KiB, and measure the S3's
-> main stack again with the page open. Chapter 26's checklist covers the rest, from
-> strapping pins to the stack's guard.
+> sound you can hear: the emulator does not model them. On the Mosaico, a product would
+> add sound through esp-hal's I²S driver for the S31, once it has been tried (Chapter
+> 13's chimes need no change), and a pulse on the vibration motor, a plain GPIO, for an
+> alarm (Chapter 12's motor code). Open the configuration page from a browser on the
+> lab's network and check that the browser's request fits picoserve's 1 KiB, and measure
+> the S3's main stack again with the page open. Chapter 26's checklist covers the rest,
+> from strapping pins to the stack's guard.
 
 > [!NOTE]
 > **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), which has none
-> of the product's parts, `lab_monitor` found no panel and went on without it, joined a
-> home router's network after 1,634 ms (1,200 in esp32sim), set its clock from a real
-> time server, and its supervisor watched the one task left. With no broker at
-> `localhost`, it retried in silence; it now says once that the broker's name has no
-> address, a fix this board led to (Chapter 19). Chapter 26's "The Lab Monitor on a
-> board" lists the checks that wait for the real boards.
+> of the product's parts, `lab_monitor` first started in safe mode, as "start: 5 after
+> a Other reset" with "3 crashes in a row", though it had not crashed. Writing the
+> flash does not power the chip down, and espflash's reset through the USB port is not
+> a power-on, so RTC fast memory still held the boot history and crash record that
+> `ch23_watchdog_recovery` (Chapter 23), run earlier that day, had left in the same
+> block, magic number and CRC included. After any reset but a power-on, the boot logic
+> trusts that block, and so the Lab Monitor took the other program's four boots for its
+> own. In safe mode it found no panel (`board: panel: I²C: The acknowledgment check
+> failed`) and went on without it, joined a home router's network after 1,658 ms
+> (1,200 in esp32sim), set its clock at 1,760 ms, said once that the broker's name
+> `localhost` has no address, the fix the board's first runs led to (Chapter 19), and
+> found no update; its supervisor watched no task, since safe mode turns the sensors
+> off and the panel was missing. After a reset by the EN line through the board's UART
+> bridge, which the chip reports as a power-on, it started as a fresh product does:
+> its first lines were lost while the USB port came back, its first join failed
+> (`AuthenticationExpired`) and the second got it online after 5,325 ms, its clock was
+> set at 5,390 ms, the same line about the broker followed, and its supervisor watched
+> one task, the lab task, where the emulated run, with a panel, watches two. To start
+> a board clean after another program, power it on ("Working with the board" in
+> Appendix I). Chapter 26's "The Lab Monitor on a board" lists the checks that wait
+> for the real boards.
 
 ## Common pitfalls
 
@@ -2511,16 +2524,16 @@ the logic and the UI hold no board `cfg`.
 Combining the chapters found what none of them could alone. The task map runs on one
 core, because two hung on the emulated S31 and did not fit the S3's RAM. The S3's heap
 moved out of main RAM, because LVGL's stack overflowed into Wi-Fi's state. The
-supervisor starts after the first join, because WPA2's key derivation holds the core
-for 515 ms, and the updater yields while it checks an image. The update's activation is
-safe against a power cut at any microsecond, because a marker written first makes the
-new slot `New` whatever the OTA data's state, and a test finds and cuts at every write.
-Chapter 19's configuration page joins MQTT as a second way to the same settings,
-through the same channel to the lab task, which checks, saves and announces a change
-whichever way it came; two server tasks with half of Chapter 19's buffers each keep the
-S3's main stack 5 KiB beyond the deepest point the emulated runs reached. The S3 build
-is as full as the emulator allows, with a codec, an LED ring, a tilt sensor and the
-page, and the S31 build does what its HAL allows, page included.
+supervisor starts after the first join, because WPA2's key derivation holds the core for
+515 ms, and the updater yields while it checks an image. The update's activation is safe
+against a power cut at any microsecond, because a marker written first makes the new
+slot `New` whatever the OTA data's state, and a test finds and cuts at every write.
+Chapter 19's configuration page joins MQTT as a second way to the same settings, through
+the same channel to the lab task, which checks, saves and announces a change whichever
+way it came; two server tasks with half of Chapter 19's buffers each keep the S3's main
+stack 5.5 KiB beyond the deepest point the emulated runs reached. The S3 build is as
+full as the emulator allows, with a codec, an LED ring, a tilt sensor and the page, and
+the S31 build does what its HAL allows, page included.
 
 ## Exercises
 
@@ -2547,9 +2560,11 @@ page, and the S31 build does what its HAL allows, page included.
    where esp-hal's guard cannot fire: fill the main stack with a pattern at start-up,
    and print the deepest point it reached every minute.
    *Hint:* `_stack_end` and `_stack_start` are linker symbols; declare them as `extern
-   "C"` statics and take their addresses. Run the day in the lab and compare the S3
-   before and after the heap moved, and with the configuration page against the
-   figure in its section.
+   "C"` statics and take their addresses. Find the stack pointer from a local in a plain
+   function called from `main`: a local of the async `main` lives in its task's future,
+   a static, not on the stack. Run the day in the lab and compare the S3 before and
+   after the heap moved, and with the configuration page against the figure in its
+   section.
 
 5. **The second core, again.** Now that the S3's heap is out of main RAM, move the
    board's task to core 1 on the S3 and see whether it fits and runs.

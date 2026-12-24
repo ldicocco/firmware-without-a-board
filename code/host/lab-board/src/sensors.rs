@@ -71,7 +71,7 @@ impl Sensors {
             .borrow_mut()
             .set_input(lab.supply_volts, shunt_millivolts);
         let share = |percent: u32| {
-            // At most 1,024 counts, so the share fits a `u16`.
+            // A share of a `u16` count, so it fits one.
             u16::try_from(u32::from(lab.light) * percent / 100).unwrap_or(u16::MAX)
         };
         self.tcs34725
@@ -161,7 +161,7 @@ impl I2cDevice for Counted {
     fn start_address(&mut self, configured: u8, address: u8, read: bool) -> bool {
         let acknowledged = self.model.start_address(configured, address, read);
         if acknowledged {
-            self.counter.set(self.counter.get() + 1);
+            self.counter.update(|count| count + 1);
         }
         acknowledged
     }

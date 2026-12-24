@@ -66,11 +66,11 @@ before each part of a transaction, which is why `mipidsi` takes it as a pin of i
 
 The controller does not have to send data alone. esp-hal's SPI master can send a
 transaction in up to four phases: a command of up to 16 bits, an address of up to 32,
-some dummy clocks, and then data. Each phase can use one data line, two (`DataMode::Dual`)
-or four (`DataMode::Quad`), with the data lines renamed SIO0 to SIO3 since they now
-carry data both ways. That is half duplex: data flows one way at a time, four bits
-per clock. The flash chip your firmware runs from talks to the ESP32 this way, and so
-does the Mosaico's display, as you will see at the end of this chapter.
+some dummy clocks, and then data. Each phase can use one data line, two
+(`DataMode::Dual`) or four (`DataMode::Quad`), with the data lines renamed SIO0 to SIO3
+since they now carry data both ways. That is half duplex: data flows one way at a time,
+four bits per clock. The flash chip your firmware runs from talks to the ESP32 this way,
+and so does the Mosaico's display, as you will see at the end of this chapter.
 
 How fast can the clock go? The panel's datasheet says. The ILI9341's specifies a write
 cycle of 100 ns, 10 MHz, while most modules work well above that, and 40 MHz is a
@@ -208,9 +208,9 @@ them out before it can move them:
 {{#include ../../code/firmware/ch11-spi-dma-display/src/co5300.rs:send}}
 ```
 
-The `match` takes both out of their `Option`s; if one is missing, it puts the other
-back and reports `Error::Lost`. Then the transfer starts, the task sleeps in `wait_for_done` while the DMA sends up to 32,736
-bytes, and both go back into their places.
+The `match` takes both out of their `Option`s; if one is missing, it puts the other back
+and reports `Error::Lost`. Then the transfer starts, the task sleeps in `wait_for_done`
+while the DMA sends up to 32,736 bytes, and both go back into their places.
 
 Why might they ever be missing? Because a future can be dropped while it waits. If a
 `select` or a timeout drops `send_pixels` during `wait_for_done`, the
@@ -270,11 +270,11 @@ and both chips:
 The counter, a `BusCounter` around a `Cell<Traffic>`, stays with the program, while the
 device itself goes into `mipidsi`, which owns it from then on. A `Cell` allows changes
 through a shared reference, and is fine here because one task owns the panel. `Traffic`
-implements `Sub`, so `after - before` is the traffic between two moments, and `Display`,
-so it prints. Its host test feeds it from `embedded-hal-mock`'s SPI mock, as Chapter 10
-did for I²C. A wrapper like this is possible only because drivers ask for the trait and
-not for esp-hal's type: logging, counting or fault injection slot in between without the
-driver knowing.
+implements `Add`, so each transaction adds to the count; `Sub`, so `after - before` is
+the traffic between two moments; and `Display`, so it prints. Its host test feeds it
+from `embedded-hal-mock`'s SPI mock, as Chapter 10 did for I²C. A wrapper like this is
+possible only because drivers ask for the trait and not for esp-hal's type: logging,
+counting or fault injection slot in between without the driver knowing.
 
 With two devices on one bus, say a panel and an SD card, each needs a CS of its own,
 and the bus must be shared. `embedded-hal-bus` has blocking wrappers over a
@@ -487,9 +487,9 @@ tools/fw.py s3 run -p ch11-spi-dma-display --bin ch11_draw_cost -- --board custo
 {{#include ../../code/firmware/ch11-spi-dma-display/golden/ch11_draw_cost-s3.txt}}
 ```
 
-(Emulated, esp32sim at revision `ab8af48c`, as every run in this chapter.) The last
-column is the bytes' time on a 40 MHz wire, which the emulator leaves out. The clear,
-153,611 bytes in 44 transactions, is the 31 ms the introduction promised.
+(Emulated, esp32sim 0.5.0, as every run in this chapter.) The last column is the bytes'
+time on a 40 MHz wire, which the emulator leaves out. The clear, 153,611 bytes in 44
+transactions, is the 31 ms the introduction promised.
 
 The direct draw takes 2,289 transactions for one tile; the canvas takes 14. Every
 primitive and every run of text pixels became a window of its own: CASET, RASET,
@@ -521,9 +521,9 @@ would reduce that to one, at 26 KiB more RAM. The S31's driver below has no such
 The canvas has its own cost: 30,800 bytes of RAM, and it must be as large as the
 largest area drawn at once. A full-screen framebuffer for the ILI9341 would be 153,600
 bytes, a large part of the internal RAM Chapter 8 counted, and the 480 × 480 AMOLED's
-would be 460,800 bytes, more than the internal RAM has. This chapter draws one tile at
-a time, which is enough for a screen made of tiles. Chapter 14 takes on full frames
-in PSRAM, where a panel needs them.
+would be 460,800 bytes, more than fits in the internal RAM a program has on the S31.
+This chapter draws one tile at a time, which is enough for a screen made of tiles.
+Chapter 14 takes on full frames in PSRAM, where a panel needs them.
 
 Are the two copies really the same picture? Chapter 10's harness answers that. Its
 `frame()` returns what the panel shows, and the test compares the two tiles' pixels:
@@ -691,13 +691,12 @@ and redraws what changed, until its deadline:
 {{#include ../../code/firmware/ch11-spi-dma-display/src/bin/ch11_first_screen.rs:display}}
 ```
 
-`with_deadline` from `embassy-time` wraps the wait: it gives `Ok(values)` while
-there is time and `Err(TimeoutError)` at the deadline, which ends the `while let`.
-`draw` takes a reference to any `Drawable` with `Rgb565` colors, here a `TileView`. A
-failed draw is printed and the loop goes on, since one missed tile is redrawn at the
-next change.
-The program counts the redraws per tile, using `Tile::row` as an index, and prints
-them at the end with the traffic:
+`with_deadline` from `embassy-time` wraps the wait: it gives `Ok(values)` while there is
+time and `Err(TimeoutError)` at the deadline, which ends the `while let`. `draw` takes a
+reference to any `Drawable` with `Rgb565` colors, here a `TileView`. A failed draw is
+printed and the loop goes on, since one missed tile is redrawn at the next change. The
+program counts the redraws per tile, using `Tile::row` as an index, and prints them at
+the end with the traffic:
 
 ```sh
 tools/fw.py s3 run -p ch11-spi-dma-display --bin ch11_first_screen -- --board custom \

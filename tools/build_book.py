@@ -30,7 +30,7 @@ import textwrap
 from dataclasses import dataclass
 from pathlib import Path
 
-from book import BOOK, ROOT, TOOLS, Book
+from book import BOOK, ROOT, Book
 
 INCLUDE_RE = re.compile(r"\{\{#include\s+([^}\s]+)\s*\}\}")
 ANCHOR_RE = re.compile(r"^\s*(?://|#|--|/\*|\(\*)\s*ANCHOR(_END)?:\s*([A-Za-z0-9_\-]+)")
@@ -104,6 +104,13 @@ class IncludeError(Exception):
     pass
 
 
+def include_target(md_path: Path, spec: str) -> tuple[Path, str | None]:
+    """The file and the selector (anchor or line range, if any) of an include's
+    `path[:selector]`, with the path taken from the Markdown file's folder."""
+    file_part, colon, selector = spec.partition(":")
+    return (md_path.parent / file_part).resolve(), selector if colon else None
+
+
 def extract(path: Path, selector: str | None) -> str:
     if not path.exists():
         raise IncludeError(f"included file not found: {path}")
@@ -144,12 +151,7 @@ def extract(path: Path, selector: str | None) -> str:
 
 def expand_includes(md_path: Path, text: str) -> str:
     def repl(m: re.Match) -> str:
-        spec = m.group(1)
-        parts = spec.split(":", 1)
-        file_part = parts[0]
-        selector = parts[1] if len(parts) > 1 else None
-        target = (md_path.parent / file_part).resolve()
-        code = extract(target, selector)
+        code = extract(*include_target(md_path, m.group(1)))
         # A directive indented inside a list item: indent every included line
         # like the directive, or the fence ends after the first line.
         line_start = text.rfind("\n", 0, m.start()) + 1
@@ -191,10 +193,8 @@ def check_file(vol: Book, md: Path) -> list[str]:
     text = md.read_text()
     for m in INCLUDE_RE.finditer(text):
         spec = m.group(1)
-        parts = spec.split(":", 1)
-        target = (md.parent / parts[0]).resolve()
         try:
-            content = extract(target, parts[1] if len(parts) > 1 else None)
+            content = extract(*include_target(md, spec))
             if not content.strip():
                 errors.append(f"{name}: include '{spec}' is empty")
         except IncludeError as e:
@@ -232,16 +232,13 @@ def strip_code(text: str) -> str:
 
 
 def cmd_check(files: list[str]) -> int:
-    if files:
-        paths = [(BOOK, Path(f).resolve()) for f in files]
-    else:
-        paths = [(BOOK, p) for p in sorted(BOOK.src.glob("*.md"))]
+    paths = [Path(f).resolve() for f in files] or sorted(BOOK.src.glob("*.md"))
     errors: list[str] = []
     checked = 0
-    for vol, p in paths:
+    for p in paths:
         if p.name == "SUMMARY.md" or p.name.startswith("part-"):
             continue
-        errors += check_file(vol, p)
+        errors += check_file(BOOK, p)
         checked += 1
     for e in errors:
         print("error:", e)
@@ -356,23 +353,24 @@ def main() -> int:
     sub.add_parser("all")
     sub.add_parser("readme")
     a = ap.parse_args()
-    if a.cmd == "readme":
-        return cmd_readme()
-    if a.cmd == "check":
-        return cmd_check(a.files)
-    if a.cmd == "md":
-        return cmd_md(BOOK)
-    if a.cmd == "diagrams":
-        return cmd_diagrams(BOOK)
-    if a.cmd in ("pdf", "all"):
-        sys.path.insert(0, str(TOOLS))
-        import pdf_build
-        if a.cmd == "all":
-            cmd_diagrams(BOOK)
-            cmd_md(BOOK)
-            cmd_readme()
-            return pdf_build.build(BOOK, read_summary(BOOK))
-        return pdf_build.build(BOOK, read_summary(BOOK), only=a.only)
+    match a.cmd:
+        case "readme":
+            return cmd_readme()
+        case "check":
+            return cmd_check(a.files)
+        case "md":
+            return cmd_md(BOOK)
+        case "diagrams":
+            return cmd_diagrams(BOOK)
+        case "pdf" | "all":
+            import pdf_build  # only the PDF needs it, and it imports this module
+
+            if a.cmd == "all":
+                cmd_diagrams(BOOK)
+                cmd_md(BOOK)
+                cmd_readme()
+                return pdf_build.build(BOOK, read_summary(BOOK))
+            return pdf_build.build(BOOK, read_summary(BOOK), only=a.only)
     return 1
 
 

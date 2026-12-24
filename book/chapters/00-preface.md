@@ -112,22 +112,22 @@ the author's computer, such as a compiler or espflash.
 
 But the image you run in the emulator is the image you would flash, so the moment you
 have a board, you can use it. Every program in the book flashes with one command, and
-Appendix I lists them all, with what each one needs on a board. The book's own
-programs went that way once it was written: every S3 program the book emulates was run
-on a Freenove ESP32-S3 camera board, from the same flash image, and its console
-compared with the emulator's, in December 2026, with the images built on esp-hal 1.2.3
-before the book moved to 1.3. Where a program's logic decides the
-output, the board printed what the emulator prints; where they differ, the differences
-are the limits the chapters name, such as time, the speed of flash and memory, and two
-cores that really run at once. The board also found two problems in the book's own
-code, both fixed, and settled a question the emulator had raised: images that
-Espressif's newer Rust toolchains built from esp-hal 1.2.3 failed at start-up on
-silicon too, as they did in the emulator; esp-hal 1.3.0 fixes the cause (Chapter 26).
-Each chapter's "On a board" section ends with a **Run on a board:** note that says what
-its programs did on the board, and Appendix I records the board, the procedure and
-every result. An ESP32-S31 board is expected, and other
-boards may follow; their results will join the first board's there. Until then, what
-the book says about the S31 rests on the emulator alone.
+Appendix I lists them all, with what each one needs on a board. The book's own programs
+went that way once it was written: every S3 program the book emulates was run on a
+Freenove ESP32-S3 camera board, from the same flash image, and its console compared with
+the emulator's, in December 2026, first with the images built on esp-hal 1.2.3 and then,
+all but the deep-sleep program, with the book's current esp-hal 1.3.0. Where a program's
+logic decides the output, the board printed what the emulator prints; where they differ,
+the differences are the limits the chapters name, such as time, the speed of flash and
+memory, and two cores that really run at once. The board also found two problems in the
+book's own code, both fixed, and settled a question the emulator had raised: images that
+Espressif's newer Rust toolchains built from esp-hal 1.2.3 failed at start-up on silicon
+too, as they did in the emulator; esp-hal 1.3.0 fixes the cause (Chapter 26). Each
+chapter's "On a board" section ends with a **Run on a board:** note that says what its
+programs did on the board, and Appendix I records the board, the procedure and every
+result. An ESP32-S31 board is expected, and other boards may follow; their results will
+join the first board's there. Until then, what the book says about the S31 rests on the
+emulator alone.
 
 ## The Lab Monitor
 
@@ -214,7 +214,7 @@ Appendix B is made of them. The programs are named `chNN_name` after their chapt
 and their crates `chNN-slug`.
 
 Outputs are copied from real runs, and each chapter says once which: the chip, the
-board and esp32sim's revision. Most programs also have a **golden file**, the console
+board and the esp32sim release. Most programs also have a **golden file**, the console
 lines a run must print in order, which the book's tools compare with every run. So an
 output in the text was not only real once: it is checked again each time the book's
 checks run, as they did before every change to the code.
@@ -284,22 +284,21 @@ these versions:
 | --- | --- |
 | esp-hal | 1.3.0, with its `unstable` feature |
 | esp-rtos | 0.5.0, with `embassy` |
-| Embassy | embassy-executor 0.10.0, embassy-time 0.5, embassy-sync 0.8.0, embassy-net 0.9.1 |
+| Embassy | embassy-executor 0.10.0, embassy-time 0.5.2, embassy-sync 0.8.0, embassy-net 0.9.1 |
 | esp-radio | 1.0.0-rc.0 |
 | oxivgl | 0.9.2, with oxivgl-sys 0.2.6 (LVGL 9.5.0) |
 | espflash | 4.7.0 |
-| esp32sim | `main` at revision `ab8af48c` (19 December 2026) |
+| esp32sim | 0.5.0 (23 December 2026) |
 | Rust for the S3 | Espressif's fork `esp-1.100` (1.100.0.0), installed by espup |
 | Rust for the S31 and the host | stable 1.100.1; nightly only for `code/desktop` |
 
 The firmware workspace's `Cargo.toml` lists the rest, and Appendix A has the tools.
-esp32sim is pinned by revision because its latest release, `v0.4.0`, lacks fixes the
-programs need (Appendix E), two of them for esp-hal 1.3 itself: the S31 core's CLINT,
-which esp-hal's start-up writes (the book's pull request #505), and the RMT's read
-address on the S3 (its pull request #506). The S3's toolchain is pinned by name,
-`esp-1.100`, the fork for Rust 1.100, which esp-hal 1.3.0 and its companion crates
-require. When you read code for other versions, Appendix C maps the old names to
-these.
+esp32sim 0.5.0 is the first release with every fix the programs need (Appendix E),
+two of them for esp-hal 1.3 itself: the S31 core's CLINT, which esp-hal's start-up
+writes (the book's pull request #505), and the RMT's read address on the S3 (its pull
+request #506). The S3's toolchain is pinned by name, `esp-1.100`, the fork for Rust
+1.100, which esp-hal 1.3.0 and its companion crates require. When you read code for
+other versions, Appendix C maps the old names to these.
 
 ## Conventions
 

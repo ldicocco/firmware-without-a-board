@@ -31,9 +31,8 @@ about giving a model back to esp32sim.
 
 **In this chapter you will learn:**
 
-- how esp32sim is organized, and where a board fits between the chip and the outside
-  world
-- what the `BoardModel` trait asks of a board, and which of its hooks each chip calls
+- how esp32sim is organized, where a board fits between the chip and the outside
+  world, and what the `BoardModel` trait asks of it on each chip
 - how to compose a board from an existing board and esp32sim's device models, on both
   chips
 - how to keep pins and addresses in one place that the firmware and its board model
@@ -46,7 +45,7 @@ about giving a model back to esp32sim.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `ab8af48c`.
+Every run in this chapter is emulated, in esp32sim 0.5.0.
 
 | Program | ESP32-S3 | ESP32-S31 | Board |
 | --- | --- | --- | --- |
@@ -64,10 +63,10 @@ both depend on it. `ch24-board-models` holds the three programs. On the host,
 chapter, `SimBuilder::board_model`, and `SharedDevice` became an I²C device itself;
 both come up below.
 
-Trial T14 checked the approach on both chips before the chapter was written. It found
-the library route open on both, and two limits of the socket board that shaped its
-example; esp32sim has since lifted one of them on the S3. Its numbers are quoted where
-they matter.
+Trial T14 (the plan's Appendix B) checked the approach on both chips before the
+chapter was written. It found the library route open on both, and two limits that
+shaped the socket board's example; esp32sim has since lifted one of them on the S3.
+Its numbers are quoted where they matter.
 
 ## How esp32sim is built
 
@@ -101,7 +100,7 @@ asks the board for what hangs off them.
 
 ## The `BoardModel` trait
 
-`BoardModel` is in `esp-soc/src/board.rs`. At the pinned revision it has 56 methods,
+`BoardModel` is in `esp-soc/src/board.rs`. In 0.5.0 it has 60 methods,
 and every one but `name` has a default, so a board writes only what it uses. They fall
 into a few groups:
 
@@ -113,8 +112,9 @@ into a few groups:
   `pull_downs`, and `touch_at` and `touch_contact` for a touch panel's fingers.
 - **Time**: `advance_to(cycle)`, which tells the board how far the chip has got, and
   `next_deadline`, the next moment the board wants to be asked.
-- **What the page and the PNG show**: `display`, `leds`, `led_grids`, `named_pin` for
-  scripts' `press btn1`, `encoder`.
+- **What the page, the PNG and scripts use**: `display` (and, for a CO5300 panel,
+  `display_state`: on, asleep, brightness), `leds`, `led_grids`, `encoder`, and
+  `named_pin` for scripts' `press btn1`.
 - **Life**: `guest_reset`, which tells the board that the chip reset and why (the
   board itself lives on, as a real board does), and `report`, a few lines for the end
   of the run.
@@ -137,20 +137,20 @@ pub const fn board_clock_hz(self) -> u64 {
 ```
 
 Second, not every chip calls every hook. Trial T14 read both chip crates' buses for
-the calls they make, and the table holds at the pinned revision:
+the calls they make; in 0.5.0 they are:
 
 | Hook | S3 | S31 |
 | --- | --- | --- |
-| `advance_to` | only if `uses_gpio_edges()` | always, in nanoseconds |
-| `i2c_devices` | at boot and after every reset | at boot and after every reset |
-| `gpio_output_at`, `uart_tx`, `uart_rx` | yes | no |
+| `advance_to`, `take_edges` | only if `uses_gpio_edges()` | always (`advance_to` in nanoseconds) |
+| `i2c_devices`, `input_levels` | at boot and after every reset | at boot and after every reset |
+| `gpio_output_at` | yes | no |
+| `uart_tx`, `uart_rx` | only if `uses_uart_pins()` | no |
 | `gpio_changes` | through `gpio_output_at`'s default | yes |
-| `take_edges`, `input_levels` | yes | yes |
 | `spi_transfer` | yes; `spi_transfer_pins` instead if `uses_spi_pins()` | yes |
 | `released_inputs`, `touch_at`, `lcd_frame` | yes | no |
 
 > [!NOTE]
-> **Emulator:** at `ab8af48c` the S31's bus calls a board for time, I²C devices, SPI,
+> **Emulator:** in 0.5.0 the S31's bus calls a board for time, I²C devices, SPI,
 > GPIO output levels (`gpio_changes`) and GPIO inputs, but not for UARTs or for
 > `gpio_output_at`. A board that needs those on the S31 waits for esp32sim to add
 > them; the socket board below is one.
@@ -700,7 +700,8 @@ impl BoardModel for LabBoard {
     }
 
     /// The S3's model calls a board's `advance_to` only if it says it uses
-    /// GPIO edges; the lab board needs the calls for its clock.
+    /// GPIO edges; the lab board needs the calls for its clock, whatever its
+    /// carrier's model says, so this one method is not forwarded.
     fn uses_gpio_edges(&self) -> bool {
         true
     }
@@ -738,9 +739,9 @@ impl BoardModel for LabBoard {
 }
 ```
 
-That is the whole trait implementation that matters. The other 49 methods go to the
+That is the whole trait implementation that matters. The other 53 methods go to the
 carrier's model, as `guest_reset` does, most of them in one line: the board implements
-all 56, and none is left to the trait's default. The `tilt` in `i2c_devices`, and the
+all 60, and none is left to the trait's default. The `tilt` in `i2c_devices`, and the
 checks that four of the forwarding methods (`rmt_frame`, `leds`, `set_imu_motion`,
 `imu_motion`) make before they pass a call on, are for the parts Chapter 25's product
 adds to the carrier; a board
@@ -877,7 +878,7 @@ pub(crate) fn apply(&self, lab: &Conditions) {
         .borrow_mut()
         .set_input(lab.supply_volts, shunt_millivolts);
     let share = |percent: u32| {
-        // At most 1,024 counts, so the share fits a `u16`.
+        // A share of a `u16` count, so it fits one.
         u16::try_from(u32::from(lab.light) * percent / 100).unwrap_or(u16::MAX)
     };
     self.tcs34725
@@ -1808,9 +1809,9 @@ impl BoardModel for ThermocoupleBoard {
         "thermocouple"
     }
 
-    /// Chip select is a GPIO: both chips deliver its changes before the SPI
-    /// transaction they come with, the S31 at once and the S3 when the
-    /// transaction starts.
+    /// Chip select is a GPIO: both chips deliver its changes when the firmware
+    /// writes the register, and the S3 delivers any still pending before it
+    /// hands the board a transaction.
     fn gpio_changes(&mut self, changes: &[(u8, bool)]) {
         if let Some(&(_, level)) =
             changes.iter().rev().find(|(pin, _)| *pin == self.part.cs)
@@ -1841,14 +1842,14 @@ impl BoardModel for ThermocoupleBoard {
 }
 ```
 
-The order of the calls is what makes this work, and both chips get it right in their
-own way. The S31's bus calls `gpio_changes` as soon as the firmware stores to a GPIO
-register. The S3's collects the changes and, before it hands a transaction to the
-board, delivers the ones still pending through `gpio_output_at`, whose default calls
-`gpio_changes`. Either way, the board has seen chip select fall before the transaction
-arrives. Whatever `spi_transfer` returns, the chip's SPI model writes to memory
-through the DMA channel the firmware gave it, the GDMA on the S3 and the AXI-GDMA on
-the S31, and the descriptor chain ends as it would on silicon.
+The order of the calls is what makes this work, and both chips get it right. Both
+call the board as soon as the firmware's store to a GPIO register changes an output:
+the S31 through `gpio_changes`, the S3 through `gpio_output_at`, whose default calls
+`gpio_changes`. The S3 also delivers any change still pending before it hands a
+transaction to the board. Either way, the board has seen chip select fall before the
+transaction arrives. Whatever `spi_transfer` returns, the chip's SPI model writes to
+memory through the DMA channel the firmware gave it, the GDMA on the S3 and the
+AXI-GDMA on the S31, and the descriptor chain ends as it would on silicon.
 
 A board with several parts on one controller, each on its own chip select, would want
 to know the pins of each transaction. `uses_spi_pins` and `spi_transfer_pins` give
@@ -1915,10 +1916,10 @@ same readings. The model counted eight frames, all with chip select low, and no
 transaction without it.
 
 > [!NOTE]
-> **Emulator:** both chips call `spi_transfer` for GP-SPI2 and GP-SPI3 at `ab8af48c`,
-> and both deliver what it returns by DMA: the S31 already did at the book's earlier
-> pin, the S3 since commit `1dd0575d` (6 December 2026, merged with #462). Transfers
-> take no time on the wire, as Chapter 11 measured. On the S31's Mosaico, SPI2 is the
+> **Emulator:** both chips call `spi_transfer` for GP-SPI2 and GP-SPI3 in 0.5.0,
+> and both deliver what it returns by DMA, the S3 since commit `1dd0575d` (6 December
+> 2026, merged with #462). Transfers take no time on the wire, as Chapter 11
+> measured. On the S31's Mosaico, SPI2 is the
 > panel's and SPI3 the storage NAND's, so a board of your own that wraps the Mosaico
 > must pass those transactions on, as `LabBoard` does with every call.
 
@@ -1952,12 +1953,13 @@ What crosses the socket is the UARTs and GPIOs: `uart_tx` with the bytes and the
 route (port, pins, baud), `gpio_out` for the pins the peer asked for, and `reset`;
 back from the peer, `uart_rx`, `gpio_in` (it drives a pin) and `release` (it stops
 driving one). I²C and SPI do not cross: a device on those buses must answer within
-the transfer, which no exchange over a socket can do at the chip's speed.
+the transfer, and forwarding it would cost a round trip over the socket for every
+byte.
 
 ### What Trial T14 found
 
 The first plan for this chapter was a serial temperature probe on UART1. T14 tried it
-at the book's earlier pin, `f788546f`, and the program never got past starting the
+on an earlier esp32sim, commit `f788546f`, and the program never got past starting the
 UART. On the S3, esp-hal's `Uart::new` writes the UART's `REG_UPDATE` bit (bit 31
 of `UART_ID_REG`, offset 0x80) to move the new settings into the UART's clock domain,
 and waits for the hardware to clear it. esp32sim's S3 UART model treated that register
@@ -1973,7 +1975,7 @@ contains it.
 
 > [!NOTE]
 > **Emulator:** since `dbd421ae`, esp-hal's `Uart::new` returns on the emulated S3, for
-> every UART. On the S31's UART1 it still spins in `sync_regs`, since esp32sim models
+> every UART. On the S31's UART1 it still spins in `sync_regs` in 0.5.0, which models
 > that chip's UART0 only. The book's other programs print through USB-Serial-JTAG and
 > never met either.
 
@@ -2165,7 +2167,9 @@ async fn probe(mut line: Input<'static>) {
 ```
 
 `main` switches the heater, never heats without a reading for half a second, and stops
-at once if the cutout opens:
+at once if the cutout opens. A silent probe switches the heater off but leaves the
+thermostat as it was, so the first reading after it switches the heater on again if
+the block still needs heat, as the first reading of the run does:
 
 ```rust
 let mut thermostat =
@@ -2178,8 +2182,13 @@ let mut switches = 0;
 let mut readings = 0u32;
 while start.elapsed() < RUN {
     let Ok(temperature) = with_timeout(SILENT, READINGS.receive()).await else {
-        // Never heat blind.
+        // Never heat blind. The thermostat keeps its state, so the heater
+        // goes on again at the next reading if the block still needs heat.
         rig.heater.set_low();
+        if let Some(since) = heating_since.take() {
+            heated += Instant::now() - since;
+            switches += 1;
+        }
         println!("probe silent: heater off");
         continue;
     };
@@ -2188,10 +2197,11 @@ while start.elapsed() < RUN {
         println!("cutout open at {temperature}: heater off");
         break;
     }
-    // The first reading switches the heater on, if the block is cold.
+    // A heater that is off while the thermostat wants heat goes on: at the
+    // first reading if the block is cold, and after a silent probe.
     let switched = thermostat
         .update(temperature)
-        .or((readings == 0 && thermostat.heating()).then_some(true));
+        .or((heating_since.is_none() && thermostat.heating()).then_some(true));
     let now = Instant::now();
     let at = Seconds((now - start).as_millis());
     match switched {
@@ -2322,9 +2332,10 @@ impl fmt::Display for Status {
 
 The firmware starts UART1 with the rest of the rig, at 115,200 baud and otherwise
 esp-hal's defaults (eight data bits, no parity, one stop bit), and a task answers on
-it. `read_async` waits until bytes have arrived and returns those there are, however
-few; `write_all` comes from embedded-io-async's `Write` trait, as for Chapter 18's
-sockets, and writes an answer to its end:
+it. `read_async` returns as soon as the buffer is full or the line has gone quiet for
+the UART's receive timeout (by esp-hal's default, ten characters' time), with however
+few bytes have come; `write_all` comes from embedded-io-async's `Write` trait, as for
+Chapter 18's sockets, and writes an answer to its end:
 
 ```rust
 /// Answers the bench computer on UART1: one line for each command line.
@@ -2408,6 +2419,11 @@ impl Block {
             cutout_open: false,
             fault,
         }
+    }
+
+    /// What is wrong with the rig.
+    pub fn fault(&self) -> Fault {
+        self.fault
     }
 
     /// Whether the heater heats: its gate is on (or its MOSFET is stuck), and
@@ -2529,6 +2545,13 @@ fn sync(&mut self, now: Duration) -> Vec<Value> {
     while self.next_edge <= now {
         let at = self.next_edge;
         self.follow_gate(at);
+        if self.rising
+            && let Some(end) = self.silent_until(at)
+        {
+            // A silent probe leaves its line low until it reads again.
+            self.next_edge = end;
+            continue;
+        }
         if self.rising {
             if self.block.check_cutout() {
                 // Open, it lets the chip's pull-up take the line high.
@@ -2689,10 +2712,11 @@ lab-heater: 15.000 s > status
 lab-heater: 15.001 s < 45.33 °C, heater off
 ```
 
-At 115,200 baud a command's seven bytes take 608 µs on the line, and each answer was
-in the TX FIFO within 15 µs of the command's last byte: at 5.000621 s for the first.
-The answer's own 21 bytes then take 1.8 ms more on a real line; `t_end` says when the
-chip wrote them, not when they left. The run's 20 s of emulated time took a fraction
+At 115,200 baud a command's seven bytes take 608 µs on the line. The receive timeout
+then waits ten characters' time, 868 µs, as it would on silicon, and each answer was
+in the TX FIFO within 15 µs after that: its last byte at 5.001490 s for the first. The
+answer's own 21 bytes then take 1.8 ms more on a real line; `t_end` says when the chip
+wrote them, not when they left. The run's 20 s of emulated time took a fraction
 of a second of wall time and 356 exchanges: two per period of the probe, and one for
 each command. The emulator's report says so on its `[socket]` line, with the 27 bytes
 the rig sent and the 88 the chip answered.
@@ -2753,7 +2777,8 @@ fn the_thermostat_holds_the_block_near_45_degrees() -> Result<(), Box<dyn Error>
     assert!((43.5..47.5).contains(&block), "{block}");
     golden::check(&golden_file("ch24_heater", chip), &lines)?;
     // The bench computer got an answer to each command within 2 ms: a
-    // command's seven bytes take 0.6 ms on the line at 115,200 baud.
+    // command's seven bytes take 0.6 ms on the line at 115,200 baud, and the
+    // UART's receive timeout 0.9 ms more.
     let answers = &rig.summary().answers;
     let said: Vec<&str> = answers.iter().map(|(_, line)| line.as_str()).collect();
     assert_eq!(
@@ -2832,13 +2857,73 @@ and the program, which looks at the cutout with every reading, saw it within a
 millisecond, while the lagging probe still said 58.61 °C. It is a test that
 would be hard to run on a bench, where the fault means a burnt heater.
 
+A third test takes the probe away. With `Fault::ProbeSilent` the probe sends nothing
+from 3 s to 4 s, as a loose connector would, and its line stays low:
+
+```rust
+/// A probe that goes quiet for a second while the block heats: the program
+/// switches the heater off, on again once readings come back, and the block
+/// still reaches its setpoint.
+#[test]
+fn a_silent_probe_stops_the_heater_until_it_reads_again() -> Result<(), Box<dyn Error>>
+{
+    let chip = Chip::S3;
+    let firmware = Firmware::build(chip, "ch24-board-models", "ch24_heater")?;
+    let (socket, peer) = heater_peer("silent", Fault::ProbeSilent)?;
+    let board = SocketBoard::connect(
+        &Endpoint::Unix(socket.clone()),
+        chip.soc_name(),
+        chip.board_clock_hz(),
+    )?;
+    let mut sim = Sim::builder(&firmware).board_model(board).boot()?;
+    sim.run_until_console("ch24_heater: done", seconds(30))?;
+    let lines = sim.program_lines();
+    drop(sim);
+    let rig = peer.join().map_err(|_| "the peer panicked")?;
+    fs::remove_file(socket)?;
+
+    // The gate went low during the silence and high again after it.
+    let gate = &rig.summary().gate;
+    let off = gate
+        .iter()
+        .position(|&(at, on)| !on && SILENCE.contains(&at))
+        .ok_or("the heater stayed on while the probe was silent")?;
+    let (back_on, _) = gate[off..]
+        .iter()
+        .find(|&&(_, on)| on)
+        .ok_or("the heater never came back on")?;
+    assert!(*back_on > SILENCE.end, "{back_on:?}");
+    // The thermostat went on to switch the heater off at its setpoint.
+    assert!(
+        lines.iter().any(|l| l.contains("heater off at 45.")),
+        "{lines:?}"
+    );
+    golden::check(&golden_file("ch24_heater_silent", chip), &lines)?;
+    Ok(())
+}
+```
+
+```text
+2.4 s: 27.07 °C
+probe silent: heater off
+probe silent: heater off
+probe: a pulse no TMP05 sends: 39696 us high, 1047597 us low
+4.1 s: heater on at 31.14 °C
+```
+
+Half a second after the last reading the program switches the heater off, and again
+half a second later. The period that spans the silence has a low time of a second,
+which no TMP05 sends, so the probe task drops it; the reading after it, at 4.1 s,
+switches the heater on again. The block reaches its setpoint 0.7 s later than in the
+healthy run, and the run ends with the same 49 % of heating, in six switches.
+
 > [!NOTE]
 > **S31:** esp32sim's command line offers `--board socket:` for the classic ESP32, the
 > S3 and the C6. Through the library, T14 connected a `SocketBoard` to the S31 with a
 > nanosecond clock: the peer's drives reached the chip (GPIO 6 read low, and five
 > periods of the TMP05 measured within 2 µs of the S3's), but the chip's outputs did
 > not reach the peer, since the S31's bus does not call `gpio_output_at`, and T14's
-> program stopped at starting UART1, which `ab8af48c` does not model yet. `ch24_heater`
+> program stopped at starting UART1, which 0.5.0 does not model yet. `ch24_heater`
 > therefore runs on the S3 only.
 
 ## Contributing a model upstream
@@ -2853,19 +2938,21 @@ when the emulator changes. esp32sim's `docs/adding.md` has the recipes:
   its first comment, as the AMG8833's and the INA226's have. `Reg8Device` covers parts
   that are only registers.
 - **A board** is one `impl BoardModel`, one arm in the chip's `make_board`, and a few
-  names by hand: the `--board` help in `cli/src/lib.rs`, the page's board list in
-  `web/emu.js` and `web/workbench.js`, a row in `docs/boards.md`, and a run script
-  under `examples/<board>/`.
-- **An event the chip does not produce yet** (the S31's UART calls, say) is a change
-  to the chip's bus and a new `BoardModel` method with a default, so that no existing
-  board changes.
+  names by hand: the `--board` help in `cli/src/lib.rs`, the page's lists in
+  `web/emu.js`, `web/workbench.js` and `web/run.html`, a row in `docs/boards.md` and
+  `docs/cli.md`, and a run script under `examples/<board>/`.
+- **An event a chip does not deliver yet** is a change to that chip's bus, and, for a
+  kind of event no method carries, a new `BoardModel` method with a default, so that
+  no existing board changes. The S31's UART calls need only the first: `uart_tx` and
+  `uart_rx` exist.
 
 A pull request is easier to take with evidence: a test in the emulator's own suite,
 the run of an unchanged program (an Arduino library, an esp-hal example) against the
 model, and a check that nothing else got slower or different, since every board and
-every firmware shares the bus. For the gaps the book finds, its policy (decision 14 of
-its plan) is an issue or a pull request on esp32sim, with the author's approval, and a
-fallback in the chapter until the change is merged. The S3's `REG_UPDATE` above went
+every firmware shares the bus. For a larger change, esp32sim's `CONTRIBUTING.md` asks
+for an issue first. For the gaps the book finds, its rule (the plan's decision 14) is
+an issue or a pull request on esp32sim, and a fallback in the chapter until the change
+is merged. The S3's `REG_UPDATE` above went
 that way, from T14's finding to #478 and a serial line in the rig; the S31's UART1 is
 still on the list.
 
@@ -2916,16 +3003,16 @@ for the S3, and the heater rig, which stays an example of a board in another pro
   exactly zero are a wiring problem until shown otherwise.
 
 > [!NOTE]
-> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), with no
-> sensor board, `ch24_lab_sensors` reported all five sensors missing, as it does on the
-> plain carrier in esp32sim, and found none of the carrier's own parts on the bus
-> either; `ch24_heater`, with no rig on its UART, printed "probe
-> silent: heater off" at every step. `ch24_thermocouple` first read eight frames of
-> 0.00 °C from a MISO line nothing drove: the pin read low, held there by the status
-> LED the board's breakout puts on every pin. That run led to the pull-up described
-> above, and with it the board reports "no converter answers" eight times, exactly as
-> esp32sim does. The converter itself, the rig and the sensor board wait for the
-> hardware.
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), with no sensor
+> board, `ch24_lab_sensors` reported all five sensors missing, as it does on the plain
+> carrier in esp32sim, and found none of the carrier's own parts on the bus either.
+> `ch24_heater`, with no rig on its UART, never heard the probe: it printed "probe
+> silent: heater off" at every half-second timeout, 40 times, and never switched the
+> heater on. In the board's first runs, `ch24_thermocouple` read eight frames of 0.00 °C
+> from a MISO line nothing drove: the pin read low, held there by the status LED the
+> board's breakout puts on every pin. That run led to the pull-up described above, and
+> with it the board reports "no converter answers" eight times, exactly as esp32sim
+> does. The converter itself, the rig and the sensor board wait for the hardware.
 
 ## Common pitfalls
 
@@ -2935,8 +3022,8 @@ for the S3, and the heater rig, which stays an example of a board in another pro
   different moments, and so does the same chip after an unrelated change. Quantize
   updates to fixed periods of emulated time.
 - **Getting the clock's unit wrong.** `VirtualCycle` is CPU cycles on the S3 and
-  nanoseconds on the S31. A model given the wrong rate converts 240 times too fast or
-  too slow; use `Chip::board_clock_hz`.
+  nanoseconds on the S31. A model given the wrong rate runs about four times too fast
+  or too slow; use `Chip::board_clock_hz`.
 - **Expecting `advance_to` on the S3 from a board that says `uses_gpio_edges() ==
   false`.** The S3 does not call it. The Mosaico's model says `false`, and gets the
   calls only because the S31 ignores the flag.
@@ -2966,9 +3053,10 @@ for the S3, and the heater rig, which stays an example of a board in another pro
 - esp32sim is a workspace of crates: cores, shared peripherals, a chip-neutral
   `Machine`, and a crate per chip with its boards. The chip never knows its board; a
   `BoardModel` interprets what happens at its pins and provides what hangs off them.
-- `BoardModel` has 56 methods with defaults. Time comes through `advance_to` in the
-  chip's unit, CPU cycles on the S3 and nanoseconds on the S31, and not every chip calls
-  every hook: the S31's bus has no UART or `gpio_output_at` calls yet.
+- `BoardModel` has 60 methods, all but `name` with defaults. Time comes through
+  `advance_to` in the chip's unit, CPU cycles on the S3 and nanoseconds on the S31,
+  and not every chip calls every hook: the S31's bus has no UART or `gpio_output_at`
+  calls yet.
 - A board of your own can wrap an existing one and forward to it. `LabBoard` keeps the
   carrier's model and adds five of esp-soc's sensor models to its I²C bus, through
   `SharedDevice` handles that the board, the bus and a test share.
@@ -3032,8 +3120,8 @@ for the S3, and the heater rig, which stays an example of a board in another pro
    smallest program that shows it.
    *Hint:* on the S31, `t14_socket` stops at "uart1: starting"; the `--profile` flag of
    esp32sim shows the loop's address. #478 is the S3's half of the same story: read its
-   tests before writing yours. Do not file it from a test run: check the newest
-   esp32sim first.
+   tests before writing yours. Before you file it, check that the newest esp32sim
+   still has the gap.
 
 7. **A setpoint from the bench.** Give the terminal a second command, `set 40.5`, that
    moves the thermostat's setpoint, answers with the new one, and refuses a setpoint

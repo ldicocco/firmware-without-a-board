@@ -39,8 +39,8 @@ is precise about which results come from where.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `ab8af48c`, on the bare
-module (`--board none`), unless it says otherwise.
+Every run in this chapter is emulated, in esp32sim 0.5.0, on the bare module
+(`--board none`), unless it says otherwise.
 
 | Program | ESP32-S3 | ESP32-S31 | What it shows |
 | --- | --- | --- | --- |
@@ -64,6 +64,18 @@ Two crates hold the code:
   tests run on your computer with `cargo +stable test -p ch23-robust-logic`.
 - `ch23-robust` is the firmware: the memory a reset keeps, the panic hooks, the
   supervisor's task, and the updater, which runs in three builds.
+
+Two crates are new: a SHA-256 in software for the image check, and atomics that may
+live in the memory a reset keeps:
+
+```toml
+# Power, watchdogs and updates (Chapter 23). SHA-256 in software, to check an
+# update image as it arrives, on the host as on the chip.
+sha2 = { version = "0.11.3", default-features = false }
+# Atomics that esp-hal lets live in RTC memory that a reset keeps
+# (`#[esp_hal::ram(unstable(rtc_fast, persistent))]`).
+portable-atomic = { version = "1.15.0", default-features = false }
+```
 
 The tests that drive the programs in the emulator are in
 `code/host/firmware-tests/tests/ch23_robust.rs`. They serve updates, crash them and cut
@@ -136,7 +148,7 @@ feeds it on its own. `set_timeout` takes an `esp_hal::time::Duration`, not Embas
 > reads the status register, never becomes true, and no interrupt reaches the CPU. The
 > timer-group watchdogs are stubs that never fire. On the S31 the RTC watchdog's and
 > the timer groups' registers are there, but nothing counts: no stage ever fires (T8).
-> Both are in the plan's list of emulator gaps, to report upstream.
+> Appendix E lists what each chip keeps and does across a reset.
 
 > [!NOTE]
 > **On a board:** esp-hal 1.3.0's `Rwdt::set_timeout` divides the ticks it writes by
@@ -1018,10 +1030,10 @@ fn the_watchdog_and_the_crash_record_lead_to_safe_mode() -> Result<(), SimError>
 
 > [!NOTE]
 > **S31:** `ch23_watchdog_recovery` builds for the S31, and the code is the same. In
-> esp32sim at the book's revision, the S31's RTC watchdog never fires, so the hang and
-> the spin would last forever, and its RTC memory is cleared by every reset, so each
-> boot would look like a power-on. Until the model changes, the S31 runs the updater
-> below, which needs neither.
+> esp32sim 0.5.0, the S31's RTC watchdog never fires, so the hang and the spin would
+> last forever, and its RTC memory is cleared by every reset, so each boot would look
+> like a power-on. Until the model changes, the S31 runs the updater below, which needs
+> neither.
 
 ## Updates over the air
 
@@ -1888,30 +1900,30 @@ fn an_update_is_installed_and_confirms_itself() -> Result<(), SimError> {
 }
 ```
 
-The console of the S3's run, which takes 5.1 s of emulated time:
+The console of the S3's run, which takes 5.0 s of emulated time:
 
 ```text
 ota: ch23-robust 1.0.0 in Ota0: a confirmed image
 link: online at 10.0.2.15 after 1136 ms
-ota: downloading 539360 bytes into Ota1
+ota: downloading 548880 bytes into Ota1
 ota: ch23-robust 2.0.0 is newer: taking it
 ota: 256 KiB written
 ota: 512 KiB written
-ota: 2.0.0 written to Ota1, 539360 bytes in 1673 ms, read back and selected; restarting
+ota: 2.0.0 written to Ota1, 548880 bytes in 1638 ms, read back and selected; restarting
 ota: ch23-robust 2.0.0 in Ota1: a new image's first boot: on trial
-link: online at 10.0.2.15 after 1136 ms
+link: online at 10.0.2.15 after 1137 ms
 ota: self-test passed and online: 2.0.0 confirmed
-ota: downloading 539360 bytes into Ota0
+ota: downloading 548880 bytes into Ota0
 ota: no update: 2.0.0 is not newer
 ota: done
 ```
 
-The image of 527 KiB took 1.7 s to download, check, write and read back, about
-315 KiB/s over the emulated Wi-Fi. After the restart, 2.0.0 found itself `New`, went on
+The image of 536 KiB took 1.6 s to download, check, write and read back, about
+327 KiB/s over the emulated Wi-Fi. After the restart, 2.0.0 found itself `New`, went on
 trial, came online and confirmed itself. Then it asked the server again, as every boot
 does, was offered itself, and refused before writing a byte to `ota_0`, where 1.0.0 is
 still kept. The test then cuts the power and boots the flash again, and 2.0.0 starts as
-a confirmed image. On the S31 the image is 587 KiB and takes 1.6 s.
+a confirmed image. On the S31 the image is 594 KiB and takes 1.5 s.
 
 ### Rolled back
 
@@ -1947,8 +1959,10 @@ fn an_update_that_crashes_on_trial_is_rolled_back() -> Result<(), SimError> {
 }
 ```
 
+The S3's console from the install on, with the panic's backtrace left out:
+
 ```text
-ota: 2.0.1 written to Ota1, 539296 bytes in 1673 ms, read back and selected; restarting
+ota: 2.0.1 written to Ota1, 548816 bytes in 1638 ms, read back and selected; restarting
 ota: ch23-robust 2.0.1 in Ota1: a new image's first boot: on trial
 panicked at ch23-robust/src/bin/ch23_ota_broken.rs:35:24:
 index out of bounds: the len is 3 but the index is 3
@@ -1957,7 +1971,7 @@ ota: ch23-robust 2.0.1 in Ota1: an image on trial did not confirm itself: rollin
 ota: ch23-robust 1.0.0 in Ota0: back on the previous image after a rollback
 ota: 2.0.1 failed its trial; it will not be taken again
 link: online at 10.0.2.15 after 1136 ms
-ota: downloading 539296 bytes into Ota1
+ota: downloading 548816 bytes into Ota1
 ota: no update: 2.0.1 was installed before and rolled back
 ota: done
 ```
@@ -2004,7 +2018,7 @@ fn damaged_and_foreign_images_are_refused() -> Result<(), SimError> {
 ```
 
 The flipped bit is found by the checksum at the end of the segments, before the SHA-256
-is even compared: `ota: no update: refused: checksum 0xad, expected 0xac` on the S3. The
+is even compared: `ota: no update: refused: checksum 0x76, expected 0x77` on the S3. The
 short image ends before its digest, and the foreign one is refused from its header,
 after the first sector. None of them restarts the chip, and the half-written slot is
 never selected.
@@ -2353,16 +2367,25 @@ The capstone in Chapter 25 takes the whole of `ch23-robust`:
 > [!NOTE]
 > **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I),
 > `ch23_watchdog_recovery` went through the same four boots as in esp32sim: a hang, a
-> spin, a panic, then safe mode after three crashes in a row, the panic 1,667 ms into
-> boot 3 against 1,506. The first lines after each watchdog reset did not reach the
-> computer, because the reset restarts the USB port; the crash record in RTC memory did
-> not need them. `ch23_deep_sleep` woke on its timer every minute, and its counter in
-> RTC fast memory grew to wake 17, so esp-hal 1.2.3's defaults keep that memory powered.
-> Each wake lasted about 160 ms against 6, mostly the boot, which made its budget read
-> 256 to 284 µA against 18. While it slept, the chip's USB port was gone; its lines
-> appeared on UART0. `ch23_ota` joined the network but found no update server:
-> `localhost`, the book's default, has no address on the router's DNS. Current, the
-> watchdog's timing and an interrupted update have not been measured.
+> spin, a panic with the same backtrace, address for address, then safe mode after three
+> crashes in a row, the panic 1,667 ms into boot 3 against 1,506. Its first boot came
+> after an `Other` reset, espflash's through the chip's USB port, where esp32sim starts
+> with a power-on. The first lines after each watchdog reset did not reach the computer,
+> because the reset restarts the USB port; the crash record in RTC memory did not need
+> them. That memory outlives more than a reset: writing the next program to the flash
+> does not power the chip down either. The Lab Monitor, which keeps its history in the
+> same block with the same magic number and CRC, was flashed later that day, read this
+> program's three crashes as its own, and started in safe mode (Chapter 25).
+> Unplugging the board, or a reset by its EN line, is a power-on, and then the boot
+> logic's first rule ignores the block. In the board's first runs, on 15 and 16 December
+> 2026, with esp-hal 1.2.3, `ch23_deep_sleep` woke on its timer every minute, and its
+> counter in RTC fast memory grew to wake 17, so esp-hal 1.2.3's defaults keep that
+> memory powered. Each wake lasted about 160 ms against 6, mostly the boot, which made
+> its budget read 256 to 284 µA against 18. While it slept, the chip's USB port was
+> gone; its lines appeared on UART0. The second run left it out for that reason.
+> `ch23_ota` joined the network but found no update server: `localhost`, the book's
+> default, has no address on the router's DNS. Current, the watchdog's timing and an
+> interrupted update have not been measured.
 
 ## Common pitfalls
 
@@ -2378,6 +2401,11 @@ The capstone in Chapter 25 takes the whole of `ch23-robust`:
 - **Trusting kept memory.** After a power-on it holds noise, after a reset in the middle
   of a write half a record. Check a magic number and a checksum, and validate every
   value.
+- **Kept memory from the last program.** Flashing resets the chip without a power-on,
+  so RTC memory still holds what the previous program wrote. A program with the same
+  block, magic number and checksum, as the Lab Monitor and this chapter's programs
+  share, reads that history as its own (Appendix I). Power the board off and on, or
+  reset it by its EN pin, after flashing a different program.
 - **Hooks that are not linked.** A program that uses nothing from the crate with the
   hooks fails to link with `undefined reference to 'custom_pre_backtrace'`. Add
   `use the_crate as _;`.
@@ -2416,9 +2444,9 @@ The capstone in Chapter 25 takes the whole of `ch23-robust`:
   SHA-256, project, chip, version), read back, and only then selected in `otadata`.
 - espflash's bootloader does not roll back. The application claims a new image at its
   first boot, confirms it once it is online, and rolls back an image it finds still
-  claimed. On both emulated chips: 2.0.0 installed in 1.6 s and confirmed, 2.0.1 rolled
-  back after its panic and refused afterwards, damaged and foreign images refused, and a
-  power cut halfway left 1.0.0 running.
+  claimed. On both emulated chips: 2.0.0 installed in about 1.6 s and confirmed, 2.0.1
+  rolled back after its panic and refused afterwards, damaged and foreign images
+  refused, and a power cut halfway left 1.0.0 running.
 - Light sleep pauses the chip and continues; deep sleep powers almost all of it down and
   wakes through a reset. The emulated S3 wakes from deep sleep on its timer, a minute's
   cycle in a fraction of a second, but never from light sleep. esp-hal 1.3 has a sleep

@@ -72,22 +72,31 @@ CHIPS = {
 
 
 def tool(local: Path, env: str, name: str) -> str:
+    """A tool's path: `local` (in `.tools/`), else the variable `env`, else `name` on
+    PATH."""
     if local.exists():
         return str(local)
-    if os.environ.get(env):
-        return os.environ[env]
-    found = shutil.which(name)
-    if not found:
-        sys.exit(f"fw.py: {name} not found (looked in {local}, ${env} and PATH)")
-    return found
+    if from_env := os.environ.get(env):
+        return from_env
+    if found := shutil.which(name):
+        return found
+    sys.exit(f"fw.py: {name} not found (looked in {local}, ${env} and PATH)")
+
+
+def espflash() -> str:
+    return tool(TOOLS / "bin" / "espflash", "ESPFLASH", "espflash")
+
+
+def esp32sim() -> str:
+    return tool(TOOLS / "bin" / "esp32sim", "ESP32SIM", "esp32sim")
 
 
 def rom_dir() -> Path:
     local = TOOLS / "roms"
     if local.is_dir():
         return local
-    if os.environ.get("ESP32SIM_ROM_DIR"):
-        return Path(os.environ["ESP32SIM_ROM_DIR"])
+    if from_env := os.environ.get("ESP32SIM_ROM_DIR"):
+        return Path(from_env)
     sys.exit("fw.py: no mask ROMs (run esp32sim's tools/fetch-rom-elfs.sh .tools/roms)")
 
 
@@ -106,10 +115,9 @@ def target_dir(chip: str) -> Path:
 def riscv_gcc() -> str | None:
     """Espressif's RISC-V GCC: $RISCV32_ESP_ELF_GCC, PATH, or the newest that ESP-IDF's
     installer put in ~/.espressif (the places `oxivgl-sys` looks)."""
-    if os.environ.get("RISCV32_ESP_ELF_GCC"):
-        return os.environ["RISCV32_ESP_ELF_GCC"]
-    found = shutil.which("riscv32-esp-elf-gcc")
-    if found:
+    if from_env := os.environ.get("RISCV32_ESP_ELF_GCC"):
+        return from_env
+    if found := shutil.which("riscv32-esp-elf-gcc"):
         return found
     installed = sorted(Path.home().glob(
         ".espressif/tools/riscv32-esp-elf/*/riscv32-esp-elf/bin/riscv32-esp-elf-gcc"))
@@ -136,19 +144,46 @@ def c_env(chip: str) -> dict[str, str]:
 # ANCHOR_END: c_env
 
 
+def cargo_build(chip: str, crate: str, binary: str, features: list[str] | None = None,
+                *, release: bool = True, quiet: bool = False) -> list[str]:
+    """The Cargo command that builds `binary` of `crate` for `chip`: the chip's
+    toolchain, target and feature, with `features` beside it."""
+    c = CHIPS[chip]
+    return ["cargo", f"+{c['toolchain']}", "build", *(["-q"] if quiet else []),
+            "-p", crate, "--bin", binary, "--target", c["target"],
+            "--features", ",".join([chip, *(features or [])]), *c["extra"],
+            *(["--release"] if release else [])]
+
+
+def build_env(chip: str, target: Path | None = None, **extra: str) -> dict[str, str]:
+    """The environment of a build for `chip`: its target directory (the toolchain's
+    own unless `target` names another), what a crate that compiles C needs, and
+    `extra`."""
+    return dict(os.environ, CARGO_TARGET_DIR=str(target or target_dir(chip)),
+                **c_env(chip), **extra)
+
+
+def elf_path(chip: str, binary: str, *, release: bool = True,
+             target: Path | None = None) -> Path:
+    """Where Cargo writes `binary` for `chip` in `target` (by default the toolchain's
+    target directory)."""
+    profile = "release" if release else "debug"
+    return (target or target_dir(chip)) / CHIPS[chip]["target"] / profile / binary
+
+
+def image_path(chip: str, binary: str, target: Path | None = None) -> Path:
+    """Where the merged flash image of `binary` for `chip` goes, in `images/` of
+    `target` (by default the toolchain's target directory)."""
+    return (target or target_dir(chip)) / "images" / f"{binary}-{chip}.bin"
+
+
 def build(chip: str, crate: str, binary: str, release: bool,
           features: list[str] | None = None) -> Path:
-    c = CHIPS[chip]
     if chip == "s3" and not shutil.which(XTENSA_GCC):
         print(f"fw.py: note: {XTENSA_GCC} is not on PATH; {EXPORT_HINT}", file=sys.stderr)
-    cmd = ["cargo", f"+{c['toolchain']}", "build", "-p", crate, "--bin", binary,
-           "--target", c["target"], "--features", ",".join([chip, *(features or [])]),
-           *c["extra"]]
-    if release:
-        cmd.append("--release")
-    env = dict(os.environ, CARGO_TARGET_DIR=str(target_dir(chip)), **c_env(chip))
-    run(cmd, cwd=FIRMWARE, env=env)
-    return target_dir(chip) / c["target"] / ("release" if release else "debug") / binary
+    run(cargo_build(chip, crate, binary, features, release=release), cwd=FIRMWARE,
+        env=build_env(chip))
+    return elf_path(chip, binary, release=release)
 
 
 def crate_dir(crate: str) -> Path | None:
@@ -189,12 +224,17 @@ def flash_size(crate: str) -> list[str]:
     return [] if mb == 4 else ["--flash-size", f"{mb}mb"]
 
 
+def save_image(chip: str, elf: Path, crate: str, out: Path) -> list[str]:
+    """The espflash command that writes `elf`'s merged flash image to `out`, with the
+    crate's partition table and flash size."""
+    return [espflash(), "save-image", "--chip", CHIPS[chip]["espflash_chip"], "--merge",
+            *partition_table(crate), *flash_size(crate), str(elf), str(out)]
+
+
 def image(chip: str, elf: Path, crate: str) -> Path:
-    out = target_dir(chip) / "images" / f"{elf.name}-{chip}.bin"
+    out = image_path(chip, elf.name)
     out.parent.mkdir(parents=True, exist_ok=True)
-    espflash = tool(TOOLS / "bin" / "espflash", "ESPFLASH", "espflash")
-    run([espflash, "save-image", "--chip", CHIPS[chip]["espflash_chip"], "--merge",
-         *partition_table(crate), *flash_size(crate), str(elf), str(out)])
+    run(save_image(chip, elf, crate, out))
     return out
 
 
@@ -239,8 +279,7 @@ def flash_board(chip: str, elf: Path, crate: str, extra: list[str]) -> None:
     bootloader and partition table as the image the emulator boots. The flash size is
     left to espflash, which reads it from the board's flash chip and refuses a table
     that does not fit."""
-    espflash = tool(TOOLS / "bin" / "espflash", "ESPFLASH", "espflash")
-    run([espflash, "flash", "--monitor", "--chip", CHIPS[chip]["espflash_chip"],
+    run([espflash(), "flash", "--monitor", "--chip", CHIPS[chip]["espflash_chip"],
          *partition_table(crate), *extra, str(elf)])
 # ANCHOR_END: flash
 
@@ -280,12 +319,17 @@ def fresh_program(chip: str, flash: Path, extra: list[str]) -> list[str]:
 # ANCHOR_END: fresh_program
 
 
-def emulate(chip: str, flash: Path, elf: Path, extra: list[str]) -> None:
-    esp32sim = tool(TOOLS / "bin" / "esp32sim", "ESP32SIM", "esp32sim")
+def esp32sim_boot(chip: str, flash: Path, elf: Path) -> list[str]:
+    """esp32sim booting `flash` from the chip's mask ROM, as silicon boots, with `elf`'s
+    symbols and the USB-Serial-JTAG console."""
     rom = rom_dir() / CHIPS[chip]["rom"]
-    cmd = [esp32sim, "--chip", chip, "--boot", "rom", "--rom", str(rom),
-           "--flash-image", str(flash), "--elf", str(elf), "--console", "usb"]
-    run(cmd + board_defaults(extra) + fresh_program(chip, flash, extra) + extra)
+    return [esp32sim(), "--chip", chip, "--boot", "rom", "--rom", str(rom),
+            "--flash-image", str(flash), "--elf", str(elf), "--console", "usb"]
+
+
+def emulate(chip: str, flash: Path, elf: Path, extra: list[str]) -> None:
+    run([*esp32sim_boot(chip, flash, elf), *board_defaults(extra),
+         *fresh_program(chip, flash, extra), *extra])
 
 
 def main() -> None:

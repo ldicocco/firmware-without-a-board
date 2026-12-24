@@ -36,7 +36,7 @@ the waveform of the RMT it cannot use.
 ## What runs where
 
 Four peripherals, two chips, and two questions for each: does esp-hal 1.3.0 have a
-driver, and does esp32sim at revision `ab8af48c` model it?
+driver, and does esp32sim 0.5.0 model it?
 
 | Peripheral | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |
@@ -46,15 +46,14 @@ driver, and does esp32sim at revision `ab8af48c` model it?
 | MCPWM (motor PWM) | driver, partial model | no driver |
 
 Trials T11 and T12 checked the S3's column on the `atech14` board: RMT drives the
-board's ring of twelve WS2812 LEDs on GPIO 8, PCNT decodes its encoder on GPIOs 5 and
-4, and LEDC fades an output whose frequency and duty the emulator reports. On the S31,
-a program that uses `esp_hal::ledc` does not compile, since esp-hal 1.3.0 has no LEDC
-driver for the chip. Its PCNT driver compiles, but esp32sim does
-not model the S31's PCNT. The RMT driver compiles too, and on the emulated S31 its
-registers are plain storage: a transmission starts and never ends, so T11's S31 run
-gave up after 500 ms. So this chapter has an S3 program, the status ring,
-and an S31 program, the haptic alarm, each built for its own chip only through Cargo's
-`required-features`.
+board's ring of twelve WS2812 LEDs on GPIO 8, PCNT decodes its encoder on GPIOs 5 and 4,
+and LEDC fades an output whose frequency and duty the emulator reports. On the S31, a
+program that uses `esp_hal::ledc` does not compile, since esp-hal 1.3.0 has no LEDC
+driver for the chip. Its PCNT driver compiles, but esp32sim does not model the S31's
+PCNT. The RMT driver compiles too, and on the emulated S31 its registers are plain
+storage: a transmission starts and never ends, so T11's S31 run gave up after 500 ms. So
+this chapter has an S3 program, the status ring, and an S31 program, the haptic alarm,
+each built for its own chip only through Cargo's `required-features`.
 
 ## PWM with LEDC
 
@@ -389,13 +388,13 @@ let timing = Timing::at_mhz(RMT_MHZ).expect("80 MHz ticks fit the RMT");
 source clock, 80 MHz on the S3, and `into_async` gives channels whose `transmit_async`
 is a future. Each channel is a peripheral of its own: `async_tx_channel` takes
 `RMT_CH0`, here with the six channels after it for their RAM, and makes it a transmit
-channel; on the S3 only channels 0 to 3 can transmit, and a tuple must hold neighbors
-in order, so a mistake shows at compile time. `CODES < RMT_BLOCKS * 48`, asserted where
-the constants are, keeps the frame within those blocks. The tick rate of 80 MHz keeps the clock's own ticks;
-for another rate the driver picks the nearest period it can reach, and fails only for a
-rate above the group clock or below a 256th of it. The low idle level holds the
-line low between frames, which the LEDs read as the reset. The channel borrows the
-`Rmt`, which stays in `main` with it.
+channel; on the S3 only channels 0 to 3 can transmit, and a tuple must hold neighbors in
+order, so a mistake shows at compile time. `CODES < RMT_BLOCKS * 48`, asserted where the
+constants are, keeps the frame within those blocks. The tick rate of 80 MHz keeps the
+clock's own ticks; for another rate the driver picks the nearest period it can reach,
+and fails only for a rate above the group clock or below a 256th of it. The low idle
+level holds the line low between frames, which the LEDs read as the reset. The channel
+borrows the `Rmt`, which stays in `main` with it.
 
 Sending a frame:
 
@@ -457,14 +456,14 @@ its model reports the LEDs in physical order, which the tests below rely on.
 
 > [!NOTE]
 > **Emulator:** the S3's RMT model covers transmit channels: the symbol RAM, the clock
-> divider, the end marker and the done interrupt, and, since the book's pull request
-> #506, the read address (`MEM_RADDR_EX`) that esp-hal checks after every
+> divider, the end marker and the done interrupt, and, since pull request #506, written
+> for this book, the read address (`MEM_RADDR_EX`) that esp-hal checks after every
 > transmission and all of the S3's RMT RAM, which a frame spread over seven blocks
-> needs. Receive is not modeled. The `atech14`
-> board decodes each transmission on GPIO 8 into the ring's colors, and on GPIOs 6 and
-> 43 into its two 3 × 3 grids. The end-of-run report shows them:
-> `[emu] ring: 12 updates, leds [[0, 255, 0], [0, 29, 0], [0, 29, 0], [0, 29, 0]]`,
-> the first four LEDs counter-clockwise from the top.
+> needs. Receive is not modeled. The `atech14` board decodes each transmission on GPIO 8
+> into the ring's colors, and on GPIOs 6 and 43 into its two 3 × 3 grids. The end-of-run
+> report shows them:
+> `[emu] ring: 12 updates, leds [[0, 255, 0], [0, 29, 0], [0, 29, 0], [0, 29, 0]]`, the
+> first four LEDs counter-clockwise from the top.
 
 A ready-made driver exists: `esp-hal-smartled` 0.18.0 from esp-rs wraps an RMT
 channel behind the `smart-leds` traits, but it requires esp-hal `~1.2`, which Cargo
@@ -479,8 +478,8 @@ If each SPI bit lasts a quarter of a WS2812 bit, four SPI bits can draw one LED 
 3.2 MHz each SPI bit lasts 312.5 ns, so four make the 1.25 µs of a WS2812 bit. A zero is
 312 ns high and a one 937 ns high, both within the 150 ns the datasheet allows around
 400 and 800 ns. A frame becomes a byte buffer, sent with Chapter 11's SPI and DMA, with
-MOSI as the data line and no clock pin at all. cube-exploration drives 768 LEDs from
-the S31's GP-SPI2 this way, and it works on any chip with an SPI controller.
+MOSI as the data line and no clock pin at all. It needs nothing but an SPI controller,
+so it works on any chip, the S31 included.
 
 ```rust
 /// The SPI clock: 3.2 MHz, so that four SPI bits last one WS2812 bit, 1.25 µs.
@@ -592,7 +591,7 @@ sends it in place by DMA and the task sleeps until the transfer ends.
 > board counts each frame as a dropped SPI2 transaction, since its panel is off:
 > `4 transactions dropped` at the end of the run, one per frame: the first and one per
 > status change. A board model of your own, the subject of Chapter 24, could decode
-> such a stream, as cube-exploration's `cube-board` does.
+> such a stream.
 
 ## Rotary encoders and PCNT
 
@@ -933,11 +932,11 @@ motor: AlarmCleared played in 280 ms
 ch12_haptics: done
 ```
 
-(Emulated, esp32sim at revision `ab8af48c`, as every run in this chapter.) The script
-presses the AI button at 1 s, and the heater raises the alarm at 3.4 s and clears it at
-6.3 s. The `pixels` lines say 3 or 4 µs for 264 bytes, which on a wire take 660 µs: the
-emulator's SPI, as in Chapter 11, completes transfers without wire time. The Mosaico's
-board report adds what the motor did:
+(Emulated, esp32sim 0.5.0, as every run in this chapter.) The script presses the AI
+button at 1 s, and the heater raises the alarm at 3.4 s and clears it at 6.3 s. The
+`pixels` lines say 3 or 4 µs for 264 bytes, which on a wire take 660 µs: the emulator's
+SPI, as in Chapter 11, completes transfers without wire time. The Mosaico's board report
+adds what the motor did:
 
 ```text
 [emu] mosaico: motor off, 6 starts, 1390 ms on; PWR_SW released
@@ -1227,14 +1226,15 @@ The `atech14` kit has everything this chapter's S3 program uses, so flashing
 - **WS2812 power.** Each LED draws up to 60 mA at full white. Twelve is 720 mA, more
   than a USB port's 500 mA. Power a ring from its own 5 V supply, join the grounds, and
   keep full white to short tests.
-- **Logic levels.** A WS2812 at 5 V reads a high above 0.7 × 5 V = 3.5 V, and the ESP32's
-  3.3 V is below that. It often works, and fails on a warm day. A level shifter such as a
-  74AHCT125, or a first LED powered through a diode at about 4.3 V, makes it reliable.
+- **Logic levels.** A WS2812 at 5 V reads a high above 0.7 × 5 V = 3.5 V, and the
+  ESP32's 3.3 V is below that. It often works, and fails on a warm day. A level shifter
+  such as a 74AHCT125, or a first LED powered through a diode at about 4.3 V, makes it
+  reliable.
 - **The SPI stream's idle level.** Between frames, MOSI must stay low, or the LEDs see a
   long high pulse. Check it with a scope; if your controller idles MOSI high, start each
   frame with a zero byte and keep CS unused.
-- **Encoder bounce.** Real contacts bounce, the emulator's do not. Set PCNT's filter, and
-  add 10 nF capacitors from each line to ground if the count still jumps.
+- **Encoder bounce.** Real contacts bounce, the emulator's do not. Set PCNT's filter,
+  and add 10 nF capacitors from each line to ground if the count still jumps.
 - **Motors.** A transistor or MOSFET to switch, a flyback diode across the motor, and a
   supply that can take its start current without resetting the chip.
 - **PWM.** A scope shows frequency and duty directly; without one, an LED and your eye

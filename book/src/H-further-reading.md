@@ -47,9 +47,9 @@ with code written for older releases.
 
 ## The esp-rs ecosystem
 
-- **The Rust on ESP Book**, <https://docs.espressif.com/projects/rust/book/>. Espressif's
-  guide to Rust on its chips: toolchains, espup, espflash, the crates of the esp-hal
-  ecosystem and how they fit together.
+- **The Rust on ESP Book**, <https://docs.espressif.com/projects/rust/book/>.
+  Espressif's guide to Rust on its chips: toolchains, espup, espflash, the crates of
+  the esp-hal ecosystem and how they fit together.
 - **esp-rs documentation**, <https://docs.espressif.com/projects/rust/>. The entry
   point to the API documentation of every esp-rs crate, among them:
   - esp-hal, <https://docs.espressif.com/projects/rust/esp-hal/latest/>
@@ -245,10 +245,11 @@ previews while ESP-IDF supports it as one.
   `cli.md` for every flag, `boards.md` for every board, `peripherals.md` and
   `esp32s31.md` for what each chip models, `architecture.md` for how it is built,
   `socket-board.md` for boards in another process, `networking-howto.md` for the
-  virtual access points and the NAT, and `adding.md` for adding a board or a
-  device. The book pins `main` at `ab8af48c` (Appendix E).
-  `hardware-testing.md` describes how its S3 model is compared with silicon, instruction
-  by instruction over JTAG (Chapter 26).
+  virtual access points and the NAT, and `adding.md` for adding a board or a device;
+  `hardware-testing.md` describes how its S3 model is compared with silicon,
+  instruction by instruction over JTAG (Chapter 26). The book pins release 0.5.0
+  (Appendix E), and the release's tarball carries `quick-start.md`,
+  `getting-started.md` and `cli.md`.
 - **The browser page**, <https://mikroverk.github.io/esp32sim/>. The emulator in a tab,
   with demos and a form for your own firmware.
 - **Issues**, <https://github.com/mikroverk/esp32sim/issues>. Where to report a
@@ -264,7 +265,9 @@ previews while ESP-IDF supports it as one.
 
 ## From the same author
 
-- ***Bevy Beyond Games*, Volume 2, Chapter 14, "ESP32 Nodes".** esp-hal firmware with
-  Embassy on an emulated ESP32-S3, as nodes that feed a digital twin on the desktop.
-  It is where the author first ran esp-hal in esp32sim, and the Lab Monitor can be
-  connected to that twin as an exercise. Nothing in this book depends on it.
+- ***Bevy Beyond Games*, Volume 2, Chapter 14, "ESP32 Nodes"**,
+  <https://github.com/ldicocco/bevy-beyond-games>, a free book on Bevy with its code
+  and PDF. The chapter runs esp-hal firmware with Embassy on an emulated ESP32-S3, as
+  nodes that feed a digital twin on the desktop. It is where the author first ran
+  esp-hal in esp32sim, and the Lab Monitor can be connected to that twin as an
+  exercise. Nothing in this book depends on it.

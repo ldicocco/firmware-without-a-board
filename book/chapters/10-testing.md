@@ -324,7 +324,7 @@ proptest = "1.12.0"
 # host test adds embassy-time's `std` and `generic-queue-16` features (the operating
 # system's clock, and a timer queue without an Embassy executor) and
 # critical-section's `std` (a lock from std).
-futures-executor = "0.3.31"
+futures-executor = "0.3.34"
 ```
 
 Dev-dependencies are built only for tests, examples and benchmarks, never when
@@ -694,19 +694,19 @@ tested.
 
 The host workspace, `code/host/`, is a separate Cargo workspace, because it builds for
 your computer while the firmware builds for the chips. It takes esp32sim's crates by
-git, at the revision the book pins:
+git, at the release the book pins, 0.5.0:
 
 ```toml
-# esp32sim's crates at the revision the book pins (plan, decision 10): main at ab8af48c,
-# 19 December 2026. Both chip crates are renamed, since esp-hal's register crates have the
-# same names (`esp32s3`, `esp32s31`).
+# esp32sim's crates at the release the book pins, 0.5.0 of 23 December 2026
+# (Appendix E). Both chip crates are renamed, since esp-hal's register crates have
+# the same names (`esp32s3`, `esp32s31`).
 [workspace.dependencies]
-esp-soc = { git = "https://github.com/mikroverk/esp32sim.git", rev = "ab8af48cefa8ed4835caaa53d846d805f84e8077" }
-esp32sim-s3 = { package = "esp32s3", git = "https://github.com/mikroverk/esp32sim.git", rev = "ab8af48cefa8ed4835caaa53d846d805f84e8077" }
-esp32sim-s31 = { package = "esp32s31", git = "https://github.com/mikroverk/esp32sim.git", rev = "ab8af48cefa8ed4835caaa53d846d805f84e8077" }
-esp-periph = { git = "https://github.com/mikroverk/esp32sim.git", rev = "ab8af48cefa8ed4835caaa53d846d805f84e8077" }
+esp-soc = { git = "https://github.com/mikroverk/esp32sim.git", tag = "v0.5.0" }
+esp32sim-s3 = { package = "esp32s3", git = "https://github.com/mikroverk/esp32sim.git", tag = "v0.5.0" }
+esp32sim-s31 = { package = "esp32s31", git = "https://github.com/mikroverk/esp32sim.git", tag = "v0.5.0" }
+esp-periph = { git = "https://github.com/mikroverk/esp32sim.git", tag = "v0.5.0" }
 # The command line's crate, for its socket board (Chapter 24): a board in another process.
-esp32sim = { git = "https://github.com/mikroverk/esp32sim.git", rev = "ab8af48cefa8ed4835caaa53d846d805f84e8077" }
+esp32sim = { git = "https://github.com/mikroverk/esp32sim.git", tag = "v0.5.0" }
 ```
 
 Both chip crates are renamed, since esp-hal's register crates are called `esp32s3`
@@ -780,7 +780,7 @@ build needs the Xtensa GCC on `PATH`, as it does for `tools/fw.py`.
 ### A program written to be tested
 
 `ch10_alarm` is the firmware half of the alarm, in `code/firmware/ch10-testing`. Its
-board-support part is three lines, the pins each chip's board wires I2C0 to:
+board-support part is one `let` per chip, for the pins each chip's board wires I2C0 to:
 
 ```rust
 // Where each chip's board wires I2C0: GPIO8 and GPIO9 on the S3, as in
@@ -842,12 +842,12 @@ reading: 25.00 °C (sampled at 4000 ms)
 reading: 25.00 °C (sampled at 6000 ms)
 ```
 
-(Emulated, esp32sim at revision `ab8af48c`, as every run in this chapter.) That is the
-whole story the command line can tell. The model measures 25 °C until something
-changes it, nothing on the command line can, and so the alarm never fires. The code
-that matters most, the alarm and the lost sensor, never runs. On the S31 it is worse:
-the `custom` board is the S3's alone on the command line, so the only run there is
-without a thermometer, and it ends with `sensor lost at 750 ms`.
+(Emulated, esp32sim 0.5.0, as every run in this chapter.) That is the whole story the
+command line can tell. The model measures 25 °C until something changes it, nothing on
+the command line can, and so the alarm never fires. The code that matters most, the
+alarm and the lost sensor, never runs. On the S31 it is worse: the `custom` board is the
+S3's alone on the command line, so the only run there is without a thermometer, and all
+it reports is `sensor lost at 750 ms`.
 
 ### Device models the test holds
 
@@ -1296,14 +1296,13 @@ cheap.
 - **One golden per chip.** The chips differ. Their names differ in every first line,
   and T1's ticks fell 6 ms later on the S3 than on the S31, because the two chips
   start their clocks at different moments (Chapter 5).
-- **Move the emulator on purpose.** A new esp32sim revision can move a golden: a model
-  fixed, a boot that takes a few more cycles. Moving the pinned revision is a commit of
+- **Move the emulator on purpose.** A new esp32sim release can move a golden: a model
+  fixed, a boot that takes a few more cycles. Moving to another release is a commit of
   its own, with its golden changes in the same commit and an explanation of each.
 
 ## Running every check
 
-All of the book's checks run on the author's machine before every commit (plan,
-decision 13), from one command:
+The book's programs and tests all run locally before every commit, from one command:
 
 ```sh
 . ~/export-esp-1.100.sh    # the Xtensa GCC for the S3 (or ~/export-esp.sh, Appendix A)
@@ -1315,16 +1314,16 @@ esp32sim's command line, and compares it with its golden file. `--tests` then ru
 `cargo test` on every chip-independent crate of the firmware workspace, the logic crates
 and the TMP102 driver, and finally on the whole host workspace, the harness and every
 chapter's emulated tests. Format and Clippy (`cargo fmt --check`,
-`cargo clippy -- -D warnings`) run beside it, per workspace and per chip. With this
-chapter's tests the host workspace has ten emulated tests, most of them on both chips,
-and on the author's laptop they take about 50 seconds once the firmware is built. Each
-later chapter adds its own.
+`cargo clippy -- -D warnings`) run in `tools/check.py`, per workspace, and with
+`--chips` per chip too. With this chapter's tests the host workspace has ten emulated
+tests, most of them on both chips, and on an Apple-silicon laptop they take about 50
+seconds once the firmware is built. Each later chapter adds its own.
 
-The two tools overlap on purpose. `run_examples.py` checks every program as a reader
-runs it, through the command line, with the flags in the program's harness line. The
-host tests check what a program does when something changes during a run, which the
-command line cannot express, and they check the harness itself against the command
-line: both read the same golden files and agree.
+The program runs and the host tests overlap on purpose. `run_examples.py` checks every
+program as a reader runs it, through the command line, with the flags in the program's
+harness line. The host tests check what a program does when something changes during a
+run, which the command line cannot express, and they check the harness itself against
+the command line: both read the same golden files and agree.
 
 For a project of your own on a CI service, the same checks make four jobs:
 
@@ -1344,12 +1343,12 @@ too. Long scripted runs, such as the 30-second motion script of Chapter 9 or the
 display goldens of Part III, can move to a nightly job if they grow slow.
 
 The book's own repository is a smaller case. Its GitHub Actions workflow
-(`.github/workflows/ci.yml`) runs `tools/check.py` on every push and pull request:
-format and lint for the host, the logic crates' tests, and the host workspace's
-tests without the emulated ones, none of which needs an ESP toolchain. The firmware
-and the emulated tests run locally with `run_examples.py --tests`, where both
-toolchains and their build caches already are. `tools/check.py --chips` adds the
-lint for each chip's target.
+(`.github/workflows/ci.yml`) runs `tools/check.py` on every push to `main` and every
+pull request: the book's sources, format and lint for everything that builds on the
+host, the logic crates' tests, and the host workspace's tests without the emulated
+ones, none of which needs an ESP toolchain. The firmware and the emulated tests run
+locally with `run_examples.py --tests`, where both toolchains and their build caches
+already are.
 
 ## What each layer can and cannot catch
 
@@ -1377,12 +1376,12 @@ assembly of the pieces on a chip. Physics, analog behavior and the parts of a de
 that nobody wrote down are left to a board.
 
 One more limit belongs here, and Chapter 4 already showed it. The emulator's timing is
-its own. A modeled bus has no capacitance, and an instruction takes the model's
-cycles, not the silicon's. Chapter 4 told of a gap of that kind: until the revision
-the book pins, esp32sim counted the S3's timer groups at twice the rate esp-hal
-selects, and every timer-group period came out halved. A test that asserts on time, as
-the heating test does, checks the firmware's arithmetic about time against the
-emulator's clock, not a margin on real hardware.
+its own. A modeled bus has no capacitance, and an instruction takes the model's cycles,
+not the silicon's. Chapter 4 told of a gap of that kind: until revision `09d66784`,
+esp32sim counted the S3's timer groups at twice the rate esp-hal selects, and every
+timer-group period came out halved. A test that asserts on time, as the heating test
+does, checks the firmware's arithmetic about time against the emulator's clock, not a
+margin on real hardware.
 
 ## Putting it together: the alarm, tested three ways
 

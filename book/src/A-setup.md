@@ -6,11 +6,10 @@ architectures, plus espflash to write flash images, esp32sim to run them, and th
 chips' mask ROMs. A board is optional; the last section says what to add if you have
 one.
 
-Everything here was checked on 7 and 8 December 2026 on macOS (Apple silicon) with the
-versions named, as each chapter that needs a piece was written, and the esp32sim steps
-again whenever the book moved to a newer esp32sim, last on 14 December, and the Rust
-steps again on 16 December, for esp-hal 1.3 and `esp-1.100`. The steps are
-the same on Linux. On Windows, use WSL 2.
+Everything here was checked on macOS (Apple silicon) with the versions named: on 7 and
+8 December 2026, as each chapter that needs a piece was written; the Rust steps again
+on 16 December, for esp-hal 1.3 and `esp-1.100`; and the esp32sim steps on 23 December,
+for its release 0.5.0. The steps are the same on Linux. On Windows, use WSL 2.
 
 ## The pieces and why each is needed
 
@@ -18,14 +17,14 @@ the same on Linux. On Windows, use WSL 2.
 | --- | --- | --- |
 | Rust (stable) with `riscv32imafc-unknown-none-elf` | 1.100.1 | the ESP32-S31's firmware, the host tools and tests |
 | Espressif's Rust fork `esp-1.100`, installed by espup | 1.100.0.0 | the ESP32-S3's firmware (Xtensa) |
-| Espressif's Xtensa GCC | from espup | linking the ESP32-S3's firmware |
+| Espressif's Xtensa GCC | esp-15.2.0, from espup 0.17.1 | linking the ESP32-S3's firmware |
 | espflash | 4.7.0 (4.5.0 or newer) | flash images for both chips |
-| esp32sim | `main` at `ab8af48c` | running the firmware |
+| esp32sim | 0.5.0 | running the firmware |
 | mask ROMs | esp-rom-elfs 20260528 | booting the emulated chips as silicon boots |
 | Python 3 | 3.11 or newer | `tools/fw.py`, `tools/run_examples.py`, `tools/board_run.py` |
 | Espressif's RISC-V GCC | esp-14.2.0 or newer | compiling LVGL's C for the ESP32-S31 (Chapters 16 and 17) |
 | Python packages `pypng` and `lz4` | any recent | oxivgl's build script (Chapters 16 and 17) |
-| Nightly Rust, SDL2 and a libclang | nightly 1.101.0, SDL2 2.32 | LVGL on the desktop (`code/desktop`, Chapter 16) |
+| Nightly Rust, SDL2 and a libclang | nightly 1.103.0, SDL2 2.32 | LVGL on the desktop (`code/desktop`, Chapter 16) |
 | defmt-print (optional) | 1.2.0 | decoding defmt logs (Chapter 7) |
 | cargo-bloat (optional) | 0.12.1 | what takes space in an image (Chapter 26) |
 
@@ -39,9 +38,9 @@ GCC.
 ## Two checkouts, side by side
 
 You work with two repositories: the book's, with the code of every chapter, and
-esp32sim's, which you build the emulator from and which holds its browser page and the
-firmware images of its sample boards. Clone both into the same folder, whichever you
-like:
+esp32sim's, which holds the emulator's sources, its browser page, the firmware images
+of its sample boards and the script that fetches the mask ROMs. Clone both into the
+same folder, whichever you like:
 
 ```sh
 git clone https://github.com/ldicocco/firmware-without-a-board
@@ -78,10 +77,11 @@ was produced with 1.100.0 and, since 9 December 2026, 1.100.1.
 
 ## The Xtensa toolchain for the ESP32-S3
 
-espup installs Espressif's Rust fork and its GCC (the book used espup 0.17.1):
+espup installs Espressif's Rust fork and its GCC. The book used espup 0.17.1; later
+releases install a newer GCC by default, which the book has not been checked with:
 
 ```sh
-cargo install espup --locked
+cargo install espup --version 0.17.1 --locked
 espup install --name esp-1.100 --toolchain-version 1.100.0.0 \
     --targets esp32s3 --export-file ~/export-esp-1.100.sh
 ```
@@ -151,18 +151,39 @@ same way when you need it: `cargo install cargo-bloat --version 0.12.1 --locked`
 
 ## esp32sim
 
-esp32sim is not on crates.io. Its releases carry prebuilt binaries for macOS and
-Linux (<https://github.com/mikroverk/esp32sim/releases>), but the book needs fixes that
-came after the latest release, `v0.4.0`, so build it from the revision the book pins
-(Appendix E). From the folder that holds both checkouts:
+esp32sim is not on crates.io. The book pins its release 0.5.0 (Appendix E), which
+carries prebuilt binaries for macOS on Apple silicon, Linux x86_64 and Linux arm64
+(<https://github.com/mikroverk/esp32sim/releases>); the Linux ones serve WSL 2 too.
+From the folder that holds both checkouts, download the tarball for your machine and
+the release's checksums, check the tarball, and copy the binary into the book's
+`.tools/bin`:
+
+```sh
+V=0.5.0; T=macos-arm64                  # or linux-x86_64, linux-arm64
+U=https://github.com/mikroverk/esp32sim/releases/download/v$V
+curl -LO $U/esp32sim-$V-$T.tar.gz
+curl -LO $U/esp32sim-$V-SHA256SUMS.txt
+shasum -a 256 --ignore-missing -c esp32sim-$V-SHA256SUMS.txt   # <tarball>: OK
+tar xzf esp32sim-$V-$T.tar.gz
+mkdir -p firmware-without-a-board/.tools/bin
+cp esp32sim-$V-$T/esp32sim firmware-without-a-board/.tools/bin/
+firmware-without-a-board/.tools/bin/esp32sim --version          # esp32sim 0.5.0
+```
+
+`shasum` comes with Perl on macOS and most Linux systems; `sha256sum --ignore-missing
+-c` does the same check. Go on only if it prints `OK` for your tarball.
+
+Then put esp32sim's checkout on the same release, so that its browser page and sample
+firmware match the binary:
 
 ```sh
 cd esp32sim
-git checkout ab8af48c
-cargo build --release -p esp32sim
-mkdir -p ../firmware-without-a-board/.tools/bin
-cp target/release/esp32sim ../firmware-without-a-board/.tools/bin/
+git checkout v0.5.0
 ```
+
+On a machine the release has no binary for, such as an Intel Mac, build the same
+release in that checkout instead, with `cargo build --release -p esp32sim`, and copy
+`target/release/esp32sim` into `../firmware-without-a-board/.tools/bin/`.
 
 Instead of copying the binary, you can point the variable `ESP32SIM` at it, or put it
 on your `PATH`. `tools/fw.py` finds it either way; the few commands that call
@@ -257,8 +278,9 @@ ch01_hello: done
 1. **Build.** For the S3, `cargo +esp-1.100 build --release --target
    xtensa-esp32s3-none-elf -Zbuild-std=core,alloc --features s3`. For the S31,
    `cargo +stable build --release --target riscv32imafc-unknown-none-elf --features
-   s31`. Each toolchain gets a target directory of its own (`code/firmware/target/esp-1.100`,
-   `code/firmware/target/stable`), because their build artifacts cannot be mixed.
+   s31`. Each toolchain gets a target directory of its own
+   (`code/firmware/target/esp-1.100`, `code/firmware/target/stable`), because their
+   build artifacts cannot be mixed.
 2. **Image.** `espflash save-image --chip esp32s3|esp32s31 --merge`, into the same
    target directory's `images/`.
 3. **Run.** `esp32sim --chip s3|s31 --boot rom --rom <the chip's ROM> --flash-mb 4
@@ -286,11 +308,11 @@ cd code/host && cargo +stable test             # the harness and the emulated te
 ```
 
 The host workspace needs nothing beyond stable Rust and what the sections above put in
-place. Its first build fetches esp32sim's crates from GitHub at the pinned revision, as
-libraries; its tests find the mask ROMs in `.tools/roms` (or `ESP32SIM_ROM_DIR`), and
-they build the firmware they boot through `tools/fw.py`, so the S3's tests need the
-export file loaded too. A first run of everything takes a while, most of it building
-firmware for two chips; later runs reuse the builds.
+place. Its first build fetches esp32sim's crates from GitHub at the release the book
+pins (tag `v0.5.0`), as libraries; its tests find the mask ROMs in `.tools/roms` (or
+`ESP32SIM_ROM_DIR`), and they build the firmware they boot through `tools/fw.py`, so
+the S3's tests need the export file loaded too. A first run of everything takes a
+while, most of it building firmware for two chips; later runs reuse the builds.
 
 ## The browser page
 
@@ -312,7 +334,7 @@ the plain carrier board. Appendix E lists its other limits.
 | espflash rejects `--chip esp32s31` | espflash older than 4.5.0; check which one runs with `espflash --version` |
 | `fw.py: no mask ROMs` | fetch them into `.tools/roms` or set `ESP32SIM_ROM_DIR` |
 | `rustc 1.98.1-nightly is not supported by the following packages`, followed by lines such as `esp-hal@1.3.0 requires rustc 1.100.0` | the build used a fork older than 1.100.0.0: install `esp-1.100` as above, and build with `cargo +esp-1.100` or through `tools/fw.py` |
-| every line printed twice on the S3 | `--console all` shows both UART0 and USB-Serial-JTAG, and the emulated S3's lines appear on both; `fw.py` uses `--console usb` |
+| the ROM's and the bootloader's lines printed twice | `--console all` shows both UART0 and USB-Serial-JTAG, and the emulated chips' ROM and bootloader print on both; the program prints on USB-Serial-JTAG, the console `fw.py`'s `--console usb` shows |
 | a run never ends | give esp32sim `--max-seconds N` or `--exit-on TEXT`; without them it runs until you stop it |
 | `failed to find tool "riscv32-unknown-elf-gcc"` | Espressif's RISC-V GCC is missing, or the build did not go through `tools/fw.py`, which names it in `CC_riscv32imafc_unknown_none_elf` |
 | `undefined reference to 'lv_init'` | LVGL's archive was written by the system's `ar`; build through `tools/fw.py`, which sets `AR_<target>` |

@@ -1,10 +1,10 @@
 # Authoring guide — *Firmware Without a Board*
 
 The conventions this book is written with, adapted from *Bevy Beyond Games*
-(`../bevy-beyond-games/tools/AUTHORING.md`). Follow them when you write, sketch, fix or
-update a chapter. The plan (`planning/book-plan.md`) defines the scope of every
-chapter (topics, boards, examples, chip status) and holds the decisions; when a chapter
-and the plan disagree, the plan wins until it is changed.
+(<https://github.com/ldicocco/bevy-beyond-games>, `tools/AUTHORING.md`). Follow them
+when you write, sketch, fix or update a chapter. The plan (`planning/book-plan.md`)
+defines the scope of every chapter (topics, boards, examples, chip status) and holds the
+decisions; when a chapter and the plan disagree, the plan wins until it is changed.
 
 ## 1. The reader and the tone
 
@@ -31,13 +31,13 @@ The crates move fast, and much of what is online describes older esp-hal release
 
 1. **Check every API name and signature against the pinned source** in
    `~/.cargo/registry/src/*/` (esp-hal 1.3.0, esp-rtos 0.5.0, the Embassy crates and
-   the others of the plan's Section 6), and every emulator flag against esp32sim at the
-   pinned revision (`docs/cli.md`, `esp32sim --help`).
+   the others of the plan's Section 6), and every emulator flag against the esp32sim
+   release the book pins, 0.5.0 (`docs/cli.md`, `esp32sim --help`).
 2. **Every Rust snippet that claims to compile comes from a file that compiles**, by
    `{{#include ../../code/firmware/<crate>/src/<file>:anchor}}`. Anything else
    (a shape, a "don't do this", a partial signature) is fenced ```` ```rust,ignore ````.
 3. **Every output shown comes from a real run.** Say which: an emulated run names the
-   chip, board and esp32sim revision once per chapter; a board run names the board.
+   chip, board and esp32sim version once per chapter; a board run names the board.
 4. If something does not work in the emulator or on a chip, say so plainly, explain
    the limit, and point to the plan's trial or to the upstream issue.
 
@@ -53,7 +53,7 @@ kept in board-support code, not scattered `cfg`s.
 ```
 book/src/SUMMARY.md                 parts and chapters, in order (planned ones too)
 book/src/NN-slug.md                 chapters (a sketch until written)
-book/src/A-*.md … H-*.md            appendices
+book/src/A-*.md … I-*.md            appendices
 book/diagrams/chNN-*.dot            Graphviz sources
 book/images/chNN-*.svg|png          rendered diagrams; display captures from --tft-png
 code/firmware/                      firmware workspace, both chips (tools/fw.py)
@@ -83,8 +83,9 @@ tools/build_book.py                 check the sources; chapters, README contents
   the only sources of display images in the book.
 - `python3 tools/check.py` before every commit (CI runs it too; `--chips` adds Clippy
   on the firmware for each chip), and `tools/run_examples.py --tests` when code
-  changed. `python3 tools/build_book.py check` alone checks the sources; `all` regenerates
-  `book/chapters/`, the README's contents and `book/Firmware-Without-a-Board.pdf`.
+  changed. `python3 tools/build_book.py check` alone checks the sources; `all`
+  regenerates `book/chapters/`, the README's contents and
+  `book/Firmware-Without-a-Board.pdf`.
 
 - Firmware crates are `code/firmware/chNN-<slug>/` with programs in
   `src/bin/chNN_<name>.rs`, and their chip-independent logic in

@@ -290,7 +290,8 @@ input can.
 
 `send` is also cancel-safe in a useful way: the message lives inside the future that
 `send` returns until the channel accepts it. If you drop that future, for instance
-because it lost a `select`, the message is dropped with it, and the channel is unchanged.
+because it lost a `select`, the message is dropped with it, and the channel is
+unchanged.
 
 ### Dropped: the sender refuses to wait
 
@@ -374,8 +375,8 @@ at 90 ms, and every subscriber would have seen every message, at the slowest one
 The whole output of the program is its golden file,
 `code/firmware/ch06-sensor-pipeline/golden/ch06_backpressure-s31.txt`, and the S3's
 differs only in the chip's name on its first line. (All runs in this chapter are
-emulated: esp32sim at revision `ab8af48c`, on `--board none` unless a section says
-otherwise, with the S3 image built with `esp-1.100`.)
+emulated: esp32sim 0.5.0, on `--board none` unless a section says otherwise, with the S3
+image built with `esp-1.100`.)
 
 ### Sizing a queue
 
@@ -403,7 +404,8 @@ the three questions:
 - While an alarm is raised, the checker asks the sampler to sample every 50 ms, through
   a `Signal`. Only the latest request matters.
 - The **reporter** prints the latest reading once a second and every alarm as it comes.
-  The **status light**, a stand-in for the status ring of Chapter 12, shows red or green.
+  The **status light**, a stand-in for the status ring of Chapter 12, shows red or
+  green.
 
 ### The logic, on its own
 
@@ -753,10 +755,10 @@ response to the messages it receives.
 
 Embassy's version is stricter, in ways that suit a microcontroller:
 
-- **Every mailbox is bounded.** An actor framework on a server typically gives each actor
-  an unbounded mailbox, and a slow actor shows up as growing memory. Here a slow task
-  shows up as a full queue, at a capacity you chose, and the sender's code says what
-  happens then.
+- **Every mailbox is bounded.** An actor framework on a server typically gives each
+  actor an unbounded mailbox, and a slow actor shows up as growing memory. Here a slow
+  task shows up as a full queue, at a capacity you chose, and the sender's code says
+  what happens then.
 - **Every task exists at compile time.** There is no spawning an actor per request. The
   tasks and their pools are statics, and so are the queues between them. The firmware's
   whole message graph is in `main`, and its memory is in the link map.
@@ -777,10 +779,10 @@ A few rules of thumb follow from this chapter:
 - **Draw the graph first.** Tasks are nodes, primitives are edges, and each edge gets a
   label: queued, latest or fan-out, and what happens when it is full. The diagram above
   is that drawing for the pipeline.
-- **Decide what may be lost.** If a message must not be lost, its sender must be able to
-  wait (`send().await`, `publish().await`). If its sender cannot wait, it must count what
-  it drops. If only the latest value matters, use a `Watch` or a `Signal` and let the
-  old values go.
+- **Decide what may be lost.** If a message must not be lost, its sender must be able
+  to wait (`send().await`, `publish().await`). If its sender cannot wait, it must count
+  what it drops. If only the latest value matters, use a `Watch` or a `Signal` and let
+  the old values go.
 - **One owner per resource.** A peripheral belongs to one task, or sits behind one
   mutex. When several tasks need a sensor's readings, one task owns the sensor and
   publishes; the others subscribe.
@@ -837,9 +839,9 @@ Nothing in `ch06_sensor_pipeline` or `ch06_backpressure` depends on the board: f
 either one to any ESP32-S3 or ESP32-S31 board as in Chapter 1, and you should see the
 same lines. Times that a program measures on the clock, as `ch06_backpressure` does,
 may come a millisecond or two later, because a real core takes longer over each step
-than esp32sim's one cycle per instruction (Chapter 7). The order of lines due at the same millisecond, such
-as the reporter's first line, comes from the executor, not from the emulator, so it
-should match too; if it does not, that is worth a report.
+than esp32sim's one cycle per instruction (Chapter 7). The order of lines due at the
+same millisecond, such as the reporter's first line, comes from the executor, not from
+the emulator, so it should match too; if it does not, that is worth a report.
 
 For `ch06_shared_bus` you need a TMP102 and an AHT20 breakout on one I²C bus: SDA to
 GPIO 8, SCL to GPIO 9, power from 3.3 V, and pull-up resistors on SDA and SCL, which
@@ -854,9 +856,9 @@ it; this preview does not.
 > **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I),
 > `ch06_sensor_pipeline` printed the same lines as in esp32sim, in the same order and
 > with the same timestamps. `ch06_backpressure` printed the same lines in the same
-> order, each a millisecond or two later. `ch06_shared_bus` had no sensors on its bus,
-> so both tasks reported `I2c(AcknowledgeCheckFailed(Address))`, the error this
-> section describes for a sensor that does not answer.
+> order, two of its 38 a millisecond later. `ch06_shared_bus` had no sensors on its bus,
+> so both tasks reported `I2c(AcknowledgeCheckFailed(Address))`, the error this section
+> describes for a sensor that does not answer.
 
 ## Common pitfalls
 
@@ -878,8 +880,8 @@ it; this preview does not.
   values. Commands and events belong in a `Channel` or a `PubSubChannel`.
 - **Queues sized by hope.** If the consumer is slower on average than the producer, no
   capacity helps. Measure the rates, then size for the longest stall.
-- **Holding the bus across a wait.** With a shared bus, lock it for transactions, not for
-  a sensor's whole measurement. `I2cDevice` does this for you; code that locks the
+- **Holding the bus across a wait.** With a shared bus, lock it for transactions, not
+  for a sensor's whole measurement. `I2cDevice` does this for you; code that locks the
   mutex itself must do the same.
 
 ## Summary
@@ -924,8 +926,8 @@ it; this preview does not.
    next to the other receivers, and run the program. Read the panic message, then fix
    the program by raising the capacity, and print the display's readings from a new
    task.
-   *Hint:* the panic comes from your own `expect`, in the first millisecond; esp-backtrace
-   prints it (Chapter 7 explains the rest of its output).
+   *Hint:* the panic comes from your own `expect`, in the first millisecond;
+   esp-backtrace prints it (Chapter 7 explains the rest of its output).
 
 3. **Two thermometers.** Add a second TMP102 at 0x49 to `ch06_shared_bus`
    (`--device 0:0x49:tmp102`). Give the `thermometer` task an `address: u8` argument and
@@ -942,8 +944,8 @@ it; this preview does not.
    *Hint:* count the statics that use `Shared`; `StaticCell` makes a `&'static`
    reference to a value created at run time.
 
-5. **A low alarm.** The Lab Monitor should also warn when the bench gets too cold. Extend
-   `Threshold` in the logic crate with a low limit and its own hysteresis, add a
+5. **A low alarm.** The Lab Monitor should also warn when the bench gets too cold.
+   Extend `Threshold` in the logic crate with a low limit and its own hysteresis, add a
    `Transition` for it, and write the tests first: a value that falls below the low
    limit, one that hovers just above it, and a reversed pair of limits. Then change the
    heater profile so that the run dips below 20 °C at its end, and check the new alarm

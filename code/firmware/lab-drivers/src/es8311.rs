@@ -167,7 +167,7 @@ impl<I2C: I2c> Es8311<I2C> {
                 set,
             } => {
                 let value = self.read(register).await?;
-                self.write(register, value & keep | set).await
+                self.write(register, (value & keep) | set).await
             }
             Step::WaitMs(ms) => {
                 delay.delay_ms(ms).await;

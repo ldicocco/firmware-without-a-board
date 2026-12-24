@@ -85,7 +85,7 @@ fn decode(
     &[event_x, x_low, id_y, y_low, _weight, _area]: &[u8; RECORD_BYTES],
 ) -> Option<TouchPoint> {
     let event = event_x >> 6;
-    (event != LIFT_UP && event != NO_EVENT).then(|| TouchPoint {
+    (!matches!(event, LIFT_UP | NO_EVENT)).then(|| TouchPoint {
         id: id_y >> 4,
         x: u16::from(event_x & 0x0f) << 8 | u16::from(x_low),
         y: u16::from(id_y & 0x0f) << 8 | u16::from(y_low),

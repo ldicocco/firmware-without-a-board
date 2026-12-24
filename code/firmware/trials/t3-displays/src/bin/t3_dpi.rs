@@ -32,6 +32,7 @@ use esp_hal::psram::{Psram, PsramConfig};
 use esp_hal::time::Rate;
 use esp_hal::timer::timg::TimerGroup;
 use esp_println::println;
+use static_cell::ConstStaticCell;
 
 esp_bootloader_esp_idf::esp_app_desc!();
 
@@ -103,6 +104,8 @@ impl Circular {
     }
 }
 
+// SAFETY: `prepare` hands the DMA the start of a chain that `new` linked over
+// buffers that stay valid while the program runs.
 unsafe impl DmaTxBuffer for Circular {
     type View = Self;
     type Final = Self;
@@ -126,14 +129,16 @@ unsafe impl DmaTxBuffer for Circular {
     }
 }
 
-static mut DESCRIPTORS: [DmaDescriptor; 120] = [DmaDescriptor::EMPTY; 120];
+static DESCRIPTORS: ConstStaticCell<[DmaDescriptor; 120]> =
+    ConstStaticCell::new([DmaDescriptor::EMPTY; 120]);
 
 const BLOCK_LINES: usize = 16;
 const BLOCK_BYTES: usize = BLOCK_LINES * LINE;
 const SEGMENTS: usize = H / BLOCK_LINES;
 #[repr(C, align(64))]
 struct Block([u8; BLOCK_BYTES]);
-static mut BLOCKS: [Block; 2] = [Block([0; BLOCK_BYTES]), Block([0; BLOCK_BYTES])];
+static BLOCKS: ConstStaticCell<[Block; 2]> =
+    ConstStaticCell::new([Block([0; BLOCK_BYTES]), Block([0; BLOCK_BYTES])]);
 
 struct Refill {
     blocks: [*mut u8; 2],
@@ -146,6 +151,8 @@ struct Refill {
     late: u32,
     swaps: u32,
 }
+// SAFETY: the pointers lead to the bounce blocks and the PSRAM framebuffers, which
+// live as long as the program; only the interrupt handler writes through them.
 unsafe impl Send for Refill {}
 
 static REFILL: Mutex<RefCell<Option<Refill>>> = Mutex::new(RefCell::new(None));
@@ -176,6 +183,8 @@ fn scanout_eof() {
             state.swaps += 1;
         }
         state.segment[block] = next;
+        // SAFETY: `next` is below `SEGMENTS`, so the segment lies inside the front
+        // framebuffer; the block holds `BLOCK_BYTES` and does not overlap it.
         unsafe {
             core::ptr::copy_nonoverlapping(
                 state.front.add(next * BLOCK_BYTES),
@@ -332,14 +341,13 @@ async fn main(_spawner: Spawner) {
     let chunks = (0..FRAME_BYTES).step_by(CHUNK).map(|offset| {
         let len = CHUNK.min(FRAME_BYTES - offset);
         (
+            // SAFETY: `offset` is below `FRAME_BYTES`, inside the first framebuffer.
             unsafe { base.add(offset) },
             len,
             offset + len == FRAME_BYTES,
         )
     });
-    #[allow(static_mut_refs)]
-    let descriptors: &'static mut [DmaDescriptor] = unsafe { &mut DESCRIPTORS };
-    let direct = Circular::new(descriptors, chunks, true);
+    let direct = Circular::new(DESCRIPTORS.take(), chunks, true);
     frames_seen();
     let begun = Instant::now();
     let transfer = match dpi.send(true, direct) {
@@ -355,10 +363,10 @@ async fn main(_spawner: Spawner) {
     println!("t3: direct: {vsyncs} VSYNCs in 200 ms");
 
     // 2. Bounce blocks.
-    #[allow(static_mut_refs)]
     let blocks: [*mut u8; 2] =
-        unsafe { [BLOCKS[0].0.as_mut_ptr(), BLOCKS[1].0.as_mut_ptr()] };
+        BLOCKS.take().each_mut().map(|block| block.0.as_mut_ptr());
     for (block, &pointer) in blocks.iter().enumerate() {
+        // SAFETY: the first two segments of the first framebuffer, one per block.
         unsafe {
             core::ptr::copy_nonoverlapping(
                 base.add(block * BLOCK_BYTES),
@@ -373,6 +381,7 @@ async fn main(_spawner: Spawner) {
         let block = index / PER_BLOCK;
         let part = index % PER_BLOCK;
         (
+            // SAFETY: `part * piece` is below `BLOCK_BYTES`.
             unsafe { blocks[block].add(part * piece) },
             piece,
             part == PER_BLOCK - 1,

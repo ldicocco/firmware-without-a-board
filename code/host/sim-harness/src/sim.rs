@@ -7,12 +7,12 @@ use std::path::Path;
 use std::time::Duration;
 
 use esp_periph::AnalogSource;
+use esp_periph::i2c::{I2c, I2cDevice};
 use esp_periph::sdmmc::{SdCardConfig, SdStore};
 use esp_soc::board::{ConfigurableBoard, DeviceSpec};
 use esp_soc::wifi::StationLink;
 use esp_soc::{Machine, Soc, SocBus, Stop};
 
-use esp32sim_s3::i2c::{I2c, I2cDevice};
 use esp32sim_s31::soc::BoardInputs;
 
 use crate::air::{Air, AirParts};

@@ -437,23 +437,24 @@ run's bus log:
 ```text
 # buslog: t=seconds since reset, g<pin>^=high g<pin>v=low
 # 30 gpio edges
-0.006123  g21^
-0.006124  g21v
-0.006132  g21^
+0.006103  g21^
+0.006104  g21v
+0.006111  g21^
 ... 0.250s idle ...
-0.256137  g21v
+0.256116  g21v
 0.300000  g17v
 ... 0.100s idle ...
 0.400000  g17^
 ... 0.106s idle ...
-0.506142  g21^
+0.506121  g21^
 ```
 
 The first two edges are `reads_back` driving GPIO 21 high and low, within a
-microsecond of each other. The third is the blinky's first toggle, 6 ms after power-on, and from there
-the toggles are 250 ms apart. The `g17` lines are the button, pressed by the
-emulator's script, which the chapter comes to shortly. Notice that the button went
-down at 0.300 s and up at 0.400 s, between two of the blinky's looks at it.
+microsecond of each other. The third is the blinky's first toggle, 6 ms after
+power-on, and from there the toggles are 250 ms apart. The `g17` lines are the button,
+pressed by the emulator's script, which the chapter comes to shortly. Notice that the
+button went down at 0.300 s and up at 0.400 s, between two of the blinky's looks at
+it.
 
 ## What busy waiting costs
 
@@ -654,8 +655,8 @@ it would from the real one. Add `--vcd ch03.vcd` or `--buslog ch03.txt` to see t
 pins.
 
 The program's console on the S3, from the golden file the book's examples runner
-checks every run against (emulated, esp32sim at revision `ab8af48c`, the S3 image
-built with `esp-1.100`):
+checks every run against (emulated, esp32sim 0.5.0, the S3 image built with
+`esp-1.100`):
 
 ```text
 {{#include ../../code/firmware/ch03-pins/golden/ch03_blinky_button-s3.txt}}
@@ -715,13 +716,13 @@ pin is not driven (the Mosaico's schematic is not public). On an ESP-Mosaico the
 program should run its motor in the same rhythm as the emulator's report counts.
 
 > [!NOTE]
-> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), with no LED
-> or button wired, `ch03_blinky_button` toggled GPIO 21 every 250 ms, as in esp32sim,
-> at most a millisecond later, and read the level back. No button was pressed, so the
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), with no LED or
+> button wired, `ch03_blinky_button` toggled GPIO 21 every 250 ms, at the same
+> timestamps as in esp32sim, and read the level back. No button was pressed, so the
 > blinky saw 0 presses and the polling loop waited for three presses that never came,
-> where the emulator's script gave them. The breakout board
-> the module sat on has a status LED on every GPIO, which showed the indicator; it also
-> loads every pin, so a pin with nothing else on it is not floating there.
+> where the emulator's script gave them. The breakout board the module sat on has a
+> status LED on every GPIO, which showed the indicator; it also loads every pin, so a
+> pin with nothing else on it is not floating there.
 
 ## Common pitfalls
 

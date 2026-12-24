@@ -7,7 +7,7 @@ use ch06_sensor_pipeline_logic::Temperature;
 use oxivgl::enums::{EventCode, ObjState};
 use oxivgl::event::Event;
 use oxivgl::fonts::{MONTSERRAT_20, MONTSERRAT_48};
-use oxivgl::style::{Selector, Style, StyleBuilder, color_make};
+use oxivgl::style::{Selector, Style, color_make};
 use oxivgl::view::{NavAction, View};
 use oxivgl::widgets::{Align, Bar, Label, Led, Obj, Slider, Switch, WidgetError};
 
@@ -51,8 +51,6 @@ struct Widgets {
     switch: Switch<'static>,
     _title: Label<'static>,
     _armed: Label<'static>,
-    /// LVGL keeps pointers to these: they live as long as the widgets.
-    _styles: [Style; 3],
 }
 
 /// The bench panel.
@@ -94,25 +92,16 @@ impl Bench {
     // ANCHOR_END: send
 }
 
-/// A style with one property set by `set`.
-fn style(set: impl FnOnce(&mut StyleBuilder)) -> Style {
-    let mut builder = StyleBuilder::new();
-    set(&mut builder);
-    builder.build()
-}
-
 /// Puts `obj` at `offset` from the middle of its parent.
 fn place(obj: &Obj<'_>, (x, y): (i32, i32)) {
     obj.align(Align::Center, x, y);
 }
 
-/// `t` as the panel shows it, with two decimals. The degree sign is one of the few
-/// characters beyond ASCII in LVGL's built-in fonts; it takes two bytes in UTF-8.
+/// `t` as Chapter 6 prints it, with two decimals. The degree sign is one of the
+/// few characters beyond ASCII in LVGL's built-in fonts; it takes two bytes in UTF-8.
 fn degrees(t: Temperature) -> heapless::String<16> {
     let mut text = heapless::String::new();
-    let sign = if t.centi() < 0 { "-" } else { "" };
-    let abs = t.centi().unsigned_abs();
-    let _ = write!(text, "{sign}{}.{:02} °C", abs / 100, abs % 100);
+    let _ = write!(text, "{t}");
     text
 }
 
@@ -125,13 +114,14 @@ fn limit_text(limit: Temperature) -> heapless::String<24> {
 impl View for Bench {
     // ANCHOR: create
     fn create(&mut self, screen: &Obj<'static>) -> Result<(), WidgetError> {
-        let dim = style(|s| {
+        // Each widget keeps the styles added to it: these need no owner here.
+        let dim = Style::new(|s| {
             s.text_color_hex(DIM);
         });
-        let medium = style(|s| {
+        let medium = Style::new(|s| {
             s.text_font(MONTSERRAT_20);
         });
-        let large = style(|s| {
+        let large = Style::new(|s| {
             s.text_font(MONTSERRAT_48);
         });
 
@@ -190,7 +180,6 @@ impl View for Bench {
             switch,
             _title: title,
             _armed: armed,
-            _styles: [dim, medium, large],
         });
         Ok(())
     }

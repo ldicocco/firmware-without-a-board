@@ -9,16 +9,16 @@ your desk. Each entry names the type or function, shows its shape, and says wher
 book explains it.
 
 Every name here was checked against the crate sources, on 7 December 2026 for the core
-crates and on 8 December 2026 for the later chapters' sections, and brought to the
-esp-hal 1.3 release on 16 December 2026: esp-hal 1.3.0, esp-rtos 0.5.0, esp-alloc
-0.12.0, esp-println 0.19.0, esp-backtrace 0.21.0, esp-bootloader-esp-idf 0.7.0,
-embassy-executor 0.10.0, embassy-time 0.5.2 (the version the firmware's `Cargo.lock`
-resolves `0.5.1` to), embassy-sync 0.8.0, embassy-futures 0.1.2, embassy-embedded-hal
-0.6.0 and static_cell 2.1.1; then oxivgl 0.9.2, esp-radio 1.0.0-rc.0, embassy-net
-0.9.1, edge-dhcp 0.8.1, the protocol and storage crates of Chapters 19 to 21,
-esp32sim's library at `ab8af48c`, and the book's own `sim-harness` and `lab-board`.
-The code fences are fragments, marked `rust,ignore`: they show the shape of a call, not
-a program that compiles on its own. The chapters' programs are the compiled versions.
+crates and on 8 December 2026 for the later chapters' sections, brought to the esp-hal
+1.3 release on 16 December 2026, and checked again on 23 December 2026 against these
+versions: esp-hal 1.3.0, esp-rtos 0.5.0, esp-alloc 0.12.0, esp-println 0.19.0,
+esp-backtrace 0.21.0, esp-bootloader-esp-idf 0.7.0, embassy-executor 0.10.0,
+embassy-time 0.5.2, embassy-sync 0.8.0, embassy-futures 0.1.2, embassy-embedded-hal
+0.6.0 and static_cell 2.1.1; oxivgl 0.9.2, esp-radio 1.0.0-rc.0, embassy-net 0.9.1,
+edge-dhcp 0.8.1 and the other crates of Chapters 19 to 21; esp32sim's library at 0.5.0;
+and the book's own `sim-harness` and `lab-board`. The code fences are fragments, marked
+`rust,ignore`: they show the shape of a call, not a program that compiles on its own.
+The chapters' programs are the compiled versions.
 
 Two labels recur. **unstable** means the item needs esp-hal's `unstable` feature, which
 the book enables for every crate (Chapter 1). **S31** marks a place where the ESP32-S31
@@ -97,7 +97,7 @@ The firmware workspace pins one tested set of versions:
 Every Espressif crate needs to know the chip, through a Cargo feature named after it
 (`esp32s3` or `esp32s31`). Each of the book's crates turns that into one feature of its
 own per chip, `s3` and `s31`, which forwards to all of them. This is
-`trials/t1-embassy/Cargo.toml`:
+`code/firmware/trials/t1-embassy/Cargo.toml`:
 
 ```toml
 [features]
@@ -131,11 +131,12 @@ compile_error!("choose one chip only");
 
 Three more pieces complete a crate:
 
-- **`build.rs`** passes esp-hal's linker script to the linker:
-  `println!("cargo::rustc-link-arg=-Tlinkall.x");`.
-- **`.cargo/config.toml`** holds per-target `rustflags`: `-nostartfiles` and
-  `--no-warn-rwx-segments` for the S3, `force-frame-pointers` for the S31 (so that
-  esp-backtrace can walk the stack), and `ESP_LOG = "info"` under `[env]`.
+- **`build.rs`** passes the linker script `linkall.x`, which esp-bootloader-esp-idf
+  writes for the chip: `println!("cargo::rustc-link-arg=-Tlinkall.x");`.
+- **`code/firmware/.cargo/config.toml`**, shared by the workspace, holds per-target
+  `rustflags`: `-nostartfiles` and `--no-warn-rwx-segments` for the S3,
+  `force-frame-pointers` for the S31 (so that esp-backtrace can walk the stack), and
+  `ESP_LOG = "info"` under `[env]`.
 - **No `rust-toolchain.toml`.** It would pin one toolchain for both chips; `fw.py`
   chooses the toolchain instead.
 
@@ -146,7 +147,7 @@ Three more pieces complete a crate:
 | `esp-backtrace` | `panic-handler`, `println`, chip | its old `exception-handler` feature is gone; esp-hal has one, on by default |
 | `esp-alloc` | chip | the chip feature is mandatory since 0.11; `internal-heap-stats` adds counters |
 | `esp-println` | chip (defaults: `auto`, `colors`, `critical-section`) | `log-04` for the `log` crate (`colors` only acts with it), `defmt-espflash` for defmt |
-| `embassy-executor` | none | do not enable any `arch-*` feature: esp-rtos provides the executor |
+| `embassy-executor` | none | do not enable any `platform-*` feature (esp-rtos's docs say `arch-*`): esp-rtos provides the executor |
 
 ## Entry points
 
@@ -160,7 +161,8 @@ use esp_backtrace as _; // the panic handler
 esp_bootloader_esp_idf::esp_app_desc!(); // the descriptor ESP-IDF's bootloader requires
 ```
 
-A blocking program (Chapters 1–4) uses esp-hal's entry macro. The function never returns:
+A blocking program (Chapters 1–4) uses esp-hal's entry macro. The function never
+returns:
 
 ```rust,ignore
 #[esp_hal::main]
@@ -234,7 +236,7 @@ if button.is_low() {
 }
 ```
 
-Pin numbers in these fragments are illustrative; each board's pins are in Appendix E.
+Pin numbers in these fragments are illustrative; each board's pins are in Appendix D.
 
 **Waiting for a pin** (async; Chapter 5). `Input` has `wait_for_high`, `wait_for_low`,
 `wait_for_rising_edge`, `wait_for_falling_edge` and `wait_for_any_edge`, and
@@ -328,8 +330,8 @@ esp_rtos::start(timg0.timer0);
   an interrupt), for example with a light-sleep hook where esp-rtos supports one
   (Chapter 23).
 - `start_second_core(peripherals.CPU_CTRL, stack, || {...})`
-  runs the scheduler on the second core with a `&'static mut esp_hal::system::Stack<N>`;
-  `start_on_second_core_only` keeps the first core bare metal (Chapter 22).
+  runs the scheduler on the second core with a `&'static mut esp_hal::system::Stack<N>`
+  (Chapter 22); `start_on_second_core_only` keeps the first core bare metal.
 - **Interrupt executors** (Chapter 22) run tasks from a software interrupt, so they
   preempt the thread-mode executor:
 
@@ -361,12 +363,12 @@ store of a shared counter lose increments between cores, `fetch_add` does not
 (Chapter 22).
 
 On the S3, esp-hal keeps `FROM_CPU_INTR0` and `FROM_CPU_INTR1` for calls between the
-cores, through which one core also asks the other to switch threads, so interrupt executors use `FROM_CPU_INTR2` and
-`FROM_CPU_INTR3`; the S31 leaves all four free. `InterruptExecutor::<N>` takes
-`FROM_CPU_INTR<N>`, and `start` binds it on the calling core. Tasks spawned through a
-`SendSpawner` must have `Send` arguments, and esp-hal's async drivers are not `Send`:
-hand such a task the driver in blocking mode and let it call `into_async()` itself.
-`into_async()` binds the driver's interrupt at `Priority1`;
+cores, through which one core also asks the other to switch threads, so interrupt
+executors use `FROM_CPU_INTR2` and `FROM_CPU_INTR3`; the S31 leaves all four free.
+`InterruptExecutor::<N>` takes `FROM_CPU_INTR<N>`, and `start` binds it on the calling
+core. Tasks spawned through a `SendSpawner` must have `Send` arguments, and esp-hal's
+async drivers are not `Send`: hand such a task the driver in blocking mode and let it
+call `into_async()` itself. `into_async()` binds the driver's interrupt at `Priority1`;
 `esp_hal::interrupt::enable(Interrupt::UART0, Priority::Priority2)` (**unstable**)
 raises it to its task's priority.
 
@@ -528,10 +530,11 @@ println!("{}", esp_alloc::HEAP.stats());
   PSRAM only and `InternalMemory` from internal RAM only.
   `DmaCompatibleInternalMemory` and `DmaCompatibleExternalMemory` also align for DMA.
 - PSRAM is configured at run time through `esp_hal::psram::PsramConfig`
-  (**unstable**); on the S3 its default mode tries octal PSRAM, then quad. `size: PsramSize::AutoDetect` reads the
-  size from the PSRAM chip's MR2; `PsramSize::Size(n)` names it. In the emulator the
-  S3's PSRAM size comes from `--psram-mb`: pass 4, 8 or 16, since the default 2 MiB is
-  detected as 8 (Chapter 8).
+  (**unstable**); on the S3 its default mode tries octal PSRAM, then quad.
+  `size: PsramSize::AutoDetect` reads the size from the PSRAM chip (MR2 in octal mode,
+  the ID in quad mode); `PsramSize::Size(n)` names it. In the emulator the S3's PSRAM
+  size comes from `--psram-mb`: pass 4, 8 or 16, since the default 2 MiB is detected as
+  8 (Chapter 8).
 - Regions are tried in the order they were added, so add the internal heap before
   PSRAM. `ESP_ALLOC_CONFIG_HEAP_ALGORITHM` chooses `LLFF` (default) or `TLSF`.
 
@@ -569,6 +572,7 @@ ELF:
 println!("cargo::rustc-link-arg=-Tlinkall.x");
 println!("cargo::rustc-link-arg=-Tdefmt.x");          // keeps the format strings in the ELF
 println!("cargo::rerun-if-env-changed=DEFMT_LOG");
+println!("cargo::rustc-env=DEFMT_LOG=info");          // only when DEFMT_LOG is unset
 ```
 
 ```sh
@@ -581,11 +585,11 @@ On a board, `espflash monitor --elf ELF` (or `flash --monitor`) decodes them too
 `-L defmt` if it does not pick defmt from the ELF by itself (Chapter 26).
 
 > [!NOTE]
-> **S31:** esp-println's default `auto` mode picks a console for each write:
-> USB-Serial-JTAG once a USB host has polled the port, UART0 otherwise. In esp32sim the
-> S31's lines appear on USB-Serial-JTAG only, where the ROM and bootloader print too,
-> and the S3's on both consoles, so `--console all` shows them twice (Chapter 1).
-> `fw.py` passes `--console usb`, which suits both chips.
+> **Emulator:** esp-println's default `auto` mode picks a console for each write:
+> USB-Serial-JTAG once a USB host has polled the port, UART0 otherwise. In esp32sim a
+> host polls from the start, so a program's lines appear on USB-Serial-JTAG only, on
+> both chips. The ROM and bootloader print on both consoles, so `--console all` shows
+> their lines twice (Chapter 1). `fw.py` passes `--console usb`, which suits both chips.
 
 ## I²C (`esp_hal::i2c::master`)
 
@@ -639,7 +643,8 @@ let spi = Spi::new(
 ```
 
 - `Spi::new(spi, config) -> Result<Spi<'_, Blocking>, ConfigError>`; `with_sck`,
-  `with_mosi`, `with_miso`, `with_cs`. `Mode::_0` to `_3` set clock polarity and phase.
+  `with_mosi`, `with_miso`, and `with_cs` (**unstable**). `Mode::_0` to `_3` set clock
+  polarity and phase.
 - Blocking `write(&[u8])` and `transfer(&mut [u8])`; after `into_async()`,
   `transfer_in_place_async` and `flush_async`. The driver implements `SpiBus` from
   `embedded-hal` and `embedded-hal-async`.
@@ -659,24 +664,23 @@ DMA moves a buffer between memory and a peripheral while the core does something
 from macros that place them in DMA-capable internal RAM:
 
 ```rust,ignore
-use esp_hal::{dma_buffers, dma::{DmaRxBuf, DmaTxBuf}};
+use esp_hal::{dma_rx_buffer, dma_tx_buffer};
 
-let (rx_buffer, rx_descriptors, tx_buffer, tx_descriptors) = dma_buffers!(4096);
-let rx = DmaRxBuf::new(rx_descriptors, rx_buffer)?;
-let tx = DmaTxBuf::new(tx_descriptors, tx_buffer)?;
+let rx = dma_rx_buffer!(4092)?;         // a DmaRxBuf: the buffer and its descriptors
+let tx = dma_tx_buffer!(4092)?;         // a DmaTxBuf
 
 let mut spi = spi
     .with_dma(peripherals.DMA_CH0)      // S31: peripherals.DMA_AXI_CH0
-    .with_buffers(rx, tx)
+    .with_buffers(rx, tx)               // copy buffers, for data the DMA cannot read
     .into_async();
 spi.write_async(&frame).await?;
 ```
 
 | Item | Shape | Note |
 | --- | --- | --- |
-| `dma_buffers!(rx, tx)` or `dma_buffers!(n)` | `(rx_buf, rx_desc, tx_buf, tx_desc)` | static buffers and descriptors |
+| `dma_buffers!(rx, tx)` or `dma_buffers!(n)` | `(rx_buf, rx_desc, tx_buf, tx_desc)` | static `&mut` slices; wrap each in `DmaAlignedMut::new(..)?` for `new` |
 | `dma_rx_buffer!(n)`, `dma_tx_buffer!(n)` | `Result<DmaRxBuf>`, `Result<DmaTxBuf>` | buffer and descriptors in one step |
-| `DmaTxBuf::new(descriptors, buffer)` | `Result<DmaTxBuf, DmaBufError>` | `fill`, `as_mut_slice`, `set_length` |
+| `DmaTxBuf::new(descriptors, buffer)` | `Result<DmaTxBuf, DmaBufError>` | both `DmaAlignedMut`; `fill`, `as_mut_slice`, `set_length` |
 | `Spi::with_dma(channel)` | `SpiDma` | `with_buffers(rx, tx)` for the slice API |
 | `SpiDma` async | `write_async`, `read_async`, `transfer_async`, `half_duplex_write_async` | after `into_async()` |
 | `spi.half_duplex_write_buffer(mode, cmd, addr, dummy, len, buf)` | `Result<SpiDmaTransfer, (Error, SpiDma, Buf)>` | takes the driver and the buffer by value |
@@ -686,11 +690,12 @@ spi.write_async(&frame).await?;
   compute how many.
 - esp-hal notes that copy buffers (`with_buffers`) larger than 32,736 bytes are wasted,
   because no single DMA transfer of the SPI driver is longer.
-- Buffers outside DMA-capable memory, or misaligned ones, are copied through the
-  driver's buffers. PSRAM framebuffers need alignment and a cache write-back (Chapter
-  14). A slice from flash (a constant) with no copy buffers fails with
-  `DmaError(BufferTooSmall)`; the slice `half_duplex_write` copies always, and fails
-  with `Overflow` past its copy buffer.
+- A slice in internal RAM or PSRAM goes to the DMA where it is (the driver writes
+  PSRAM's cache back first); one elsewhere, such as a constant in flash, is copied
+  through the copy buffers, and without them fails with `DmaError(BufferTooSmall)`. The
+  slice `half_duplex_write` copies always, and fails with `Overflow` past its copy
+  buffer. A `DmaTxBuffer` of your own over PSRAM needs alignment and a cache write-back
+  (Chapter 14).
 
 > [!NOTE]
 > **S31:** SPI's DMA engine is the AXI GDMA, so the channel is `DMA_AXI_CH0`, not
@@ -714,7 +719,7 @@ let mut display = Builder::new(ILI9341Rgb565, interface)
 | --- | --- | --- |
 | `Builder::new(model, interface)` | mipidsi 0.10.0 | `.orientation(Orientation::new().rotate(Rotation::Deg90))`, `.color_order`, `.init(&mut delay)`; blocking |
 | `DrawTarget` | embedded-graphics 0.8.2 | `draw_iter`; override `fill_contiguous`, `fill_solid` |
-| `Drawable` | embedded-graphics | `fn draw<D: DrawTarget<Color = Self::Color>>(&self, &mut D)` |
+| `Drawable` | embedded-graphics | `fn draw<D: DrawTarget<Color = Self::Color>>(&self, &mut D) -> Result<Self::Output, D::Error>` |
 | `mono_font::iso_8859_1::FONT_10X20` | embedded-graphics | has `°`; the `ascii` fonts do not |
 | `target.translated(offset)` | embedded-graphics (`DrawTargetExt`) | draw at (0, 0), land at `offset` |
 | `Rgb565` | embedded-graphics | `into_storage().to_be_bytes()` for the wire |
@@ -732,7 +737,7 @@ let mut display = Builder::new(ILI9341Rgb565, interface)
 use esp_hal::lcd_cam::{LcdCam, lcd::dpi::{Config, Dpi, Format, FrameTiming}};
 
 let lcd_cam = LcdCam::new(peripherals.LCD_CAM);
-let dpi = Dpi::new(lcd_cam.lcd, peripherals.DMA_CH0, config)? // S3 only
+let dpi = Dpi::new(lcd_cam.lcd, peripherals.DMA_CH0, config)? // S31: DMA_AXI_CH0
     .with_pclk(pclk).with_hsync(hsync).with_vsync(vsync).with_de(de)
     .with_data0(d0) /* … */ .with_data15(d15);
 let running = dpi.send(true, ring).map_err(|(error, _, _)| error)?; // continuous
@@ -740,10 +745,10 @@ let running = dpi.send(true, ring).map_err(|(error, _, _)| error)?; // continuou
 
 | Item | Shape | Note |
 | --- | --- | --- |
-| `Config::default().with_frequency(rate)` | DPI `Config` | the pixel clock; esp-hal doubles it internally for the divider-of-2 erratum |
+| `Config::default().with_frequency(rate)` | DPI `Config` | the pixel clock; on the S3, esp-hal doubles it internally for the divider-of-2 erratum |
 | `FrameTiming { horizontal_blank_front_porch, .. }` | struct | its "front porch" is sync plus back porch in datasheet terms |
 | `Format { enable_2byte_mode: true, .. }` | struct | one 16-bit pixel on sixteen lines |
-| `dpi.send(next_frame_en, buf)` | `Result<DpiTransfer, (DmaError, Dpi, Buf)>` | `true` with a descriptor ring; `false` never completes in esp32sim `ab8af48c` |
+| `dpi.send(next_frame_en, buf)` | `Result<DpiTransfer, (DmaError, Dpi, Buf)>` | `true` with a descriptor ring; `false` never completes in esp32sim 0.5.0 |
 | `unsafe impl DmaTxBuffer` | `prepare() -> Preparation` | `start`, `accesses_psram`, `burst_align`, `check_owner`, `auto_write_back` |
 | `dpi.apply_dma_config(&DmaConfig::default().with_external_burst(DmaExternalBurst::Size64))` | `Result<(), DmaConfigError>` | `esp_hal::lcd_cam`; the PSRAM burst, set on the driver |
 | `DmaAlignedMut::new(slice)?.writeback()` | `esp_hal::dma::aligned` | checks a PSRAM buffer for DMA and writes its cache lines back |
@@ -757,6 +762,7 @@ let running = dpi.send(true, ring).map_err(|(error, _, _)| error)?; // continuou
 - The CO5300: TEON 0x35 with 0x00, then wait for TE's rising edge and send the window;
   a frame that misses a TE period halves the rate.
 - `waveshare-lcd4b` and `waveshare-amoled18-v2` need `--flash-mb 16 --psram-mb 8`.
+  esp32sim does not model the S31's LCD_CAM, so the DPI runs on the S3 only.
 
 ## Touch (Chapter 15)
 
@@ -770,7 +776,7 @@ let ft5x06 = Ft5x06::new(i2c, ft5x06::ADDRESS, (320, 480)).await?; // 0x38, vend
 let touches = controller.read().await?;    // TouchController: heapless::Vec<TouchPoint, 5>
 let transform = Transform::new(controller.resolution(), display_size);
 // Transform::rotated(resolution, panel_size, Rotation::Deg90); Round::inscribed(size)
-let point = transform.apply(touch);        // Option<Point>: None off the display
+let point = transform.apply(touch);        // None outside the controller's range
 ```
 
 Waiting for a touch, in `ch15-touch`'s `Sampler`:
@@ -853,10 +859,8 @@ A view (`oxivgl::view::View`) builds its widgets once and never waits:
 | `update(&mut self) -> Result<NavAction, WidgetError>` | every refresh period | `try_take` and `try_send` only |
 
 ```rust,ignore
-let mut large = StyleBuilder::new();
-large.text_font(MONTSERRAT_28);
-let large = large.build();                            // a Style: keep it beside its widgets
-let label = Label::new(screen)?;
+let large = Style::new(|s| { s.text_font(MONTSERRAT_28); }); // a counted handle
+let label = Label::new(screen)?;                      // add_style keeps a clone of it
 label.text("Lab Monitor").add_style(&large, Selector::DEFAULT).align(Align::Center, 0, -120);
 let button = Button::new(screen)?;
 button.size(160, 70).center();
@@ -878,21 +882,23 @@ let caption = Child::new(Label::new(&button)?);       // owned by the button: ne
   of your own is C (`tools/lv_font.py`), compiled by a build script with LVGL's headers
   (`DEP_LV_SRC_DIR`) and declared as an `extern` static wrapped in `Font::from_raw`.
 - Memory: LVGL's pool is `LV_MEM_SIZE` in `lv_conf.h`, 64 KiB on the chips (512 KiB on
-  the desktop); `lv_mem_monitor` reads it. Two 40-row draw buffers of 37.5 KiB in
-  internal RAM; a 32 KiB heap for oxivgl's own allocations.
+  the desktop); `lv_mem_monitor` reads it. Two 40-row draw buffers in internal RAM
+  (37.5 KiB each on a 480-pixel-wide panel); a 32 KiB heap for oxivgl's own allocations.
 - Building: `tools/fw.py` sets `CC_<target>` and `AR_<target>` to Espressif's GCC and
   archiver (and bindgen's sysroot on the S3); without them, LVGL fails to compile or
   links empty. `pip install pypng lz4` for oxivgl's build script.
-- Desktop (`code/desktop`, nightly Rust, SDL2): `LvglDriver::sdl(480, 480).title(c"..").build()`,
-  then `create` and `register_view_events` on the active screen, and a loop of
-  `update` and `timer_handler()`. Its `.cargo/config.toml` points `DEP_LV_CONFIG_PATH`
-  at the firmware's `lv-conf`.
+- Desktop (`code/desktop`, nightly Rust, SDL2):
+  `LvglDriver::sdl(480, 480).title(c"..").build()`, then `create` and
+  `register_view_events` on the active screen, and a loop of `update` and
+  `timer_handler()`. Its `.cargo/config.toml` points `DEP_LV_CONFIG_PATH` at the
+  firmware's `lv-conf`.
 - `lv_conf.h` makes LVGL use its own string functions: esp-rom-sys's `strnlen` takes a
-  signed limit and cut every text LVGL copies (scale labels) to one character, on the
-  emulator as on a board (Chapter 17).
+  signed limit, which cut every text LVGL copies (scale labels) to one character, on
+  the emulator as on a board (Chapter 17).
 - Boards: `waveshare-lcd4b` on the S3 (strips copied into the RGB panel's framebuffer,
-  bytes swapped) and `mosaico` on the S31 (strips straight to the CO5300); the
-  dashboard is S3 only, the round instrument runs on both chips.
+  bytes swapped) and `mosaico` on the S31 (strips straight to the CO5300). Chapter 17's
+  dashboard is S3 only; its round instrument runs on `waveshare-amoled18-v2` and
+  `mosaico`.
 
 ## LEDs, PWM and encoders (Chapter 12, S3)
 
@@ -917,15 +923,17 @@ RMT, timed pulse trains (`esp_hal::rmt`, **unstable**; the S31's has no esp32sim
 
 ```rust,ignore
 let rmt = Rmt::new(peripherals.RMT, RmtConfig::default())?.into_async();
+let channel = (peripherals.RMT_CH0, /* … */ peripherals.RMT_CH6); // 7 blocks of 48 codes
 let mut tx = rmt                                    // S3: RMT_CH0–3 transmit
-    .async_tx_channel(peripherals.RMT_CH0, TxConfig::default()
+    .async_tx_channel(channel, TxConfig::default()
         .with_tick_rate(Rate::from_mhz(80)).with_idle_level(Level::Low))?
     .with_pin(peripherals.GPIO8);                   // borrows `rmt`
 let code = PulseCode::new(Level::High, 32, Level::Low, 68); // a WS2812 zero at 80 MHz
 tx.transmit_async(&codes).await?;                   // TxError; the driver adds the end marker
 ```
 
-PCNT, a quadrature encoder (`esp_hal::pcnt`, **unstable**; the S31's has no esp32sim model):
+PCNT, a quadrature encoder (`esp_hal::pcnt`, **unstable**; the S31's has no esp32sim
+model):
 
 ```rust,ignore
 let unit = Unit::new(peripherals.PCNT0_UNIT0);     // i16 counter
@@ -947,7 +955,7 @@ let now = unit.value();                             // diff with i16::wrapping_s
 
 ## Analog and sound (Chapter 13, S3)
 
-ADC, one-shot (`esp_hal::analog::adc`; the S31's has no esp32sim model):
+ADC, one-shot (`esp_hal::analog::adc`, **unstable**; the S31's has no esp32sim model):
 
 ```rust,ignore
 let mut config = AdcConfig::new();
@@ -968,7 +976,7 @@ I²S with DMA streams (`esp_hal::i2s::master`, **unstable**; on the S31 since 1.
 let config = TdmConfig::new_tdm_philips()
     .with_sample_rate(Rate::from_hz(16_000))
     .with_data_format(DataFormat::Data16Channel16) // Data32Channel32 for 32-bit slots
-    .with_channels(Channels::STEREO);               // MONO: one slot
+    .with_channels(Channels::STEREO);               // MONO: one of the two slots
 let i2s = I2s::new(peripherals.I2S0, peripherals.DMA_CH0, config)?.into_async();
 let tx = i2s.i2s_tx.with_bclk(bclk).with_ws(ws).with_dout(dout).build();
 let mut buffer = dma_tx_stream_buffer!(8000, 1000); // at least four descriptors
@@ -1008,7 +1016,7 @@ let info = controller.connect_async().await?;                        // Connecti
 let heard = controller.scan_async(&ScanConfig::default()).await?;    // a Vec: needs the heap
 let lost = controller.wait_for_disconnect_async().await?;            // lost.reason: DisconnectReason
 
-static RESOURCES: StaticCell<StackResources<4>> = StaticCell::new(); // one per socket, DNS's too
+static RESOURCES: StaticCell<StackResources<4>> = StaticCell::new(); // a socket each, DHCP and DNS too
 let rng = esp_hal::rng::Rng::new();
 let seed = u64::from(rng.random()) << 32 | u64::from(rng.random());
 let (stack, runner) = embassy_net::new(Interface::station(),
@@ -1025,27 +1033,30 @@ let address = stack.config_v4().map(|c| c.address.address());
 | `stack.dns_query(name, DnsQueryType::A)` | `Result<Vec<IpAddress, _>, dns::Error>` | feature `dns` |
 | `Watch<CriticalSectionRawMutex, LinkState, 4>` | the link's state for every task | the connection task owns the controller |
 
-A setup access point (`ch18_setup_ap`): `Config::AccessPoint(AccessPointConfig::default()
-.with_ssid(..).with_channel(6).with_authentication(..))`, `Interface::access_point()`,
-`embassy_net::Config::ipv4_static(StaticConfigV4 { address: Ipv4Cidr::new(ip, 24), .. })`,
-and a DHCP server from edge-dhcp, since embassy-net has a client only:
+A setup access point (`ch18_setup_ap`) uses
+`Config::AccessPoint(AccessPointConfig::default().with_ssid(..).with_channel(6)
+.with_authentication(..))`, `Interface::access_point()`,
+`embassy_net::Config::ipv4_static(StaticConfigV4 { address: Ipv4Cidr::new(ip, 24),
+.. })`, and a DHCP server from edge-dhcp, since embassy-net has a client only:
 `edge_dhcp::io::server::run(&mut Server::<_, 4>::new(now, ip), &ServerOptions::new(ip,
-Some(&mut gateway)), &mut socket, &mut buffer)` over an `edge_nal_embassy::Udp` socket.
+Some(&mut gateway)), &mut socket, &mut buffer)`, with a socket from
+`edge_nal_embassy::Udp::new(stack, buffers).bind(..)`.
 `wait_for_access_point_connected_event_async` reports stations that join and leave.
 
-- Credentials at build time: `option_env!("LAB_SSID")` and friends (Chapter 21 moves
-  them to flash).
+- Credentials at build time: `option_env!("LAB_SSID")` and friends (Chapter 21's
+  Exercise 2 moves them to flash).
 - Emulator: `--wifi ssid=lab,psk=...` (the station gets 10.0.2.15), `--net none,epoch=S`
   for reproducible runs, `--pcap F`.
 - **S31** without a board: its eFuse holds no MAC address, so a firmware that serves
   ports sets one before the radio starts (Chapter 19):
   `esp_hal::efuse::override_mac_address(MacAddress::new_eui48(mac))` when
   `efuse::base_mac_address()` is all zeros. `--board mosaico` has one.
-- Tests: `Air::new().access_point("ssid=lab,psk=lab-pass-2026").network(Network::Collector(
-  collector.clone()))` with `Sim::builder(&fw).air(air)`; `sim.clear_air()` and
-  `sim.set_air(&air)` take the network away and back; `Collector::new(7878)` has
-  `lines()`, `connections()`, `refused()`, `set_refusing(bool)` and `close_all()`.
-  `Network::Offline`, `Host` (the real network) and `Lan` are the other choices.
+- Tests: `Air::new().access_point("ssid=lab,psk=lab-pass-2026")
+  .network(Network::Collector(collector.clone()))` with `Sim::builder(&fw).air(air)`;
+  `sim.clear_air()` and `sim.set_air(&air)` take the network away and back;
+  `Collector::new(7878)` has `lines()`, `connections()`, `refused()`,
+  `set_refusing(bool)` and `close_all()`. `Network::Offline`, `Host` (the real
+  network) and `Lan` are the other choices.
 
 ## Protocols (Chapter 19)
 
@@ -1209,10 +1220,12 @@ let mut entries = log.iter().await?;                   // next(&mut buf), oldest
   opt-level = 2`, and the same for `dev`.
 - espflash takes the table as `--partition-table partitions.csv`; `tools/fw.py` passes
   a crate's own.
-- SD cards (S3 in esp32sim): esp-hal's `SdHostController::new(SDHOST, ..)?.slot::<0>(..)`,
-  the pins, `into_async()`; `sdio::BlockDevice::new_sd_card(slot, hz, Delay).await`; then
-  embedded-sdmmc's `VolumeManager::new(device, clock)`, `open_volume(VolumeIdx(0))`,
-  `open_root_dir()`, `open_file_in_dir(name, Mode::ReadWriteCreateOrAppend)`.
+- SD cards (S3 in esp32sim): esp-hal's
+  `SdHostController::new(SDHOST, ..)?.slot::<0>(..)`, the pins, `into_async()`;
+  `sdio::BlockDevice::new_sd_card(slot, hz, Delay).await`; then embedded-sdmmc's
+  `VolumeManager::new(Card::new(card), clock)`, `open_volume(VolumeIdx(0))`,
+  `open_root_dir()`, `open_file_in_dir(name, Mode::ReadWriteCreateOrAppend)`. `Card`
+  (`ch21-storage`) makes the async card the blocking `BlockDevice` embedded-sdmmc takes.
 - Emulator: `--flash-file F` keeps the flash in a file from one run to the next
   (exactly `--flash-mb` in size; written back at exit); `--flash-out F` only dumps it.
   `tools/fw.py ... run -- --flash-file F` writes the new program on top and keeps
@@ -1275,7 +1288,7 @@ what it uses:
 impl BoardModel for LabBoard {
     fn name(&self) -> &'static str { "lab-board" }
     fn i2c_devices(&mut self) -> Vec<(u8, u8, Box<dyn I2cDevice>)> { /* (bus, address, model) */ }
-    fn uses_gpio_edges(&self) -> bool { true }      // the S3 calls advance_to only then
+    fn uses_gpio_edges(&self) -> bool { true }      // the default; false: no advance_to on the S3
     fn advance_to(&mut self, cycle: VirtualCycle) { /* the chip's time, in the board's clock */ }
     fn report(&self) -> String { /* lines for the end of the run */ }
     // gpio_changes, gpio_output_at, take_edges, input_levels, rmt_frame, uart_tx,
@@ -1297,7 +1310,7 @@ fn spi_transfer(&mut self, host: u8, tx: &[u8], rx_len: usize) -> Vec<u8> {
 
 | Item | What it is | Note |
 | --- | --- | --- |
-| `VirtualCycle` | a `u64` of the chip's clock | `Chip::board_clock_hz()`: 240 MHz on the S3, nanoseconds (1 GHz) on the S31 |
+| `VirtualCycle` | a `u64` count of the board's clock | `Chip::board_clock_hz()`: 240 MHz on the S3, nanoseconds (1 GHz) on the S31 |
 | `SimBuilder::board_model(model)` | boots the chip on your model | `.board(..)` still names the carrier, which sets flash, PSRAM and the S31's flash part |
 | `SharedDevice<D>` | a device model a test holds | is itself an `I2cDevice`, so a board can put it on the bus |
 | `esp32sim_s3::board::make_board(name)` | `Option<esp_soc::Board>`, a `Box<dyn BoardModel>` of esp32sim's | wrap it and forward every call to keep the carrier's parts; `esp32sim_s31::board` on the S31 |
@@ -1325,9 +1338,9 @@ The book's peer is `lab-heater`; a harness line's `peer=lab-heater` makes
 - **S31:** its bus calls `advance_to` (in nanoseconds), `i2c_devices`, `gpio_changes`,
   `spi_transfer` and the input hooks, but not `gpio_output_at`, `uart_tx`, `uart_rx`,
   `released_inputs`, `touch_at` or `lcd_frame`; the CLI refuses `socket:` on it.
-- esp-hal's `Uart::new` returns on the S3 since esp32sim's #478 (in the book's pin
-  since `dbd421ae`), and the heater rig answers a bench computer on UART1; on the S31's
-  UART1 it still never returns (Trial T14).
+- esp-hal's `Uart::new` returns on the S3 since esp32sim's #478, and the heater rig
+  answers a bench computer on UART1; on the S31's UART1 it still never returns (Trial
+  T14).
 - The CLI cannot load a board of your own: `--board` takes esp32sim's boards and
   `socket:`. A model called at every tick wants `opt-level = 3` in the host's dev
   profile (Chapter 25).
@@ -1346,7 +1359,7 @@ ble = ["bsp-lcd4b?/ble", "esp-radio/ble", ...]   # `?`: only if the crate is on
 ```
 
 ```rust,ignore
-#[cfg(feature = "s3")] pub use bsp_lcd4b as bsp;   // the only cfg: the board is `bsp`
+#[cfg(feature = "s3")] pub use bsp_lcd4b as bsp;   // the only chip cfg: the board is `bsp`
 #[cfg(feature = "s31")] pub use bsp_mosaico as bsp;
 
 // The board crate says how much internal RAM the heap takes: the bootloader's
@@ -1356,7 +1369,7 @@ if bsp::DRAM_HEAP != 0 {
     esp_alloc::heap_allocator!(size: bsp::DRAM_HEAP);
 }
 // In a host test, the product's board: the ring and the tilt sensor on the S3 only.
-let board = LabBoard::new(chip)?.with_extras(Extras::LCD4B)?;
+let board = LabBoard::new(Chip::S3)?.with_extras(Extras::LCD4B)?; // S31: no extras
 ```
 
 - The S3's main stack is whatever main RAM leaves after the statics: read `_stack_end`
@@ -1384,10 +1397,10 @@ esp_bootloader_esp_idf::esp_app_desc!();
 ESP-IDF's second-stage bootloader, which both chips boot through, looks for an
 application descriptor in every image. The macro without arguments fills it from the
 crate's `CARGO_PKG_NAME` and `CARGO_PKG_VERSION`, the build time and a few constants,
-and places it in a static named `ESP_APP_DESC`. The nine-argument form sets every field,
-among them `secure_version`. espflash 4 checks for the descriptor when it writes an
-image and stops with an error if it is missing, unless you pass
-`--ignore-app-descriptor`.
+and places it in a static named `ESP_APP_DESC`. The nine-argument form takes every
+field as an argument, among them `secure_version`, except the magic word and the ELF's
+hash. espflash 4 checks for the descriptor when it writes an image and stops with
+an error if it is missing, unless you pass `--ignore-app-descriptor`.
 
 The same crate reads the partition table and handles OTA updates (Chapters 21 and 23).
 `PartitionEntry::as_flash_region` returns a `Result`, and the partition table, flash and
@@ -1470,7 +1483,7 @@ Firmware in esp32sim, through `sim-harness`:
 ```rust,ignore
 let firmware = Firmware::build(Chip::S3, "ch10-testing", "ch10_alarm")?;
 let tmp102 = SharedDevice::new(PointerThermometer::tmp102());
-let mut sim = Sim::builder(&firmware)               // .board(Board::Mosaico), .script(..)
+let mut sim = Sim::builder(&firmware)               // .board(Board::WaveshareLcd4b), .script(..)
     .i2c_device(0, 0x48, &tmp102)
     .boot()?;
 sim.run_until_console("(sampled at 2000 ms)", Duration::from_secs(5))?;
@@ -1487,10 +1500,10 @@ What later chapters added to `sim-harness`, beside the sections above that use t
 
 | Item | Chapter | What it does |
 | --- | --- | --- |
-| `Firmware::esp32sim_demo(chip, name)`, `Firmware::built(chip, bin)` | 17 | a demo image from esp32sim's browser page; an image `fw.py image` already wrote, without building |
-| `SimBuilder::board(Board::WaveshareLcd4b)`, `.flash_mb(n)`, `.script(text)`, `.imu_motion(1)` | 10, 14, 17 | the board, flash size, a script and the motion script, as the CLI's flags |
-| `sim.frame()?` | 11, 14 | `Frame`: `pixel(x, y)`, `rows()`, `save_png(path)` |
-| `sim.press(pin, hold)`, `sim.turn_knob(n)`, `sim.leds()?` | 12 | buttons, the encoder, the board's LEDs as `[r, g, b]` |
+| `Firmware::esp32sim_demo(chip, name)` | 17 | a demo image from esp32sim's browser page |
+| `SimBuilder::board(Board::WaveshareLcd4b)`, `.script(text)`, `.imu_motion(1)` | 10, 14, 17 | the board, a script and the motion script, as the CLI's flags |
+| `sim.frame()?` | 11, 14, 17 | `Frame`: `pixel(x, y)`, `rows()`, `save_png(path)` |
+| `sim.turn_knob(n)`, `sim.leds()?` | 12 | the encoder, the board's LEDs as `[r, g, b]` |
 | `sim.set_voltage(pin, v)`, `sim.push_microphone(port, &frames)`, `sim.audio()` | 13, 25 | ADC input, I²S input, captured audio (`Audio::between`) |
 | `TouchScript`, `touch::{circle, line, polyline}` | 15 | touch strokes as script text |
 | `.air(Air)`, `sim.set_air`, `sim.clear_air`, `Collector`, `Lan`, `TlsServer`, `Broker` | 18, 19 | the network around the chip |
@@ -1498,9 +1511,9 @@ What later chapters added to `sim-harness`, beside the sections above that use t
 | `sim.now()`, `sim.reboots()` | 10, 23 | emulated time; resets since power-on |
 | `.board_model(model)`, `Chip::board_clock_hz`, `Chip::soc_name` | 24 | boards of your own |
 
-`firmware-tests` holds every chapter's emulated tests, one file per chapter
-(`tests/chNN_*.rs`); `cargo +stable test -p firmware-tests --test ch24_board_models`
-runs one.
+`firmware-tests` holds every chapter's emulated tests, in files named after their
+chapter (`tests/chNN_*.rs`); `cargo +stable test -p firmware-tests --test
+ch24_board_models` runs one.
 
 ## Where the two chips differ
 
@@ -1511,10 +1524,9 @@ runs one.
 | `CpuClock::max()` | 240 MHz | 320 MHz |
 | interrupt priorities | `Priority1`–`Priority3` | `Priority1`–`Priority8` |
 | SPI DMA channel | `DMA_CH0` (AHB GDMA) | `DMA_AXI_CH0` (AXI GDMA) |
-| esp-println `auto` output in esp32sim | UART0 and USB-Serial-JTAG | USB-Serial-JTAG |
 | missing in esp-hal 1.3.0 | — | LEDC, MCPWM |
-| radio (esp-radio 1.0.0-rc.0) | Wi-Fi and BLE | Wi-Fi and BLE; no BLE in esp32sim |
-| sleep (esp-hal 1.3.0) | `LowPower`: light and deep sleep | `LowPower` as well; esp32sim does not model sleep |
+| radio (esp-radio 1.0.0-rc.0) | Wi-Fi and BLE; esp32sim runs the Wi-Fi only (Chapter 20) | Wi-Fi and BLE; esp32sim has no S31 Bluetooth |
+| sleep (esp-hal 1.3.0) | `LowPower`: light and deep sleep | `LowPower` as well; not tried in esp32sim (Chapter 23) |
 | in esp32sim (Chapter 23) | RTC watchdog at half time; deep sleep ends at the RTC timer only, light sleep never | watchdogs do not count; a reset clears LP memory |
 | MAC address in esp32sim (Chapter 19) | in the eFuse | none on a bare chip: set one before the radio starts; `--board mosaico` has one |
 | a board of your own (Chapter 24) | the hooks Chapter 24 uses; `socket:` boards | fewer hooks (no UART, no `gpio_output_at`); no `socket:` |

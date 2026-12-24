@@ -42,11 +42,12 @@ pub use board::{Board, Memory, UnknownBoard};
 pub use chip::{Chip, UnknownChip};
 pub use device::SharedDevice;
 pub use error::SimError;
+/// The trait every I²C device model implements (esp32sim's `esp-periph`), for models
+/// a test writes itself.
+pub use esp_periph::i2c::I2cDevice;
 /// esp32sim's device models (`PointerThermometer` for the TMP102, `Aht20`, `Bmp280`
 /// and others), to give a test its own with [`SharedDevice`].
 pub use esp_soc::devices;
-/// The trait every I²C device model implements, for models a test writes itself.
-pub use esp32sim_s3::i2c::I2cDevice;
 pub use firmware::Firmware;
 pub use lab_broker::{Broker, Message};
 pub use lan::{HttpFiles, HttpRequest, HttpResponse, Lan, Peer};

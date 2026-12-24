@@ -41,9 +41,9 @@ chapter says where.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `ab8af48c`, on the bare
-module (`--board none`): the network is the emulator's, not a board's, so no board
-model is needed.
+Every run in this chapter is emulated, in esp32sim 0.5.0, on the bare module
+(`--board none`): the network is the emulator's, not a board's, so no board model is
+needed.
 
 | Program | ESP32-S3 | ESP32-S31 | What it shows |
 | --- | --- | --- | --- |
@@ -110,9 +110,9 @@ that the second-stage bootloader used and that is free once the application runs
 ```
 
 The radio takes about 50 KB of the heap when it starts (49,048 bytes on the S3, 52,264
-on the S31), and peaks at 54 to 56 KB while joining. The rest of each program, embassy-net
-included, allocates nothing: its sockets' buffers are arrays the caller owns, as you
-will see.
+on the S31), and peaks at 54 to 56 KB while joining. The rest of each program,
+embassy-net included, allocates nothing: its sockets' buffers are arrays the caller
+owns, as you will see.
 
 `WifiController::new` takes the `WIFI` peripheral and a `ControllerConfig`, whose
 defaults set the buffer counts above, and returns the controller. Creating it starts
@@ -176,9 +176,9 @@ and no strength; a spec such as `ssid=lab,chan=11,rssi=-60` changes both.
 
 > [!NOTE]
 > **S31:** the S31's scan lists the same four networks since esp32sim's pull request
-> #484, which is in the revision the book pins. Before it, the S31's machine did not
-> pass the nearby networks to its Wi-Fi model, so its scan listed only `lab` and
-> `guest`: one of the emulator gaps Trial T5 recorded, and one the book closed
+> #484, which is in release 0.5.0, the one the book pins. Before it, the S31's machine
+> did not pass the nearby networks to its Wi-Fi model, so its scan listed only `lab`
+> and `guest`: one of the emulator gaps Trial T5 recorded, and one the book closed
 > upstream.
 
 ## Joining a network
@@ -768,10 +768,10 @@ telemetry: connection lost at 11037 ms: ConnectionReset
 telemetry: 127.0.0.1:7878 unreachable at 17037 ms
 link: nothing gets through at 17037 ms; leaving
 link: online at 10.0.2.15 after 18073 ms
-telemetry: connected to 127.0.0.1:7878 at 18074 ms
+telemetry: connected to 127.0.0.1:7878 at 18073 ms
 telemetry: the collector closed at 19074 ms
 telemetry: connected to 127.0.0.1:7878 at 20074 ms
-telemetry: 20 sent, 0 waiting, 0 dropped; heap peak 49728 bytes
+telemetry: 20 sent, 0 waiting, 0 dropped; heap peak 51852 bytes
 telemetry: done
 ```
 
@@ -782,8 +782,8 @@ an error: without the check, this is where the reading was lost. The router had 
 back since 9.5 s, but the station never noticed it had gone, and the access point
 that came back did not know the station, so it dropped its frames. The next `connect`
 got no answer; the program's deadline ended it at 17.0 s; the sender reported the
-network unreachable; the connection task left and joined again, and a millisecond
-later the readings waiting since 00:00:06 went out on a new connection. At 19.07 s the
+network unreachable; the connection task left and joined again, and at once the
+readings waiting since 00:00:06 went out on a new connection. At 19.07 s the
 collector restarted, the firmware saw the FIN, paused a second and reconnected. The
 S31's run is the same within a few milliseconds.
 
@@ -794,7 +794,7 @@ in the NAT when the air was cut at the moment it was sent ("Data in flight" amon
 pitfalls). None of them shows on a desk where the router never restarts.
 
 > [!NOTE]
-> **Emulator:** at `ab8af48c`, a station whose access point leaves the air is never
+> **Emulator:** in esp32sim 0.5.0, a station whose access point leaves the air is never
 > told. A real station's driver notices the missing beacons within a few seconds and
 > reports `BeaconTimeout` (reason 200), and an access point that comes back answers a
 > stranger's data with a deauthentication (reason 7), which the station reports too.
@@ -816,7 +816,9 @@ What is behind the access points is `--net`'s choice:
 - **`--net nat`** (the default) relays the firmware's TCP and UDP through ordinary
   sockets on your computer, with no root rights and no virtual network device. Your
   computer resolves the names, and SNTP goes to the server the firmware names. Use it
-  to talk to real servers, or to a program on your computer.
+  to talk to real servers, or to a program on your computer. With `station=A.B.C.D`,
+  as in `--net nat,station=192.168.1.50`, the station leases that address in place of
+  10.0.2.15, with the gateway and resolver on its /24.
 - **`--net none,epoch=S`** keeps everything inside the emulator: DHCP and ARP answer,
   every name resolves to 10.0.2.3, SNTP answers with the time `S` plus the emulated
   time, and every TCP connection gets an immediate reset. Nothing depends on your
@@ -1013,17 +1015,16 @@ MQTT's at quality of service 1, closes that gap.
 
 > [!NOTE]
 > **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), built with a
-> home router's network in `LAB_SSID` and `LAB_PASSPHRASE`, `ch18_scan_join` joined
-> after about 1.2 s in every run (1,198 ms in the last), against 1,635 in esp32sim, and
-> the router's DHCP gave it an address 250 to 270 ms later. The networks it heard
-> changed from run to run, four to six of the neighbors'. `ch18_tcp_telemetry` joined as well, but kept the
-> book's collector, 127.0.0.1:7878: on a board that is the board itself, so every
-> reading was unreachable, and the program left the network and rejoined it every six
-> seconds, as this chapter's design intends. Build it with your computer's address in
-> `LAB_COLLECTOR`. `ch18_setup_ap` put its access point on the air after 854 ms (498 in
-> esp32sim); no phone joined it. The board ran the programs as built with esp-hal 1.2.3,
-> before the book moved to 1.3; the esp32sim figures are esp-hal 1.3's. Signal strength
-> over a day, antennas and routers that restart have not been tried yet.
+> home router's network in `LAB_SSID` and `LAB_PASSPHRASE`, `ch18_scan_join` heard ten
+> networks, joined after 1,662 ms, against 1,635 in esp32sim, and the router's DHCP gave
+> it an address 284 ms later. `ch18_tcp_telemetry` joined as well, but kept the book's
+> collector, 127.0.0.1:7878: on a board that is the board itself, so every reading was
+> unreachable, and the program left the network and rejoined it about every six seconds,
+> as this chapter's design intends, and ended with the emulated run's count: 0 sent, 16
+> waiting, 4 dropped. Build it with your computer's address in `LAB_COLLECTOR`.
+> `ch18_setup_ap` put its access point on the air after 850 ms (498 in esp32sim); no
+> phone joined it. Signal strength over a day, antennas and routers that restart have
+> not been tried yet.
 
 ## Common pitfalls
 

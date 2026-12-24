@@ -146,7 +146,7 @@ async fn main(_spawner: Spawner) {
     let external_taken = esp_alloc::HEAP.used() - used - internal_taken;
     let buffers = [
         ("internal", dma_internal.as_slice(), internal_taken),
-        ("external", &dma_external, external_taken),
+        ("external", dma_external.as_slice(), external_taken),
     ];
     for (name, buffer, taken) in buffers {
         let place = map.place(buffer);

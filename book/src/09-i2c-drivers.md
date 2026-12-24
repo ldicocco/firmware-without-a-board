@@ -1,7 +1,7 @@
 # I²C and Sensor Drivers
 
-Most sensors you connect to a microcontroller speak I²C. It needs two wires, a clock and a
-data line, shared by every device on the bus, and each device answers to its own 7-bit
+Most sensors you connect to a microcontroller speak I²C. It needs two wires, a clock and
+a data line, shared by every device on the bus, and each device answers to its own 7-bit
 address. A thermometer, a pressure sensor, a current monitor and an IMU can all sit on
 the same two pins. That economy has a price. The protocol is slow, one misbehaving
 device can hold the whole bus, and every device has its own register map that you learn
@@ -61,8 +61,8 @@ transaction looks like this:
    address pulls it low: an ACK. If no device does, the line stays high: a NACK, and the
    controller knows nobody is there.
 4. **Data.** Bytes follow, eight bits each, and the receiver acknowledges each one. When
-   the controller reads, it is the receiver: it ACKs every byte it wants more after and
-   NACKs the last one, which tells the device to stop sending.
+   the controller reads, it is the receiver: it ACKs every byte after which it wants
+   more and NACKs the last one, which tells the device to stop sending.
 5. **Stop.** The controller lets SDA rise while SCL is high, and the bus is free.
 
 Data changes only while SCL is low. A change of SDA while SCL is high is a start or a
@@ -104,8 +104,8 @@ Here is a temperature read at the level of bytes:
 
 The common speeds are 100 kHz (standard mode) and 400 kHz (fast mode). Each byte takes
 nine clocks, so at 400 kHz the read above, five bytes with its two starts, takes about
-0.12 ms; at 100 kHz, about half a millisecond. That is slow next to SPI (Chapter 11), but
-a sensor read a few times a second does not notice.
+0.12 ms; at 100 kHz, about half a millisecond. That is slow next to SPI (Chapter 11),
+but a sensor read a few times a second does not notice.
 
 A device that needs more time can hold SCL low after a byte. This is *clock stretching*,
 and the controller waits until the device lets go. A device that never lets go of SDA,
@@ -124,31 +124,32 @@ configuration, attach two pins, and choose blocking or async:
 ```
 
 `Config::default()` runs at 100 kHz. `with_frequency` changes that, and `I2c::new`
-returns a `Result` because a configuration can be wrong: `ConfigError::FrequencyOutOfRange`
-for a frequency the controller cannot produce, `TimeoutTooLong` for a bus timeout it
-cannot count. The pins go through the GPIO matrix, so any pin that can be an output
-works for either line. Given a pin singleton such as `peripherals.GPIO8`, esp-hal makes
-it an open-drain output with its input enabled, which is what an I²C line is, and turns
-on the chip's internal pull-up. That pull-up is weak, tens of kΩ, enough for a short
-bus at a low speed and no substitute for the resistors on a breakout. To configure a
-pin differently, pass a `Flex` pin you have configured yourself, and esp-hal leaves it
-as it is.
+returns a `Result` because a configuration can be wrong:
+`ConfigError::FrequencyOutOfRange` for a frequency the controller cannot produce,
+`TimeoutTooLong` for a bus timeout it cannot count. The pins go through the GPIO matrix,
+so any pin that can be an output works for either line. Given a pin singleton such as
+`peripherals.GPIO8`, esp-hal makes it an open-drain output with its input enabled, which
+is what an I²C line is, and turns on the chip's internal pull-up. That pull-up is weak,
+tens of kΩ, enough for a short bus at a low speed and no substitute for the resistors on
+a breakout. To configure a pin differently, pass a `Flex` pin you have configured
+yourself, and esp-hal leaves it as it is.
 
-The driver starts in blocking mode, with `write`, `read`, `write_read` and `transaction`.
-`into_async()` adds the async versions, `write_async`, `read_async`, `write_read_async`
-and `transaction_async`, which wait for the controller's interrupt instead of spinning.
-In both modes `I2c` implements the `I2c` trait of `embedded-hal` 1.0, and in async mode
-also the one of `embedded-hal-async` 1.0. Those traits are why driver crates work with
-esp-hal without knowing it exists. A driver asks for "something that implements
-`embedded_hal_async::i2c::I2c`", and esp-hal's `I2c<'_, Async>` is one such thing,
-`embassy-embedded-hal`'s shared-bus device is another, and a mock is a third.
+The driver starts in blocking mode, with `write`, `read`, `write_read` and
+`transaction`. `into_async()` adds the async versions, `write_async`, `read_async`,
+`write_read_async` and `transaction_async`, which wait for the controller's interrupt
+instead of spinning. In both modes `I2c` implements the `I2c` trait of `embedded-hal`
+1.0, and in async mode also the one of `embedded-hal-async` 1.0. Those traits are why
+driver crates work with esp-hal without knowing it exists. A driver asks for "something
+that implements `embedded_hal_async::i2c::I2c`", and esp-hal's `I2c<'_, Async>` is one
+such thing, `embassy-embedded-hal`'s shared-bus device is another, and a mock is a
+third.
 
 When a transaction fails, esp-hal returns its own `Error` enum. The variants you will
 meet are `AcknowledgeCheckFailed`, with a reason (`Address`, `Data` or `Unknown`),
-`Timeout` and `ArbitrationLost`. Through the trait, every HAL's error also has a `kind()`
-that maps it to `embedded-hal`'s `ErrorKind`, the same on every chip, and `ErrorKind`
-implements `Display`. The driver below uses that to print bus errors without knowing
-whose bus it is on.
+`Timeout` and `ArbitrationLost`. Through the trait, every HAL's error also has a
+`kind()` that maps it to `embedded-hal`'s `ErrorKind`, the same on every chip, and
+`ErrorKind` implements `Display`. The driver below uses that to print bus errors without
+knowing whose bus it is on.
 
 > [!NOTE]
 > **Changed in esp-hal 1.x:** Older code passes the pins, a frequency and the clocks to
@@ -314,9 +315,9 @@ Three details are worth reading twice:
   `embassy_time::Delay` implements. While it waits, other tasks and other drivers on
   the bus run.
 
-The driver is async only. Several crates on crates.io keep a blocking and an async API in
-one source with the `maybe-async-cfg` crate, `embedded-aht20` and `ina226` among them.
-Every program in this book is async, so the book's own drivers do not pay for that
+The driver is async only. Several crates on crates.io keep a blocking and an async API
+in one source with the `maybe-async-cfg` crate, `embedded-aht20` and `ina226` among
+them. Every program in this book is async, so the book's own drivers do not pay for that
 macro machinery.
 
 ### Tests on the host
@@ -355,11 +356,11 @@ The start of the program, after the bus you saw above:
 {{#include ../../code/firmware/ch09-i2c-drivers/golden/ch09_tmp102-s3.txt:1:6}}
 ```
 
-(Emulated, esp32sim at revision `ab8af48c`, as every run in this chapter.) The
-configuration is the power-up default, field by field, through the derived `Debug`. The
-temperature is 25 °C because that is what esp32sim's TMP102 model measures until
-someone changes it. The model has a setter for that, but no command-line flag, and
-Chapter 10's tests use it through the emulator's library.
+(Emulated, esp32sim 0.5.0, as every run in this chapter.) The configuration is the
+power-up default, field by field, through the derived `Debug`. The temperature is 25 °C
+because that is what esp32sim's TMP102 model measures until someone changes it. The
+model has a setter for that, but no command-line flag, and Chapter 10's tests use it
+through the emulator's library.
 
 ### The alert
 
@@ -476,9 +477,9 @@ The book's choices, pinned in the workspace:
 
 The first choice for the BMP280 was the `bme280` crate, 0.5.1, the most downloaded. Its
 `async` feature turns on `type_alias_impl_trait` and `impl_trait_in_assoc_type`, two
-unstable language features. The S3's `esp` toolchain accepts unstable features (it has
-to, for `-Zbuild-std`), so the crate built and ran there. The S31's stable Rust refused
-it:
+unstable language features. Espressif's toolchain for the S3, `esp-1.100`, accepts
+unstable features (it has to, for `-Zbuild-std`), so the crate built and ran there. The
+S31's stable Rust refused it:
 
 ```text
 error[E0554]: `#![feature]` may not be used on the stable release channel
@@ -648,9 +649,9 @@ nothing on the bus misreads a one-byte read as a command. Some parts do, which i
 tools such as Linux's `i2cdetect` offer both reads and zero-length writes.
 
 > [!NOTE]
-> **S31:** This program is Trial T2's I²C part. esp-hal 1.3.0's I²C master works on the
-> emulated S31 exactly as on the S3, including the acknowledge error for a missing
-> device. The same trial reads the S31's random number generator, whose emulated
+> **S31:** This program grew out of Trial T2's I²C part. esp-hal 1.3.0's I²C master
+> works on the emulated S31 exactly as on the S3, including the acknowledge error for a
+> missing device. The same trial reads the S31's random number generator, whose emulated
 > words change from call to call but repeat from run to run, which Chapter 19 takes up.
 
 ### The fuel gauge, through a crate
@@ -669,9 +670,9 @@ read it more than twice a second.
 
 ### Two small drivers
 
-There is no async crate for the BMI270 (the `bmi2` crate is blocking) and none at all for
-the BMM150, so the chapter's crate, `ch09-i2c-drivers`, has a small driver for each in
-its library. They follow the TMP102's pattern: generic over `I2c`, an error type with
+There is no async crate for the BMI270 (the `bmi2` crate is blocking) and none at all
+for the BMM150, so the chapter's crate, `ch09-i2c-drivers`, has a small driver for each
+in its library. They follow the TMP102's pattern: generic over `I2c`, an error type with
 `Display` and `From`, registers named after the datasheet. Each does one job only.
 
 The BMI270 driver checks the chip ID (0x24), turns the advanced power saving off,
@@ -734,14 +735,13 @@ axis, and the length would wobble as the board turned. The x component reads 20.
 rather than 20.0 because one count of the BMM150 is about 0.3 µT, and the model rounds
 the raw value away from zero.
 
-On stable Rust, `f32::sqrt` and the other math functions come from the standard
-library, not from `core`, so a `no_std` program needs them from a crate. The program
-takes `sqrtf` from `libm`, a pure-Rust port of the C math library. The first version
-used the `micromath` crate, which was already in the build as a dependency of
-`weather-utils`. Its `sqrt` is a fast
-approximation, and it printed |B| as 47.7 µT, 6 % off, for a field whose length the
-program was meant to check. For a check that compares readings, use exact
-arithmetic.
+On stable Rust, `f32::sqrt` and the other math functions come from the standard library,
+not from `core`, so a `no_std` program needs them from a crate. The program takes
+`sqrtf` from `libm`, a pure-Rust port of the C math library. The first version used the
+`micromath` crate, which was already in the build as a dependency of `weather-utils`.
+Its `sqrt` is a fast approximation, and it printed |B| as 47.7 µT, 6 % off, for a field
+whose length the program was meant to check. For a check that compares readings, use
+exact arithmetic.
 
 ## The Lab Monitor
 
@@ -843,9 +843,9 @@ board, a magnet or a ferrous screw nearby is adding a field of its own. That is
   implements the `embedded-hal` and `embedded-hal-async` traits, which is what driver
   crates take.
 - A driver written from a datasheet turns registers into types: addresses and registers
-  as enums with `From`, a value type in the datasheet's unit, a configuration struct with
-  `From<u16>` both ways, and an error enum generic over the bus error, with `Display`,
-  `core::error::Error` and `From` for `?`.
+  as enums with `From`, a value type in the datasheet's unit, a configuration struct
+  with `From<u16>` both ways, and an error enum generic over the bus error, with
+  `Display`, `core::error::Error` and `From` for `?`.
 - Choose crates by their traits (`embedded-hal` 1.0, async), by whether they build on
   every toolchain you use, by their license, and by reading their code. Expect each to
   have its own units and error conventions.
@@ -869,14 +869,15 @@ board, a magnet or a ferrous screw nearby is adding a field of its own. That is
    SDA, and a second thermometer task. Which three things must change: in the program,
    in the task's declaration, and on the command line? What happens if you give both
    TMP102s the same address on the command line?
-   *Hint:* `#[embassy_executor::task]` makes a pool of one task, so a second `spawn`
-   fails until you raise its `pool_size`. The task needs the address as a parameter.
+   *Hint:* `#[embassy_executor::task]` makes a pool of one task, so the second call of
+   the task function returns `Err(SpawnError::Busy)` until you raise its `pool_size`.
+   The task needs the address as a parameter.
 
-3. **A calibration that overflows.** Set `MAX_AMPS` in `ch09_env_sensors` to 0.05, 50 mA,
-   while 100 mA flow. Predict what a correct INA226 driver should report: the current
-   register saturates at its largest value. Run it. Then compute the calibration value
-   the crate writes, 0.00512 / (current LSB × R), with a current LSB of
-   `MAX_AMPS` / 2¹⁵, and explain the 2.3 mA it prints.
+3. **A calibration that overflows.** Set `MAX_AMPS` in `ch09_env_sensors` to 0.05,
+   50 mA, while 100 mA flow. Predict what a correct INA226 driver should report: the
+   current register saturates at its largest value. Run it. Then compute the
+   calibration value the crate writes, 0.00512 / (current LSB × R), with a current LSB
+   of `MAX_AMPS` / 2¹⁵, and explain the 2.3 mA it prints.
    *Hint:* the calibration register has fifteen bits; the sixteenth is not stored, by
    the part or by the model. The crate does not check.
 

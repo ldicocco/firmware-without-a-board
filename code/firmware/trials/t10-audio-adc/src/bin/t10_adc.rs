@@ -43,9 +43,9 @@ async fn main(_spawner: Spawner) {
 
     for at in [500, 1500] {
         Timer::at(Instant::from_millis(at)).await;
-        let a = adc1.read_blocking(&mut raw1).unwrap();
-        let b = adc1.read_blocking(&mut mv1).unwrap();
-        let c = adc2.read_blocking(&mut raw2).unwrap();
+        let a = adc1.read_blocking(&mut raw1).expect("a configured pad");
+        let b = adc1.read_blocking(&mut mv1).expect("a configured pad");
+        let c = adc2.read_blocking(&mut raw2).expect("a configured pad");
         println!(
             "t10: {at} ms blocking: adc1 gpio3 {a}, adc1 gpio7 {b} mV, adc2 gpio11 {c}"
         );
@@ -55,7 +55,7 @@ async fn main(_spawner: Spawner) {
     Timer::at(Instant::from_millis(2005)).await;
     let mut ramp = [0_u16; 8];
     for value in &mut ramp {
-        *value = adc1.read_blocking(&mut raw1).unwrap();
+        *value = adc1.read_blocking(&mut raw1).expect("a configured pad");
         Timer::after(Duration::from_millis(40)).await;
     }
     println!("t10: ramp every 40 ms: {ramp:?}");

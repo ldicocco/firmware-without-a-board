@@ -10,10 +10,10 @@ the emulator models for each. It ends with the rest of the ESP32 family.
 
 Everything here was checked on 16 December 2026 against esp-hal 1.3.0 (its `README.md`
 and the generated chip metadata of `esp-metadata-generated` 0.7.0), the linker scripts
-of esp-bootloader-esp-idf 0.7.0, which owns the memory layout, and on 19 December
-against esp32sim's `main` at `ab8af48c` (its `README.md` and `docs/`), with what the
-chapters and the board runs of 15 and 16 December found. Both projects move quickly,
-the S31 most of all, so treat the support columns as a snapshot.
+of esp-bootloader-esp-idf 0.7.0, which owns the memory layout, and on 23 December
+against esp32sim 0.5.0 (its `README.md` and `docs/`), with what the chapters and the
+board runs of 15, 16 and 24 December found. Both projects move quickly, the S31 most of
+all, so treat the support columns as a snapshot.
 
 ## At a glance
 
@@ -27,7 +27,7 @@ the S31 most of all, so treat the support columns as a snapshot.
 | Toolchain | Espressif's fork `esp-1.100`, with `-Zbuild-std=core,alloc` | stable Rust 1.100 |
 | esp-hal 1.3.0 | the full driver set | most drivers; no LEDC or MCPWM |
 | esp32sim | "mature" | "draft" |
-| Modeled boards | six, plus `custom` and boards in another process | one: `mosaico` |
+| Modeled boards | seven, plus `custom` and boards in another process | one: `mosaico` |
 
 The S31's extension list is the one esp32sim implements for it (`docs/esp32s31.md`):
 the subset that ESP-IDF v6.1 firmware uses. PIE instructions outside that subset decode
@@ -157,32 +157,32 @@ driver for that chip, so the module is not compiled for it.
 | Wi-Fi | unstable | virtual access points | unstable (see the note below) | virtual access points |
 | Bluetooth LE | unstable | virtual controller (`--ble`) | unstable (with esp-radio 1.0.0-rc.0) | no |
 
-Sources: esp-hal 1.3.0's `README.md` for the ratings and the `*_driver_supported` symbols that
-`esp-metadata-generated` 0.7.0 defines per chip; esp32sim's `docs/peripherals.md` for
-the S3, and `docs/esp32s31.md` and `docs/boards.md` for the S31.
+Sources: esp-hal 1.3.0's `README.md` for the ratings and the `*_driver_supported`
+symbols that `esp-metadata-generated` 0.7.0 defines per chip; esp32sim's
+`docs/peripherals.md` for the S3, and `docs/esp32s31.md` and `docs/boards.md` for the
+S31.
 
 > [!NOTE]
-> **S31:** esp-radio 1.0.0-rc.0's README has no S31 row, but the chip metadata defines the
-> Wi-Fi driver for it, esp-radio has an `esp32s31` feature since 1.0.0-beta.1, and the
-> author's earlier project joined esp32sim's virtual access point with it (DHCP, DNS
-> and TLS 1.3 included). Chapters 18 and 19 therefore run on the S31. esp-hal 1.3.0
+> **S31:** esp-radio 1.0.0-rc.0's README has no S31 row, but the chip metadata defines
+> the Wi-Fi driver for it, esp-radio has an `esp32s31` feature since 1.0.0-beta.1, and
+> the author's earlier project joined esp32sim's virtual access point with it (DHCP,
+> DNS and TLS 1.3 included). Chapters 18 and 19 therefore run on the S31. esp-hal 1.3.0
 > also drives the S31's I²S, PCNT, RGB panel interface and sleep, and, with esp-radio
 > 1.0.0-rc.0, BLE; it has no LEDC or MCPWM driver for the chip. The book's S31 programs
-> keep a smaller scope: on the S31, esp32sim models
-> no ADC (Chapter 13), PCNT or RMT (Chapter 12), LCD_CAM (Chapter 14 uses the S31's QSPI
-> panel) or BLE (Chapter 20) and lists no sleep (Chapter 23), and Chapter 13 keeps its
-> I²S programs on the S3.
+> keep a smaller scope: on the S31, esp32sim models no ADC (Chapter 13), PCNT or RMT
+> (Chapter 12), LCD_CAM (Chapter 14 uses the S31's QSPI panel) or BLE (Chapter 20) and
+> lists no sleep (Chapter 23), and Chapter 13 keeps its I²S programs on the S3.
 
 > [!NOTE]
 > **Emulator:** on the emulated S31, esp-hal's I²C master (the Mosaico's sensors,
 > Chapter 9), GPIO and its interrupts, USB-Serial-JTAG, PSRAM (Chapter 8), quad SPI with
 > DMA (Chapters 11 and 14) and flash (Chapter 21) all run. Its random number generator
 > gives new words on every call but the same sequence in every run, which matters for
-> TLS (Chapter 19). The
-> LEDC row is worth a look: esp32sim models the S31's LEDC, but esp-hal 1.3.0 does not
-> compile its LEDC driver for the chip, and the reverse holds for the RMT, the PCNT, the
-> ADC and LCD_CAM. The watchdog, RTC memory and sleep rows are Trial T8's results
-> (Chapter 23), with the S3's deep sleep, which esp32sim models since `dbd421ae`.
+> TLS (Chapter 19). The LEDC row is worth a look: esp32sim models the S31's LEDC, but
+> esp-hal 1.3.0 does not compile its LEDC driver for the chip, and the reverse holds
+> for the RMT, the PCNT, the ADC and LCD_CAM. The watchdog, RTC memory and sleep rows
+> are Trial T8's results (Chapter 23), with the S3's deep sleep, which esp32sim has
+> modeled since #487.
 
 ## Toolchains and targets
 
@@ -193,8 +193,8 @@ the S3, and `docs/esp32s31.md` and `docs/boards.md` for the S31.
 | `core` and `alloc` | built from source: `-Zbuild-std=core,alloc` | prebuilt: `rustup target add` |
 | Linker | Espressif's Xtensa GCC (from espup) | Rust's own |
 | espflash | any 4.x | 4.5.0 or newer |
-| `ch01_hello` app image | 93,280 bytes | 53,024 bytes |
-| the capstone's app image (Chapter 26) | 1,432,848 bytes | 1,477,296 bytes |
+| `ch01_hello` app image | 93,264 bytes | 53,024 bytes |
+| the capstone's app image (Chapter 26) | 1,444,752 bytes | 1,486,064 bytes |
 | a clean release build of the capstone (Chapter 26) | 54.8 s | 55.7 s |
 
 The sizes and the build times were measured with esp-hal 1.3.0, and on the S3 with
@@ -209,10 +209,10 @@ esp-hal 1.2 used `esp-1.98`, for a reason Chapter 26 traces (Appendix C).
 
 > [!NOTE]
 > **Emulator:** esp-println's automatic console prints on USB-Serial-JTAG once a USB
-> host has polled the port, and on UART0 otherwise. In esp32sim the S3's lines appear
-> on both consoles, and the S31's on USB-Serial-JTAG only, where the ROM and the
-> bootloader print too (Chapter 1). `tools/fw.py` passes `--console usb`, which suits
-> both chips.
+> host has polled the port, and on UART0 otherwise. esp32sim's port has a host polling
+> it from the start, so on both chips the program's lines appear on USB-Serial-JTAG
+> only, while the ROM and the bootloader print on both consoles (Chapter 1).
+> `tools/fw.py` passes `--console usb`, which suits both chips.
 
 ## What runs where, chapter by chapter
 
@@ -249,10 +249,10 @@ esp-radio hung in the emulator (Chapter 25).
 
 ## On a board
 
-Every S3 program the book emulates has run on a real board, a Freenove ESP32-S3, built
-with esp-hal 1.2.3 and `esp-1.98` before the book moved to esp-hal 1.3.0 (Appendix I);
-no S31 board has run them yet. What the chapters and those runs established about each
-chip's path to silicon:
+Every S3 program the book emulates has run on a real board, a Freenove ESP32-S3, first
+built with esp-hal 1.2.3 and `esp-1.98`, then, all but one, with the book's esp-hal
+1.3.0 and `esp-1.100` (Appendix I); no S31 board has run them yet. What the chapters and
+those runs established about each chip's path to silicon:
 
 | | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |

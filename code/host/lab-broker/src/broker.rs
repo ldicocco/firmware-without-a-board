@@ -305,16 +305,15 @@ impl State {
         let link = self.links.get_mut(&id).expect("an open connection");
         link.client = Some(client.clone());
         link.will = connect.will;
-        let mut line = format!(
-            "{client} connected: keep-alive {} s, session {}, ",
+        let will = match &link.will {
+            Some(will) => format!("will on {}", will.topic),
+            None => "no will".to_owned(),
+        };
+        self.note(format!(
+            "{client} connected: keep-alive {} s, session {}, {will}",
             connect.keep_alive,
             if present { "resumed" } else { "new" }
-        );
-        match &link.will {
-            Some(will) => line += &format!("will on {}", will.topic),
-            None => line += "no will",
-        }
-        self.note(line);
+        ));
         self.send(id, &packet::connack(present, reason::SUCCESS));
     }
     // ANCHOR_END: connect

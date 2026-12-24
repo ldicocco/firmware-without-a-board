@@ -1,5 +1,6 @@
-//! Links with esp-hal's linker script, and records the commit the firmware is
-//! built from, which `ch26_version` prints beside its app descriptor.
+//! Links with the linker script `linkall.x` (esp-bootloader-esp-idf's build script
+//! writes it for the chip), and records the commit the firmware is built from,
+//! which `ch26_version` prints beside its app descriptor.
 
 use std::process::Command;
 

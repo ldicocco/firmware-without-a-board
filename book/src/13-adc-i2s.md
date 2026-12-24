@@ -35,16 +35,16 @@ that, is the subject of "Why the S31 cannot follow yet", near the end.
 
 ## What runs where
 
-Trial T10 ran esp-hal's ADC and I²S drivers against esp32sim at revision `ab8af48c`
-(`trials/t10-audio-adc`). esp-hal 1.3.0 has an I²S driver for the S31 too, which the
-trial does not use yet:
+Trial T10 ran esp-hal's ADC and I²S drivers against esp32sim 0.5.0, on the `atech14`
+board for the S3 and the Mosaico for the S31 (`trials/t10-audio-adc`). esp-hal 1.3.0
+has an I²S driver for the S31 too, which the trial does not use yet:
 
 | Peripheral | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |
 | ADC, one-shot | ADC1 and ADC2, blocking and async; calibration works | esp-hal driver, no esp32sim model: a conversion never completes |
 | I²S out | I2S0 and I2S1 with DMA; `--wav` captures it | esp32sim models it; esp-hal driver, not yet tried |
 | I²S in, standard | 16 and 32-bit slots; `--i2s-tone`, `--mic-wav` | esp32sim models it; esp-hal driver, not yet tried |
-| I²S in, PDM | I2S0, with the hardware PDM-to-PCM converter | esp-hal driver, not yet tried |
+| I²S in, PDM | I2S0, with the hardware PDM-to-PCM converter | esp-hal driver; esp32sim models no PDM converter on the S31 |
 
 So the three programs of this chapter, `ch13_adc_logger`, `ch13_alarm_tone` and
 `ch13_sound_level`, are limited to the S3 by `required-features`, as Chapter 12's were
@@ -86,16 +86,19 @@ Chapter 18 brings Wi-Fi in; the book's analog inputs stay on ADC1.
 
 A count means little on its own. Each chip's converter has its own offset and slope,
 and Espressif measures them at the factory and burns the results into eFuses. esp-hal
-turns a raw count into millivolts with one of three schemes, each building on the last:
+has the converter subtract the offset from every conversion, and corrects the rest
+with one of three schemes, each building on the last:
 
-- `AdcCalBasic` corrects the offset, so that 0 V reads as 0.
-- `AdcCalLine` adds the slope: a straight line through two calibrated points.
+- `AdcCalBasic` adds a per-channel offset correction where the chip stores one, and
+  still returns counts.
+- `AdcCalLine` adds the slope, from a reference point measured at the factory, and
+  returns millivolts.
 - `AdcCalCurve` adds a polynomial correction for the bend near the ends of the range.
 
-With a scheme, `read_oneshot` returns millivolts instead of counts. Trial T10 read
-the same voltages both ways: 0.50 V gave a raw count of 521 and a calibrated 500 mV;
-1.50 V gave 1616 and 1500 mV. The difference between raw counts and millivolts is the
-calibration's work.
+With line or curve fitting, `read_oneshot` returns millivolts instead of counts. Trial
+T10 read the same voltages both ways: 0.50 V gave a raw count of 521 and a calibrated
+500 mV; 1.50 V gave 1616 and 1500 mV. The difference between raw counts and millivolts
+is the calibration's work.
 
 > [!NOTE]
 > **Emulator:** esp32sim's S3 ADC uses synthetic calibration data, the same for every
@@ -125,7 +128,7 @@ resistance cannot overflow, and the division rounds to the nearest millivolt.
 {{#include ../../code/firmware/ch13-adc-i2s-logic/src/supply.rs:millivolts}}
 ```
 
-Setting up the pad takes three lines:
+Setting up the pad takes three statements:
 
 ```rust
 {{#include ../../code/firmware/ch13-adc-i2s/src/bin/ch13_adc_logger.rs:adc}}
@@ -135,11 +138,12 @@ Setting up the pad takes three lines:
 `enable_pin_with_cal` returns an `AdcPin` that owns the GPIO, with the calibration
 scheme in its type. `Adc::new` takes the unit and the configuration, and `into_async`
 gives a driver whose `read_oneshot` is a future: it starts a conversion and sleeps
-until the ADC's done interrupt. Each of the three can fail, and says so with a
-`Result`: calibration data that the eFuses do not hold, an attenuation that has no
-calibration point, or a read from a pad that is not in the configuration. The setup's
-failures are mistakes in the program, so `expect` names them; the sampler prints a
-failed read and skips that sample. The types get long, so the program names them:
+until the ADC's done interrupt. `enable_pin_with_cal`, `Adc::new` and `read_oneshot`
+return a `Result`, for calibration data that the eFuses do not hold, an attenuation
+that has no calibration point, or a read from a pad that is not in the configuration.
+The setup's failures are mistakes in the program, so `expect` names them; the sampler
+prints a failed read and skips that sample. The types get long, so the program names
+them:
 
 ```rust
 {{#include ../../code/firmware/ch13-adc-i2s/src/bin/ch13_adc_logger.rs:types}}
@@ -157,9 +161,10 @@ A supply voltage changes slowly, and a hundred samples a second are plenty for i
 level. But a short event, such as a spike when a relay switches, can fall between two
 samples and leave no trace. Trial runs of this chapter's logger showed it: a 5 ms
 spike, sampled every 10 ms, was missed entirely. A spike that lasts at least one sample
-period is always caught by exactly one sample, whatever the timing; anything shorter
-is luck. If short events matter, sample faster, or let hardware catch them: a
-comparator on an interrupt pin, or the ADC's own threshold monitor.
+period is always caught, whatever the timing, and one that lasts exactly one period by
+exactly one sample; anything shorter is luck. If short events matter, sample faster, or
+let hardware catch them: a comparator on an interrupt pin, or the ADC's own threshold
+monitor.
 
 The logger samples every 10 ms on a `Ticker`, as Chapter 6's sampler did. Its script
 holds the pad at 2 V (12 V), plays a 10 ms spike to 2.5 V (15 V) at 1 s, lets the
@@ -254,14 +259,14 @@ tools/fw.py s3 run -p ch13-adc-i2s --bin ch13_adc_logger -- --board atech14 \
 {{#include ../../code/firmware/ch13-adc-i2s/golden/ch13_adc_logger-s3.txt}}
 ```
 
-(Emulated, esp32sim at revision `ab8af48c`, as every run in this chapter.) Read it from
-the top. The supply shows 12.00 V: the calibrated reading of the pin's 2 V is 2000 mV,
-and the divider multiplies it by six. At 1006 ms the raw maximum
-shows the 15 V spike, and the filtered value does not move. At 2006 ms the raw minimum
-shows the sag, but the filtered value has not followed yet: the median let it through
-one sample late, and the average has taken only its first step. A quarter of a second
-later the average has nearly arrived, 11.13 V, which is already below 11.40 V, so the
-supply is reported low. At 3256 ms it is good again, 11.97 V on its way back.
+(Emulated on `atech14`, esp32sim 0.5.0, as every run in this chapter.) Read it from the
+top. The supply shows 12.00 V: the calibrated reading of the pin's 2 V is 2000 mV, and
+the divider multiplies it by six. At 1006 ms the raw maximum shows the 15 V spike, and
+the filtered value does not move. At 2006 ms the raw minimum shows the sag, but the
+filtered value has not followed yet: the median let it through one sample late, and
+the average has taken only its first step. A quarter of a second later the average has
+nearly arrived, 11.13 V, which is already below 11.40 V, so the supply is reported low.
+At 3256 ms it is good again, 11.97 V on its way back.
 
 ## I²S: audio as a synchronous stream
 
@@ -373,7 +378,8 @@ Samples become bytes for I²S in one more function:
 
 `write_stereo16` takes the iterator by mutable reference, so that it can stop when the
 buffer is full and leave the rest of the sound for the next call. `zip` asks the frames
-first, so a full buffer never consumes a sample it cannot store; a host test checks that.
+first, so a full buffer never consumes a sample it cannot store; a host test checks
+that.
 
 ## Streaming without running dry
 
@@ -418,11 +424,12 @@ tools/fw.py s3 run -p ch13-adc-i2s --bin ch13_alarm_tone -- --board atech14 \
 {{#include ../../code/firmware/ch13-adc-i2s/golden/ch13_alarm_tone-s3.txt}}
 ```
 
-The run lasts 7.5 s of emulated time; 122,000 frames were queued, of which the
+The stream runs for 7.5 s of emulated time; 122,000 frames were queued, of which the
 emulator's report counts 120,001 as sent (`[emu] i2s frames out: 120001 (i2s0 @
-16000 Hz)`). The other 1,999, still queued when the program stopped, are the buffer's
-125 ms. In `alarm.wav`, a 16-bit WAV at 16 kHz, the first chime starts at 3.516 s,
-116 ms after the heater raised the alarm: the queue's latency, seen in the samples.
+16000 Hz) …`). The other 1,999, still queued when the program stopped, are the
+buffer's 125 ms. In `alarm.wav`, a 16-bit mono WAV at 16 kHz, the first chime starts
+at 3.516 s, 116 ms after the heater raised the alarm: the queue's latency, seen in the
+samples.
 
 > [!NOTE]
 > **Emulator:** the S3's I²S model derives the frame rate from the clock registers
@@ -464,8 +471,8 @@ full scale)`. Doubling the amplitude adds 6.02 dB.
 
 The squares are summed in `u64`, so that even 1,600 samples at full scale cannot
 overflow, and `u64::isqrt` takes the integer square root. `unsigned_abs` makes
-`i16::MIN` a valid magnitude, 32768, where `abs` would overflow; a host test feeds it the
-loudest square wave possible.
+`i16::MIN` a valid magnitude, 32768, where `abs` would overflow; a host test feeds it
+the loudest square wave possible.
 
 ```rust
 {{#include ../../code/firmware/ch13-adc-i2s-logic/src/level.rs:decibels}}
@@ -553,18 +560,17 @@ The S31 has ADCs and two I²S controllers, and the two halves of the stack each 
 different part. esp-hal 1.3.0 has an ADC driver for the S31, but esp32sim has no S31
 ADC model: its registers keep what is written, and a conversion never completes. Trial
 T10's `t10_adc_s31` shows it with an async read and a timeout (`no conversion after
-500 ms`); a blocking read spins forever. For I²S it is the other way round: esp32sim
+500 ms`); a blocking read spins forever. For I²S both halves are there: esp32sim
 models the S31's I2S0 and I2S1, with the Mosaico's ES8311 codec on I2S0 and `--wav`
-capturing its output, and esp-hal 1.3.0 has an I²S driver for the S31. This chapter's
-programs do not use it yet. Moving `ch13_alarm_tone` and
-`ch13_sound_level` to both chips takes a trial of that driver against esp32sim's model,
-and the ES8311's I²C setup from Chapter 9's patterns; the logic crate already runs
-anywhere.
+capturing its output, and esp-hal 1.3.0 has an I²S driver for the S31. What is missing
+is a trial of the two together. Moving `ch13_alarm_tone` and `ch13_sound_level` to both
+chips takes that trial, and the codec's I²C setup, which Chapter 25 writes for the S3
+board's ES8311; the logic crate already runs anywhere.
 
 The S31's ADC also differs in a way the logic crate would have to know: esp-hal
 documents it as differential, with a single attenuation setting and readings from 0 to
-4393, where a grounded input reads about 2198. A divider and calibration for it would be
-new code, tested on the host first.
+4393, where a grounded input reads about 2198. A divider and calibration for it would
+be new code, tested on the host first.
 
 ## The Lab Monitor
 
@@ -600,17 +606,17 @@ book that measures its environment with a microphone.
 
 > [!NOTE]
 > **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), with none of
-> `atech14`'s parts, the three programs ran to their end. `ch13_adc_logger` read its
-> pad with nothing on it but the breakout board's status LED, and reported a supply
-> of about 0.9 V (six times the pad's voltage), its raw samples from 0.4 to 1.4 V, so
-> it raised "supply low" at once. That is what an unwired ADC pin gives, not a fault.
+> `atech14`'s parts, the three programs ran to their end. `ch13_adc_logger` read its pad
+> with nothing on it but the breakout board's status LED, and reported a supply of 1.0
+> to 1.3 V (six times the pad's voltage), its raw samples from 0.2 to 3.2 V, so it
+> raised "supply low" at once. That is what an unwired ADC pin gives, not a fault.
 > `ch13_alarm_tone` raised and cleared its alarm at the same readings and queued 122,250
 > audio frames, against 122,000 in esp32sim. `ch13_sound_level` heard silence, with no
 > microphone. Noise, accuracy and sound wait for the parts.
 
 ## Common pitfalls
 
-- **Counts as volts.** A raw count is not millivolts. Use a calibration scheme, or
+- **Counts as volts.** A raw count is not millivolts. Use line or curve fitting, which
   convert with the chip's own calibration.
 - **The wrong attenuation.** A 2 V signal at 0 dB reads 4095 forever. Pick the range
   that covers the signal.
@@ -632,7 +638,7 @@ book that measures its environment with a microphone.
 ## Summary
 
 - The S3's SAR ADCs give 12-bit counts; attenuation sets the range, and esp-hal's
-  calibration schemes (`AdcCalBasic`, `AdcCalLine`, `AdcCalCurve`) turn counts into
+  calibration schemes correct the counts, `AdcCalLine` and `AdcCalCurve` into
   millivolts.
 - `Adc::into_async` gives a `read_oneshot` that sleeps until the conversion's interrupt;
   a sampler task on a `Ticker` reads it and sends results through a channel.

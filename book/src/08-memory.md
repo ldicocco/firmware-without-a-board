@@ -8,11 +8,12 @@ virtual memory, and no one to ask for more. Every byte has a place decided when 
 program is linked or when it starts, and running out is not slow: it is a panic.
 
 That changes the default. In this book, data lives in statics and fixed-capacity
-collections unless there is a reason to put it on a heap, and every heap the book creates
-comes with a sentence saying why. You have used the static side already: Embassy's task
-pools, channels with a capacity in their type, a `StaticCell` here and there. This
-chapter explains them properly, and then adds the heap: an allocator in internal RAM, a
-second region in PSRAM, and the `alloc` collections you know from desktop Rust.
+collections unless there is a reason to put it on a heap, and every heap the book
+creates comes with a sentence saying why. You have used the static side already:
+Embassy's task pools, channels with a capacity in their type, a `StaticCell` here and
+there. This chapter explains them properly, and then adds the heap: an allocator in
+internal RAM, a second region in PSRAM, and the `alloc` collections you know from
+desktop Rust.
 
 The chapter's main example builds one thing, a history of sensor readings for the Lab
 Monitor's charts, three ways, and measures what each costs. A second program fragments
@@ -81,8 +82,8 @@ Run it on the S3:
 tools/fw.py s3 run -p ch08-memory --bin ch08_static_vs_heap -- --max-seconds 5
 ```
 
-The first lines (emulated, esp32sim at revision `ab8af48c`, the S3 image built with
-`esp-1.100`, as every run in this chapter):
+The first lines (emulated, esp32sim 0.5.0, the S3 image built with `esp-1.100`, as every
+run in this chapter):
 
 ```text
 {{#include ../../code/firmware/ch08-memory/golden/ch08_static_vs_heap-s3.txt:1:4}}
@@ -135,7 +136,7 @@ them, and `-C` demangles Rust's names:
 ```sh
 xtensa-esp32s3-elf-nm -C -S --size-sort \
     code/firmware/target/esp-1.100/xtensa-esp32s3-none-elf/release/ch08_static_vs_heap \
-    | grep -i ' [bd] ' | tail -7
+    | grep -i ' [bd] ' | tail -8
 ```
 
 ```text
@@ -154,11 +155,11 @@ The letter is the symbol's section: `b` for `.bss`, `d` for `.data`. The task po
 task's header, its arguments and the rest of its state. `main`'s pool takes 248 bytes.
 `HISTORY`, which the next section explains, takes 524. `esp_app_desc` is the image's
 descriptor, in flash (Chapter 26), and esp-rtos's `SWITCH_STACKS`, 3 KiB, are the stacks
-its scheduler runs on, one per core. The largest symbol of all is the
-heap this chapter adds, 64 KiB, and its address, `0x3fcd_b700`, is past the end of the
-main RAM. More on that soon. Run the same command on the S31's ELF (in
-`target/stable/riscv32imafc-unknown-none-elf/release/`) and the sizes of the pools
-match to the byte: the futures hold the same data on both chips.
+its scheduler runs on, one per core. The largest symbol of all is the heap this chapter
+adds, 64 KiB, and its address, `0x3fcd_b700`, is past the end of the main RAM. More on
+that soon. Run the same command on the S31's ELF (in
+`target/stable/riscv32imafc-unknown-none-elf/release/`) and the sizes of the pools match
+to the byte: the futures hold the same data on both chips.
 
 Make `nm` a habit after adding a task or a static. Exercise 1 makes the burst four times
 larger and watches both the pool and the stack respond.
@@ -177,10 +178,10 @@ future is static, but a deep chain of plain function calls inside a task, or a l
 local in one of them, still uses the main stack.
 
 > [!NOTE]
-> **Emulator:** As Chapter 2 explained, esp32sim at `ab8af48c` models neither chip's
-> stack guard. A stack that overflows into `.bss` in the emulator corrupts statics
-> silently, and task pools are statics. If a task's state changes for no reason, think
-> of the stack before you think of the task.
+> **Emulator:** As Chapter 2 explained, esp32sim 0.5.0 models neither chip's stack
+> guard. A stack that overflows into `.bss` in the emulator corrupts statics silently,
+> and task pools are statics. If a task's state changes for no reason, think of the
+> stack before you think of the task.
 
 ## Static allocation
 
@@ -377,12 +378,12 @@ a `no_std` crate.
 
 ### Regions and capabilities
 
-`EspHeap` holds up to three regions by default (`ESP_ALLOC_CONFIG_MAX_REGIONS`). Each region has *capabilities*, a set of
-`MemoryCapability` values: `Internal` for internal RAM, `External` for PSRAM. When an
-allocation asks for capabilities, `EspHeap` walks its regions in the order they were
-added and uses the first one that has them and has room. A plain `Box::new` asks for
-none, so it takes the first region with room. The PSRAM section of this chapter makes
-use of that order.
+`EspHeap` holds up to three regions by default (`ESP_ALLOC_CONFIG_MAX_REGIONS`). Each
+region has *capabilities*, a set of `MemoryCapability` values: `Internal` for internal
+RAM, `External` for PSRAM. When an allocation asks for capabilities, `EspHeap` walks its
+regions in the order they were added and uses the first one that has them and has room.
+A plain `Box::new` asks for none, so it takes the first region with room. The PSRAM
+section of this chapter makes use of that order.
 
 ### Statistics
 
@@ -424,10 +425,10 @@ book's workspace already sets `ESP_LOG`. Exercise 3 compares the two.
 
 ## One history, three ways
 
-Now the main experiment. The Lab Monitor's chart shows the last few seconds of
-readings, and the history behind it could be built in several ways. `ch08_static_vs_heap`
-feeds the same minute of readings, one every 100 ms from Chapter 6's simulated sensor,
-into three histories:
+Now the main experiment. The Lab Monitor's chart shows the last few seconds of readings,
+and the history behind it could be built in several ways. `ch08_static_vs_heap` feeds
+the same minute of readings, one every 100 ms from Chapter 6's simulated sensor, into
+three histories:
 
 1. **A `HistoryBuf` in a static**, `HISTORY` above: 64 readings, decided when the code
    was written.
@@ -558,9 +559,9 @@ static ring and two heap collections. Chapter 10 builds on these tests.
 
 ### When the book allocates
 
-The book's rule, from its plan, is that drivers, channels and tasks never allocate:
-their sizes are known, and static memory cannot fail. A heap appears where something
-really varies in size, or where a crate needs one:
+The book's rule is that drivers, channels and tasks never allocate: their sizes are
+known, and static memory cannot fail. A heap appears where something really varies in
+size, or where a crate needs one:
 
 | Where | Why a heap |
 | --- | --- |
@@ -665,8 +666,8 @@ Fallible allocation is spread over the collections' methods: `try_reserve` and
 and its relatives are still unstable in Rust 1.100, so to box a value fallibly, reserve
 a `Vec` and convert it, as `try_buffer` does. Use the fallible forms where running out
 is an expected condition, such as a request from the network whose size you do not
-control. Where running out means a bug in your sizing, the panic
-is the right answer, and a test that finds it before the device does is better still.
+control. Where running out means a bug in your sizing, the panic is the right answer,
+and a test that finds it before the device does is better still.
 
 `black_box` in the snippet is there because of something the S31's build did in the
 book's first version of this program, without it. The `Vec` was created and its
@@ -745,17 +746,16 @@ here. You cannot tell flash from PSRAM by the window on the S3, which is why
 `MemoryMap` takes PSRAM's range from the driver and checks it first.
 
 > [!NOTE]
-> **Emulator:** esp-hal sizes PSRAM from MR2, and esp32sim answers MR2 with the size
-> it emulates on the S3 when `--psram-mb` is 4, 8, 16, 32 or 64. Its default, 2 MiB,
-> has no MR2 code, so esp-hal sees the register's reset value, 8 MiB, and maps 8 MiB
-> of which 2 exist: in the book's check, a 3 MiB allocation ended in a
-> `StoreProhibited` exception. Pass `--psram-mb 8`. With 32, esp-hal 1.3.0 panics in
-> its mapping code (`cache_dbus_mmu_set failed`): the S3's 32 MiB data window cannot
-> hold 32 MiB of PSRAM next to the flash's pages. On the S31, esp32sim refuses the
-> accesses through which esp-hal talks to the PSRAM chip's mode registers (`MEMSPI3`,
-> at `0x2050_3000`): seven with `AutoDetect`, six with a size given, and the
-> end-of-run report lists them. The PSRAM
-> works regardless, but the size read from MR2 is 8 MiB, so the program names the
+> **Emulator:** esp-hal sizes PSRAM from MR2, and esp32sim answers MR2 with the size it
+> emulates on the S3 when `--psram-mb` is 4, 8, 16, 32 or 64. Its default, 2 MiB, has no
+> MR2 code, so esp-hal sees the register's reset value, 8 MiB, and maps 8 MiB of which 2
+> exist: in the book's check, a 3 MiB allocation ended in a `StoreProhibited` exception.
+> Pass `--psram-mb 8`. With 32, esp-hal 1.3.0 panics in its mapping code
+> (`cache_dbus_mmu_set failed`): the S3's 32 MiB data window cannot hold 32 MiB of PSRAM
+> next to the flash's pages. On the S31, esp32sim refuses the accesses through which
+> esp-hal talks to the PSRAM chip's mode registers (`MEMSPI3`, at `0x2050_3000`): seven
+> with `AutoDetect`, six with a size given, and the end-of-run report lists them. The
+> PSRAM works regardless, but the size read from MR2 is 8 MiB, so the program names the
 > Mosaico's 16 MiB. Without `--board mosaico` the emulated S31 has no PSRAM, and the
 > first store to `0x5000_0000` faults.
 
@@ -828,13 +828,13 @@ where PSRAM should fall behind. Measure on your board, with this program.
 
 > [!NOTE]
 > **Emulator:** esp32sim models the caches functionally: the MMU maps pages and PSRAM
-> holds its data. It does not model cache lines or their timing (its
-> `docs/esp32s31.md` says so for the S31: "functional caches, no cache-line timing"),
-> so emulated time charges an instruction the same whether its data is in internal RAM
-> or in PSRAM. Use the emulator to check where buffers are and
-> that they hold the right data; use a board for anything about speed.
+> holds its data. It does not model cache lines or their timing (its `docs/esp32s31.md`
+> says so for the S31: "functional caches, no cache-line timing"), so emulated time
+> charges an instruction the same whether its data is in internal RAM or in PSRAM. Use
+> the emulator to check where buffers are and that they hold the right data; use a board
+> for anything about speed.
 
-The S31 ran the same code in 282 µs on both buffers, against 512 µs on the S3. Do not
+The S31 ran the same code in 281 µs on both buffers, against 512 µs on the S3. Do not
 read a chip comparison into that either: emulated time counts instructions at each
 chip's clock, 320 MHz and 240 MHz, and the two compilers produced different loops.
 
@@ -928,7 +928,7 @@ guard where the emulator corrupts memory silently.
 > ESP32-S3-WROOM-1 with 8 MB of PSRAM, `ch08_static_vs_heap` and `ch08_fragmentation`
 > printed exactly what esp32sim prints. `ch08_psram` found all 8 MiB of PSRAM, mapped it
 > at the same address, and placed every buffer where the emulator did. Its two timing
-> lines read 730 µs in internal RAM and 717 µs in PSRAM, against 512 and 512: slower
+> lines read 695 µs in internal RAM and 684 µs in PSRAM, against 512 and 512: slower
 > than the emulated figure, and still about equal, because a sequential fill misses the
 > cache once per line. The scattered order and the stack guard have not been tried on
 > the board yet.

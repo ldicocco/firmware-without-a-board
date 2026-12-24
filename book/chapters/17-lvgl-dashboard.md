@@ -40,8 +40,8 @@ emulated panel, and a test compares the two frames pixel by pixel.
 
 ## What runs where
 
-Every run on a chip in this chapter is emulated, in esp32sim at revision `ab8af48c`, on
-the board the table names.
+Every run on a chip in this chapter is emulated, in esp32sim 0.5.0, on the board the
+table names.
 
 | Program | ESP32-S3 | ESP32-S31 | Computer |
 | --- | --- | --- | --- |
@@ -596,7 +596,7 @@ const fn cell(quantity: Quantity) -> (i32, i32, i32) {
 }
 ```
 
-LVGL keeps pointers to the arrays of column and row sizes, it does not copy them, so
+LVGL keeps pointers to the arrays of column and row sizes and does not copy them, so
 they must outlive the page. A `static` does. A local array would be gone when `new`
 returns, and the grid would read whatever the stack holds next.
 
@@ -694,29 +694,29 @@ pub struct Theme {
 impl Theme {
     pub fn new() -> Self {
         Self {
-            tile: style(|s| {
+            tile: Style::new(|s| {
                 s.bg_color_hex(TILE).bg_opa(255).radius(12).pad_all(12);
                 s.border_width(0);
             }),
-            alert: style(|s| {
+            alert: Style::new(|s| {
                 s.bg_color_hex(RED);
             }),
-            dim: style(|s| {
+            dim: Style::new(|s| {
                 s.text_color_hex(DIM);
             }),
-            medium: style(|s| {
+            medium: Style::new(|s| {
                 s.text_font(MONTSERRAT_20);
             }),
-            large: style(|s| {
+            large: Style::new(|s| {
                 s.text_font(MONTSERRAT_28);
             }),
-            hero: style(|s| {
+            hero: Style::new(|s| {
                 s.text_font(LAB_DIGITS_72);
             }),
-            page: style(|s| {
+            page: Style::new(|s| {
                 s.pad_all(8).pad_row(8).pad_column(8);
             }),
-            badge: style(|s| {
+            badge: Style::new(|s| {
                 s.bg_color_hex(RED)
                     .bg_opa(255)
                     .radius_circle()
@@ -724,19 +724,19 @@ impl Theme {
                     .pad_ver(1);
                 s.text_color_hex(0xff_ff_ff);
             }),
-            chart: style(|s| {
+            chart: Style::new(|s| {
                 s.pad_all(0);
             }),
-            no_points: style(|s| {
+            no_points: Style::new(|s| {
                 s.size(0, 0);
             }),
-            gauge: style(|s| {
+            gauge: Style::new(|s| {
                 s.arc_color(color(ORANGE)).arc_width(8);
             }),
-            track: style(|s| {
+            track: Style::new(|s| {
                 s.arc_width(8);
             }),
-            unseen: style(|s| {
+            unseen: Style::new(|s| {
                 s.text_color_hex(0xff_6b_6b);
             }),
         }
@@ -779,13 +779,12 @@ python3 tools/lv_font.py --ttf Montserrat-Medium.ttf --size 72 \
 
 The font file is the Montserrat that LVGL ships for its own built-in fonts, which the
 first line downloads from LVGL 9.5.0's repository, under the SIL Open Font License,
-whose text sits beside the C file. The script rewrites the committed C file with the
-same glyphs; only its header comment, which names the font's source, comes out
-shorter. Fifteen characters at 72
-pixels and four bits a pixel come to 11,590 bytes of glyphs in flash. Converted at 14
-pixels, the script's boxes and advances match those of LVGL's own `montserrat_14`,
-which `lv_font_conv` made; the pixels differ by a level of gray here and there,
-because the two rasterizers hint differently.
+whose text sits beside the C file. The script writes the committed C file again glyph
+for glyph; the committed copy only adds the font's source and license to the header
+comment. Fifteen characters at 72 pixels and four bits a pixel come to 11,590 bytes of
+glyphs in flash. Converted at 14 pixels, the script's boxes and advances match those of
+LVGL's own `montserrat_14`, which `lv_font_conv` made; the pixels differ by a level of
+gray here and there, because the two rasterizers hint differently.
 
 The C file needs LVGL's headers and the book's `lv_conf.h`, which is what LVGL itself
 is built with. `oxivgl-sys` says where it unpacked LVGL through its `links` key, and
@@ -2061,14 +2060,14 @@ const SMALL_PRINT: u32 = 0x8b_95_a1;
 ```rust
 fn create(&mut self, screen: &Obj<'static>) -> Result<(), WidgetError> {
     let (w, h) = self.size;
-    let black = style(|s| {
+    let black = Style::new(|s| {
         s.bg_color_hex(0).bg_opa(255);
     });
     screen
         .add_style(&black, Selector::DEFAULT)
         .remove_scrollable();
 
-    let ring = style(|s| {
+    let ring = Style::new(|s| {
         s.radius_circle().border_width(2).border_opa(255);
         s.border_color(color(ACCENT));
     });
@@ -2076,7 +2075,7 @@ fn create(&mut self, screen: &Obj<'static>) -> Result<(), WidgetError> {
     level
         .size(2 * LEVEL_RADIUS, 2 * LEVEL_RADIUS)
         .align(Align::Center, 0, 0);
-    let ball = style(|s| {
+    let ball = Style::new(|s| {
         s.radius_circle().bg_opa(255).bg_color(color(ACCENT));
     });
     let bubble = plain(screen, &ball)?;
@@ -2084,13 +2083,13 @@ fn create(&mut self, screen: &Obj<'static>) -> Result<(), WidgetError> {
     bubble.pos(w / 2 - BUBBLE_RADIUS, h / 2 - BUBBLE_RADIUS);
 
     // The ring of ticks: 73 over the full circle, every sixth a major one.
-    let ticks = style(|s| {
+    let ticks = Style::new(|s| {
         s.arc_width(0);
     });
-    let major = style(|s| {
+    let major = Style::new(|s| {
         s.length(18).line_width(4).line_color(color(ACCENT));
     });
-    let minor = style(|s| {
+    let minor = Style::new(|s| {
         s.length(8).line_width(2).line_color(color(MINOR));
     });
     let scale = Scale::new(screen)?;
@@ -2108,12 +2107,12 @@ fn create(&mut self, screen: &Obj<'static>) -> Result<(), WidgetError> {
     scale.add_style(&minor, Part::Items);
 
     let needle = |hex| {
-        style(|s| {
+        Style::new(|s| {
             s.line_width(8).line_color(color(hex)).line_rounded(true);
         })
     };
     let (south_look, north_look) = (needle(SOUTH), needle(NORTH));
-    let disc = style(|s| {
+    let disc = Style::new(|s| {
         s.radius_circle().bg_opa(255).bg_color(color(HUB));
     });
     let (needles, hub) = if self.compass {

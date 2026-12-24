@@ -289,20 +289,24 @@ async fn notifications<P: PacketPool, const N: usize>(
     loop {
         let values = Values::from(receiver.changed().await);
         let changes = values.changes_since(sent);
-        let mut result = Ok(());
-        if let Some(temperature) = changes.temperature {
-            result = environment
-                .temperature
-                .notify(connection, &temperature, true)
-                .await;
+        // Temperature first; the first error ends the round.
+        let notified: Result<(), Error> = async {
+            if let Some(temperature) = changes.temperature {
+                environment
+                    .temperature
+                    .notify(connection, &temperature, true)
+                    .await?;
+            }
+            if let Some(humidity) = changes.humidity {
+                environment
+                    .humidity
+                    .notify(connection, &humidity, true)
+                    .await?;
+            }
+            Ok(())
         }
-        if let (Ok(()), Some(humidity)) = (&result, changes.humidity) {
-            result = environment
-                .humidity
-                .notify(connection, &humidity, true)
-                .await;
-        }
-        if result.is_err() {
+        .await;
+        if notified.is_err() {
             // The link is going away; `requests` will hear why and end it.
             match core::future::pending::<Infallible>().await {}
         }

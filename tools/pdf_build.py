@@ -40,15 +40,10 @@ def run(cmd: list[str], cwd: Path | None = None) -> None:
         sys.stderr.write(res.stderr)
 
 
-def to_typst(build: Path, src_md: Path, stem: str, idprefix: str | None = None, includes: bool = True) -> Path:
-    """Convert one Markdown source into a Typst fragment in `build`.
-
-    `includes` expands `{{#include}}` directives (chapter sketches have none).
-    """
-    text = src_md.read_text()
-    if includes:
-        text = bb.expand_includes(src_md, text)
-    text = bb.normalize_fences(text)
+def to_typst(build: Path, src_md: Path, stem: str) -> Path:
+    """Convert one Markdown source, its `{{#include}}` directives expanded, into a Typst
+    fragment in `build`."""
+    text = bb.normalize_fences(bb.expand_includes(src_md, src_md.read_text()))
     md = build / f"{stem}.md"
     md.write_text(text)
     typ = build / f"{stem}.typ"
@@ -59,7 +54,7 @@ def to_typst(build: Path, src_md: Path, stem: str, idprefix: str | None = None, 
             "-t", "typst",
             "--wrap=preserve",
             "--lua-filter", str(FILTER),
-            "-M", f"idprefix={idprefix or stem + '-'}",
+            "-M", f"idprefix={stem}-",
             md.name,
             "-o", typ.name,
         ],
@@ -75,7 +70,7 @@ def to_typst(build: Path, src_md: Path, stem: str, idprefix: str | None = None, 
 def fix_table_alignment(typst: str) -> str:
     """Vertically center table cells (pandoc only sets horizontal alignment)."""
 
-    def fix(m):
+    def fix(m: re.Match) -> str:
         items = [x.strip() for x in m.group(1).split(",") if x.strip()]
         items = [("left" if x == "auto" else x) + " + horizon" for x in items]
         return "align: (" + ", ".join(items) + ",)"
@@ -100,13 +95,18 @@ def typst_str(s: str) -> str:
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+def chapter_number(entry: bb.Entry) -> int:
+    """A chapter's number, an appendix's position (A is 1), 1 for the front matter."""
+    if entry.kind == "chapter":
+        return int(entry.label)
+    if entry.kind == "appendix":
+        return ord(entry.label) - ord("A") + 1
+    return 1
+
+
 def chapter_main(vol: Book, entry: bb.Entry, typ: Path) -> Path:
     kind = entry.kind if entry.kind in ("chapter", "appendix") else "front"
-    number = 1
-    if entry.kind == "chapter":
-        number = int(entry.label)
-    elif entry.kind == "appendix":
-        number = ord(entry.label) - ord("A") + 1
+    number = chapter_number(entry)
     main = vol.build / f"{typ.stem}.main.typ"
     main.write_text(
         f"{TEMPLATE_IMPORT}\n"
@@ -128,8 +128,8 @@ Copyright © 2026 #book-author
 
 First edition, {date}. This book targets *esp-hal 1.3.0* with *esp-rtos 0.5.0* and
 Embassy, on the ESP32-S3 (Espressif's Rust toolchain 1.100.0.0) and the ESP32-S31
-(Rust 1.100 or newer, edition 2024), and runs every program in the esp32sim emulator
-at a pinned revision.
+(Rust 1.100 or newer, edition 2024), and runs every program in the esp32sim emulator,
+release 0.5.0.
 
 Every program shown in this book is part of the accompanying Cargo workspaces in the
 `code/` directory of the book's repository, and was compiled and run, in the emulator
@@ -189,12 +189,12 @@ def book_main(vol: Book, entries: list[bb.Entry], typs: dict[str, Path]) -> Path
             if mode != "chapter":
                 lines.append("#set heading(numbering: chapter-numbering, supplement: [Chapter])")
                 mode = "chapter"
-            lines.append(f"#start-chapter({int(e.label)})")
+            lines.append(f"#start-chapter({chapter_number(e)})")
         elif e.kind == "appendix":
             if mode != "appendix":
                 lines.append("#set heading(numbering: appendix-numbering, supplement: [Appendix])")
                 mode = "appendix"
-            lines.append(f"#start-chapter({ord(e.label) - ord('A') + 1})")
+            lines.append(f"#start-chapter({chapter_number(e)})")
         lines.append(f'#include "{typs[stem].name}"')
     main = vol.build / "book.main.typ"
     main.write_text("\n".join(lines) + "\n")

@@ -252,10 +252,6 @@ impl Panel {
 
     /// Counts one transaction: the command byte, the three address bytes and the data.
     fn count(&mut self, data: usize) {
-        let bytes = u32::try_from(data).unwrap_or(u32::MAX).saturating_add(4);
-        self.traffic = Traffic {
-            transactions: self.traffic.transactions.wrapping_add(1),
-            bytes: self.traffic.bytes.wrapping_add(bytes),
-        };
+        self.traffic += Traffic::transaction(data.saturating_add(4));
     }
 }

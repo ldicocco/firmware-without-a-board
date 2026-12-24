@@ -106,9 +106,9 @@ impl BoardModel for ThermocoupleBoard {
         "thermocouple"
     }
 
-    /// Chip select is a GPIO: both chips deliver its changes before the SPI
-    /// transaction they come with, the S31 at once and the S3 when the
-    /// transaction starts.
+    /// Chip select is a GPIO: both chips deliver its changes when the firmware
+    /// writes the register, and the S3 delivers any still pending before it
+    /// hands the board a transaction.
     fn gpio_changes(&mut self, changes: &[(u8, bool)]) {
         if let Some(&(_, level)) =
             changes.iter().rev().find(|(pin, _)| *pin == self.part.cs)

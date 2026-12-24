@@ -14,13 +14,14 @@ a board is optional.
 All 26 chapters, the preface and the nine appendices are written. The programs run in
 the emulator on the ESP32-S3 (the Bluetooth LE firmware, which esp32sim cannot run yet,
 is built for a board and tested on the host) and, wherever esp-hal and esp32sim allow,
-on the ESP32-S31. Every output in the book comes from a real run, and golden files
-check the programs' output again whenever the code changes. Every S3 program that runs
-in the emulator has also run on a real board, a Freenove ESP32-S3 camera board, and its
-console has been compared with the emulator's (Appendix I); an ESP32-S31 board is to
-follow. The plan, with every decision and the trials behind each chapter, is in
-[`planning/book-plan.md`](planning/book-plan.md); the conventions are in
-[`tools/AUTHORING.md`](tools/AUTHORING.md).
+on the ESP32-S31. Every output in the book comes from a real run, and golden files check
+the programs' output again whenever the code changes. Every S3 program that runs in the
+emulator has also run on a real board, a Freenove ESP32-S3 camera board, and its
+console has been compared with the emulator's (Appendix I): first with the book's
+previous esp-hal release, then, all but the deep-sleep program, with the current stack.
+An ESP32-S31 board is to follow. The plan, with every decision and the trials behind
+each chapter, is in [`planning/book-plan.md`](planning/book-plan.md); the conventions
+are in [`tools/AUTHORING.md`](tools/AUTHORING.md).
 
 - **Read the whole book:** [`book/Firmware-Without-a-Board.pdf`](book/Firmware-Without-a-Board.pdf) (generated)
 - **Read chapter by chapter:** every chapter as Markdown, code included, in [`book/chapters/`](book/chapters/) (generated)
@@ -102,8 +103,8 @@ follow. The plan, with every decision and the trials behind each chapter, is in
 
 Appendix A ([`book/src/A-setup.md`](book/src/A-setup.md)) lists what to install: stable
 Rust with the ESP32-S31's target, Espressif's toolchain `esp-1.100` for the ESP32-S3,
-espflash 4.7.0 (4.5 or newer), esp32sim at the pinned revision, and the mask ROMs.
-Then:
+espflash 4.7.0 (4.5 or newer), esp32sim 0.5.0 (a prebuilt download for macOS and Linux),
+and the mask ROMs. A board is optional. Then:
 
 ```sh
 git clone https://github.com/ldicocco/firmware-without-a-board
@@ -111,7 +112,7 @@ cd firmware-without-a-board
 . ~/export-esp-1.100.sh                   # the ESP32-S3's GCC on PATH (or ~/export-esp.sh)
 tools/fw.py s3  run -p ch01-hello --bin ch01_hello -- --exit-on "ch01_hello: done" --max-seconds 5
 tools/fw.py s31 run -p ch01-hello --bin ch01_hello -- --exit-on "ch01_hello: done" --max-seconds 5
-tools/run_examples.py --tests             # every program on its chips, then the host tests
+tools/run_examples.py --tests             # every program on its chips, then the host tests (long)
 ```
 
 `tools/fw.py s3 flash -p ch01-hello --bin ch01_hello` writes a program to a board
@@ -129,9 +130,18 @@ python3 tools/build_book.py all           # diagrams, book/chapters/, README con
 python3 tools/build_book.py pdf --only 05 # preview one chapter in book/.build/
 ```
 
+## Feedback
+
+Found a mistake, a command that does not work, or an output that differs from yours?
+Please open an issue on
+[GitHub](https://github.com/ldicocco/firmware-without-a-board/issues), with the chapter,
+your operating system and the versions of the tools you used.
+
 ## License
 
 The text, diagrams and screen captures are licensed under
-[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). The code is
-available under the MIT license or the Apache License, Version 2.0, at your option.
-The fonts in `book/fonts/` are under the SIL Open Font License 1.1.
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+([`LICENSE-CC-BY-NC-SA`](LICENSE-CC-BY-NC-SA)). The code is available under the MIT
+license ([`LICENSE-MIT`](LICENSE-MIT)) or the Apache License, Version 2.0
+([`LICENSE-APACHE`](LICENSE-APACHE)), at your option. The fonts in `book/fonts/` are
+under the SIL Open Font License 1.1.
