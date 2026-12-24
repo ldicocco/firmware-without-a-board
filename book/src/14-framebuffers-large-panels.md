@@ -35,8 +35,9 @@ book's chip-independent design meets a device with real bandwidth.
 
 ## What runs where
 
-Trial T3 ran esp-hal's LCD_CAM and SPI drivers against esp32sim at revision
-`ab8af48c` (`trials/t3-displays`). Every run in this chapter is on that revision.
+Trial T3 tried esp-hal's LCD_CAM and SPI drivers in esp32sim first
+(`trials/t3-displays`). Every run in this chapter is emulated, in esp32sim 0.5.0, on the
+board the table names.
 
 | Program | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |
@@ -241,9 +242,10 @@ This chapter does too, for a reason the emulator gave:
 > [!NOTE]
 > **Emulator:** in one-shot mode (`send(false, …)`), esp32sim's LCD_CAM never clears
 > LCD_START at the frame's end, so `DpiTransfer::is_done` never turns true and a
-> frame-by-frame loop waits forever after the first frame (Trial T3; the plan's
-> emulator gaps). Continuous mode on a descriptor ring works, and is what a real RGB
-> panel wants anyway: the panel expects its clock without a gap between frames.
+> frame-by-frame loop waits forever after the first frame (found in Trial T3; the plan's
+> Section 14 lists it among the emulator's gaps). Continuous mode on a descriptor ring
+> works, and is what a real RGB panel wants anyway: the panel expects its clock without
+> a gap between frames.
 
 ### A ring of descriptors
 
@@ -393,11 +395,11 @@ easy to test on the host, so it is a type of its own:
 copy into it, whether that segment starts a frame, and how many blocks were missed. A
 missed block is one that finished without a call, because the interrupt came too late.
 The DMA is already reading such a block again, with its old lines, and the panel shows
-those sixteen lines twice: a tear. The plan cannot undo that, but it moves on past the
-missed blocks so that it stays in step with the scan, and it counts them. A property
-test checks that, for every layout `segments` accepts, each segment is copied once a
-frame and in order; a unit test checks that a missed block is counted and that the
-plan stays in step after it.
+those sixteen lines twice: a tear. The refill plan cannot undo that, but it moves on
+past the missed blocks so that it stays in step with the scan, and it counts them. A
+property test checks that, for every layout `segments` accepts, each segment is copied
+once a frame and in order; a unit test checks that a missed block is counted and that
+the plan stays in step after it.
 
 The program's side keeps the blocks and their descriptors in statics:
 
@@ -430,8 +432,8 @@ buffering. The interrupt does the rest:
 
 Each block's last descriptor ends with an EOF, and the DMA's `OUT_EOF_DES_ADDR`
 register says which descriptor raised it, so `block_sent` knows which block finished
-without counting interrupts. It asks the plan for the segment to copy. If the segment
-is the first of a frame and a framebuffer is pending, this is the moment to swap: the
+without counting interrupts. It asks the refill plan for the segment to copy. If that
+segment starts a frame and a framebuffer is pending, this is the moment to swap: the
 panel is about to start a frame, and every line of it will come from the new front.
 Then it copies sixteen lines, 15,360 bytes, into the block.
 
@@ -816,10 +818,11 @@ On the S31:
 
 Free, a frame takes 16.8 to 17.6 ms on the S3, 58 frames a second, and 21.2 to 21.8 ms
 on the S31, 46.5 frames a second: the S31's gauge is 432 pixels across, the S3's 320.
-With TE, both run at exactly 30.0 Hz, 33,333 µs apart. That is the cost predicted above:
-each frame takes a little more than the panel's 16.7 ms period, so it misses the next TE
-pulse and waits for the one after. Faster drawing would not raise the TE rate gradually;
-it would jump to 60 Hz the moment a frame fits in a period.
+With TE, both run at 30.0 Hz, their frames 33,333 or 33,334 µs apart: two TE periods.
+That is the cost predicted above: each frame takes a little more than the panel's
+16.7 ms period, so it misses the next TE pulse and waits for the one after. Faster
+drawing would not raise the TE rate gradually; it would jump to 60 Hz the moment a
+frame fits in a period.
 
 ![The 368 × 448 AMOLED of Waveshare's 1.8-inch board, from ch14_amoled on the ESP32-S3: a round gauge on black, its track filled in amber to 72 %, white ticks every tenth, a white needle pointing up and to the right, and 72 % in figures below the hub.](../images/screens/ch14-amoled-s3.png)
 
@@ -889,11 +892,12 @@ fails one of them on one board.
 
 The Lab Monitor's display layer now has its two large panels. On the S3 it is the RGB
 panel with bounce buffers, which Chapters 16 and 17 connect to LVGL: `Scanout::present`
-takes the finished frames of double buffering, and the strips LVGL renders can also be
-copied into the frame on the panel. On the S31 it is the CO5300 driver, whose
-`write_area` Chapter 16's flush callback builds on for the Mosaico. The board modules
-are the first draft of Chapter 25's `bsp-lcd4b` and `bsp-mosaico` crates: pins and power
-in one place, drivers that take them as values.
+takes the finished frames of double buffering, and `Scanout::write_front` copies the
+strips LVGL renders into the frame on the panel. On the S31 it is the CO5300 driver,
+whose `write`, one more user of `write_area`, sends the strips of Chapter 16's flush
+callback on the Mosaico. The board modules are the first draft of Chapter 25's
+`bsp-lcd4b` and `bsp-mosaico` crates: pins and power in one place, drivers that take
+them as values.
 
 ## On a board
 
@@ -943,8 +947,8 @@ in one place, drivers that take them as values.
   datasheet terms.
 - **Binding the interrupt too early.** Creating the DPI driver disables the DMA
   channel's interrupt; bind the handler afterward.
-- **One-shot DPI in the emulator.** `send(false, …)` never completes in esp32sim
-  `ab8af48c`; use a descriptor ring and continuous mode.
+- **One-shot DPI in the emulator.** `send(false, …)` never completes in esp32sim 0.5.0;
+  use a descriptor ring and continuous mode.
 - **A refill that is too slow.** Long critical sections elsewhere, or a lower interrupt
   priority than the work around it, and blocks are missed.
 - **The column offset.** A CO5300 picture shifted left by 16 pixels on Waveshare's

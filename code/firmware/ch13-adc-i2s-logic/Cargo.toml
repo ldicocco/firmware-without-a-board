@@ -12,7 +12,7 @@ publish.workspace = true
 [dependencies]
 ch06-sensor-pipeline-logic = { path = "../ch06-sensor-pipeline-logic" }
 # `log10f` for decibels: `core` has no floating-point logarithms.
-libm = "0.2.16"
+libm = { workspace = true }
 
 [dev-dependencies]
 proptest = { workspace = true }

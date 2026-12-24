@@ -1,4 +1,4 @@
 shared: LoadStore: 168770 of 200000, in 5 ms
 shared: FetchAdd: 200000 of 200000, in 8 ms
-shared: CriticalSection: 200000 of 200000, in 21 ms
+shared: CriticalSection: 200000 of 200000, in 20 ms
 shared: done

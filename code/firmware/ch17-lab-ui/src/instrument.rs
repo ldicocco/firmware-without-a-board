@@ -18,7 +18,7 @@ use oxivgl::widgets::{
 };
 
 use crate::links::AttitudeSignal;
-use crate::theme::{color, style};
+use crate::theme::color;
 
 // ANCHOR: look
 /// The C demo's colors: its first accent, the needle's two ends, the hub, the
@@ -79,7 +79,7 @@ impl Instrument {
 
 /// A text style: a font, a color, centered lines.
 fn text(font: oxivgl::fonts::Font, hex: u32) -> Style {
-    style(|s| {
+    Style::new(|s| {
         s.text_font(font)
             .text_color(color(hex))
             .text_align(TextAlign::Center);
@@ -111,14 +111,14 @@ impl View for Instrument {
     // ANCHOR: create
     fn create(&mut self, screen: &Obj<'static>) -> Result<(), WidgetError> {
         let (w, h) = self.size;
-        let black = style(|s| {
+        let black = Style::new(|s| {
             s.bg_color_hex(0).bg_opa(255);
         });
         screen
             .add_style(&black, Selector::DEFAULT)
             .remove_scrollable();
 
-        let ring = style(|s| {
+        let ring = Style::new(|s| {
             s.radius_circle().border_width(2).border_opa(255);
             s.border_color(color(ACCENT));
         });
@@ -126,7 +126,7 @@ impl View for Instrument {
         level
             .size(2 * LEVEL_RADIUS, 2 * LEVEL_RADIUS)
             .align(Align::Center, 0, 0);
-        let ball = style(|s| {
+        let ball = Style::new(|s| {
             s.radius_circle().bg_opa(255).bg_color(color(ACCENT));
         });
         let bubble = plain(screen, &ball)?;
@@ -134,13 +134,13 @@ impl View for Instrument {
         bubble.pos(w / 2 - BUBBLE_RADIUS, h / 2 - BUBBLE_RADIUS);
 
         // The ring of ticks: 73 over the full circle, every sixth a major one.
-        let ticks = style(|s| {
+        let ticks = Style::new(|s| {
             s.arc_width(0);
         });
-        let major = style(|s| {
+        let major = Style::new(|s| {
             s.length(18).line_width(4).line_color(color(ACCENT));
         });
-        let minor = style(|s| {
+        let minor = Style::new(|s| {
             s.length(8).line_width(2).line_color(color(MINOR));
         });
         let scale = Scale::new(screen)?;
@@ -158,12 +158,12 @@ impl View for Instrument {
         scale.add_style(&minor, Part::Items);
 
         let needle = |hex| {
-            style(|s| {
+            Style::new(|s| {
                 s.line_width(8).line_color(color(hex)).line_rounded(true);
             })
         };
         let (south_look, north_look) = (needle(SOUTH), needle(NORTH));
-        let disc = style(|s| {
+        let disc = Style::new(|s| {
             s.radius_circle().bg_opa(255).bg_color(color(HUB));
         });
         let (needles, hub) = if self.compass {

@@ -141,8 +141,13 @@ async fn main(spawner: Spawner) {
     let mut readings = 0u32;
     while start.elapsed() < RUN {
         let Ok(temperature) = with_timeout(SILENT, READINGS.receive()).await else {
-            // Never heat blind.
+            // Never heat blind. The thermostat keeps its state, so the heater
+            // goes on again at the next reading if the block still needs heat.
             rig.heater.set_low();
+            if let Some(since) = heating_since.take() {
+                heated += Instant::now() - since;
+                switches += 1;
+            }
             println!("probe silent: heater off");
             continue;
         };
@@ -151,10 +156,11 @@ async fn main(spawner: Spawner) {
             println!("cutout open at {temperature}: heater off");
             break;
         }
-        // The first reading switches the heater on, if the block is cold.
+        // A heater that is off while the thermostat wants heat goes on: at the
+        // first reading if the block is cold, and after a silent probe.
         let switched = thermostat
             .update(temperature)
-            .or((readings == 0 && thermostat.heating()).then_some(true));
+            .or((heating_since.is_none() && thermostat.heating()).then_some(true));
         let now = Instant::now();
         let at = Seconds((now - start).as_millis());
         match switched {

@@ -14,7 +14,7 @@ ch16-lab-ui = { path = "../../firmware/ch16-lab-ui" }
 embassy-sync = "0.8.0"
 # The computer's time driver for embassy-time, which oxivgl links, and its
 # critical sections for embassy-sync's channel.
-embassy-time = { version = "0.5.1", features = ["std"] }
+embassy-time = { version = "0.5.2", features = ["std"] }
 critical-section = { version = "1.2.0", features = ["std"] }
 
 [lints]

@@ -16,7 +16,7 @@ use ch24_board_models_logic::max31855::{self, Temperature};
 use esp32sim::socket_board::{Endpoint, SocketBoard};
 use firmware_tests::golden_file;
 use lab_board::{Conditions, Environment, LabBoard, ThermocoupleBoard};
-use lab_heater::{BENCH, Fault, Rig, serve};
+use lab_heater::{BENCH, Fault, Rig, SILENCE, serve};
 use sim_harness::{Board, Chip, Firmware, Sim, golden, paths};
 
 fn seconds(s: u64) -> Duration {
@@ -190,7 +190,8 @@ fn the_thermostat_holds_the_block_near_45_degrees() -> Result<(), Box<dyn Error>
     assert!((43.5..47.5).contains(&block), "{block}");
     golden::check(&golden_file("ch24_heater", chip), &lines)?;
     // The bench computer got an answer to each command within 2 ms: a
-    // command's seven bytes take 0.6 ms on the line at 115,200 baud.
+    // command's seven bytes take 0.6 ms on the line at 115,200 baud, and the
+    // UART's receive timeout 0.9 ms more.
     let answers = &rig.summary().answers;
     let said: Vec<&str> = answers.iter().map(|(_, line)| line.as_str()).collect();
     assert_eq!(
@@ -241,3 +242,46 @@ fn a_stuck_heater_trips_the_cutout() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 // ANCHOR_END: stuck_test
+
+// ANCHOR: silent_test
+/// A probe that goes quiet for a second while the block heats: the program
+/// switches the heater off, on again once readings come back, and the block
+/// still reaches its setpoint.
+#[test]
+fn a_silent_probe_stops_the_heater_until_it_reads_again() -> Result<(), Box<dyn Error>>
+{
+    let chip = Chip::S3;
+    let firmware = Firmware::build(chip, "ch24-board-models", "ch24_heater")?;
+    let (socket, peer) = heater_peer("silent", Fault::ProbeSilent)?;
+    let board = SocketBoard::connect(
+        &Endpoint::Unix(socket.clone()),
+        chip.soc_name(),
+        chip.board_clock_hz(),
+    )?;
+    let mut sim = Sim::builder(&firmware).board_model(board).boot()?;
+    sim.run_until_console("ch24_heater: done", seconds(30))?;
+    let lines = sim.program_lines();
+    drop(sim);
+    let rig = peer.join().map_err(|_| "the peer panicked")?;
+    fs::remove_file(socket)?;
+
+    // The gate went low during the silence and high again after it.
+    let gate = &rig.summary().gate;
+    let off = gate
+        .iter()
+        .position(|&(at, on)| !on && SILENCE.contains(&at))
+        .ok_or("the heater stayed on while the probe was silent")?;
+    let (back_on, _) = gate[off..]
+        .iter()
+        .find(|&&(_, on)| on)
+        .ok_or("the heater never came back on")?;
+    assert!(*back_on > SILENCE.end, "{back_on:?}");
+    // The thermostat went on to switch the heater off at its setpoint.
+    assert!(
+        lines.iter().any(|l| l.contains("heater off at 45.")),
+        "{lines:?}"
+    );
+    golden::check(&golden_file("ch24_heater_silent", chip), &lines)?;
+    Ok(())
+}
+// ANCHOR_END: silent_test

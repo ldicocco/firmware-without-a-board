@@ -63,16 +63,15 @@ def chip_lints() -> list[tuple[str, list[str], Path, dict[str, str]]]:
             continue
         features = manifest.get("features", {})
         chips = [chip for chip in fw.CHIPS if chip in features] or list(fw.CHIPS)
+        if package == "t6-ble":
+            chips = ["s3"]  # the BLE trial, as the book builds it
         extras = [f for f in features if f not in (*fw.CHIPS, "default")]
         for chip in chips:
             c = fw.CHIPS[chip]
-            env = dict(os.environ, CARGO_TARGET_DIR=str(fw.target_dir(chip)),
-                       **fw.c_env(chip))
+            env = fw.build_env(chip)
             base = [chip] if chip in features else []
             for wanted in [base, *([*base, extra] for extra in extras)]:
                 if chip != "s3" and "ble" in wanted:
-                    continue
-                if chip != "s3" and package == "t6-ble":
                     continue
                 flags = ["--features", ",".join(wanted)] if wanted else []
                 cmd = ["cargo", f"+{c['toolchain']}", "clippy", "-p", package,

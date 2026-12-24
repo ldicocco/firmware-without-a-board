@@ -40,7 +40,7 @@ static SAMPLES_TAKEN: AtomicU32 = AtomicU32::new(0);
 // ANCHOR_END: statics
 
 // ANCHOR: linker_symbols
-// Symbols that esp-hal's linker script defines at the edges of sections. They are
+// Symbols that the linker script defines at the edges of sections. They are
 // addresses with nothing behind them: the program takes their addresses and never
 // reads them.
 unsafe extern "C" {
@@ -200,8 +200,8 @@ fn main() -> ! {
 
 // ANCHOR: s3_regions
 /// The ESP32-S3's address map, as esp-bootloader-esp-idf's linker script and
-/// esp-hal's metadata give it. The same internal SRAM appears twice: at `0x4037_xxxx` for instruction
-/// fetches and at `0x3fcx_xxxx` for loads and stores.
+/// esp-hal's metadata give it. The same internal SRAM appears twice: at `0x4037_xxxx`
+/// for instruction fetches and at `0x3fcx_xxxx` for loads and stores.
 #[cfg(feature = "s3")]
 mod chip {
     use core::fmt;
@@ -239,8 +239,8 @@ mod chip {
 
 // ANCHOR: s31_regions
 /// The ESP32-S31's address map, as esp-bootloader-esp-idf's linker script and
-/// esp32sim's documentation give it: one SRAM for code and data, one window for flash and one
-/// for PSRAM.
+/// esp32sim's documentation give it: one SRAM for code and data, one window for flash
+/// and one for PSRAM.
 #[cfg(feature = "s31")]
 mod chip {
     use core::fmt;

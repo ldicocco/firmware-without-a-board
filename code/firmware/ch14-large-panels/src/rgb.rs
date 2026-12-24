@@ -334,7 +334,7 @@ impl Direct {
 // ANCHOR_END: direct
 
 // ANCHOR: bounce_layout
-/// Two blocks of sixteen lines: 30 KiB of internal RAM, refilled every 520 µs.
+/// Two blocks of sixteen lines: 30 KiB of internal RAM, one refilled every 520 µs.
 pub const BOUNCE: Bounce = Bounce {
     lines: 16,
     blocks: 2,

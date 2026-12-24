@@ -125,8 +125,8 @@ fn __xtensa_lx_rt_main() -> ! {
 ```
 
 You will meet the name `__xtensa_lx_rt_main` again in a backtrace later in this
-chapter. The signature check is strict: the function must return `!` (and, on the S3, take
-no arguments). Leave out the `-> !` and the build stops:
+chapter. The signature check is strict: the function must return `!` (and, on the S3,
+take no arguments). Leave out the `-> !` and the build stops:
 
 ```text
 error: `#[entry]` function must have signature `[unsafe] fn([arg0: usize, ...]) -> !`
@@ -147,7 +147,8 @@ an Embassy executor. That is Chapter 5's business.
 ### What `esp_hal::init` does
 
 Every program in the book calls `esp_hal::init` first. It is ordinary code that runs
-after the start-up code, and esp-hal 1.3.0's `src/lib.rs` shows what it does, in order:
+after the start-up code, and esp-hal 1.3.0's `src/lib.rs` shows what it does. These are
+the steps that matter in this book, in order:
 
 - checks the chip's revision against the oldest esp-hal supports;
 - checks that the stack pointer lies inside the main stack;
@@ -204,8 +205,8 @@ Run it on the S3:
 tools/fw.py s3 run -p ch02-no-std --bin ch02_panic -- --max-seconds 1
 ```
 
-After the two good means, the panic handler prints this (emulated, esp32sim at revision
-`ab8af48c`, the S3 image built with `esp-1.100`, as every run in this chapter):
+After the two good means, the panic handler prints this (emulated, esp32sim 0.5.0, the
+S3 image built with `esp-1.100`, as every run in this chapter):
 
 ```text
 {{#include ../../code/firmware/ch02-no-std/golden/ch02_panic-s3.txt:5:7}}
@@ -259,16 +260,16 @@ your `PATH`, include `addr2line`. Give it the ELF and the addresses:
 ```sh
 xtensa-esp32s3-elf-addr2line -pfiaCs \
     -e code/firmware/target/esp-1.100/xtensa-esp32s3-none-elf/release/ch02_panic \
-    0x42012639 0x42012ca9 0x42010878 0x4201084f 0x42010886 0x42012146 0x40378692
+    0x42012631 0x42012ca1 0x42010878 0x4201084f 0x42010886 0x42012142 0x40378692
 ```
 
 ```text
-0x42012639: core::panicking::panic_fmt at ch02_panic.5481e9ee2a237a83-cgu.0:?
-0x42012ca9: core::panicking::panic_const::panic_const_div_by_zero at panicking.rs:175
+0x42012631: core::panicking::panic_fmt at ch02_panic.2370ff3012fc934d-cgu.0:?
+0x42012ca1: core::panicking::panic_const::panic_const_div_by_zero at panicking.rs:175
 0x42010878: ch02_panic::mean at ch02_panic.rs:33
 0x4201084f: ch02_panic::newest_mean at ch02_panic.rs:40
 0x42010886: ch02_panic::report at ch02_panic.rs:46
-0x42012146: ch02_panic::__xtensa_lx_rt_main at ch02_panic.rs:63
+0x42012142: ch02_panic::__xtensa_lx_rt_main at ch02_panic.rs:63
  (inlined by) main at ch02_panic.rs:56
 0x40378692: Reset at ??:?
 ```
@@ -292,14 +293,14 @@ S31's ELF correctly too in the book's checks, since DWARF's line tables do not d
 on the instruction set:
 
 ```text
-0x40004ad8: core::panicking::panic_const::panic_const_div_by_zero at ch02_panic.3bb09c28d9f4dda1-cgu.0:?
+0x40004ad8: core::panicking::panic_const::panic_const_div_by_zero at ch02_panic.4fd4ade87d58ca02-cgu.0:?
 0x40002dc6: ch02_panic::mean at ch02_panic.rs:33
 0x40002ddc: ch02_panic::report at ch02_panic.rs:46
 0x40002f82: main at ch02_panic.rs:63
 0x40002cdc: esp_hal::soc::start_main at mod.rs:208
  (inlined by) hal_main at mod.rs:185
 0x40002d06: _start_rust at lib.rs:705
-0x40002894: .Lpcrel_hi69 at ch02_panic.3bb09c28d9f4dda1-cgu.0:?
+0x40002894: .Lpcrel_hi69 at ch02_panic.4fd4ade87d58ca02-cgu.0:?
 ```
 
 Two things differ from the S3, and both are worth knowing before you debug with
@@ -328,9 +329,9 @@ the ELF of the image that panicked.
 > (`fw.py` passes the program's). It does not rewrite the console, so a backtrace
 > stays a list of addresses. To look one up without leaving the emulator,
 > `--disasm ADDR,N` disassembles N instructions at the end of the run and names the
-> function each belongs to, in its mangled form
-> (`_RNvCs57J7PYrGmxF_10ch02_panic4mean+0x34`). Chapter 7 goes further with
-> esp32sim's debugging flags.
+> function each belongs to, in its mangled form: on the S31, `--disasm 0x40002dc6,1`
+> names `_RNvCs6QW7dt6iKuk_10ch02_panic4mean+0x34` in the book's build. Chapter 7 goes
+> further with esp32sim's debugging flags.
 
 > [!NOTE]
 > **On a board:** `espflash flash --monitor` passes the ELF it just flashed to its
@@ -664,7 +665,7 @@ consequence.
 > **S31:** Every address of the S31's map is in one of two windows, SRAM or flash, for
 > code and data alike. Its image needs no padding, and with compressed RISC-V
 > instructions its code is smaller: espflash reports 54,320 bytes for this program's
-> application on the S31 and 93,936 on the S3.
+> application on the S31 and 93,888 on the S3.
 
 ## Before `main`: the start-up code
 
@@ -725,17 +726,19 @@ above:
 
 ```sh
 tools/fw.py s3 run -p ch02-no-std --bin ch02_memory_map -- --max-seconds 5 \
-    --break 0x4037863c --peek 0x3fc89e78,4
+    --break 0x4037863c --peek 0x3fc89e78,1
 ```
 
 `--break` stops the run when the CPU reaches the address, before the instruction there
-runs, and `--peek` dumps memory at the end of the run, which is now:
+runs, and `--peek ADDR,N` dumps N words of memory twice, before the run starts and at
+its end, which is now the breakpoint:
 
 ```text
-[emu] stop: Breakpoint(1077380668) — core0 877031 + core1 0 insns in 0.0s wall = 34.4 Minsn/s; emulated 0.004s (877056 cycles); 80 exceptions, 0 interrupts
+[peek before run]
+3fc89e78: 00000000
+[emu] stop: Breakpoint(1077380668) — core0 876448 + core1 0 insns in 0.0s wall = 37.4 Minsn/s; emulated 0.004s (876480 cycles); 80 exceptions, 0 interrupts
 [peek after run]
 3fc89e78: 000000fa
-3fc89e7c: 80000000
 ```
 
 `0xfa` is 250, in place before the application's first instruction. (`.bss` is zero at
@@ -761,9 +764,9 @@ down to `_stack_end`, the end of `.bss`. Its size follows from everything else:
   stack guard, instead of letting the stack silently overwrite your statics.
 
 > [!NOTE]
-> **Emulator:** esp32sim at `ab8af48c` does not model the data watchpoint that the
-> stack guard relies on: on the S3 it keeps the debug registers' values without
-> comparing them to addresses, and the S31's trigger registers are not modeled either.
+> **Emulator:** esp32sim 0.5.0 does not model the data watchpoint that the stack guard
+> relies on: on the S3 it keeps the debug registers' values without comparing them to
+> addresses, and the S31's trigger registers are not modeled either.
 > In the emulator, a stack overflow therefore runs on through `.bss` and `.data` until
 > something faults, and you see no panic message, only an exception count in the
 > millions and a `last bus fault` line in the end-of-run report. On a board, expect the
@@ -793,17 +796,17 @@ tools/fw.py s3 run -p ch02-no-std --bin ch02_memory_map -- \
 
 ```text
 [fn] i=9883 t=0.0000s c0 main(a2=0x400577a8 a3=0x400577a8 a4=0x40057e98) ret=0x40034c48
-[fn] i=877031 t=0.0037s c0 Reset(a2=0x0 a3=0x2 a4=0x42020000) ret=0x403ccd3a
-[fn] i=877038 t=0.0037s c0 __pre_init(a2=0x42020000 a3=0x3fceb330 a4=0x803cd237) ret=0x40378651
-[fn] i=881843 t=0.0037s c0 _xtensa_lx_rt_zero_fill(a2=0x3fc8a0a0 a3=0x3fc8a415 a4=0x40378611) ret=0x40378663
-[fn] i=882515 t=0.0037s c0 __init_data(a2=0x3fc8a418 a3=0x3fc8a415 a4=0x40378611) ret=0x40378669
-[fn] i=882528 t=0.0037s c0 __post_init(a2=0x0 a3=0x3fc8a415 a4=0x40378611) ret=0x40378693
-[fn] i=882533 t=0.0037s c0 _xtensa_lx_rt_zero_fill(a2=0x3fcdb700 a3=0x3fcdb700 a4=0xffffffe0) ret=0x4201088b
-[fn] i=882539 t=0.0037s c0 _xtensa_lx_rt_zero_fill(a2=0x600fe000 a3=0x600fe000 a4=0xffffffe0) ret=0x42010894
-[fn] i=882545 t=0.0037s c0 _xtensa_lx_rt_zero_fill(a2=0x50000000 a3=0x50000000 a4=0xffffffe0) ret=0x4201089d
-[fn] i=882583 t=0.0037s c0 _xtensa_lx_rt_zero_fill(a2=0x600fe000 a3=0x600fe000 a4=0xffffffe0) ret=0x420108af
-[fn] i=882589 t=0.0037s c0 _xtensa_lx_rt_zero_fill(a2=0x50000000 a3=0x50000000 a4=0xffffffe0) ret=0x420108b8
-[fn] i=882599 t=0.0037s c0 main(a2=0x42016e3c a3=0x42013d70 a4=0x420108be) ret=0x40378699
+[fn] i=876448 t=0.0037s c0 Reset(a2=0x0 a3=0x2 a4=0x42020000) ret=0x403ccd3a
+[fn] i=876455 t=0.0037s c0 __pre_init(a2=0x42020000 a3=0x3fceb330 a4=0x803cd237) ret=0x40378651
+[fn] i=881260 t=0.0037s c0 _xtensa_lx_rt_zero_fill(a2=0x3fc8a0a0 a3=0x3fc8a415 a4=0x40378611) ret=0x40378663
+[fn] i=881932 t=0.0037s c0 __init_data(a2=0x3fc8a418 a3=0x3fc8a415 a4=0x40378611) ret=0x40378669
+[fn] i=881945 t=0.0037s c0 __post_init(a2=0x0 a3=0x3fc8a415 a4=0x40378611) ret=0x40378693
+[fn] i=881950 t=0.0037s c0 _xtensa_lx_rt_zero_fill(a2=0x3fcdb700 a3=0x3fcdb700 a4=0xffffffe0) ret=0x4201088b
+[fn] i=881956 t=0.0037s c0 _xtensa_lx_rt_zero_fill(a2=0x600fe000 a3=0x600fe000 a4=0xffffffe0) ret=0x42010894
+[fn] i=881962 t=0.0037s c0 _xtensa_lx_rt_zero_fill(a2=0x50000000 a3=0x50000000 a4=0xffffffe0) ret=0x4201089d
+[fn] i=882000 t=0.0037s c0 _xtensa_lx_rt_zero_fill(a2=0x600fe000 a3=0x600fe000 a4=0xffffffe0) ret=0x420108af
+[fn] i=882006 t=0.0037s c0 _xtensa_lx_rt_zero_fill(a2=0x50000000 a3=0x50000000 a4=0xffffffe0) ret=0x420108b8
+[fn] i=882016 t=0.0037s c0 main(a2=0x42016e10 a3=0x42013d44 a4=0x420108be) ret=0x40378699
 ```
 
 Each line gives the instruction count (`i`), the emulated time, the core, the function
@@ -840,9 +843,10 @@ Again the ROM's `main` comes first. Your `main` arrives at 3.1 ms, about 4,100
 instructions after `_start_rust`, which called it through `hal_main`.
 
 Rust's own functions are harder to trace by name. The compiler *mangles* their names
-to make them unique, `ch02_panic::mean` becoming `_RNvCs57J7PYrGmxF_10ch02_panic4mean`,
-with a hash in the middle, so a prefix like `ch02_panic` matches nothing. Chapter 7
-shows how to trace them.
+to make them unique, `ch02_panic::mean` becoming `_RNvCs6QW7dt6iKuk_10ch02_panic4mean`
+in the book's S31 build, with a hash in the middle that depends on the build (yours
+will differ), so a prefix like `ch02_panic` matches nothing. Chapter 7 shows how to
+trace them.
 
 ### The 85 exceptions
 
@@ -869,7 +873,7 @@ seconds, and the console fills with lines like these:
 ```text
           ** core0 exception cause 514 at 40049068 -> 40000080 (excvaddr 00000000)
           ** core0 exception cause 770 at 40044290 -> 400000c0 (excvaddr 00000000)
-          ** core0 exception cause 514 at 42015c97 -> 40378080 (excvaddr 00000000)
+          ** core0 exception cause 514 at 42015c87 -> 40378080 (excvaddr 00000000)
 ```
 
 Each line says which exception, at which instruction, and where the core went to
@@ -921,7 +925,7 @@ chapter:
 | | ESP32-S3 | ESP32-S31 |
 | --- | --- | --- |
 | Entry point | `Reset`, `0x4037_863c`, in IRAM | `_start`, `0x4000_2ac0`, in flash |
-| Start-up code reached at | 3.7 ms, instruction 877,031 | 3.1 ms (`_start_rust`), instruction 989,257 |
+| Start-up code reached at | 3.7 ms, instruction 876,448 | 3.1 ms (`_start_rust`), instruction 989,257 |
 | `.rodata` and the app descriptor | `0x3c00_0020` | `0x4000_0020` |
 | `.text` | `0x4201_0020` | right after `.rodata`, in the same window |
 | RAM code | `0x4037_8000`, instruction bus | `0x2f00_0000` |
@@ -953,28 +957,27 @@ book has not run this on silicon yet; if you do, compare the two outcomes.
 
 > [!NOTE]
 > **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I),
-> `ch02_memory_map` and `ch02_panic`, built with esp-hal 1.2.3 at the time, printed
-> exactly what esp32sim printed for the same images: every address of the memory map,
-> the panic message, and the backtrace, address for address. The ROM
-> read the strapping pins as `boot:0x8` where the emulator reports `0xf`, both
-> `SPI_FAST_FLASH_BOOT`, and the bootloader named revision v0.2, the emulator's. The
-> stack overflow of Exercise 5 has not been run on the board yet.
+> `ch02_memory_map` and `ch02_panic` printed exactly what esp32sim printed for the same
+> images: every address of the memory map, the panic message, and the backtrace, address
+> for address. The ROM read the strapping pins as `boot:0x8` where the emulator reports
+> `0xf`, both `SPI_FAST_FLASH_BOOT`, and the bootloader named revision v0.2, the
+> emulator's. The stack overflow of Exercise 5 has not been run on the board yet.
 
 ## Common pitfalls
 
 - **No panic handler.** Removing `use esp_backtrace as _;` stops the build with
   "`#[panic_handler]` function required, but not found". A `no_std` binary needs
   exactly one.
-- **A `main` that returns.** Without `-> !`, the entry macro rejects the function: "must
-  have signature `[unsafe] fn([arg0: usize, ...]) -> !`" on the S31, `[unsafe] fn() -> !`
-  on the S3. End `main` with a loop.
+- **A `main` that returns.** Without `-> !`, the entry macro rejects the function:
+  "must have signature `[unsafe] fn([arg0: usize, ...]) -> !`" on the S31,
+  `[unsafe] fn() -> !` on the S3. End `main` with a loop.
 - **No application descriptor.** Without `esp_app_desc!()`, the build succeeds but
   `espflash save-image` (and `espflash flash`) refuses the ELF: "ESP-IDF App Descriptor
   ... missing".
 - **A `static mut` borrowed.** In Rust 2024, `&COUNT` on a `static mut` is a compile
   error. Use an atomic, or a mutex from Chapter 4.
-- **`--exit-on` on a panic message.** esp32sim stops as soon as the text appears, and the
-  backtrace that follows may be cut. Give a panicking run `--max-seconds` instead.
+- **`--exit-on` on a panic message.** esp32sim stops as soon as the text appears, and
+  the backtrace that follows may be cut. Give a panicking run `--max-seconds` instead.
 - **Symbolizing against a stale ELF.** It gives confident, wrong function names.
 - **A missing frame.** On RISC-V, a tail call hides the caller. Look one level up.
 - **Statics that eat the stack.** A large mutable static, such as a buffer, comes out of
@@ -999,10 +1002,10 @@ book has not run this on silicon yet; if you do, compare the two outcomes.
   through separate code and data windows; the S31 has one SRAM window and one flash
   window. Both use 64 KiB MMU pages, which explains the S3's padding segment.
 - The bootloader loads `.data` and the RAM code; the start-up code sets the stack
-  pointer, zeroes `.bss` and calls `main`. The main stack is what remains of RAM, down to
-  the end of `.bss`, with a guard that esp32sim does not model.
-- `--trace-fn`, `--break`, `--peek` and `--trace --trace-from` let you watch all of it in
-  the emulator. The S3's exception count is register-window traffic, not faults.
+  pointer, zeroes `.bss` and calls `main`. The main stack is what remains of RAM, down
+  to the end of `.bss`, with a guard that esp32sim does not model.
+- `--trace-fn`, `--break`, `--peek` and `--trace --trace-from` let you watch all of it
+  in the emulator. The S3's exception count is register-window traffic, not faults.
 
 ## Exercises
 

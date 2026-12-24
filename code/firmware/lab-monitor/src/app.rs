@@ -3,7 +3,7 @@
 //! | Executor | Tasks |
 //! | --- | --- |
 //! | interrupt, priority 2 (`FROM_CPU_INTR2`) | the board: panel, touch, sensors, speaker, ring |
-//! | thread mode | LVGL and the view; lab, keeper, network, MQTT, updater, supervisor |
+//! | thread mode | LVGL and the view; lab, keeper, network, MQTT, updater, page, BLE, supervisor |
 //!
 //! All of it on core 0, as Chapter 17 ran LVGL: the chapter explains why the
 //! second core stays idle. esp-radio's own threads run beside the executor,

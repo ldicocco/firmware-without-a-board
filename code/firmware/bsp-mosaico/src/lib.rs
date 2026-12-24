@@ -59,7 +59,8 @@ pub use ch14_large_panels;
 
 // ANCHOR: board
 /// What this board has, for the parts of the firmware that do not care which
-/// board it is. esp-radio 1.0.0-beta.1 has no Bluetooth for the S31.
+/// board it is. No Bluetooth LE: esp-radio has it for the S31, but esp32sim
+/// does not model it (Chapter 20).
 pub const BOARD: BoardInfo = BoardInfo {
     name: "mosaico",
     chip: "esp32s31",

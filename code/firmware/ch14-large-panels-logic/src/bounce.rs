@@ -165,8 +165,13 @@ mod tests {
     #[test]
     fn a_frame_starts_when_segment_zero_is_copied() {
         let mut plan = RefillPlan::new(TWO, 480).expect("divides");
-        let starts: Vec<usize> = (0..90)
-            .filter(|&n| plan.done(u8::try_from(n % 2).unwrap()).unwrap().frame_start)
+        let starts: Vec<usize> = [0, 1]
+            .into_iter()
+            .cycle()
+            .take(90)
+            .enumerate()
+            .filter(|&(_, block)| plan.done(block).expect("a block").frame_start)
+            .map(|(n, _)| n)
             .collect();
         assert_eq!(starts, [28, 58, 88]);
     }
@@ -174,19 +179,19 @@ mod tests {
     #[test]
     fn a_missed_block_is_counted_and_the_plan_stays_in_step() {
         let mut plan = RefillPlan::new(TWO, 480).expect("divides");
-        assert_eq!(plan.done(0).unwrap().segment, 2);
+        assert_eq!(plan.done(0).map(|refill| refill.segment), Some(2));
         // Block 1's end went by unnoticed; block 0 finishes again.
-        let refill = plan.done(0).unwrap();
+        let refill = plan.done(0).expect("a block");
         assert_eq!(refill.missed, 1);
         assert_eq!(refill.segment, 4);
         assert_eq!(
-            plan.done(1).unwrap(),
-            Refill {
+            plan.done(1),
+            Some(Refill {
                 block: 1,
                 segment: 5,
                 frame_start: false,
                 missed: 0
-            }
+            })
         );
         assert_eq!(plan.done(7), None);
     }
@@ -196,13 +201,16 @@ mod tests {
         #[test]
         fn every_segment_once_a_frame(lines in 1_u16..=60, blocks in 1_u8..=4) {
             let bounce = Bounce { lines, blocks };
-            if let Some(segments) = bounce.segments(480) {
-                let mut plan = RefillPlan::new(bounce, 480).unwrap();
-                let copied: Vec<u16> = (0..segments)
-                    .map(|n| plan.done(u8::try_from(n % u16::from(blocks)).unwrap()))
-                    .map(|refill| refill.unwrap().segment)
+            if let (Some(segments), Some(mut plan)) =
+                (bounce.segments(480), RefillPlan::new(bounce, 480))
+            {
+                // The DMA finishes the blocks in turn, round the circle.
+                let copied: Vec<Option<u16>> = (0..blocks)
+                    .cycle()
+                    .take(usize::from(segments))
+                    .map(|block| plan.done(block).map(|refill| refill.segment))
                     .collect();
-                let mut expected: Vec<u16> = (0..segments).collect();
+                let mut expected: Vec<Option<u16>> = (0..segments).map(Some).collect();
                 expected.rotate_left(usize::from(blocks));
                 prop_assert_eq!(copied, expected);
             }

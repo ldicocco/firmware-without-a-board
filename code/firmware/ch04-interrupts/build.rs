@@ -1,5 +1,6 @@
-//! Links with esp-hal's linker script, `linkall.x`, which esp-hal's own build
-//! script puts on the linker's search path.
+//! Links with the linker script `linkall.x`, which esp-bootloader-esp-idf's build
+//! script writes for the chip (with esp-hal's fragments) and puts on the linker's
+//! search path.
 
 fn main() {
     println!("cargo::rerun-if-changed=build.rs");

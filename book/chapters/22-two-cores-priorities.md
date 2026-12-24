@@ -34,8 +34,8 @@ chapter also says what it can tell you about two cores and what it cannot.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `ab8af48c`, on the bare
-module (`--board none`).
+Every run in this chapter is emulated, in esp32sim 0.5.0, on the bare module
+(`--board none`).
 
 | Program | ESP32-S3 | ESP32-S31 | What it shows |
 | --- | --- | --- | --- |
@@ -363,7 +363,7 @@ late_frames: thread mode: frame 15 woke 33 ms late
 late_frames: thread mode: frame 29 woke 99 ms late
 late_frames: thread mode: frame 30 woke 66 ms late
 late_frames: thread mode: frame 31 woke 33 ms late
-late_frames: thread mode: 60 frames, 6 late, worst 99119 us
+late_frames: thread mode: 60 frames, 6 late, worst 99120 us
 ```
 
 The burst is worth a second look. A display loop that is a quarter of a second behind
@@ -471,13 +471,13 @@ interrupt executor needs one of its own. On the S3, esp-hal keeps two for itself
 
 On the S3 each core switches its own threads in `Software0`, an interrupt inside the
 core. The S31 does both, its own switches and the requests between the cores, in each
-core's machine software interrupt, the CLINT's (esp32sim models it since the book's pull
-request #505, for issue #504), so all four are left. The book's
-programs run on both chips, so they keep to the S3's budget: two interrupt executors,
-on `FROM_CPU_INTR2` and `FROM_CPU_INTR3`, whether one core runs or two. Chapters 16
-and 17 put the executor that runs LVGL's flush on `FROM_CPU_INTR2`. The type system
-keeps count for you: each is a peripheral singleton, so you cannot hand one to two
-owners, and the S3's two reserved ones are not in `Peripherals` at all.
+core's machine software interrupt, the CLINT's (esp32sim has modeled it since pull
+request #505, for issue #504), so all four are left. The book's programs run on both
+chips, so they keep to the S3's budget: two interrupt executors, on `FROM_CPU_INTR2`
+and `FROM_CPU_INTR3`, whether one core runs or two. Chapters 16 and 17 put the executor
+that runs LVGL's flush on `FROM_CPU_INTR2`. The type system keeps count for you: each
+is a peripheral singleton, so you cannot hand one to two owners, and the S3's two
+reserved ones are not in `Peripherals` at all.
 
 ### Drivers on another executor
 
@@ -1030,7 +1030,7 @@ for (round, way) in (1..).zip(Way::ALL) {
 | --- | --- | --- |
 | `LoadStore` | 168,770 of 200,000, 5 ms | 181,253 of 200,000, 5 ms |
 | `FetchAdd` | 200,000, 8 ms | 200,000, 6 ms |
-| `CriticalSection` | 200,000, 21 ms | 200,000, 20 ms |
+| `CriticalSection` | 200,000, 20 ms | 200,000, 20 ms |
 
 The load-and-store lost 31,230 additions on the S3 and 18,747 on the S31. Each time,
 one core loaded the counter, the other core stored a new value, and the first then
@@ -1167,9 +1167,11 @@ Chapter 25 tells the story, with the runs that showed it.
 
 - **Real parallelism.** On silicon the two cores do touch memory in the same cycle, and
   contend for the cache and the flash. Run `ch22_shared` on your module: the
-  load-and-store will lose a different number of additions every run, and the critical
-  section's cost will change. Run `ch22_late_frames` too, and compare the handshake's
-  time with the emulator's.
+  load-and-store will lose additions, how many depending on how the two cores' accesses
+  meet. The count can change from run to run, or stay the same in every run until
+  another build moves the code (Appendix I's board lost 4 with one build and exactly
+  100,000 with the next), and the critical section's cost will change. Run
+  `ch22_late_frames` too, and compare the handshake's time with the emulator's.
 - **Watch preemption on a scope.** Toggle a GPIO at the start and end of each task's
   work, and look at the pins with a logic analyzer. The display loop's pin pulses on
   time in the middle of the handshake's long high stretch, and you can measure the
@@ -1184,14 +1186,18 @@ Chapter 25 tells the story, with the runs that showed it.
 
 > [!NOTE]
 > **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), the cores
-> really overlapped. `ch22_shared`'s load-and-store lost 4 additions of 200,000, where
-> esp32sim's turns of 64 instructions lost 31,230, and the three ways took 37, 45 and
-> 101 ms against 5, 8 and 21. A handshake computed for about 1,206 ms against 313, so in
-> `ch22_late_frames` the thread-mode loop missed 39 frames for 19 and woke up to 1.18 s
-> late. The interrupt executor kept every frame on time in both, its worst 95 µs against
-> 7, and so did the second core in `ch22_split_cores`, its worst 241 µs against 11. The
-> board ran the programs as built with esp-hal 1.2.3; the esp32sim figures are esp-hal
-> 1.3's. The pins on a logic analyzer and core 1's stack have not been looked at yet.
+> really overlapped. `ch22_shared`'s load-and-store lost exactly 100,000 additions of
+> 200,000, half of them, in each of three runs, where esp32sim's turns of 64
+> instructions lost 31,230: the two cores ran the loop in step, and each store overwrote
+> the other's. The same source, built with esp-hal 1.2.3 for the board's first runs,
+> lost 4. So the count changed from build to build, not from run to run; either way
+> the racy version is wrong, and both correct ways counted all 200,000. The three ways took 37, 52 and 107 ms against 5, 8 and 20. A
+> handshake computed for 1,206 ms against 313, so in `ch22_late_frames` the thread-mode
+> loop missed 36 frames for 19 and woke up to 1.18 s late. The interrupt executor kept
+> every frame on time, its worst 135 µs against 7, and so did the second core in
+> `ch22_split_cores`, its worst 232 µs against 11, while the first core finished one
+> handshake of 1,208 ms in the three seconds where esp32sim's finished three. The pins
+> on a logic analyzer and core 1's stack have not been looked at yet.
 
 ## Common pitfalls
 

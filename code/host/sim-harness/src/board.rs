@@ -6,7 +6,8 @@ use std::str::FromStr;
 
 use crate::Chip;
 
-/// What is wired to the chip: esp32sim's boards at the pinned revision (Appendix E).
+/// What is wired to the chip: esp32sim's boards in the release the book pins
+/// (Appendix E).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Board {
     /// A bare chip with its flash: the console and nothing else (`--board none`).

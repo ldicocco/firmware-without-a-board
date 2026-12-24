@@ -42,8 +42,8 @@ next boot finds.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `ab8af48c`, on the bare
-module (`--board none`).
+Every run in this chapter is emulated, in esp32sim 0.5.0, on the bare module
+(`--board none`).
 
 | Program | ESP32-S3 | ESP32-S31 | What it shows |
 | --- | --- | --- | --- |
@@ -82,8 +82,8 @@ The storage crates are pinned next to the others:
 # embedded-storage-async (embassy-embedded-hal's `BlockingAsync` adapts the
 # blocking flash). The SD card: esp-hal's SDMMC host under the `sdio` crate's
 # card, and embedded-sdmmc's FAT on top.
-embedded-storage = "0.3.1"
-embedded-storage-async = "0.4.1"
+embedded-storage = "0.3.2"
+embedded-storage-async = "0.4.2"
 sequential-storage = "=8.0.2"
 sdio = "0.5.4"
 block-device-driver = "0.2.0"
@@ -235,8 +235,9 @@ programming is an AND. The S31 prints the same, except the chip's name and an er
 
 > [!NOTE]
 > **Emulator:** esp32sim erases a sector in a few tens of microseconds of emulated time
-> and programs as fast. A real chip takes tens of milliseconds to erase, during which
-> your code cannot run from flash, so timings measured in this chapter are lower bounds.
+> and programs as fast. A real chip takes milliseconds to erase a sector (15 ms on the
+> board of Appendix I, tens of milliseconds on many chips), during which your code
+> cannot run from flash, so timings measured in this chapter are lower bounds.
 > On a board, measure an erase before you put one in a time-critical path.
 
 ## The partition table
@@ -334,7 +335,7 @@ The flash driver is blocking: a call returns when the chip has finished.
 DMA-driven SPI bus could wait without blocking. `embassy-embedded-hal` joins the two
 with `BlockingAsync`, a wrapper that implements the async traits by calling the blocking
 ones. Nothing waits for real: each future completes the first time it is polled, and the
-executor is blocked for that long. With erases of tens of milliseconds on a board, that
+executor is blocked for that long. With an erase taking 15 ms or more on a board, that
 is a cost to plan for. It is the main reason the Lab Monitor saves rarely, and from one
 task only.
 
@@ -1090,11 +1091,12 @@ file holds the second run's lines after the first's.
 
 > [!NOTE]
 > **Emulator:** `--flash-file` came to esp32sim in December 2026 (#470), and a fix for
-> the S31 followed a day later (#471); the book's pin has both. The file holds exactly
-> the flash's size (`--flash-mb`), and esp32sim refuses a larger one, so a file from a
-> 4 MiB run does not boot a 16 MiB one. Nothing locks the file: two runs on one file
-> each write their own flash when they end, and the last one wins. `--flash-out F`
-> writes the flash at the end of a run without reading it back the next time.
+> the S31 followed a day later (#471); esp32sim 0.5.0 has both. The file holds exactly
+> the flash's size (`--flash-mb`): esp32sim refuses a larger one, so a file from a
+> 16 MiB run does not boot a 4 MiB one, and pads a smaller one with erased bytes.
+> Nothing locks the file: two runs on one file each write their own flash when they
+> end, and the last one wins. `--flash-out F` writes the flash at the end of a run
+> without reading it back the next time.
 
 ## An event log
 
@@ -2101,20 +2103,21 @@ only.
 > [!NOTE]
 > **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), with its 8 MB
 > of flash, `ch21_flash` printed the same table and results as esp32sim, but erased a
-> sector in 14,470 µs, against 5. `ch21_settings` went through the same three boots and
-> found the same settings each time; a save took 330 µs against 26, since it erased
-> nothing. `ch21_event_log`, which erases as it fills, took 24.1 s for its 8,000 events,
-> against 3.8 s, and kept 2,919 of them where esp32sim kept 3,926. These runs used
-> esp-hal 1.2.3 and the esp-storage crate, and the emulated figures beside them are from
-> the same versions; with esp-hal 1.3's flash driver, which turns the cache off and on
-> around every operation, esp32sim gives 26 µs, 92 µs and 8.8 s. `ch21_sd_log` found
-> no card: the board's slot is not on the chapter's pins. Power cuts and brown-outs have
-> not been tried.
+> sector in 15,351 µs, against 26. `ch21_settings` went through the same three boots and
+> found the same settings each time; a save took 815 µs against 92, since it erased
+> nothing. Its first and third boots came after an `Other` reset where esp32sim reports
+> a power-on: on the board, each followed a reset through the chip's USB port,
+> espflash's and then the tool's (Appendix I). `ch21_event_log`, which erases as it
+> fills, logged its first boot as `boot (Other)` for the same reason, took 47.3 s for
+> its 8,000 events, against 8.8 s, and kept 3,039 of them where esp32sim kept 3,926.
+> `ch21_sd_log` found no card: the board's slot is not on the chapter's pins. Power cuts
+> and brown-outs have not been tried.
 
 ## Common pitfalls
 
-- **Writing without erasing.** Programming can only clear bits. Writing new bytes over
-  old ones gives their AND, with no error.
+- **Writing without erasing.** Programming can only clear bits, and a partition region
+  programs what you give it and erases nothing. Erase the sector first, or the bytes
+  read back as the AND of old and new, with no error.
 - **Rewriting in place.** One sector rewritten once a minute is worn out in about 70
   days. Append, and erase whole pages in turn, as `sequential-storage` does.
 - **Hard-coded offsets.** A partition moved in the CSV, and the firmware erases the
@@ -2134,9 +2137,6 @@ only.
 - **Writing while the other core runs.** With two cores running, a flash driver set to
   `MultiCoreStrategy::Error` refuses (`OtherCoreRunning`). The default, `AutoPark`,
   parks the other core instead.
-- **Writing without erasing.** A partition region programs what you give it and erases
-  nothing, and programming only clears bits: erase the sector first, or the bytes read
-  back as the AND of old and new.
 - **A card without a partition table.** `embedded-sdmmc` 0.10 reads an MBR in block 0
   and accepts FAT16 and FAT32 partitions only.
 - **A file that was never flushed.** Until `flush` or `close`, the file's length on the

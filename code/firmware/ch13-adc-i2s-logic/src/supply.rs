@@ -26,7 +26,8 @@ pub struct Divider {
 }
 
 /// 100 kΩ over 20 kΩ: the pad sees a sixth of the supply, so 12 V reads as 2 V and
-/// the largest supply that stays inside the S3's 11 dB range (about 3.1 V) is 18 V.
+/// the largest supply that stays inside the S3's 12 dB range (esp-hal's `_11dB`,
+/// about 3.1 V) is about 18 V.
 pub const BENCH_DIVIDER: Divider = Divider {
     top_ohms: 100_000,
     bottom_ohms: 20_000,

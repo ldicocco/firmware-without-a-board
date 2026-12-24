@@ -224,8 +224,9 @@ mod tests {
     fn the_test_pattern_puts_each_bar_and_the_ramp_in_place() {
         let size = Size::new(480, 480);
         let mut bytes = frame(size);
-        let mut fb = Framebuffer::packed(size, ByteOrder::Little, &mut bytes).unwrap();
-        TestPattern.draw(&mut fb).unwrap();
+        let mut fb =
+            Framebuffer::packed(size, ByteOrder::Little, &mut bytes).expect("fits");
+        let Ok(()) = TestPattern.draw(&mut fb);
         for (index, color) in (0..).zip(TestPattern::BARS) {
             assert_eq!(fb.pixel(Point::new(30 + 60 * index, 100)), Some(color));
         }
@@ -239,7 +240,8 @@ mod tests {
     fn the_lab_screen_centers_chapter_11s_column() {
         let size = Size::new(480, 480);
         let mut bytes = frame(size);
-        let mut fb = Framebuffer::packed(size, ByteOrder::Little, &mut bytes).unwrap();
+        let mut fb =
+            Framebuffer::packed(size, ByteOrder::Little, &mut bytes).expect("fits");
         let values = Values {
             reading: Reading {
                 at_ms: 100,
@@ -248,8 +250,8 @@ mod tests {
             highest: Temperature::from_centi(2512),
             alarm: true,
         };
-        LabScreen { values }.draw(&mut fb).unwrap();
-        let layout = Layout::new(size).unwrap();
+        let Ok(()) = LabScreen { values }.draw(&mut fb);
+        let layout = Layout::new(size).expect("the column fits the panel");
         let title = layout.title().top_left + Point::new(5, 5);
         assert_eq!(fb.pixel(title), Some(palette::TITLE));
         let alarm = layout.tile(Tile::Alarm).top_left + Point::new(110, 64);
@@ -268,8 +270,9 @@ mod tests {
             percent: 50,
         };
         let mut bytes = frame(size);
-        let mut fb = Framebuffer::packed(size, ByteOrder::Big, &mut bytes).unwrap();
-        gauge.draw(&mut fb).unwrap();
+        let mut fb =
+            Framebuffer::packed(size, ByteOrder::Big, &mut bytes).expect("fits");
+        let Ok(()) = gauge.draw(&mut fb);
         // The track's middle runs at a radius of 106: the lower left is filled, the
         // right is still the bare track.
         assert_eq!(gauge.track_radius(), 106.0);

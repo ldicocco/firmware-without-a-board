@@ -21,7 +21,7 @@ maps counts to millivolts. (Chapter 13)
 **Address pin (I²C).** A pin on a device that selects one of its few possible bus
 addresses, tied to ground or the supply on the board: the INA226's A0 and the
 AMG8833's AD_SELECT. It is how two boards' parts that share a default address fit on
-one bus. (Chapter 24)
+one bus. (Chapters 9 and 24)
 
 **Advertising (BLE).** A peripheral's periodic broadcasts, at most 31 bytes each, that
 say it exists and what it offers, such as a service UUID, so that a central can find it
@@ -66,7 +66,8 @@ the S3, from about 950 mV at 0 dB to about 3.1 V at 12 dB. (Chapter 13)
 message is refused, instead of memory growing without limit. (Chapter 6)
 
 **Backtrace.** The list of function calls that led to a panic, printed by
-esp-backtrace and turned into function names with the program's ELF. (Chapter 7)
+esp-backtrace and turned into function names with the program's ELF. (Chapters 2
+and 7)
 
 **Board-support crate.** A crate that holds what one board has (its pins, panel,
 touch, buses and extra parts) behind the same names as its siblings', so that the
@@ -74,16 +75,18 @@ firmware picks a board with one feature and has no `cfg` of its own. The Lab Mon
 has `bsp-lcd4b` and `bsp-mosaico`. (Chapter 25)
 
 **`BoardModel`.** The trait in esp32sim's `esp-soc` crate that a board implements:
-it receives GPIO edges, SPI and I²C traffic from the emulated chip and answers as the
-devices on the board would. (Chapter 24)
+it receives what the emulated chip drives (GPIO levels, SPI transfers, panel frames)
+and supplies what the board's parts send back, such as the devices on its I²C buses,
+input edges and touches. (Chapter 24)
 
-**Bootloader (second-stage).** The program the mask ROM loads from the start of
-flash. It reads the partition table, checks the application image and maps it into
-memory through the MMU. The book uses the one espflash writes. (Chapter 2)
+**Bootloader (second-stage).** The program the mask ROM loads from flash, at `0x0` on
+the S3 and `0x2000` on the S31. It reads the partition table, checks the application
+image and maps it into memory through the MMU. The book uses the one espflash writes.
+(Chapter 2)
 
-**Bounce buffer.** A small buffer in internal RAM through which DMA streams pixels
-from a framebuffer in PSRAM to an RGB panel, because the panel cannot wait for PSRAM.
-(Chapter 14)
+**Bounce buffer.** A small block of internal RAM that the DMA reads instead of PSRAM,
+so that an RGB panel's pixels always arrive on time; the CPU refills it from the
+framebuffer in PSRAM a few lines at a time. (Chapter 14)
 
 **Breakout board.** A small board that carries one part, such as a sensor, with its
 pull-ups and supply parts, and brings its pins out to headers for wiring. The book's
@@ -92,7 +95,7 @@ GPIO. (Chapter 9, Appendix I)
 
 **Brown-out.** A dip in the supply voltage that the chip detects and answers with a
 reset, before its logic misbehaves. The reset reason says so (`SysBrownOut`); a weak
-USB supply under Wi-Fi's bursts is the usual cause. (Chapter 23)
+USB supply under Wi-Fi's bursts is a common cause. (Chapter 23)
 
 **`build-std`.** Cargo's `-Zbuild-std` option, which compiles `core` and `alloc` from
 source for a target that has no prebuilt copy. The S3's Xtensa target needs it; the
@@ -108,8 +111,8 @@ lines of a framebuffer. (Chapter 14)
 
 **Cancel safety.** The property of a future that can be dropped before it completes
 without losing data or leaving an operation half done. `select` drops the losers, so
-every future in it should be cancel-safe; embedded-tls's reads are not. (Chapters 5 and
-19)
+every future in it should be cancel-safe; embedded-tls does not promise it for its
+reads. (Chapters 5 and 19)
 
 **Capacitive touch controller.** A chip under a panel's glass that measures the
 glass's capacitance at a grid of electrodes, finds the fingers on it and reports
@@ -118,8 +121,8 @@ their positions over I²C, such as the GT911, CST820, CST9220 and FT5x06.
 
 **Carrier board.** The board a chip's module sits on, with its own parts (panel,
 touch, codecs), to which further boards plug in. In Chapter 24 the board model of the
-carrier, `waveshare-lcd4b` or `mosaico`, is wrapped by `lab-board`, which adds the sensor
-board. (Chapter 24)
+carrier, `waveshare-lcd4b` or `mosaico`, is wrapped by `lab-board`, which adds the
+sensor board. (Chapter 24)
 
 **CCCD (Client Characteristic Configuration Descriptor).** The descriptor (`0x2902`) of
 a characteristic in which a client turns notifications on, by writing 1 into it.
@@ -242,10 +245,6 @@ and swapping the two between scans, so the panel only ever shows finished frames
 at reset on the S3 (the BOOT button), it takes espflash's commands over a serial port
 instead of running the firmware. (Chapter 26)
 
-**DPI (RGB) panel.** A display driven by a parallel bus of color lines plus clock and
-sync signals, refreshed continuously from a framebuffer, as on `waveshare-lcd4b`. The
-S3 drives it with LCD_CAM. (Chapter 14)
-
 **Draw buffer.** The memory LVGL renders into: a few rows of the panel, two of them so
 that one is rendered while the other goes to the panel. (Chapter 16)
 
@@ -269,6 +268,10 @@ settings of secure boot and flash encryption, with their keys. (Chapter 26)
 information. espflash turns it into a flash image; esp32sim (`--elf`) and the backtrace
 decoders read its symbols. (Chapters 1 and 2)
 
+**Embassy.** A set of crates for async embedded Rust: an executor (embassy-executor),
+timers (embassy-time), channels and other primitives between tasks (embassy-sync) and
+a network stack (embassy-net). esp-rtos runs its executor on these chips. (Chapter 5)
+
 **`embassy-net`.** Embassy's TCP/IP stack, built on smoltcp: DHCP, DNS, TCP and UDP
 sockets as async APIs. (Chapter 18)
 
@@ -278,9 +281,9 @@ display that implements its `DrawTarget` trait. (Chapter 11, Appendix F)
 **`embedded-hal`.** The traits a HAL implements and a driver uses: digital pins,
 delays, I²C, SPI. `embedded-hal-async` adds their async forms. (Chapter 9)
 
-**Emulated time.** The emulator's clock, derived from the instructions and cycles it
-has executed, not from the host's clock. A run with `--realtime` or `--web` paces it
-to wall time. (Chapter 7)
+**Emulated time.** The emulator's clock, which advances with the instructions the core
+executes and jumps forward while it sleeps, whatever the host's clock does. A run with
+`--realtime` or `--web` paces it to wall time. (Chapter 7)
 
 **Envelope.** A gain that shapes a tone over time, rising from zero at its start and
 falling at its end, so the speaker does not click. (Chapter 13)
@@ -296,6 +299,14 @@ each sector survives a limited number of erases. (Chapter 21)
 **esp-alloc.** The crate that provides the global heap allocator for esp-hal
 programs, with regions in internal RAM and PSRAM. (Chapter 8)
 
+**esp-backtrace.** The crate that provides the panic handler of the book's programs:
+it prints the panic's message and a backtrace with esp-println, then halts, or calls
+hooks of your own that record the crash and restart the chip. (Chapters 2, 7 and 23)
+
+**esp-bootloader-esp-idf.** The crate that fits an esp-hal program to ESP-IDF's
+bootloader: the app descriptor, the linker scripts for that memory layout, and access
+to the partition table and the OTA data. (Chapters 2, 21 and 23)
+
 **esp-hal.** Espressif's `no_std` hardware abstraction layer for its chips, the HAL
 every program in the book is built on. (Chapter 1)
 
@@ -307,16 +318,20 @@ its second-stage bootloader and its image and partition formats. (Chapter 1, App
 touch, motion sensors, a battery gauge and an audio codec. esp32sim models it as
 `--board mosaico`, the S31's only board. (Chapter 1, Appendix D)
 
+**esp-println.** The crate behind the console of the book's programs: its `println!`
+and its logger for `log` print on USB-Serial-JTAG or UART0, and it reads the log level
+from `ESP_LOG` when it is compiled. (Chapters 1 and 7)
+
 **esp-radio.** The crate that drives the chips' Wi-Fi and Bluetooth radios from Rust,
 through Espressif's binary radio libraries. Formerly esp-wifi. (Chapter 18)
 
-**esp-rtos.** The scheduler and Embassy time driver for esp-hal programs, started
-with `esp_rtos::start` or `#[esp_rtos::main]`. Formerly part of esp-hal-embassy.
-(Chapter 5)
+**esp-rtos.** The scheduler, Embassy executors and Embassy time driver for esp-hal
+programs, started with `esp_rtos::start` or `#[esp_rtos::main]`. It absorbed the older
+esp-hal-embassy. (Chapter 5, Appendix C)
 
 **esp32sim.** The open-source emulator of Espressif's ESP32 family, written in Rust,
-that runs every program in the book from the chip's mask ROM: as a command-line program,
-in a browser and as a library. (Chapter 1, Appendix E)
+that runs nearly every program in the book from the chip's mask ROM: as a command-line
+program, in a browser and as a library. (Chapter 1, Appendix E)
 
 **espflash.** The tool that writes images and flashes boards; the book uses its
 `save-image --merge` to build the flash image esp32sim boots, and `flash --monitor` to
@@ -339,9 +354,9 @@ way toward each new sample; with a fraction of `1 / 2^n`, a shift. (Chapter 13)
 purpose: in the book, device models a test writes that miss their address or answer
 wrongly, or that it unplugs while the firmware runs. (Chapter 10)
 
-**Flash encryption.** A chip feature that keeps the flash's contents encrypted, with a key
-in an eFuse that software cannot read, and decrypts them on the fly as the cache reads
-them. A flash chip read off the board gives nothing useful. (Chapter 26)
+**Flash encryption.** A chip feature that keeps the flash's contents encrypted, with a
+key in an eFuse that software cannot read, and decrypts them on the fly as the cache
+reads them. A flash chip read off the board gives nothing useful. (Chapter 26)
 
 **Flash image.** The bytes that go into flash: the bootloader, the partition table and
 the application at their offsets. `espflash save-image --merge` writes them as one file,
@@ -376,8 +391,9 @@ screen, or of the part being drawn, as Chapter 11's canvas does for one tile.
 **GATT.** The Bluetooth LE layer that organizes a device's data as services and
 characteristics that a client can read, write and subscribe to. (Chapter 20)
 
-**GDMA.** The S3's and S31's general DMA controller, shared by peripherals such as
-SPI, I²S and LCD_CAM through channels. (Chapter 11)
+**GDMA.** The general DMA controller, shared by peripherals such as SPI, I²S and
+LCD_CAM through channels. The S3's SPI uses a channel of its AHB GDMA (`DMA_CH0`),
+the S31's one of its AXI-GDMA (`DMA_AXI_CH0`). (Chapter 11)
 
 **Gesture recognizer.** A state machine that turns a stream of touch samples, a
 point or none at a time, into gestures such as a tap, a long press or a swipe.
@@ -424,8 +440,8 @@ which a supervisor collects before it feeds the watchdog. (Chapter 23)
 crates and for whole firmware booted in esp32sim as a library. (Chapter 10)
 
 **I/O expander.** A chip that adds GPIO pins over I²C, such as the TCA9554: its
-outputs follow a register the controller writes. On `waveshare-lcd4b` three of its outputs
-carry the panel's command bus. (Chapter 14)
+outputs follow a register the controller writes. On `waveshare-lcd4b` three of its
+outputs carry the panel's command bus. (Chapter 14)
 
 **I²C.** A two-wire bus (clock and data) on which a controller talks to devices by
 7-bit address. Most of the book's sensors use it. (Chapter 9)
@@ -471,7 +487,7 @@ the S3 the product's LED ring and tilt sensor. Tests boot it through
 **Lab Monitor.** The book's running example: a wall panel for a small lab or workshop
 that senses, shows readings and alarms, connects to the network and keeps itself safe.
 Chapters build its pieces, and Chapter 25 assembles it for two boards on two chips.
-(Chapter 25)
+(Preface, Chapter 25)
 
 **LCD_CAM.** The S3's peripheral for parallel displays (RGB/DPI and i8080) and
 cameras. esp-hal 1.3 drives the S31's as well, but esp32sim does not model it, so
@@ -484,8 +500,8 @@ resolution, and hardware fades. (Chapter 12)
 and peripherals kept; a wake source resumes the program where it stopped. (Chapter 23)
 
 **Linker script.** The file that tells the linker which memory regions exist and
-which sections of the program go into each. esp-hal provides one per chip.
-(Chapter 2)
+which sections of the program go into each. esp-bootloader-esp-idf provides one per
+chip, with fragments that esp-hal generates. (Chapter 2)
 
 **Lock-step comparison.** Running the same program on a chip and in an emulator one
 instruction at a time and comparing the registers after each, to find the first
@@ -550,8 +566,8 @@ dials out, so it needs no inbound port. (Chapter 19)
 points and wait for without blocking the executor. (Chapter 6)
 
 **NAT (network address translation).** Relaying a private network's connections to
-another network as one's own. esp32sim's virtual access points do it, so the firmware
-reaches the host's network. (Chapter 18)
+another network as one's own. esp32sim's virtual network does it by default
+(`--net nat`), so the firmware reaches the host's network. (Chapter 18)
 
 **`no_std`.** A Rust crate that uses `core` (and perhaps `alloc`) but not `std`,
 because there is no operating system to provide files, threads or a heap. (Chapter 2)
@@ -670,8 +686,8 @@ in which they change gives the direction of rotation. The `atech14` knob is one.
 within one executor. (Chapter 6)
 
 **Reclaimed RAM.** The internal RAM the second-stage bootloader used, free once the
-application runs: 64 KiB on either chip.
-`#[esp_hal::ram(reclaimed)]` places a static there, such as a heap. (Chapters 8 and 25)
+application runs: 64 KiB on either chip. `#[esp_hal::ram(reclaimed)]` places a static
+there, such as a heap. (Chapters 8 and 25)
 
 **Repeated start.** An I²C start condition sent without a stop before it, so a
 register address write and the following read form one transaction. (Chapter 9)
@@ -680,8 +696,9 @@ register address write and the following read form one transaction. (Chapter 9)
 and wherever it runs. Timestamps stand in the way; the `SOURCE_DATE_EPOCH` convention
 fixes them. (Chapter 26)
 
-**Reset reason.** The cause of the last reset (power-on, watchdog, software, panic),
-which the chip records and the firmware reads at start-up. (Chapter 23)
+**Reset reason.** The cause of the last reset (power-on, software, a watchdog, a
+brown-out, a wake from deep sleep), which the chip records and the firmware reads at
+start-up. A panic that restarts the chip shows as a software reset. (Chapter 23)
 
 **Retained message (MQTT).** The last message of a topic that the broker keeps and gives
 to every new subscriber at once, so that a topic can hold a state, such as "online",
@@ -690,6 +707,11 @@ rather than an event. (Chapter 19)
 **Retained mode.** A UI library that keeps the widgets it shows and redraws what
 changed, as LVGL and a browser's DOM do; `embedded-graphics` is immediate mode, where
 nothing is kept. (Chapter 16)
+
+**RGB panel.** A display driven by a parallel bus of color lines plus clock and sync
+signals, refreshed continuously from a framebuffer, as on `waveshare-lcd4b`. Also
+called a DPI (display pixel interface) panel; the S3 drives it with LCD_CAM.
+(Chapter 14)
 
 **RGB565.** A pixel format with 5 bits of red, 6 of green and 5 of blue, two bytes
 per pixel, sent to SPI panels high byte first. (Chapters 11 and 14)
@@ -705,10 +727,9 @@ timed pulse trains, used for WS2812 LEDs. (Chapter 12)
 trial that does not confirm itself is marked invalid, and the bootloader starts the
 other slot. (Chapter 23)
 
-**RTC fast memory.** A few kilobytes of RAM in the RTC domain (LP memory on the S31).
-esp-hal's start-up code clears what is placed there with
-`#[esp_hal::ram(unstable(rtc_fast, persistent))]` only after a power-on, so it keeps
-data through a reset. (Chapter 23)
+**RTC fast memory.** 8 KiB of RAM in the S3's RTC domain (LP memory on the S31). A
+static marked `#[esp_hal::ram(unstable(rtc_fast, persistent))]` is zeroed by esp-hal's
+start-up code after a power-on only, so it keeps its data through a reset. (Chapter 23)
 
 **Safe mode.** A reduced start that a device chooses after repeated crashes: it leaves
 out the part that keeps failing and keeps what it needs to receive a fix. (Chapter 23)
@@ -724,9 +745,13 @@ time by comparing it with halves of the remaining range. (Chapter 13)
 writes touch scripts from strokes, presses and swipes. (Chapters 3 and 15,
 Appendix E)
 
-**Secure boot.** A chip feature that starts only signed software: the mask ROM checks the
-bootloader's signature and the bootloader the application's, against a digest of a
+**Secure boot.** A chip feature that starts only signed software: the mask ROM checks
+the bootloader's signature and the bootloader the application's, against a digest of a
 public key burned into eFuses. (Chapter 26)
+
+**`select` and `join`.** embassy-futures' ways for one task to wait on several futures:
+`select` completes with the first to finish and drops the others, `join` waits for all.
+(Chapter 5)
 
 **SendSpawner.** A spawner that other executors and cores may use, for tasks whose
 arguments are `Send`. `InterruptExecutor::start` returns one, and `Spawner::make_send`
@@ -751,6 +776,10 @@ that has not been taken yet. (Chapter 6)
 a firmware, runs it in emulated time, waits for console lines, holds device models and
 checks golden files, from `cargo test`. (Chapter 10)
 
+**Slop (touch).** How far a finger may drift from where it landed and still count as
+in place, so that a tap or a long press survives the tremor of a real finger: 12
+pixels in the book's gesture recognizer. (Chapter 15)
+
 **SNTP.** The Simple Network Time Protocol: one UDP request to a time server gives the
 current time. The book writes its client by hand and tests it on the host. (Chapter 18)
 
@@ -760,8 +789,12 @@ bytes with the emulator over newline-separated JSON and promises how long it wil
 quiet, so emulated time stays deterministic. Chapter 24's `lab-heater` is one. The S3,
 the classic ESP32 and the C6 take one. (Chapter 24, Appendix E)
 
-**Soft AP.** A chip acting as a Wi-Fi access point that other devices join, as the Lab
+**Soft-AP.** A chip acting as a Wi-Fi access point that other devices join, as the Lab
 Monitor's setup network does. (Chapter 18)
+
+**Software interrupt.** An interrupt that no peripheral raises but code can. Each chip
+has four, `FROM_CPU_INTR0` to `FROM_CPU_INTR3`; every interrupt executor needs one of
+its own, and on the S3 esp-hal keeps two for itself. (Chapter 22)
 
 **Spawner.** The handle with which code starts Embassy tasks on an executor.
 (Chapter 5)
@@ -773,9 +806,9 @@ per device, faster than I²C. (Chapter 11)
 and data lines, the device is one device on a bus, whose `transaction` asserts its
 chip select around a list of operations. Drivers take an `SpiDevice`. (Chapter 11)
 
-**Stack guard.** A word near the end of the main stack that the firmware watches, so
-that an overflow stops the program where it happens instead of corrupting the data
-below. esp-hal sets one with a watchpoint by default. (Chapters 2 and 25)
+**Stack guard.** A word near the end of the main stack, watched by a data watchpoint,
+so that an overflow stops the program where it happens instead of corrupting the data
+below. esp-hal sets one up by default. (Chapters 2 and 25)
 
 **Starvation.** A task that never gets the core because others always take it first, as
 thread-mode tasks while interrupt-executor tasks keep working. (Chapter 22)
@@ -789,7 +822,7 @@ initialized once at run time, without `unsafe` in your code. (Chapter 5)
 **Strapping pin.** A pin whose level the chip samples at reset to decide how to boot: on
 the S3, GPIO 0 and GPIO 46 choose between flash and download mode, and GPIO 45 the
 flash's supply voltage. Anything connected to one takes part in every boot.
-(Chapter 26)
+(Chapters 3 and 26)
 
 **Stride.** The number of bytes from the start of one row of a framebuffer to the
 start of the next: the width times the bytes per pixel, or more if rows are padded.
@@ -812,9 +845,9 @@ fixed at compile time, run by an executor. (Chapter 5)
 byte stream over a connection; UDP sends single datagrams that may be lost. embassy-net
 has sockets for both. (Chapter 18)
 
-**TE (tearing effect) signal.** A line from a display controller that marks when it
-is not reading the part of its memory being written, so a frame can be sent without a
-visible tear. (Chapter 14)
+**TE (tearing effect) signal.** A display controller's output that pulses when its
+scan enters the vertical blanking, so a write that starts then, and is faster than the
+scan, stays ahead of it and does not tear. (Chapter 14)
 
 **Tearing.** A visible split in a frame, when the panel shows part of an old frame
 and part of a new one. (Chapter 14)
@@ -836,10 +869,6 @@ timers (the refresh, the input read, animations) and says when to call it next.
 **TLS.** Transport Layer Security: encryption and authentication of the server over TCP.
 The book uses TLS 1.3 through embedded-tls, trusting one certificate authority. (Chapter
 19)
-
-**Touch slop.** How far a finger may drift from where it landed and still count as
-in place, so that a tap or a long press survives the jitter of a real finger.
-(Chapter 15)
 
 **Touch transform.** The scaling, axis swap and mirroring that turn a touch
 controller's coordinates into the display's, for its resolution and the picture's
@@ -866,8 +895,8 @@ treat that slot as new even if the power failed before its state was written.
 (Chapter 25)
 
 **USB-Serial-JTAG.** The S3's and S31's built-in USB device that appears on the host
-as a serial port and a JTAG adapter. esp-println prints the book's console there.
-(Chapter 1)
+as a serial port and a JTAG adapter. esp-println prints there once a USB host has
+polled the port, and on UART0 otherwise. (Chapter 1)
 
 **USB-to-UART bridge.** A chip on many development boards, such as a CP2102 or a
 CH340, that gives the computer a serial port on the chip's UART0. Its DTR and RTS lines
@@ -892,8 +921,8 @@ a stuck program recovers. The RTC watchdog has four stages, each with a timeout 
 action, from an interrupt to a reset of the whole chip. (Chapter 23)
 
 **Watchpoint.** A debug register that stops the CPU when an address is read or written.
-The S3's core has two; esp32sim keeps their settings but does not check them at the
-book's revision. (Chapters 2 and 25)
+The S3's core has two; esp32sim 0.5.0 keeps their settings but never checks a load
+or store against them. (Chapters 2 and 25)
 
 **WebSocket.** A two-way message channel that starts as an HTTP request and upgrades the
 connection (RFC 6455). The Lab Monitor's configuration page shows live readings through

@@ -59,9 +59,7 @@ static REPORTS: Channel<CriticalSectionRawMutex, Report, 4> = Channel::new();
 #[embassy_executor::task]
 async fn sampler(mut adc: Adc1, mut pad: SupplyPad, reports: Reports) {
     let mut median = Median3::new();
-    let Some(mut average) = Ema::new(EMA_SHIFT) else {
-        return;
-    };
+    let mut average = Ema::new(EMA_SHIFT).expect("a shift from 1 to 16");
     let mut raw = Window::new();
     let mut ticker = Ticker::every(PERIOD);
     let mut count = 0_u32;

@@ -285,11 +285,10 @@ fn two_fingers_from_a_script_keep_their_numbers() -> Result<(), SimError> {
         "fingers: none",
         "stroke 1:",
     ];
-    let starts = |line: &String, start: &str| line.starts_with(start);
     let mut rest = lines.iter();
     for start in wanted {
         assert!(
-            rest.any(|line| starts(line, start)),
+            rest.any(|line| line.starts_with(start)),
             "{start:?} in {lines:#?}"
         );
     }

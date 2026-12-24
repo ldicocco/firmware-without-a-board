@@ -243,8 +243,8 @@ fn a_power_cut_around_the_activation_starts_the_old_version_or_the_new_on_trial(
         let (quiet, _) = serving(&app_image(&firmware));
 
         // One run finds the activation: around the line that says the image
-        // was read back, which reaches the console after the marker is
-        // written, and before the restart.
+        // was read back, which reaches the console just before or just after
+        // the marker is written, and before the restart.
         let mut sim = boot(&firmware, &air, None)?;
         let read_back = sim.run_until_console("read back", seconds(60))?;
         let restart = sim.run_until_console("selected; restarting", seconds(5))?;

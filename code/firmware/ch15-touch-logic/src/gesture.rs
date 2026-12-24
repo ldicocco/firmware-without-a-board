@@ -192,15 +192,15 @@ impl Recognizer {
     /// other. Anything else is a drag, which is no gesture.
     fn swipe(&self, from: Point, to: Point, duration_ms: u64) -> Option<Gesture> {
         let delta = to - from;
-        let (along, across) = (delta.x.unsigned_abs(), delta.y.unsigned_abs());
-        let (major, minor) = (along.max(across), along.min(across));
+        let (horizontal, vertical) = (delta.x.unsigned_abs(), delta.y.unsigned_abs());
+        let (major, minor) = (horizontal.max(vertical), horizontal.min(vertical));
         if major < self.thresholds.swipe_distance
             || duration_ms > self.thresholds.swipe_ms
             || major < 2 * minor
         {
             return None;
         }
-        let direction = match (along > across, delta.x < 0, delta.y < 0) {
+        let direction = match (horizontal > vertical, delta.x < 0, delta.y < 0) {
             (true, true, _) => Direction::Left,
             (true, false, _) => Direction::Right,
             (false, _, true) => Direction::Up,
@@ -265,15 +265,12 @@ mod tests {
     /// Samples every `step_ms` along `points`, from time `start_ms`, then one with
     /// no finger: a whole contact, as a touch task would see it.
     fn contact(start_ms: u64, step_ms: u64, points: &[Point]) -> Vec<Sample> {
-        let down = (0..).zip(points).map(|(index, &point)| Sample {
-            at_ms: start_ms + index * step_ms,
-            point: Some(point),
-        });
-        let lifted = Sample {
-            at_ms: start_ms + points.len() as u64 * step_ms,
-            point: None,
-        };
-        down.chain([lifted]).collect()
+        let times = (0..).map(|index| start_ms + index * step_ms);
+        let places = points.iter().map(|&point| Some(point)).chain([None]);
+        times
+            .zip(places)
+            .map(|(at_ms, point)| Sample { at_ms, point })
+            .collect()
     }
 
     /// Every gesture the samples complete, in order.
@@ -378,11 +375,12 @@ mod tests {
             step_ms in 5_u64..20,
         ) {
             // The finger lands at `origin` and trembles around it.
-            let points: Vec<Point> =
-                std::iter::once(origin).chain(tremor.iter().map(|&t| origin + t)).collect();
-            prop_assume!(points.len() as u64 * step_ms < 600);
-            let found = gestures(&contact(0, step_ms, &points));
-            prop_assert_eq!(found, vec![Gesture::Tap(origin)]);
+            let trembles = tremor.iter().map(|&t| origin + t);
+            let points: Vec<Point> = std::iter::once(origin).chain(trembles).collect();
+            let samples = contact(0, step_ms, &points);
+            // Short: the finger lifts before a long press could fire.
+            prop_assume!(samples.last().is_some_and(|lift| lift.at_ms < 600));
+            prop_assert_eq!(gestures(&samples), vec![Gesture::Tap(origin)]);
         }
 
         #[test]
@@ -403,7 +401,8 @@ mod tests {
                 *point += t;
             }
             let last = points[points.len() - 1];
-            prop_assume!((last - from).x.unsigned_abs().max((last - from).y.unsigned_abs()) >= 80);
+            let travel = last - from;
+            prop_assume!(travel.x.unsigned_abs().max(travel.y.unsigned_abs()) >= 80);
             let found = gestures(&contact(0, 15, &points));
             prop_assert_eq!(found, vec![Gesture::Swipe { direction, from, to: last }]);
         }

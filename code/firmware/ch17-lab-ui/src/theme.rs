@@ -4,7 +4,7 @@
 //! a few bytes per widget, per property.
 
 use oxivgl::fonts::{MONTSERRAT_20, MONTSERRAT_28};
-use oxivgl::style::{Style, StyleBuilder, color_make};
+use oxivgl::style::{Style, color_make};
 use oxivgl::widgets::lv_color_t;
 
 use crate::fonts::LAB_DIGITS_72;
@@ -50,29 +50,29 @@ pub struct Theme {
 impl Theme {
     pub fn new() -> Self {
         Self {
-            tile: style(|s| {
+            tile: Style::new(|s| {
                 s.bg_color_hex(TILE).bg_opa(255).radius(12).pad_all(12);
                 s.border_width(0);
             }),
-            alert: style(|s| {
+            alert: Style::new(|s| {
                 s.bg_color_hex(RED);
             }),
-            dim: style(|s| {
+            dim: Style::new(|s| {
                 s.text_color_hex(DIM);
             }),
-            medium: style(|s| {
+            medium: Style::new(|s| {
                 s.text_font(MONTSERRAT_20);
             }),
-            large: style(|s| {
+            large: Style::new(|s| {
                 s.text_font(MONTSERRAT_28);
             }),
-            hero: style(|s| {
+            hero: Style::new(|s| {
                 s.text_font(LAB_DIGITS_72);
             }),
-            page: style(|s| {
+            page: Style::new(|s| {
                 s.pad_all(8).pad_row(8).pad_column(8);
             }),
-            badge: style(|s| {
+            badge: Style::new(|s| {
                 s.bg_color_hex(RED)
                     .bg_opa(255)
                     .radius_circle()
@@ -80,19 +80,19 @@ impl Theme {
                     .pad_ver(1);
                 s.text_color_hex(0xff_ff_ff);
             }),
-            chart: style(|s| {
+            chart: Style::new(|s| {
                 s.pad_all(0);
             }),
-            no_points: style(|s| {
+            no_points: Style::new(|s| {
                 s.size(0, 0);
             }),
-            gauge: style(|s| {
+            gauge: Style::new(|s| {
                 s.arc_color(color(ORANGE)).arc_width(8);
             }),
-            track: style(|s| {
+            track: Style::new(|s| {
                 s.arc_width(8);
             }),
-            unseen: style(|s| {
+            unseen: Style::new(|s| {
                 s.text_color_hex(0xff_6b_6b);
             }),
         }
@@ -110,11 +110,4 @@ impl Default for Theme {
 pub fn color(hex: u32) -> lv_color_t {
     let [_, r, g, b] = hex.to_be_bytes();
     color_make(r, g, b)
-}
-
-/// A style with the properties `set` gives it.
-pub fn style(set: impl FnOnce(&mut StyleBuilder)) -> Style {
-    let mut builder = StyleBuilder::new();
-    set(&mut builder);
-    builder.build()
 }

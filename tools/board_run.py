@@ -56,7 +56,7 @@ import run_examples as rx
 from book import BOOK
 
 # The network and the servers a board's build is given, kept out of the emulated
-# builds (rx.build reads os.environ).
+# builds (rx.build copies os.environ, through fw.build_env).
 BOARD_ENV = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("LAB_")}
 
 # Lines espflash prints itself, around the program's.
@@ -74,9 +74,8 @@ class Board:
     flash_bytes: int
 
     def espflash(self, *args: str) -> list[str]:
-        return [fw.tool(fw.TOOLS / "bin" / "espflash", "ESPFLASH", "espflash"), *args,
-                "--chip", fw.CHIPS[self.chip]["espflash_chip"], "--port", self.port,
-                "--non-interactive", "--skip-update-check"]
+        return [fw.espflash(), *args, "--chip", fw.CHIPS[self.chip]["espflash_chip"],
+                "--port", self.port, "--non-interactive", "--skip-update-check"]
 
 
 def board_info(chip: str, port: str) -> Board:
@@ -136,6 +135,11 @@ def open_port(port: str) -> int:
     return fd
 
 
+def modem_bits(bits: int) -> bytes:
+    """`bits` as the argument of the TIOCMBIS and TIOCMBIC ioctls."""
+    return struct.pack("I", bits)
+
+
 def read_port(port: str, deadline: float, console: Console, reset: bool) -> str:
     """Reads the port until `console` says stop or the deadline, opening it again
     whenever it comes back; with `reset`, first resets the chip by RTS."""
@@ -150,11 +154,11 @@ def read_port(port: str, deadline: float, console: Console, reset: bool) -> str:
             continue
         try:
             if reset:
-                bit = lambda b: struct.pack("I", b)
-                fcntl.ioctl(fd, termios.TIOCMBIC, bit(termios.TIOCM_DTR))
-                fcntl.ioctl(fd, termios.TIOCMBIS, bit(termios.TIOCM_RTS))
+                # DTR low keeps GPIO 0 high; an RTS pulse resets the chip.
+                fcntl.ioctl(fd, termios.TIOCMBIC, modem_bits(termios.TIOCM_DTR))
+                fcntl.ioctl(fd, termios.TIOCMBIS, modem_bits(termios.TIOCM_RTS))
                 time.sleep(0.1)
-                fcntl.ioctl(fd, termios.TIOCMBIC, bit(termios.TIOCM_RTS))
+                fcntl.ioctl(fd, termios.TIOCMBIC, modem_bits(termios.TIOCM_RTS))
                 reset = False
             while time.monotonic() < deadline:
                 ready, _, _ = select.select([fd], [], [], 0.5)
@@ -241,22 +245,17 @@ def uses_network(p: rx.Program) -> bool:
 
 def board_build(chip: str, p: rx.Program) -> tuple[Path | None, Path | None, str]:
     """The program built with BOARD_ENV, in a target folder of its own, and its image."""
-    c = fw.CHIPS[chip]
-    target = fw.FIRMWARE / "target" / f"board-{c['toolchain']}"
-    features = ",".join([chip, *filter(None, p.opts.get("features", "").split(","))])
-    cmd = ["cargo", f"+{c['toolchain']}", "build", "-q", "--release", "-p", p.package,
-           "--bin", p.name, "--target", c["target"], "--features", features, *c["extra"]]
-    env = dict(os.environ, CARGO_TARGET_DIR=str(target), **fw.c_env(chip), **BOARD_ENV)
-    res = subprocess.run(cmd, cwd=BOOK.firmware, env=env, capture_output=True, text=True)
+    target = fw.FIRMWARE / "target" / f"board-{fw.CHIPS[chip]['toolchain']}"
+    res = subprocess.run(fw.cargo_build(chip, p.package, p.name, p.features, quiet=True),
+                         cwd=BOOK.firmware, env=fw.build_env(chip, target, **BOARD_ENV),
+                         capture_output=True, text=True)
     if res.returncode != 0:
         return None, None, "board build failed: " + res.stderr.strip()[-300:]
-    elf = target / c["target"] / "release" / p.name
-    image = target / "images" / f"{p.name}-{chip}.bin"
+    elf = fw.elf_path(chip, p.name, target=target)
+    image = fw.image_path(chip, p.name, target)
     image.parent.mkdir(parents=True, exist_ok=True)
-    espflash = fw.tool(fw.TOOLS / "bin" / "espflash", "ESPFLASH", "espflash")
-    res = subprocess.run([espflash, "save-image", "--chip", c["espflash_chip"], "--merge",
-                          *fw.partition_table(p.package), *fw.flash_size(p.package),
-                          str(elf), str(image)], capture_output=True, text=True)
+    res = subprocess.run(fw.save_image(chip, elf, p.package, image), capture_output=True,
+                         text=True)
     if res.returncode != 0:
         return None, None, "board image failed: " + (res.stdout + res.stderr)[-300:]
     return elf, image, ""
@@ -265,18 +264,13 @@ def board_build(chip: str, p: rx.Program) -> tuple[Path | None, Path | None, str
 def emulated_lines(p: rx.Program, chip: str, image: Path, elf: Path) -> tuple[bool, list[str]]:
     """The program's lines in esp32sim, over every run its harness makes."""
     runs: list[list[str]] = []
-    run_once = rx.run_once
 
     def recording(cmd: list[str]) -> tuple[bool, list[str]]:
-        ok, lines = run_once(cmd)
+        ok, lines = rx.run_once(cmd)
         runs.append(lines)
         return ok, lines
 
-    rx.run_once = recording
-    try:
-        ok, _ = rx.emulate(p, chip, image, elf, False, False)
-    finally:
-        rx.run_once = run_once
+    ok, _ = rx.emulate(p, chip, image, elf, screens=False, bless=False, run=recording)
     return ok, [line for run in runs for line in run]
 
 
@@ -305,7 +299,7 @@ def main() -> int:
              and (not a.only or any(p.name.startswith(x) for x in a.only))]
     rows = []
     for p in progs:
-        t0 = time.time()
+        t0 = time.monotonic()
         elf, err = rx.build(p, a.chip)
         image, err = rx.image(a.chip, elf, p.package) if elf else (None, err)
         if image is None:
@@ -324,7 +318,7 @@ def main() -> int:
         verdict = compare(sim, lines)
         rows.append(f"| `{p.name}` | {'ok' if sim_ok else 'failed'} | {outcome} | {verdict} |")
         print(f"{p.name:<28} esp32sim {'ok' if sim_ok else 'FAILED':<6} board {outcome:<30} "
-              f"{verdict} ({len(sim)}/{len(lines)} lines) {time.time() - t0:.0f}s",
+              f"{verdict} ({len(sim)}/{len(lines)} lines) {time.monotonic() - t0:.0f}s",
               flush=True)
     (out / "summary.md").write_text(
         f"Board on {a.port}, {board.flash_bytes >> 20} MiB of flash.\n\n"

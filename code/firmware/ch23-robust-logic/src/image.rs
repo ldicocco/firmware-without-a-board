@@ -363,7 +363,9 @@ mod tests {
         descriptor[..4].copy_from_slice(&DESCRIPTOR_MAGIC.to_le_bytes());
         descriptor[16..16 + version.len()].copy_from_slice(version.as_bytes());
         descriptor[48..59].copy_from_slice(b"ch23-robust");
-        let code: Vec<u8> = (0..1000u32).map(|n| (n * 7 % 251) as u8).collect();
+        let code: Vec<u8> = (0..1000u32)
+            .map(|n| u8::try_from(n * 7 % 251).expect("below 251"))
+            .collect();
 
         let mut bytes = std::vec![0u8; HEADER_LEN];
         bytes[0] = IMAGE_MAGIC;

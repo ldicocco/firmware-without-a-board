@@ -4,7 +4,7 @@ use std::cell::{Ref, RefCell, RefMut};
 use std::fmt;
 use std::rc::Rc;
 
-use esp32sim_s3::i2c::I2cDevice;
+use esp_periph::i2c::I2cDevice;
 
 // ANCHOR: shared
 /// An I²C device model that the emulated bus and the test share. The firmware reads

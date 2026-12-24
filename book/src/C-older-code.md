@@ -36,11 +36,11 @@ Before you port anything, find out which generation it belongs to. Five places t
   `esp_hal::peripheral::Peripheral` and `esp_hal::entry` do not exist in esp-hal 1.3.0.
 - **The entry point.** `#[entry]` is older; `#[esp_hal::main]` and
   `#[esp_rtos::main]` are current.
-- **The app descriptor.** Code without `esp_bootloader_esp_idf::esp_app_desc!()` predates
-  esp-bootloader-esp-idf 0.1.0 (3 June 2025), and espflash 4 will not write its image
-  without `--ignore-app-descriptor` (Appendix B).
-- **Toolchain files.** A `rust-toolchain.toml` with `channel = "esp"` for an Xtensa chip,
-  or a nightly channel for a RISC-V chip, comes from an older template.
+- **The app descriptor.** Code without `esp_bootloader_esp_idf::esp_app_desc!()`
+  predates esp-bootloader-esp-idf 0.1.0 (3 June 2025), and espflash 4 will not write
+  its image without `--ignore-app-descriptor` (Appendix B).
+- **Toolchain files.** A `rust-toolchain.toml` with `channel = "esp"` for an Xtensa
+  chip, or a nightly channel for a RISC-V chip, comes from an older template.
 
 The crates that were renamed or merged:
 
@@ -113,11 +113,11 @@ let delay = Delay::new();
 > [!NOTE]
 > **Changed in esp-hal 1.x:** what is stable is what esp-hal promises not to break
 > within 1.x. In 1.3.0 the stable modules are `clock`, `gpio`, `i2c`, `spi`, `uart`,
-> `time`, `rng`, `system`, `interrupt`, `efuse` and `peripherals`, and even in those some items are
-> marked unstable. `delay`, `timer`, `dma`, `psram`, `rmt`, `ledc` and the other drivers
-> exist only with the `unstable` feature. Older code used everything without a feature
-> flag, so when you port it you need `features = ["unstable"]` for much of it, even for
-> `Delay`.
+> `time`, `rng`, `system`, `interrupt`, `efuse` and `peripherals`, and even in those
+> some items are marked unstable. `delay`, `timer`, `dma`, `psram`, `rmt`, `ledc` and
+> the other drivers exist only with the `unstable` feature. Older code used everything
+> without a feature flag, so when you port it you need `features = ["unstable"]` for
+> much of it, even for `Delay`.
 
 ## esp-hal 1.2 to 1.3
 
@@ -163,7 +163,7 @@ Wi-Fi and Embassy no longer compete for timers.
 | esp-rtos 0.3: `start(timer, sw_ints.software_interrupt0)`, with a `SoftwareInterruptControl` | esp-rtos 0.5: `start(timer)` | 0.3 took a `SoftwareInterrupt<'static, 0>`, 0.4 the `FROM_CPU_INTRn` singleton (#6142) |
 | esp-rtos 0.4: `start(timer, peripherals.FROM_CPU_INTR0)`, `start_with_idle_hook(timer, int0, hook)`, `start_second_core(cpu_ctrl, peripherals.FROM_CPU_INTR1, stack, f)` | esp-rtos 0.5: `start(timer)`, `start_with_idle_hook(timer, hook)`, `start_second_core(cpu_ctrl, stack, f)` | the start functions take no software interrupt (#6221); `start_on_second_core_only` remains |
 | an interrupt executor built from a `SoftwareInterrupt` | `esp_rtos::embassy::InterruptExecutor::new(peripherals.FROM_CPU_INTR2)` | the singleton since esp-rtos 0.4; on the S3, only `FROM_CPU_INTR2` and `FROM_CPU_INTR3` since esp-hal 1.3 |
-| embassy-executor features `arch-xtensa`, `arch-riscv32`, `integrated-timers`, `task-arena-size-*` | no features | esp-rtos supplies the executor; its docs say not to enable `arch-*` |
+| embassy-executor features `arch-xtensa`, `arch-riscv32`, `integrated-timers`, `task-arena-size-*` | no features | esp-rtos supplies the executor; its docs say not to enable `arch-*`, which embassy-executor 0.10 calls `platform-*` |
 
 > [!NOTE]
 > Documentation can lag behind code. The crate-level docs of esp-radio 1.0.0-beta.1
@@ -214,12 +214,13 @@ companion crate was built against, so it is the first thing to break when esp-ha
 
 The crate still exists: `esp-hal-smartled` 0.18.0, now published from the
 `esp-hal-community` repository, requires esp-hal `~1.2` with its unstable API and wraps
-an RMT channel behind the `smart-leds` traits; that requirement keeps it from the book's
-esp-hal 1.3.0. The book does not use it, for the reasons Chapter 12 gives. On the S3, Chapter 12
-drives the `atech14` board's ring with esp-hal 1.3.0's RMT driver (**unstable**) and an
-encoder of thirty lines in a logic crate, which tests on the host. On the S31, esp-hal
-does have an RMT driver, but esp32sim models no RMT on that chip, so the same colors go
-out as an SPI bit stream, four SPI bits per LED bit at 3.2 MHz. When you meet
+an RMT channel behind the `smart-leds` traits; that requirement keeps it from the
+book's esp-hal 1.3.0. The book does not use it, for the reasons Chapter 12 gives. On
+the S3, Chapter 12 drives the `atech14` board's ring with esp-hal 1.3.0's RMT driver
+(**unstable**) and an encoder of thirty lines in a logic crate, which tests on the
+host. On the S31, esp-hal does have an RMT driver, but esp32sim models no RMT on that
+chip, so the same colors go out as an SPI bit stream, four SPI bits per LED bit at
+3.2 MHz. When you meet
 `esp-hal-smartled` in older code, check its `Cargo.toml` for the esp-hal it requires:
 each release follows one esp-hal minor version.
 
@@ -276,10 +277,10 @@ means two versions. `cargo tree -i` with the package and its version, such as
 
 A large share of Rust code for Espressif chips is not `no_std` at all. It runs on
 ESP-IDF, Espressif's C framework, with FreeRTOS underneath, through the crates
-`esp-idf-sys` (bindings), `esp-idf-hal` (drivers) and `esp-idf-svc` (Wi-Fi, HTTP, MQTT,
-NVS storage, OTA and the like). ESP-IDF provides enough of an operating system that Rust's
-`std` works: `std::thread`, `std::net`, `std::time`, a heap and `String` without
-`extern crate alloc`.
+`esp-idf-sys` (bindings), `esp-idf-hal` (drivers) and `esp-idf-svc` (Wi-Fi, HTTP,
+MQTT, NVS storage, OTA and the like). ESP-IDF provides enough of an operating system
+that Rust's `std` works: `std::thread`, `std::net`, `std::time`, a heap and `String`
+without `extern crate alloc`.
 
 You recognize such code by:
 
@@ -300,8 +301,8 @@ does transfer is everything written against traits: drivers that take `embedded-
 
 The book takes the `no_std` path for the reasons Chapter 1 gives: you see what an
 operating system would otherwise hide (boot, memory, interrupts, scheduling), Embassy's
-model fits bare metal, and one Cargo build replaces a C framework. ESP-IDF remains a good
-choice for teams that already use it, and esp32sim runs ESP-IDF firmware too: its
+model fits bare metal, and one Cargo build replaces a C framework. ESP-IDF remains a
+good choice for teams that already use it, and esp32sim runs ESP-IDF firmware too: its
 `mosaico-demo`, for example, is an ESP-IDF v6.1 program in C that runs LVGL on the
 emulated S31 (plan, Section 8.3).
 
@@ -356,10 +357,10 @@ esp-hal's pull request #6497 (Chapter 26 and Appendix A). Code that stays on esp
 LVGL is a C library, so Rust reaches it through bindings, and the bindings you find
 online belong to two families.
 
-**The `lvgl` crate** (0.6.2 at the time of writing) binds LVGL 8 and is not maintained at
-the pace of LVGL itself (plan, Section 8.2). LVGL 9 reworked the display and input
-driver API and renamed many functions, so LVGL 8 code, in C or through this crate, does not
-port line by line to LVGL 9.
+**The `lvgl` crate** (0.6.2 at the time of writing) binds LVGL 8 and is not maintained
+at the pace of LVGL itself (plan, Section 8.2). LVGL 9 reworked the display and input
+driver API and renamed many functions, so LVGL 8 code, in C or through this crate, does
+not port line by line to LVGL 9.
 
 **oxivgl** binds LVGL 9, has an esp-hal flush pipeline and an SDL2 backend for the
 desktop, and is what Chapters 16 and 17 use. It is pre-1.0 and says it is not

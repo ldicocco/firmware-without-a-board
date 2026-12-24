@@ -17,13 +17,13 @@ chapter builds exactly that service with trouble-host, a BLE host written in Rus
 top of the controller in esp-radio.
 
 This chapter also differs from the others in Part IV: none of it runs in the emulator.
-At the book's revision, esp32sim cannot start esp-radio's Bluetooth controller. So the
-chapter draws its line where BLE itself draws one. The controller is a closed library
-that handles the radio. The host, the part you write and configure, talks to it over a
-standard interface called HCI. The Lab Monitor's GATT server and the loop that serves
-it run on your computer against a virtual controller, byte for byte as they would talk
-to esp-radio's. A test plays the phone. The firmware builds for the S3, and the section
-"On a board" says what to check with a real radio.
+esp32sim 0.5.0 cannot start esp-radio's Bluetooth controller. So the chapter draws its
+line where BLE itself draws one. The controller is a closed library that handles the
+radio. The host, the part you write and configure, talks to it over a standard interface
+called HCI. The Lab Monitor's GATT server and the loop that serves it run on your
+computer against a virtual controller, byte for byte as they would talk to esp-radio's.
+A test plays the phone. The firmware builds for the S3, and the section "On a board"
+says what to check with a real radio.
 
 **In this chapter you will learn:**
 
@@ -45,12 +45,12 @@ to esp-radio's. A test plays the phone. The firmware builds for the S3, and the 
 | `ch20_ess_peripheral` | builds; runs on a board | no | — | the Lab Monitor as a BLE peripheral |
 | `ch20-ble-logic`'s tests | — | — | yes | the same server, played by a test as a phone would |
 
-Nothing in this chapter runs in esp32sim at revision `ab8af48c`. Trial T6 found why
-before the chapter was written (the plan's Appendix B). esp32sim's Bluetooth model,
-`--ble`, replaces ESP-IDF's interface to the controller (`esp_bt_controller_init`,
-`esp_vhci_host_send_packet` and their neighbors) and FreeRTOS's task creation by
-symbol. esp-radio links the same closed controller but starts it through its own
-functions, so the model finds nothing to replace and refuses to start:
+Nothing in this chapter runs in esp32sim 0.5.0. Trial T6 found why before the chapter
+was written (the plan's Appendix B). esp32sim's Bluetooth model, `--ble`, replaces
+ESP-IDF's interface to the controller (`esp_bt_controller_init`,
+`esp_vhci_host_send_packet` and their neighbors) and FreeRTOS's task creation by symbol.
+esp-radio links the same closed controller but starts it through its own functions, so
+the model finds nothing to replace and refuses to start:
 
 ```text
 --ble: BLE requires ELF symbol esp_bt_controller_init
@@ -431,9 +431,9 @@ host rarely has more than one in flight. The MAC address comes from
 length.
 
 The program builds for the S3 with `tools/run_examples.py`, which runs it nowhere:
-its harness line is `build-only chips=s3`. The application is 348,016 bytes. Trial
-T6's program, which only started the controller, was 225,312, so trouble-host, the
-server and the loop add about 123 KB.
+its harness line is `build-only chips=s3`. The application is 348,064 bytes. Trial
+T6's program, which only starts the controller, is 230,320 built the same way, so
+trouble-host, the server and the loop add about 118 KB.
 
 On a board, the console shows the name the device advertises, then `advertising`, and
 an event per line from then on: a central connecting, limits changed or refused, and
@@ -717,10 +717,10 @@ checks it.
   exercises have one.
 
 > [!NOTE]
-> **Run on a board:** Not yet. The Freenove ESP32-S3 camera board (Appendix I) ran
-> every program the book emulates. `ch20_ess_peripheral` was built but not run, on the
-> board as in esp32sim, because it needs a phone to talk to. Every item above is still
-> to be tried.
+> **Run on a board:** Not yet. The Freenove ESP32-S3 camera board (Appendix I) ran every
+> program the book emulates, in two runs. `ch20_ess_peripheral` was built for both and
+> run in neither, on the board as in esp32sim, because it needs a phone to talk to.
+> Every item above is still to be tried.
 
 ## Common pitfalls
 
@@ -774,9 +774,9 @@ checks it.
   and the behavior across connections.
 - The tests found a hang a board would have shown rarely: a link lost before `accept`
   saw it. Advertising in rounds fixes it.
-- At the book's revision esp32sim cannot run esp-radio's BLE (Trial T6), and it has no
-  S31 Bluetooth model, though esp-radio has S31 Bluetooth. Range,
-  timing, pairing and coexistence with Wi-Fi are for a board.
+- esp32sim 0.5.0 cannot run esp-radio's BLE (Trial T6), and it has no S31 Bluetooth
+  model, though esp-radio has S31 Bluetooth. Range, timing, pairing and coexistence
+  with Wi-Fi are for a board.
 
 ## Exercises
 

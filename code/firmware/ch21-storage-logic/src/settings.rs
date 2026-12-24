@@ -247,6 +247,27 @@ mod tests {
         assert_eq!(settings.encode(&mut buf).unwrap().len(), RECORD_LEN);
     }
 
+    /// The bytes in flash are a format: a new postcard must write and read them
+    /// unchanged. The variant's index, then the alarms zigzagged into varints
+    /// (3000 is 6000, `f0 2e`; 1000 is 2000, `d0 0f`), the period as a varint,
+    /// and the brightness as a byte.
+    #[test]
+    fn the_stored_bytes_stay_the_same() {
+        let mut buf = [0; RECORD_LEN];
+        let v2 = [0x01, 0xf0, 0x2e, 0xd0, 0x0f, 0x0a, 0x50];
+        assert_eq!(Settings::default().encode(&mut buf).unwrap(), v2);
+        assert_eq!(Settings::decode(&v2).unwrap(), (Settings::default(), 2));
+
+        let old = SettingsV1 {
+            alarm_high: 3000,
+            alarm_low: 1000,
+            report_period_s: 10,
+        };
+        let v1 = [0x00, 0xf0, 0x2e, 0xd0, 0x0f, 0x0a];
+        assert_eq!(Settings::encode_v1(&old, &mut buf).unwrap(), v1);
+        assert_eq!(Settings::decode(&v1).unwrap(), (old.into(), 1));
+    }
+
     // ANCHOR: test_migrate
     #[test]
     fn a_version_1_record_keeps_its_values_and_gains_the_default_brightness() {

@@ -298,12 +298,11 @@ fn main() -> ! {
 So your `main` is a task like the others: the 72-byte `__main::__embassy_main::POOL`
 in the table above. (The macro puts the whole expansion in a hidden module, `__main`,
 which the sketch leaves out.) It takes exactly one argument, the `Spawner`, and it
-cannot return a `Result`: task
-futures must resolve to `()` or `!`, so errors in `main` are handled inside it. The
-executor lives on the stack of the real `main`, which never returns, so it lives as
-long as a static, which `__make_static` asserts. Your body, and its call of
-`esp_rtos::start`, run inside the executor; esp-rtos makes the code that calls `start`
-its main thread, and the executor stays on it.
+cannot return a `Result`: task futures must resolve to `()` or `!`, so errors in `main`
+are handled inside it. The executor lives on the stack of the real `main`, which never
+returns, so it lives as long as a static, which `__make_static` asserts. Your body, and
+its call of `esp_rtos::start`, run inside the executor; esp-rtos makes the code that
+calls `start` its main thread, and the executor stays on it.
 
 ### Sleeping, and waking
 
@@ -334,18 +333,21 @@ Chapter 4 used by hand. The core stops until an interrupt arrives. The interrupt
 handler wakes a waker, the waker sets the flag, esp-rtos switches back to the main
 thread with a software interrupt, and the executor polls the woken task.
 
-You can see this in the emulator. With `--profile`, esp32sim samples the program
-counter; for this chapter's program over its 3.25 seconds, 99.79% of the S3's samples
-are at `idle_hook+0x6`, the `waiti`, and 99.86% of the S31's at `idle_hook+0x22`, the
-instruction after its `wfi`, where a core waiting in `wfi` sits.
+You can see this in the emulator. With `--profile`, esp32sim counts the instructions
+executed at each program counter, and keeps stepping a core that waits, so a sleeping
+core shows up as a hot idle instruction. For this chapter's program over its 3.25
+seconds, 99.79% of the S3's count is at `idle_hook+0x6`, the `waiti`, and 99.86% of the
+S31's at `idle_hook+0x22`, the instruction after its `wfi`, where a core waiting in
+`wfi` sits.
 
 > [!NOTE]
 > **Changed in esp-hal 1.x:** Older code uses the crate `esp-hal-embassy`, with
 > `#[esp_hal_embassy::main]` and `esp_hal_embassy::init(timg0.timer0)`. It was merged
 > into esp-rtos (esp-rtos 0.1.0). In esp-rtos 0.4, `start` took the `FROM_CPU_INTR0`
 > peripheral as well; since 0.5 (with esp-hal 1.3) it takes only the timer, and esp-hal
-> keeps the interrupts it needs. esp-rtos also says not to enable any `arch-*` feature of
-> embassy-executor: esp-rtos provides the executor. Appendix C has the full mapping.
+> keeps the interrupts it needs. esp-rtos also says not to enable any `arch-*` feature
+> of embassy-executor (`platform-*` since embassy-executor 0.10): esp-rtos provides the
+> executor. Appendix C has the full mapping.
 
 ### Core 1 stays idle
 
@@ -412,8 +414,8 @@ the right rate, and for a while one did not.
 > what remained, which again fired at half of it. Only the interrupt count gave it
 > away, 329 in three seconds of this program on the S3 against 95 on the S31. Chapter 7
 > shows how such a count points to a limit, and Chapter 26 how the report went
-> upstream. The fix came with revision `09d66784`, and the chips now
-> take 95 and 97.
+> upstream. The fix came with revision `09d66784`, first released in 0.5.0, where the
+> chips take 95 and 97.
 
 > [!NOTE]
 > **S31:** esp32sim counts the S31's timer-group timers since its pull request #392.
@@ -424,8 +426,7 @@ the right rate, and for a while one did not.
 
 Chapter 1 noticed that about 6 ms of the S3's run had passed before its program
 started counting, and promised an explanation. Here it is, measured on this chapter's
-program. The program's first
-line prints `Instant::now()` right after starting esp-rtos:
+program, whose first line prints `Instant::now()` right after starting esp-rtos:
 
 ```text
 ch05_tasks: on the esp32s3, the clock reads 6 ms
@@ -435,8 +436,8 @@ ch05_tasks: on the esp32s31, the clock reads 0 ms
 Where does each clock start, and what happens before? esp32sim's `--break PC` halts a
 run at an address and reports the emulated time. Stopping at the application's entry
 point (from `xtensa-esp32s3-elf-readelf -h`) and at `main` (from
-`xtensa-esp32s3-elf-nm`), and
-following the SYSTIMER through esp-hal's source, gives this:
+`xtensa-esp32s3-elf-nm`), and following the SYSTIMER through esp-hal's source, gives
+this:
 
 | Moment | S3 | S31 |
 | --- | --- | --- |
@@ -463,12 +464,11 @@ Chapter 1's smaller `ch01_hello` reaches `main` at 3.66 ms on the S3.
 
 **How long `esp_hal::init` took.** On the S3 it took about 2.4 ms, and nearly all of
 it is waiting. With `--trace-fn 'ets_delay_us$'`, esp32sim logs every call of the
-ROM's delay function: seventeen calls during `init`, ten of them of 1 µs, adding up to
-2.43 ms. The longest,
-1.87 ms, and one of 0.12 ms come from calibrating the RTC's slow and fast clocks
-against the crystal while esp-hal sets up the clocks; another 0.30 ms is spent while
-it configures the slow clock. On the S31, `init` took about half
-a millisecond in a test program.
+ROM's delay function: eighteen calls during `init`, ten of them of 1 µs, adding up to
+2.43 ms. The longest, 1.87 ms, and one of 0.12 ms come from calibrating the RTC's slow
+and fast clocks against the crystal while esp-hal sets up the clocks; another 0.30 ms
+is spent while it configures the slow clock. On the S31, `init` took about half a
+millisecond in a test program.
 
 That also explains Trial T1's program (`code/firmware/trials/t1-embassy`), whose
 `Ticker` tasks printed ticks at 100, 200, 300 ms on the S31 and at 106, 206, 306 ms on
@@ -480,7 +480,7 @@ On a board, the mechanism is the same: the S3's SYSTIMER counts from power-on on
 silicon too, and the S31's `pre_init` restarts it. The durations are not. esp32sim runs
 the ROM and the bootloader at a fixed instruction rate, while a real chip waits for its
 flash, crystal and clock calibration, so a board shows a different offset: the
-Freenove ESP32-S3 printed its first line at 124 ms where esp32sim prints 6 ms
+Freenove ESP32-S3 printed its first line at 125 ms where esp32sim prints 6 ms
 (Appendix I).
 
 > [!NOTE]
@@ -663,8 +663,8 @@ tools/fw.py s3 run -p ch05-embassy --bin ch05_tasks -- --board atech14 \
 ```
 
 For the S31, replace `s3` with `s31` and `atech14` with `mosaico`. Here is what the S3
-printed (emulated, esp32sim at revision `ab8af48c`, the S3 image built with
-`esp-1.100`, as every run in this chapter):
+printed (emulated, esp32sim 0.5.0, the S3 image built with `esp-1.100`, as every run in
+this chapter):
 
 ```text
 {{#include ../../code/firmware/ch05-embassy/golden/ch05_tasks-s3.txt}}
@@ -707,16 +707,16 @@ RAM sections from `xtensa-esp32s3-elf-size -A`:
 
 | | Chapter 4, S3 | Chapter 5, S3 | Chapter 4, S31 | Chapter 5, S31 |
 | --- | --- | --- | --- | --- |
-| Application image | 97,568 B | 104,848 B | 58,480 B | 75,664 B |
-| Code in RAM (`.rwtext`, `.trap`) | 8,000 B | 10,760 B | 9,916 B | 13,808 B |
+| Application image | 97,600 B | 104,848 B | 58,480 B | 75,664 B |
+| Code in RAM (`.rwtext`, `.trap`) | 7,996 B | 10,760 B | 9,916 B | 13,808 B |
 | Data (`.data`, `.bss`) | 2,468 B | 7,292 B | 2,392 B | 7,392 B |
 
 Most of the data is esp-rtos's: the stacks its scheduler switches on, 3,072 bytes, and
 the scheduler itself, 1,408 bytes on the S3 and 1,584 on the S31, plus the task pools,
 320 bytes on both. The code in RAM grows by about 2.7 KiB on the S3 and 3.8 KiB on the
-S31: esp-rtos keeps its interrupt and thread-switching code in RAM,
-where it runs without waiting for flash. These numbers are the statics only; Chapter 8
-looks at the stack.
+S31: esp-rtos keeps its interrupt and thread-switching code in RAM, where it runs
+without waiting for flash. These numbers are the statics only; Chapter 8 looks at the
+stack.
 
 **Power.** esp32sim does not model current. It can measure what costs power, a core
 that executes instead of sleeping. Each program ran for exactly 3 s and for 0.1 s (past
@@ -724,7 +724,7 @@ the boot); the difference is what it executed in between:
 
 | | Chapter 4 | Chapter 5 |
 | --- | --- | --- |
-| S3 instructions, 0.1 s to 3.0 s | 15,811 | 118,525 |
+| S3 instructions, 0.1 s to 3.0 s | 15,866 | 118,525 |
 | S3 interrupts, first 3 s | 12 | 95 |
 | S31 interrupts, first 3 s | 12 | 97 |
 
@@ -773,12 +773,11 @@ emulator:
   connected to the S31, the core spins instead of sleeping.
 
 > [!NOTE]
-> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), with an
-> image built on esp-hal 1.2.3 at the time, the first
-> line of `ch05_tasks` read "the clock reads 124 ms", against 6 ms in esp32sim: the real
-> boot takes that long, mostly the ROM and the bootloader reading the image from flash.
-> The heartbeats then came every 500 ms, at 624, 1124 and so on. No button was wired,
-> so they counted 0 presses. The supply current has not been measured.
+> **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), the first line
+> of `ch05_tasks` read "the clock reads 125 ms", against 6 ms in esp32sim: the real boot
+> takes that long, mostly the ROM and the bootloader reading the image from flash. The
+> heartbeats then came every 500 ms, at 626, 1126 and so on. No button was wired, so
+> they counted 0 presses. The supply current has not been measured.
 
 ## Common pitfalls
 
@@ -802,7 +801,7 @@ emulator:
   own start, as Chapter 6's programs do.
 - **Trusting an interrupt count from an older esp32sim.** Before its pull request #480,
   the emulated S3's timer-group alarms fired early: the times were right, the interrupt
-  count was not. With an esp32sim older than the book's pin, count interrupts with a
+  count was not. With an esp32sim release before 0.5.0, count interrupts with a
   SYSTIMER alarm.
 
 ## Summary

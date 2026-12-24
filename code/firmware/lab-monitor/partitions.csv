@@ -1,5 +1,5 @@
 # The Lab Monitor's flash (Chapter 25), for the 16 MiB both boards have: two
-# application slots of 3 MiB, since LVGL, Wi-Fi and the rest take about 1.5 MiB
+# application slots of 3 MiB, since LVGL, Wi-Fi and the rest take about 1.4 MiB
 # (Chapter 23's 1.875 MiB slots leave too little room to grow); Chapter 21's
 # settings and log; and one sector for the update marker, which the updater
 # writes before it selects a slot. The last 9.9 MiB are free.

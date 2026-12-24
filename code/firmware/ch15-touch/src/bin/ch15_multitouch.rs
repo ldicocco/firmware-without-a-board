@@ -52,8 +52,9 @@ async fn main(_spawner: Spawner) {
         Err(error) => panic!("no FT5x06: {error}"),
     };
     println!("touch: FT5x06 family, chip {:#04x}, polled", ft5x06.chip());
-    let (width, height) = ft5x06.resolution();
-    let transform = Transform::new(PANEL, Size::new(width.into(), height.into()));
+    let (width, height) = PANEL;
+    let transform =
+        Transform::new(ft5x06.resolution(), Size::new(width.into(), height.into()));
     let mut touch = Sampler::new(ft5x06, Wake::poll(), transform);
     println!("ready: {} s", RUN_TIME.as_secs());
 

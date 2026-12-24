@@ -49,15 +49,15 @@ pub enum Opcode {
     Pong,
 }
 
-impl Opcode {
-    const fn bits(self) -> u8 {
-        match self {
-            Self::Continuation => 0x0,
-            Self::Text => 0x1,
-            Self::Binary => 0x2,
-            Self::Close => 0x8,
-            Self::Ping => 0x9,
-            Self::Pong => 0xa,
+impl From<Opcode> for u8 {
+    fn from(opcode: Opcode) -> Self {
+        match opcode {
+            Opcode::Continuation => 0x0,
+            Opcode::Text => 0x1,
+            Opcode::Binary => 0x2,
+            Opcode::Close => 0x8,
+            Opcode::Ping => 0x9,
+            Opcode::Pong => 0xa,
         }
     }
 }
@@ -102,7 +102,7 @@ pub enum FrameError {
 impl Header {
     /// The header as bytes: 2 to 14 of them, in `out`.
     pub fn encode(self, out: &mut [u8; 14]) -> &[u8] {
-        out[0] = u8::from(self.fin) << 7 | self.opcode.bits();
+        out[0] = u8::from(self.fin) << 7 | u8::from(self.opcode);
         let mask_bit = if self.mask.is_some() { 0x80 } else { 0 };
         // The length takes 7 bits up to 125, then 126 and 16 bits, then 127
         // and 64 bits.

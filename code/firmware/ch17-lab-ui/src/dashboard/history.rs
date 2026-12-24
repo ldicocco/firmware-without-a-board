@@ -2,13 +2,13 @@
 //! chart, each against its own scale.
 
 use ch17_lab_model::{HOUR, History, Quantity, Readings};
-use oxivgl::style::Selector;
+use oxivgl::style::{Selector, Style};
 use oxivgl::widgets::{
     Align, Chart, ChartAxis, ChartSeries, ChartType, ChartUpdateMode, Child, Label,
     Obj, Part, Scale, ScaleMode, WidgetError,
 };
 
-use crate::theme::{BLUE, ORANGE, Theme, color, style};
+use crate::theme::{BLUE, ORANGE, Theme, color};
 
 // ANCHOR: ranges
 /// The chart's two axes: tenths of a degree on the left, mA on the right. The
@@ -119,7 +119,7 @@ fn scale(
     };
     scale.align_to(chart, side, x, 0);
     // A label style per scale: the scales differ only in color.
-    let labels = style(|s| {
+    let labels = Style::new(|s| {
         s.text_color(color(hex));
     });
     scale.add_style(&labels, Part::Indicator);
@@ -134,7 +134,7 @@ fn legend(
     align: Align,
 ) -> Result<(), WidgetError> {
     let label = Child::new(Label::new(page)?);
-    let colored = style(|s| {
+    let colored = Style::new(|s| {
         s.text_color(color(hex));
     });
     label.text(text).add_style(&colored, Selector::DEFAULT);

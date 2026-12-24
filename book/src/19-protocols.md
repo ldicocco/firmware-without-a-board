@@ -37,8 +37,8 @@ a test can make a broker lose a message at the moment it chooses.
 
 ## What runs where
 
-Every run in this chapter is emulated, in esp32sim at revision `ab8af48c`, on the bare
-module (`--board none`), as in Chapter 18.
+Every run in this chapter is emulated, in esp32sim 0.5.0, on the bare module
+(`--board none`), as in Chapter 18.
 
 | Program | ESP32-S3 | ESP32-S31 | What it shows |
 | --- | --- | --- | --- |
@@ -71,9 +71,9 @@ The protocol crates are pinned next to the network's:
 {{#include ../../code/firmware/Cargo.toml:protocols}}
 ```
 
-Most are before 1.0, so a minor release may change their API, and the book pins them
-exactly. Every one of them builds for both chips with the features shown and nothing
-else: no `std`, and a heap only where a line says so.
+The four protocol crates are before 1.0, where a minor release may change the API, so
+the book pins them exactly. Every crate here builds for both chips with the features
+shown and nothing else: no `std`, and a heap only where a line says so.
 
 ### The lab behind the network
 
@@ -139,7 +139,7 @@ serialize: Report { time: 1796083205, temperature: 22.24, humidity: 44.19, press
 serialize: postcard         21 bytes  85 9c b8 d8 06 85 eb b1 41 8f c2 30 42 00 20 7d 44 14 ae ec 42
 serialize: serde-json-core  91 bytes  {"time":1796083205,"temperature":22.24,"humidity":44.19,"pressure":1012.5,"current":118.34}
 serialize: serde_json       91 bytes, 128 on the heap
-serialize: 1000 encodings take 503 / 11340 / 14612 µs
+serialize: 1000 encodings take 526 / 11341 / 14612 µs
 serialize: heap peak 128 bytes
 serialize: done
 ```
@@ -192,9 +192,9 @@ one of serde-json-core, which the `assert_eq!` checks.
 
 | Encoder | Size | Heap | 1,000 encodings, S3 / S31 | Flash, S3 / S31 |
 | --- | --- | --- | --- | --- |
-| postcard | 21 bytes | none | 612 / 503 µs | 2,256 / 2,624 bytes |
-| serde-json-core | 91 bytes | none | 11,925 / 11,340 µs | 38,576 / 40,496 bytes |
-| serde_json | 91 bytes | 128 bytes | 16,842 / 14,612 µs | 31,668 / 33,600 bytes |
+| postcard | 21 bytes | none | 597 / 526 µs | 2,424 / 2,816 bytes |
+| serde-json-core | 91 bytes | none | 11,925 / 11,341 µs | 38,680 / 40,512 bytes |
+| serde_json | 91 bytes | 128 bytes | 16,855 / 14,612 µs | 31,756 / 33,600 bytes |
 
 The flash column is what each encoder adds to `ch19_serialize`, encoding and decoding:
 the size of the program with all three, less the size without that one. The times are
@@ -206,7 +206,7 @@ the same float, and that is real work; postcard copies four bytes. The two JSON 
 share almost no code, so a program that uses both pays for both: pick one. And the
 heap-free serde-json-core is not smaller than serde_json; what it saves is the
 allocation, and with it the question of what happens when the heap is fragmented or
-full. Plan Section 7's rule for this book is that each allocation says why, and a
+full. Chapter 8's rule for this book is that each heap says why it is there, and a
 report of 91 bytes has no reason to be on the heap. The Lab Monitor uses
 serde-json-core for everything it sends, and the chapter's other programs have no
 serde_json in them.
@@ -605,12 +605,12 @@ one.
 > uses them. embedded-tls computes in software with RustCrypto's crates, so the
 > accelerators stay idle. On the S3, the run's `[emu] crypto:` line shows it: 10,804
 > SHA blocks with HTTPS and the same 10,804 with no network at all, all of them the
-> bootloader's check of the application image's SHA-256 at boot (670,832 bytes, 64 to a
+> bootloader's check of the application image's SHA-256 at boot (670,816 bytes, 64 to a
 > block, and the ROM's check of the bootloader); the Wi-Fi join's key derivation runs in
-> software as well. The S31's model prints no crypto
-> line. Software crypto takes the emulated time of the instructions it executes, so the
-> handshake's duration depends on how esp32sim times each instruction; on a board,
-> measure it again (On a board, below).
+> software as well. The S31's model prints no crypto line. Software crypto takes the
+> emulated time of the instructions it executes, so the handshake's duration depends on
+> how esp32sim times each instruction; on a board, measure it again (On a board,
+> below).
 
 ## An HTTP server: the configuration page
 
@@ -728,9 +728,9 @@ tools/fw.py s31 run -p ch19-protocols --bin ch19_config_page -- \
 ```
 
 Open `http://127.0.0.1:8081/` in your browser, or ask with `curl` from another
-terminal. A session on the S31, on 8 December 2026 (built with esp-hal 1.2.3), showing the settings, then the form
-as a browser posts it with the box unticked, the settings again, and a limit out of
-range:
+terminal. A session on the S31, on 8 December 2026 (built with esp-hal 1.2.3),
+showing the settings, then the form as a browser posts it with the box unticked, the
+settings again, and a limit out of range:
 
 ```text
 $ curl http://127.0.0.1:8081/api/settings
@@ -1248,15 +1248,16 @@ static RAM as `.data` and `.bss` in `size -A` (the 32 KiB heap region among them
 
 | Program | S3 flash | S3 RAM | S31 flash | S31 RAM |
 | --- | --- | --- | --- | --- |
-| `ch19_serialize` | 154,252 | 23,796 | 169,904 | 23,700 |
-| `ch19_fetch` | 670,832 | 95,048 | 717,104 | 103,208 |
-| `ch19_mqtt_telemetry` | 610,560 | 68,352 | 672,208 | 76,536 |
-| `ch19_config_page` | 575,440 | 83,776 | 635,616 | 91,944 |
-| `ch18_tcp_telemetry` | 486,700 | 64,848 | 551,872 | 73,032 |
+| `ch19_serialize` | 154,524 | 23,796 | 170,144 | 23,700 |
+| `ch19_fetch` | 670,816 | 94,552 | 717,152 | 102,844 |
+| `ch19_mqtt_telemetry` | 610,560 | 67,856 | 672,272 | 76,172 |
+| `ch19_config_page` | 575,424 | 83,280 | 635,680 | 91,580 |
+| `ch18_tcp_telemetry` | 486,680 | 64,352 | 551,728 | 72,668 |
 
 Chapter 18's telemetry program is the baseline: Wi-Fi, embassy-net, DHCP, DNS and SNTP.
-MQTT with JSON adds about 120 KB of flash to it on both chips, and 3.4 KiB of RAM. The fetch, with HTTP and TLS, adds the most RAM, almost all of it the record
-buffers. All of them fit the 4 MB factory partition several times over.
+MQTT with JSON adds about 120 KB of flash to it on both chips, and 3.4 KiB of RAM. The
+fetch, with HTTP and TLS, adds the most RAM, almost all of it the record buffers. All
+of them fit the 4 MB factory partition several times over.
 
 ## The Lab Monitor
 
@@ -1308,15 +1309,15 @@ this chapter's HTTP, streamed.
 > [!NOTE]
 > **Run on a board:** On the Freenove ESP32-S3 camera board (Appendix I), built for a
 > home router's network, `ch19_serialize` printed the same encodings, byte for byte, and
-> took 856, 16,892 and 24,157 µs for its 1,000 encodings, against 612, 11,925 and
-> 16,842 in esp32sim. The networked programs joined, and set their clocks from a real
-> time server, but kept the book's `localhost` for the server and the broker, which the
+> took 838, 16,667 and 24,183 µs for its 1,000 encodings, against 597, 11,925 and 16,855
+> in esp32sim. The networked programs joined, and set their clocks from a real time
+> server, but kept the book's `localhost` for the server and the broker, which the
 > router's DNS does not know: `ch19_fetch` reported `Dns` for both requests, and
-> `ch19_config_page` served its page at the board's address. `ch19_mqtt_telemetry` first
-> retried in silence; it now prints "mqtt: localhost has no address; readings wait", the
-> fix this board led to. The board ran the programs as built with esp-hal 1.2.3; the
-> esp32sim figures are esp-hal 1.3's. The handshake, a real broker and a browser on the
-> page wait for servers on the network.
+> `ch19_config_page` served its page at the board's address. `ch19_mqtt_telemetry`
+> printed "mqtt: localhost has no address; readings wait" and kept its readings, 16
+> waiting and 4 dropped, as in esp32sim; in the board's first runs it had retried in
+> silence, and that line is the fix they led to. The handshake, a real broker and a
+> browser on the page wait for servers on the network.
 
 ## Common pitfalls
 

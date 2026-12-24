@@ -101,7 +101,7 @@ impl fmt::Display for StartError {
             Self::Pins(mismatch) => mismatch.fmt(f),
             Self::I2c(error) => write!(f, "I²C configuration: {error}"),
             Self::Spi(error) => write!(f, "SPI configuration: {error}"),
-            Self::Dma(error) => write!(f, "DMA buffer: {error:?}"),
+            Self::Dma(error) => write!(f, "DMA buffer: {error}"),
             Self::Uart(error) => write!(f, "UART configuration: {error}"),
         }
     }

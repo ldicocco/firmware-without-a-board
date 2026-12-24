@@ -2,7 +2,7 @@
 
 use core::cell::Cell;
 use core::fmt;
-use core::ops::Sub;
+use core::ops::{Add, AddAssign, Sub};
 use embedded_hal::spi::{ErrorType, Operation, SpiDevice};
 
 // ANCHOR: traffic
@@ -11,6 +11,33 @@ use embedded_hal::spi::{ErrorType, Operation, SpiDevice};
 pub struct Traffic {
     pub transactions: u32,
     pub bytes: u32,
+}
+
+impl Traffic {
+    /// One transaction of `bytes` bytes.
+    pub fn transaction(bytes: usize) -> Self {
+        Self {
+            transactions: 1,
+            bytes: u32::try_from(bytes).unwrap_or(u32::MAX),
+        }
+    }
+}
+
+impl Add for Traffic {
+    type Output = Traffic;
+
+    fn add(self, more: Traffic) -> Traffic {
+        Traffic {
+            transactions: self.transactions.wrapping_add(more.transactions),
+            bytes: self.bytes.wrapping_add(more.bytes),
+        }
+    }
+}
+
+impl AddAssign for Traffic {
+    fn add_assign(&mut self, more: Traffic) {
+        *self = *self + more;
+    }
 }
 
 impl Sub for Traffic {
@@ -52,6 +79,11 @@ impl BusCounter {
     pub fn traffic(&self) -> Traffic {
         self.0.get()
     }
+
+    /// Adds `more` to the count.
+    fn count(&self, more: Traffic) {
+        self.0.set(self.0.get() + more);
+    }
 }
 
 /// An `SpiDevice` that passes every transaction on to `device` and counts it.
@@ -85,13 +117,7 @@ impl<D: SpiDevice> SpiDevice for CountingDevice<'_, D> {
                 Operation::DelayNs(_) => 0,
             })
             .sum();
-        let before = self.counter.traffic();
-        self.counter.0.set(Traffic {
-            transactions: before.transactions.wrapping_add(1),
-            bytes: before
-                .bytes
-                .wrapping_add(u32::try_from(bytes).unwrap_or(u32::MAX)),
-        });
+        self.counter.count(Traffic::transaction(bytes));
         self.device.transaction(operations)
     }
 }
