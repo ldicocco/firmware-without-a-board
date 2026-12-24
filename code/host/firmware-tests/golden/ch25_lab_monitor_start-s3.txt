@@ -14,7 +14,7 @@ status: blue: offline
 link: online at 10.0.2.15 after 1200 ms
 supervisor: watching 2 tasks
 bench: tilted 90.0°
-time: set at 2202 ms
+time: set at 2201 ms
 ota: no update: the server answered 404
 mqtt: connected to localhost at 2206 ms
 mqtt: subscribed to lab/bench-3/set/+

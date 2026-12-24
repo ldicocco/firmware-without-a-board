@@ -31,7 +31,7 @@ status: green: all is well
 lab: 08:39 31.0 °C 45 % 1013 hPa 120 mA, light 4000, surface 21.50 °C
 lab: 08:49 24.0 °C 45 % 1013 hPa 120 mA, light 4000, surface 21.50 °C
 mqtt: connection lost at 55387 ms: network: ConnectionReset
-link: lost the network at 55888 ms: Ok(BeaconTimeout)
+link: lost the network at 55887 ms: Ok(BeaconTimeout)
 link: online at 10.0.2.15 after 56923 ms
 mqtt: connected to localhost at 57926 ms
 mqtt: subscribed to lab/bench-3/set/+

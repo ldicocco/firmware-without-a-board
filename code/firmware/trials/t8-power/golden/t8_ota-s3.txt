@@ -3,9 +3,11 @@ t8 ota: booted ota_0 at 0x10000
 t8 ota: otadata at +0x0: seq 0x1, state 0x2
 t8 ota: otadata at +0x1000: seq 0xffffffff, state 0xffffffff
 t8 ota: selected Ok(Ota0), state Ok(Valid)
-t8 ota: image of 131168 bytes at 0x10000
+t8 ota: image of 130992 bytes at 0x10000
 t8 ota: writing Ota1, 1572864 bytes
 t8 ota: copied and activated in 25 ms
+t8 ota: sha256 of ota_0: Ok(16)
+t8 ota: sha256 of ota_1: Ok(16)
 t8 ota: booted ota_0 at 0x10000
 t8 ota: otadata at +0x0: seq 0x1, state 0x2
 t8 ota: otadata at +0x1000: seq 0x2, state 0x0

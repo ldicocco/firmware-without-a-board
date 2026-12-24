@@ -27,7 +27,7 @@ lab-core = { path = "../../firmware/lab-core" }
 lab-heater = { path = "../lab-heater" }
 esp32sim.workspace = true
 lab-card = { path = "../lab-card" }
-serde_json = "1.0.145"
+serde_json = "1.0.157"
 embedded-graphics = "0.8.2"
 
 [lints]

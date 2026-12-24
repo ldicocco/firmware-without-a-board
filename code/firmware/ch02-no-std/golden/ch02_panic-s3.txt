@@ -7,10 +7,10 @@ panicked at ch02-no-std/src/bin/ch02_panic.rs:33:5:
 attempt to divide by zero
 [0m
 Backtrace:
-0x42012639
-0x42012ca9
+0x42012631
+0x42012ca1
 0x42010878
 0x4201084f
 0x42010886
-0x42012146
+0x42012142
 0x40378692

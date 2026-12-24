@@ -10,7 +10,7 @@ use std::time::Duration;
 use ch24_board_models_logic::wiring::{Carrier, Device, LCD4B, MOSAICO, SENSORS};
 use esp_periph::i2c::I2cDevice;
 use esp_soc::BoardModel;
-use esp_soc::board::{BoardEdge, SpiPins, VirtualCycle};
+use esp_soc::board::{BoardEdge, PowerInput, SpiPins, VirtualCycle};
 use esp_soc::devices::imu_motion::ImuMotion;
 use esp_soc::devices::mpu6500::{Mpu6500, MpuVariant};
 use esp_soc::devices::ws2812::Ws2812Chain;
@@ -292,7 +292,8 @@ impl BoardModel for LabBoard {
     }
 
     /// The S3's model calls a board's `advance_to` only if it says it uses
-    /// GPIO edges; the lab board needs the calls for its clock.
+    /// GPIO edges; the lab board needs the calls for its clock, whatever its
+    /// carrier's model says, so this one method is not forwarded.
     fn uses_gpio_edges(&self) -> bool {
         true
     }
@@ -444,6 +445,10 @@ impl BoardModel for LabBoard {
         self.inner.display_push_hz()
     }
 
+    fn display_state(&self) -> Option<(bool, bool, u8)> {
+        self.inner.display_state()
+    }
+
     fn set_smooth_display(&mut self, on: bool) -> bool {
         self.inner.set_smooth_display(on)
     }
@@ -534,6 +539,18 @@ impl BoardModel for LabBoard {
 
     fn encoder(&self) -> Option<(u8, u8)> {
         self.inner.encoder()
+    }
+
+    fn keypad_key(&self, name: &str) -> Option<u8> {
+        self.inner.keypad_key(name)
+    }
+
+    fn keypad_at(&mut self, cycle: VirtualCycle, key: u8, down: bool) {
+        self.inner.keypad_at(cycle, key, down);
+    }
+
+    fn power_input(&mut self, cycle: VirtualCycle, input: PowerInput) -> bool {
+        self.inner.power_input(cycle, input)
     }
 
     fn gpio_waveform_at(&mut self, cycle: VirtualCycle, routes: PinRoutes<'_>) {
