@@ -34,7 +34,8 @@ mod block;
 mod peer;
 
 pub use block::{
-    AMBIENT, Block, CUTOUT, Fault, HEAT_CAPACITY, HEATER_WATTS, LOSS, PROBE_LAG, STEP,
+    AMBIENT, Block, CUTOUT, Fault, HEAT_CAPACITY, HEATER_WATTS, LOSS, PROBE_LAG,
+    SILENCE, STEP,
 };
 pub use peer::{
     BENCH, FIRST_PERIOD, LOW_TIME, PeerError, Rig, Summary, TERMINAL_PORT, VERSION,

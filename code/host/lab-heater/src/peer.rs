@@ -11,7 +11,7 @@ use ch24_board_models_logic::heater::{TMP05_OFFSET, TMP05_SLOPE};
 use ch24_board_models_logic::wiring::{HEATER_RIG, TERMINAL_BAUD};
 use serde_json::{Value, json};
 
-use crate::block::{Block, Fault};
+use crate::block::{Block, Fault, SILENCE};
 
 // ANCHOR: constants
 /// The protocol version this peer speaks.
@@ -246,6 +246,13 @@ impl Rig {
         while self.next_edge <= now {
             let at = self.next_edge;
             self.follow_gate(at);
+            if self.rising
+                && let Some(end) = self.silent_until(at)
+            {
+                // A silent probe leaves its line low until it reads again.
+                self.next_edge = end;
+                continue;
+            }
             if self.rising {
                 if self.block.check_cutout() {
                     // Open, it lets the chip's pull-up take the line high.
@@ -277,6 +284,12 @@ impl Rig {
         out
     }
     // ANCHOR_END: sync
+
+    /// When a silent probe, at `at`, starts to read again.
+    fn silent_until(&self, at: Duration) -> Option<Duration> {
+        (self.block.fault() == Fault::ProbeSilent && SILENCE.contains(&at))
+            .then_some(SILENCE.end)
+    }
 
     /// Runs the block up to `t`, switching its heater as the chip did.
     fn follow_gate(&mut self, t: Duration) {

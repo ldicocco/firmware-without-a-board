@@ -23,11 +23,12 @@ fn run() -> Result<(), Box<dyn Error>> {
     let mut args = env::args().skip(1);
     let path: PathBuf = args
         .next()
-        .ok_or("usage: lab-heater PATH [--stuck-on]")?
+        .ok_or("usage: lab-heater PATH [--stuck-on | --probe-silent]")?
         .into();
     let fault = match args.next().as_deref() {
         None => Fault::None,
         Some("--stuck-on") => Fault::StuckOn,
+        Some("--probe-silent") => Fault::ProbeSilent,
         Some(other) => return Err(format!("unknown option {other}").into()),
     };
     // A socket left from an earlier run would refuse the bind.

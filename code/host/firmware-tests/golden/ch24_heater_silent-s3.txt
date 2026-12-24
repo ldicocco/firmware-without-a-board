@@ -1,0 +1,26 @@
+ch24_heater: on the esp32s3
+0.1 s: heater on at 22.00 °C
+1.2 s: 23.82 °C
+2.4 s: 27.07 °C
+probe silent: heater off
+probe silent: heater off
+probe: a pulse no TMP05 sends: 39696 us high, 1047597 us low
+4.1 s: heater on at 31.14 °C
+4.6 s: 31.85 °C
+5.8 s: 34.72 °C
+6.9 s: 37.88 °C
+8.1 s: 41.01 °C
+9.2 s: 44.10 °C
+9.8 s: heater off at 45.61 °C
+10.4 s: 46.64 °C
+11.5 s: 46.75 °C
+12.6 s: 46.39 °C
+13.8 s: 45.98 °C
+14.9 s: 45.58 °C
+16.1 s: 45.17 °C
+17.2 s: 44.78 °C
+18.1 s: heater on at 44.47 °C
+18.3 s: 44.43 °C
+19.1 s: heater off at 45.60 °C
+19.5 s: 46.26 °C
+ch24_heater: done, 166 readings, heater on 49 % of the time, 6 switches

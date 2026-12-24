@@ -1,6 +1,7 @@
 //! The heater block: an aluminum block with a heater, a probe in a hole, and
 //! a thermal cutout on its side, as a model that runs in emulated time.
 
+use std::ops::Range;
 use std::time::Duration;
 
 // ANCHOR: constants
@@ -29,7 +30,14 @@ pub enum Fault {
     /// The heater's MOSFET has failed short: the heater is on whatever the chip
     /// says, until the cutout opens.
     StuckOn,
+    /// The probe stops for [`SILENCE`], as a loose connector would stop it: its
+    /// line stays low, then it reads again.
+    ProbeSilent,
 }
+
+/// When a [`Fault::ProbeSilent`] probe sends nothing: a second, while the
+/// block is still heating up.
+pub const SILENCE: Range<Duration> = Duration::from_secs(3)..Duration::from_secs(4);
 
 // ANCHOR: block
 /// The block's state. Time is emulated time since power-on; the model moves
@@ -58,6 +66,11 @@ impl Block {
             cutout_open: false,
             fault,
         }
+    }
+
+    /// What is wrong with the rig.
+    pub fn fault(&self) -> Fault {
+        self.fault
     }
 
     /// Whether the heater heats: its gate is on (or its MOSFET is stuck), and
